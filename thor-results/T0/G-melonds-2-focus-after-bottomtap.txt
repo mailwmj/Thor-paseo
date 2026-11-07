@@ -1,0 +1,3 @@
+  mCurrentFocus=Window{a3c0ca5 u0 com.android.launcher3/com.android.launcher3.secondarydisplay.SecondaryDisplayLauncher}
+  mCurrentFocus=Window{3be9c1a u0 me.magnum.melonds.nightly/me.magnum.melonds.ui.emulator.EmulatorActivity}
+  mTopFocusedDisplayId=0
