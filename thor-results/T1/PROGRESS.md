@@ -77,3 +77,25 @@
 
 另一个环境事实：`screencap -d 4` 在这台机器上产出 0 字节，必须用物理 display id
 （`screencap -d <physicalId>`，取自 `dumpsys SurfaceFlinger`）才能截到下屏。
+
+## M3 两屏共享状态 — 通过
+
+改动：
+
+- `src/dual-screen/poc-store.ts`：zustand store（`counter`、`increment`、`keyLog` 最多 30 条、`displays`、`lastSent`）。
+- `src/dual-screen/poc-badge.tsx` + `poc-host.tsx`：上屏右下浮标，订阅原生事件、渲染 `PoC <n>`；开关关闭时 `ThorPocHost` 返回 null。
+- `src/dual-screen/bottom-screen-root.tsx`：居中诊断信息 + 右上角 `+1` 按钮（`Button` 组件，遵守 `no-raw-pressable`）。
+- `src/app/_layout.tsx`：在 `<AppDiagnosticHost />` 后挂 `<ThorPocHost />`（唯一一处上游改动）。
+
+验收坐标（下屏 1240x1080、上屏 1920x1080）：
+
+- 下屏 `+1` 按钮中心 ≈ `(917, 252)`（`input -d 4 tap 917 252`）。
+- 上屏浮标中心 ≈ `(1807, 764)`（`input -d 0 tap 1807 764`）。
+
+验收：
+
+- [x] 下屏点 3 次 → 上屏浮标显示 `PoC 3` — `M3/top-after-bottom3.png`。
+- [x] 上屏浮标点 2 次 → 下屏显示 `5`，两侧数字一致，没有出现两份互不相通的 store — `M3/bottom-after-top2.png`。
+
+说明：`displays` 计数在下屏显示为 0，因为原生 `onDisplaysChanged` 只在 `enable()` 时报一次，早于 React 订阅；
+已在 `ThorPocHost` 挂载时补一次 `getDisplays()` 的初始值（下一次构建生效）。

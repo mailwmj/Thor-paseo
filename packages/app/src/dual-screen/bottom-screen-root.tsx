@@ -3,6 +3,8 @@ import { Text, View, type LayoutChangeEvent } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { StyleSheet } from "react-native-unistyles";
 import { DiffStat } from "@/components/diff-stat";
+import { Button } from "@/components/ui/button";
+import { useThorPocStore } from "./poc-store";
 
 /**
  * Root component of the bottom-screen surface. It must not use Expo Router, and it must not mount
@@ -17,10 +19,14 @@ export interface BottomScreenProps {
 
 export function BottomScreenRoot({ displayId, widthPx, heightPx, densityDpi }: BottomScreenProps) {
   const [layout, setLayout] = useState<{ width: number; height: number } | null>(null);
+  const counter = useThorPocStore((state) => state.counter);
+  const increment = useThorPocStore((state) => state.increment);
+  const displays = useThorPocStore((state) => state.displays);
   const onLayout = useCallback((event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
     setLayout({ width: Math.round(width), height: Math.round(height) });
   }, []);
+  const onIncrement = useCallback(() => increment(), [increment]);
 
   return (
     <GestureHandlerRootView style={styles.root}>
@@ -33,9 +39,19 @@ export function BottomScreenRoot({ displayId, widthPx, heightPx, densityDpi }: B
         <Text style={styles.line}>
           onLayout {layout ? `${layout.width}x${layout.height}dp` : "pending"}
         </Text>
-        {/* Existing Unistyles-themed component: proves the theme runtime works in this surface. */}
+        <Text style={styles.line}>displays {displays.length}</Text>
         <DiffStat additions={12} deletions={3} />
       </View>
+      <Button
+        variant="default"
+        size="md"
+        style={styles.increment}
+        textStyle={styles.incrementText}
+        onPress={onIncrement}
+        testID="thor-poc-bottom-increment"
+      >
+        {`${counter}  +1`}
+      </Button>
     </GestureHandlerRootView>
   );
 }
@@ -59,5 +75,21 @@ const styles = StyleSheet.create((theme) => ({
   line: {
     color: theme.colors.foregroundMuted,
     fontSize: theme.fontSize.sm,
+  },
+  // Top-right corner, sized in dp so the acceptance taps have a known pixel target.
+  increment: {
+    position: "absolute",
+    top: 40,
+    right: 40,
+    width: 200,
+    height: 140,
+    borderRadius: theme.borderRadius.xl,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: theme.colors.accent,
+  },
+  incrementText: {
+    fontSize: theme.fontSize["2xl"],
+    fontWeight: theme.fontWeight.bold,
   },
 }));
