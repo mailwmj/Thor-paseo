@@ -59,3 +59,108 @@ adb logcat --pid="$(adb shell pidof sh.paseo | tr -d '\r')" -v threadtime > pase
 ```
 
 用 Ctrl+C 结束采集。日志可能包含个人信息，分享前请检查。若另行使用开发 debug 构建，Metro 和 daemon 网络连接方法见 [上游 Android 文档](../android.md)。
+
+## 家里电脑（Windows）
+
+### 编译方式
+
+采用 **Windows 原生环境** 编译。因这台机器未安装 WSL2 分发版，且无系统提权权限安装 WSL2，故直接在 Windows 原生命令行中完成配置与编译。
+
+### 工具版本
+
+- mise: 2026.11.2
+- Node.js: 22.20.0
+- npm: 10.9.3
+- Java: OpenJDK 21.0.13 (Temurin-21.0.13+9)
+- Rust: 1.85.1
+- Android SDK Platform-Tools: 37.0.1
+- Android SDK Build-Tools: 35.0.0, 36.0.0
+- CMake: 3.22.1
+- NDK: 27.1.12297006
+- Android SDK Platforms: android-35, android-36
+
+### 官方脚本兼容性说明
+
+官方 `scripts/build-apk.mjs` 在 Windows 原生环境下无法直接运行，原因：
+1. 脚本使用 `child_process.spawnSync("npm", ...)` 与 `spawnSync("npx", ...)`，未设置 `{ shell: true }`，在 Windows 下直接抛出 `spawnSync npm ENOENT`。
+2. 脚本直接调用 Unix 可执行脚本 `./gradlew`，而 Windows 原生需调用 `gradlew.bat`。
+
+下一个 agent 请直接执行下方验证通过的命令序列。
+
+### 实际验证通过的确切命令序列
+
+在仓库根目录下执行（PowerShell）：
+
+```powershell
+# 1. 安装项目依赖
+mise exec -- npm ci
+
+# 2. 构建应用底层依赖
+mise exec -- npm run build:app-deps
+
+# 3. 生成 Android 原生工程（在 packages/app 目录）
+cd packages/app
+$env:APP_VARIANT = "production"
+$env:PASEO_WATCHDOG_BUILD = "1"
+mise exec -- npx expo prebuild --platform android --no-install
+cd ../..
+
+# 4. 清理旧生成的 assets
+Remove-Item -Recurse -Force "packages/app/android/app/build/generated/assets" -ErrorAction SilentlyContinue
+
+# 5. 原生 Gradle 编译（在 packages/app/android 目录）
+cd packages/app/android
+$env:GRADLE_OPTS = "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1024m -Dkotlin.daemon.jvm.options=-Xmx1024m"
+$env:JAVA_TOOL_OPTIONS = "-XX:ActiveProcessorCount=2"
+$env:CMAKE_BUILD_PARALLEL_LEVEL = "2"
+$env:MAX_JOBS = "2"
+$env:NODE_OPTIONS = "--max-old-space-size=2048"
+$env:CI = "1"
+mise exec -- .\gradlew.bat assembleRelease --no-daemon --max-workers=2 "-Dorg.gradle.parallel=false" "-PreactNativeArchitectures=arm64-v8a"
+cd ../../..
+
+# 6. 归档 APK 产物
+New-Item -ItemType Directory -Force -Path artifacts
+Copy-Item "packages/app/android/app/build/outputs/apk/release/app-release.apk" "artifacts/paseo-dogfood-arm64.apk"
+```
+
+### 验证产物
+
+- Gradle 输出路径：`packages/app/android/app/build/outputs/apk/release/app-release.apk`
+- 归档目标路径：`artifacts/paseo-dogfood-arm64.apk`
+- 文件大小：166,542,023 字节（约 158.83 MiB）
+- 编译状态：验证通过（BUILD SUCCESSFUL）
+
+### Gradle 与环境资源限制
+
+构建过程中使用以下限制避免内存溢出与系统卡顿：
+- `org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1024m`
+- `kotlin.daemon.jvm.options=-Xmx1024m`
+- `org.gradle.parallel=false`
+- `org.gradle.workers.max=2`
+- `JAVA_TOOL_OPTIONS=-XX:ActiveProcessorCount=2`
+- `CMAKE_BUILD_PARALLEL_LEVEL=2`
+- `MAX_JOBS=2`
+- `NODE_OPTIONS=--max-old-space-size=2048`
+- `CI=1`
+
+### 踩坑与解决办法
+
+1. **PowerShell 参数拆分导致 Gradle Task 找不到**：
+   在 PowerShell 下执行 `.\gradlew.bat assembleRelease -Dorg.gradle.parallel=false` 时，PowerShell 会将以点号连接的属性拆解，导致 Gradle 将 `.gradle.parallel=false` 判定为 Task 名并报错 `Task '.gradle.parallel=false' not found in root project`。
+   **解决**：必须使用双引号包裹属性参数，如 `"-Dorg.gradle.parallel=false"`。
+2. **.mise.toml 中的 env.HOME 模板解析**：
+   `.mise.toml` 包含 `{{ env.HOME }}`，在 Windows 环境下若无 `HOME` 环境变量会导致 mise 解析配置失败。
+   **解决**：设置 `HOME` 环境变量，并通过目录联接（junction）将 Unix 风格的 SDK 路径映射到实际存储位置。
+3. **磁盘空间管理**：
+   Windows 默认的 `%LOCALAPPDATA%` 和 Gradle 缓存均在系统盘。若系统盘空间紧张，应通过配置 `MISE_DATA_DIR`、`MISE_CACHE_DIR`、`GRADLE_USER_HOME` 及 `npm config set cache` 将数据重定向至大容量数据盘。
+4. **Git 长路径限制**：
+   执行 `git config --global core.longpaths true` 以免 Android 原生及 node_modules 较深路径触发长度超限。
+
+### 真机安装与调试（未验证）
+
+由于当前环境为构建验证环境，真机安装步骤未在本机连接验证：
+- `adb devices`（未验证）
+- `adb install -r artifacts/paseo-dogfood-arm64.apk`（未验证）
+- `adb shell am start -n sh.paseo/sh.paseo.MainActivity`（未验证）
+
