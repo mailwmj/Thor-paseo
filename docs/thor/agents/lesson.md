@@ -19,6 +19,11 @@
 
 | 日期 | 现象 | 对策 |
 |---|---|---|
+| 11-08 | 下屏 Presentation 原地去掉 `FLAG_NOT_FOCUSABLE` 后，输入法不认它（WM 报 `isInputMethodClientFocus: display ID mismatch`），pi 只能重建一个可获得焦点的下屏窗口，并在输入期间把上屏设成不可获得焦点 | 第 2 阶段之前要重新评估输入方案（见 PLAN 的待裁决事项） |
+| 11-08 | 输入结束、焦点交还上屏后，`mTopFocusedDisplayId` 要等下一次触摸上屏才回到 0，程序没法直接改 | 同上 |
+| 11-08 | `MainActivity` 的 `configChanges` 已包含旋转、深色模式和字体，"不保留活动"也没能让它在 HOME 后被销毁，Activity 重建无法用 adb 触发 | 生命周期测试改用冷启动和进程被杀来覆盖 |
+| 11-08 | `screencap -d 4` 截出 0 字节，必须用物理 display id | 写进测试单 |
+| 11-08 | 放开资源限制后，家里一次 PoC 编译约 7 分 38 秒；上游脚本写死 `--no-daemon --max-workers=2`，所以 Gradle daemon 用不上 | 暂时够用 |
 | 11-08 | 公司电脑上的 Codex 在 `auto` 模式下，沙箱把 `.git` 设成只读，连 `git fetch` 都要人工批准 | 派只读审查前，总设计师先自己 fetch 好；或者在任务卡里说明"代码已经 fetch 好，不需要再 fetch" |
 | 11-08 | 家里电脑 48GB / 2TB，之前误用了公司电脑的资源限制，拖慢了编译 | 家里编译不设限；只有公司电脑不能编译 |
 | 11-08 | `EXPO_PUBLIC_*` 在 Metro 转换代码时就被写死，转换缓存不会因为环境变量变化而失效 | 切换 PoC 开关前先清掉 Metro 缓存 |
