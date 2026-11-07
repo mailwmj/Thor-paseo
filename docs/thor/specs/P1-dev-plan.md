@@ -95,7 +95,8 @@ setBottomFocusable(focusable: boolean): void   // M5
 **验收**：
 - [ ] 下屏显示"PaseoBottomScreen"、id 4 和尺寸，截图存 `M2/bottom.png`；上屏原版界面正常，截图存 `M2/top.png`。
 - [ ] 下屏没有约 70px 的黑边，也没有系统导航栏（看截图）。
-- [ ] logcat 中有 `surface mounted`，且整个过程只出现一次。
+- [ ] logcat 中有 `surface mounted id=N live=K`，且整个过程只出现一次；live 始终 ≤ 1。每个 surface 和 Presentation 实例都分配一个递增 id 并写进日志。Presentation 每次重建都新建 surface（`attachView` 只能调用一次），旧的 surface 要 `stop()` 并 `detach()`。
+- [ ] 下屏渲染一个使用 Unistyles 主题的现有小组件，能正常显示。如果不能，记入 PROGRESS，下屏改用纯 StyleSheet，不要卡在这一项。
 - [ ] 在下屏上点几下（`adb shell input -d 4 tap 600 500`）之后，`adb shell dumpsys window | findstr mTopFocusedDisplayId` 仍为 `0`。
 
 ---
@@ -117,7 +118,8 @@ setBottomFocusable(focusable: boolean): void   // M5
 ## M4 按键统一入口
 
 **改动**：
-- 仿照 `PaseoHardwareKeyboardModule.kt` 里替换 `window.callback` 的做法（`KeyboardWindowCallback` 加 `WindowKeyDispatcher`），给**上屏 Activity 的 window** 和 **BottomPresentation 的 window** 都包一层 callback。注意和 hardware-keyboard 已经包过的那层共存：包装时保存并调用之前的 callback，不要覆盖掉它。
+- 仿照 `PaseoHardwareKeyboardModule.kt` 里替换 `window.callback` 的做法，给**上屏 Activity 的 window** 和 **BottomPresentation 的 window** 都包一层 callback。**不修改 hardware-keyboard 模块，也不调用 `onExtraWindowCreate`**。只处理手柄来源的事件，真实键盘的事件原样交给 previous。
+- **防止重复包装**：hardware-keyboard 会在 onCreate 和 onResume 时调用 `observe()`。先读懂它判断"已经包过"的逻辑，保证不管 onResume 多少次，包装层数都不会增长。
 - 只处理手柄键：`KeyEvent.isGamepadButton(keyCode)` 为真，或者是 `KEYCODE_DPAD_*`，或者事件来源包含 `SOURCE_GAMEPAD`/`SOURCE_JOYSTICK`。命中的键发出 `onGamepadKey`，打日志 `key ...`，然后**吃掉**这个事件（return true）。
 - **不要拦截 `KEYCODE_BACK`**，系统返回键交给应用原有的逻辑。B 键是 `KEYCODE_BUTTON_B`，吃掉它就能阻止系统把它转换成返回键。
 - 输入法正在使用、或下屏处于输入模式时，字母、退格、回车不拦截（这些键也不在上面的手柄键范围内）。
@@ -127,6 +129,7 @@ setBottomFocusable(focusable: boolean): void   // M5
 - [ ] logcat 和下屏的按键日志里，14 个键都有 down 和 up 两条，window 为 `top`（截图）。
 - [ ] 按完 `BUTTON_B` 后，应用仍在前台（`dumpsys window | findstr mCurrentFocus` 显示 `sh.paseo.debug`），下屏仍在。
 - [ ] 先 `input -d 4 tap` 点一下下屏，再注入 `BUTTON_A`：仍然被收到，且 window 为 `top`。
+- [ ] 切后台再回来 5 次（`input keyevent KEYCODE_HOME` 加 `monkey -p sh.paseo.debug 1`）之后，注入一次 `BUTTON_A`，日志里只出现一条 `key ... down`（说明包装层数没有增长）。
 - [ ] 回归：真机上 adb 无法模拟实体键盘，hardware-keyboard 原有的行为留给用户补测，写进待补测清单。
 
 ---
@@ -144,6 +147,8 @@ setBottomFocusable(focusable: boolean): void   // M5
   - (c) 其他有依据的办法（写明出处）。
   每种做法的结果都记进 PROGRESS。
 - 下屏加一个"发送"按钮：把输入框内容追加到 store 的 `lastSent`，然后清空输入框、让它失焦。上屏浮标显示 `lastSent`。
+
+**"上屏不受影响"的判定**：输入期间，上屏保持可见、不被键盘遮挡、内容照常刷新；这段时间上屏失去焦点是可以接受的。输入结束后，焦点必须回到上屏。
 
 **验收**：
 - [ ] 点下屏输入框后，`adb shell dumpsys input_method | findstr /i "displayId"` 显示键盘在 display 4。截图证明不是全屏输入模式，输入框和"发送"按钮仍然可见。
