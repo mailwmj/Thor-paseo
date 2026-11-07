@@ -62,6 +62,8 @@
 
 - `send_agent_prompt` 默认用 steer。**对 agy，在它跑长命令（比如编译）时不要插话**，插话可能打断命令。
 - 让 agent "只读等待"的时候，要明确允许它 `git pull --ff-only`，否则它会读到旧文件（见 lesson.md）。
+- 远程 agent 的权限请求或提问，`respond_to_permission` 处理不了，要用 `send_agent_prompt` 回答。
+- 家里的任务卡要写明 adb 的调用方式：`powershell.exe -NoProfile -ExecutionPolicy Bypass -File artifacts/dev.ps1 "adb ..."`，或者 `mise exec -- adb ...`。
 - 家里 agent 的结果通过仓库传回（`thor-results/` 和代码分支），不通过回复内容传大段数据。
 - 额度快用完时，用定时检查（heartbeat）或者公司的看门狗 agent 来唤醒总设计师。
 

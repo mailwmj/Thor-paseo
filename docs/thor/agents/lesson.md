@@ -19,6 +19,8 @@
 
 | 日期 | 现象 | 对策 |
 |---|---|---|
+| 11-08 | 新开的家里会话 PATH 里没有 adb 和 mise；上一个 agent 用的是仓库里未跟踪的 `artifacts/dev.ps1` 包装脚本 | 家里任务卡的【背景】里要写明 adb 的调用方式；以后考虑把这个包装脚本整理成受跟踪的文件 |
+| 11-08 | 远程 agent 发起的权限请求或提问，`respond_to_permission` 处理不了（报 Unknown agent，它只能处理本机的） | 改用 `send_agent_prompt`（steer）回答，或者请用户在 App 里答 |
 | 11-08 | 下屏 Presentation 原地去掉 `FLAG_NOT_FOCUSABLE` 后，输入法不认它（WM 报 `isInputMethodClientFocus: display ID mismatch`），pi 只能重建一个可获得焦点的下屏窗口，并在输入期间把上屏设成不可获得焦点 | 第 2 阶段之前要重新评估输入方案（见 PLAN 的待裁决事项） |
 | 11-08 | 输入结束、焦点交还上屏后，`mTopFocusedDisplayId` 要等下一次触摸上屏才回到 0，程序没法直接改 | 同上 |
 | 11-08 | `MainActivity` 的 `configChanges` 已包含旋转、深色模式和字体，"不保留活动"也没能让它在 HOME 后被销毁，Activity 重建无法用 adb 触发 | 生命周期测试改用冷启动和进程被杀来覆盖 |
