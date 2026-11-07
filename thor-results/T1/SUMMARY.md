@@ -90,4 +90,4 @@
 
 - 构建：`APP_VARIANT=development EXPO_PUBLIC_THOR_POC=1`，`npm run build:apk:arm64`，详见 `docs/thor/BUILD.md`。
 - APK：`artifacts/paseo-dogfood-arm64.apk`，sha256 `d843e22fe3ef27ac78f4d8c5c8399e1e9aeac41fc0e4ac0751d3f457af9665bf`。
-- GitHub prerelease：`<发布后补充>`
+- GitHub prerelease：https://github.com/mailwmj/Thor-paseo/releases/tag/p1-poc-5bad449b5
