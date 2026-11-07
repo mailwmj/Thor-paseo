@@ -181,3 +181,17 @@ Presentation 一定会被 `stop()` + `detach()` + `dismiss()`，不会留下挂�
 
 说明：本构建的 Activity 声明了 `orientation|screenSize|screenLayout|uiMode|smallestScreenSize`，
 旋转、深色、字体缩放都不会重建 Activity，所以"Activity 重建"这条只有在进程级变化或系统回收时才发生。
+
+## M7 收尾 — 通过
+
+- 不带 `EXPO_PUBLIC_THOR_POC` 编包并安装：logcat 里 **0 条 PaseoDual**，下屏没有我们的内容（`M7/plain-bottom.png`），
+  上屏原版正常（`M7/plain-top.png`）。验完已装回 PoC 版并确认下屏恢复（`M7/poc-bottom.png`）。
+- 坑：`EXPO_PUBLIC_*` 由 Babel 在打包时内联，**只改环境变量不清 Metro 缓存会编出沿用旧值的包**。
+  第一次"无开关"构建因此仍是 PoC 行为；删掉 Metro 缓存后重编才正确。已写进 BUILD.md。
+- 构建资源：按用户补充，本机（48 GiB 内存、2 TiB 磁盘）不再限核。`GRADLE_OPTS` 改为
+  `-Xmx8g -XX:MaxMetaspaceSize=2048m -Dkotlin.daemon.jvm.options=-Xmx2g -Dorg.gradle.caching=true`，
+  `NODE_OPTIONS=--max-old-space-size=8192`，去掉 `JAVA_TOOL_OPTIONS`/`CMAKE_BUILD_PARALLEL_LEVEL`/`MAX_JOBS`。
+  实测该配置一次完整编译 `BUILD SUCCESSFUL in 7m 38s`（之前约 9–10 分钟）。
+- `scripts/build-apk.mjs` 里上游写死的 `--no-daemon --max-workers=2 -Dorg.gradle.parallel=false` 未改动，
+  所以 Gradle daemon 用不上；如果要进一步加速，需要总设计师决定是否在 PoC 分支覆盖这几项。
+- 结论汇总见 `SUMMARY.md`（Q1–Q5、上游改动清单、待补测清单）。

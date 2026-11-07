@@ -21,12 +21,11 @@ npm ci
 
 ## 构建
 
-构建会消耗大量内存和 CPU。之前在 20 GiB RAM、4 GiB swap 且有其他任务运行的机器上构建期间发生重启；具体原因尚未确认。在家用电脑关闭其他大型任务，预留充足内存和磁盘空间。以下限制 Gradle 堆为 4 GiB、Kotlin 堆为 1 GiB、Java 可见 CPU 为 2，官方脚本自身将 Gradle worker 限为 2。内存上限并非整个构建的总内存上限：Node、原生编译器及其他进程还会使用内存。
+构建会消耗大量内存和 CPU。**这台家里电脑资源充足（48 GiB RAM、2 TiB 磁盘），不需要限核限并发**，Gradle 默认按 CPU 核数并发即可；下面只保留堆上限，避免一次编译吃光内存。
 
 ```bash
-export GRADLE_OPTS='-Dorg.gradle.jvmargs=-Xmx4g\ -XX:MaxMetaspaceSize=1024m -Dkotlin.daemon.jvm.options=-Xmx1024m'
-export JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2'
-export CMAKE_BUILD_PARALLEL_LEVEL=2 MAX_JOBS=2 NODE_OPTIONS='--max-old-space-size=2048' CI=1
+export GRADLE_OPTS='-Dorg.gradle.jvmargs=-Xmx8g\ -XX:MaxMetaspaceSize=2048m -Dkotlin.daemon.jvm.options=-Xmx2g -Dorg.gradle.caching=true'
+export NODE_OPTIONS='--max-old-space-size=8192' CI=1
 nice -n 15 npm run build:apk:arm64
 sha256sum artifacts/paseo-dogfood-arm64.apk
 ```
@@ -182,14 +181,14 @@ Remove-Item -Recurse -Force "packages/app/android" -ErrorAction SilentlyContinue
 ```powershell
 $env:APP_VARIANT = "development"
 $env:EXPO_PUBLIC_THOR_POC = "1"
-$env:GRADLE_OPTS = "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1024m -Dkotlin.daemon.jvm.options=-Xmx1024m"
-$env:JAVA_TOOL_OPTIONS = "-XX:ActiveProcessorCount=2"
-$env:CMAKE_BUILD_PARALLEL_LEVEL = "2"
-$env:MAX_JOBS = "2"
-$env:NODE_OPTIONS = "--max-old-space-size=2048"
+$env:GRADLE_OPTS = "-Dorg.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=2048m -Dkotlin.daemon.jvm.options=-Xmx2g -Dorg.gradle.caching=true"
+$env:NODE_OPTIONS = "--max-old-space-size=8192"
 $env:CI = "1"
 mise exec -- npm run build:apk:arm64
 ```
+
+`EXPO_PUBLIC_*` 是在打包时由 Babel 内联的，**改动这个变量后必须清 Metro 缓存**（例如删掉 `<临时目录>/metro-cache`），
+否则会编出沿用旧内联值、依旧带 PoC 的包。
 
 产物在 `artifacts/paseo-dogfood-arm64.apk`。`EXPO_PUBLIC_THOR_POC` 在打包时内联，不设这个变量编出的 APK 与上游行为一致。
 
