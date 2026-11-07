@@ -45,3 +45,35 @@
 关键发现：`createDisplayContext(display).getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds`
 对下屏（id 4）返回的是上屏的 1920x1080，不可用。尺寸改用 `display.mode` 加 `display.rotation` 换轴之后才正确
 （下屏 1080x1240 旋转 90° → 1240x1080）。这行 bounds 值保留在日志里作证据。
+
+## M2 下屏 Presentation + 第二个 RN Surface — 通过
+
+改动：
+
+- `BottomPresentation.kt`：`setCancelable(false)`，`FLAG_NOT_FOCUSABLE | FLAG_NOT_TOUCH_MODAL | FLAG_FULLSCREEN`，
+  并用 IMMERSIVE_STICKY 隐藏系统栏。
+- `BottomScreenHost.kt`：唯一的下屏宿主；`reactHost.createSurface(presentation.context, "PaseoBottomScreen", props)`
+  → `setContentView(surface.view)` → `show()` → `surface.start()`；卸载时 `stop()` + `detach()` + `dismiss()`，
+  每次挂载新建 surface（`attachView` 只能一次），每次分配递增 id 并打印 `surface mounted id=N live=K`。
+- `PaseoDualDisplayPackage.kt`（活动生命周期监听）、`PaseoDualDisplayModule.kt` 增加挂载/卸载编排与
+  `onBottomSurfaceState` 事件；`sync()` 规则：下屏 on 且 Activity resumed 才挂载。
+- JS：`src/dual-screen/bottom-screen-root.tsx`（只挂 `GestureHandlerRootView`，不挂 Router 与
+  `HostRuntimeBootstrapProvider`，用现有 Unistyles 组件 `DiffStat` 验证主题），`index.ts` 在开关打开时
+  `AppRegistry.registerComponent("PaseoBottomScreen", ...)`。
+
+验收：
+
+- [x] 下屏显示 `PaseoBottomScreen`、displayId 4、1240x1080px @369dpi、onLayout 538x468dp、`+12 -3`（Unistyles 主题色正常）— `M2/bottom.png`。
+- [x] 上屏原版界面正常 — `M2/top.png`。
+- [x] 下屏无黑边、无系统导航栏 — `M2/bottom.png`。
+- [x] logcat 只有一条 `surface mounted id=1 live=1` — `M2/m2-logcat.txt`。
+- [x] `input -d 4 tap 600 500` 之后 `mTopFocusedDisplayId=0`（触摸下屏不抢焦点）。
+- [x] 窗口属性与参考模拟器一致：`M2/windows.txt` 中 `ty=PRESENTATION`、`fl=NOT_FOCUSABLE NOT_TOUCH_MODAL ... FULLSCREEN`、`Requested w=1240 h=1080`、`shown=true`。
+
+坑（已修，记下来防止复发）：Expo Module 的 `Function(...)` 跑在 JS 线程（`mqt_v_js`）。在 JS 线程里创建
+`ReactSurfaceView` 会让视图层级归属 JS 线程，随后主线程的 Fabric mount 抛
+`CalledFromWrongThreadException: Only the original thread that created a view hierarchy can touch its views`，
+应用直接崩溃。所有窗口/视图操作必须走主线程（`onMain {}`）。
+
+另一个环境事实：`screencap -d 4` 在这台机器上产出 0 字节，必须用物理 display id
+（`screencap -d <physicalId>`，取自 `dumpsys SurfaceFlinger`）才能截到下屏。

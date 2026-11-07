@@ -1,5 +1,6 @@
 package sh.paseo.dualdisplay
 
+import android.app.Activity
 import android.content.Context
 import android.hardware.display.DisplayManager
 import android.os.Handler
@@ -10,28 +11,54 @@ import android.view.Surface
 import android.view.WindowManager
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import java.lang.ref.WeakReference
 
 class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   private var displayManager: DisplayManager? = null
   private var enabled = false
   private val mainHandler = Handler(Looper.getMainLooper())
+  private var activityRef: WeakReference<Activity>? = null
+  private var host: BottomScreenHost? = null
 
   override fun definition() = ModuleDefinition {
     Name("PaseoDualDisplay")
     Events("onDisplaysChanged", "onGamepadKey", "onBottomSurfaceState", "onFocusChanged")
-    Function("enable") { enable() }
+    // JS module methods run on the JS thread; every window and view touch has to happen on main.
+    Function("enable") { onMain { enable() } }
     Function("getDisplays") { displays().map { it.toJsMap() } }
     Function("setBottomFocusable") { _: Boolean -> }
-    OnDestroy { disable() }
+    OnCreate { DualScreenSession.module = this@PaseoDualDisplayModule }
+    OnDestroy {
+      disable()
+      if (DualScreenSession.module === this@PaseoDualDisplayModule) DualScreenSession.module = null
+    }
   }
 
-  override fun onDisplayAdded(displayId: Int) = publishDisplays("added $displayId")
+  override fun onDisplayAdded(displayId: Int) = displayChanged("added $displayId")
 
-  override fun onDisplayRemoved(displayId: Int) = publishDisplays("removed $displayId")
+  override fun onDisplayRemoved(displayId: Int) = displayChanged("removed $displayId")
 
   // Closing and reopening the Thor's bottom screen only changes the display state; the display
   // itself is never removed, which is why state changes have to be observed separately.
-  override fun onDisplayChanged(displayId: Int) = publishDisplays("changed $displayId")
+  override fun onDisplayChanged(displayId: Int) = displayChanged("changed $displayId")
+
+  /** Called by the activity lifecycle listener; the bottom surface must follow the live activity. */
+  fun onActivityResumed(activity: Activity) {
+    onMain {
+      activityRef = WeakReference(activity)
+      sync("activity-resumed")
+    }
+  }
+
+  fun onActivityDestroyed(activity: Activity) {
+    onMain {
+      val current = currentActivity()
+      if (current != null && current !== activity) return@onMain
+      host?.releaseAll("activity-destroyed")
+      host = null
+      activityRef = null
+    }
+  }
 
   private fun enable() {
     if (enabled) return
@@ -42,12 +69,66 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     enabled = true
     manager.registerDisplayListener(this, mainHandler)
     publishDisplays("enabled")
+    sync("enabled")
   }
 
   private fun disable() {
     if (!enabled) return
     enabled = false
     displayManager?.unregisterDisplayListener(this)
+    host?.releaseAll("module-destroyed")
+    host = null
+  }
+
+  private fun displayChanged(reason: String) = onMain {
+    publishDisplays(reason)
+    sync(reason)
+  }
+
+  /** Mounts or unmounts the bottom surface so it matches the current displays and activity. */
+  private fun sync(reason: String) {
+    if (!enabled) return
+    val activity = currentActivity() ?: return
+    if (activity.isFinishing || activity.isDestroyed) return
+    val bottom = presentationDisplays().firstOrNull {
+      it.first.role == ROLE_BOTTOM && it.first.state == "on"
+    }
+    if (bottom == null) {
+      host?.unmount("bottom-off reason=$reason")
+      return
+    }
+    val (info, display) = bottom
+    hostFor(activity).mount(
+      BottomDisplayInfo(
+        display = display,
+        displayId = info.displayId,
+        widthPx = info.widthPx,
+        heightPx = info.heightPx,
+        densityDpi = info.densityDpi,
+      ),
+    )
+  }
+
+  private fun hostFor(activity: Activity): BottomScreenHost {
+    val existing = host
+    if (existing != null && existing.isFor(activity)) return existing
+    existing?.releaseAll("activity-changed")
+    val created = BottomScreenHost(activity) { mounted, stateReason, displayId ->
+      sendEvent(
+        "onBottomSurfaceState",
+        mapOf(
+          "state" to if (mounted) "mounted" else "unmounted",
+          "reason" to stateReason,
+          "displayId" to displayId,
+        ),
+      )
+    }
+    host = created
+    return created
+  }
+
+  private inline fun onMain(crossinline block: () -> Unit) {
+    if (Looper.myLooper() == Looper.getMainLooper()) block() else mainHandler.post { block() }
   }
 
   private fun manager(): DisplayManager? {
@@ -58,13 +139,25 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     return manager
   }
 
+  // The module is created while the activity is starting, so the lifecycle listener may not have
+  // reported the activity yet when JS calls enable().
+  private fun currentActivity(): Activity? {
+    activityRef?.get()?.let { return it }
+    return appContext.currentActivity?.also { activityRef = WeakReference(it) }
+  }
+
   private fun publishDisplays(reason: String) {
     val displays = displays()
-    Log.i(LOG_TAG, "displays reason=$reason count=${displays.size} ${displays.joinToString(" ") { it.logLine() }}")
+    Log.i(
+      LOG_TAG,
+      "displays reason=$reason count=${displays.size} ${displays.joinToString(" ") { it.logLine() }}",
+    )
     sendEvent("onDisplaysChanged", mapOf("displays" to displays.map { it.toJsMap() }))
   }
 
-  private fun displays(): List<DisplayInfo> {
+  private fun displays(): List<DisplayInfo> = presentationDisplays().map { it.first }
+
+  private fun presentationDisplays(): List<Pair<DisplayInfo, Display>> {
     val manager = manager() ?: return emptyList()
     val context = appContext.reactContext ?: return emptyList()
     val defaultDisplayId = Display.DEFAULT_DISPLAY
@@ -76,13 +169,16 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     manager.getDisplay(defaultDisplayId)?.let { ordered.getOrPut(defaultDisplayId) { it } }
 
     val roles = assignRoles(ordered.keys.toList(), defaultDisplayId)
-    return ordered.values.map { display -> describe(context, display, roles[display.displayId] ?: ROLE_OTHER) }
+    return ordered.values.map { display ->
+      describe(context, display, roles[display.displayId] ?: ROLE_OTHER) to display
+    }
   }
 
   private fun describe(context: Context, display: Display, role: String): DisplayInfo {
     val displayContext = context.createDisplayContext(display)
-    // Window bounds and the physical mode: the screens are rotated, and the JS tree has to lay out
-    // in the rotated size. The bound values are logged so a wrong guess is visible in logcat.
+    // Physical mode plus rotation: the screens are rotated, and the JS tree has to lay out in the
+    // rotated size. maximumWindowMetrics returns the top screen's bounds for the bottom display,
+    // so it is only logged as evidence.
     val bounds = displayContext.getSystemService(WindowManager::class.java)?.maximumWindowMetrics?.bounds
     val mode = display.mode
     val swapped = display.rotation == Surface.ROTATION_90 || display.rotation == Surface.ROTATION_270
