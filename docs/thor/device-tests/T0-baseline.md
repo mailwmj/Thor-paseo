@@ -121,9 +121,29 @@ adb shell settings list global  > E2-settings-global.txt
 
 每一步截两块屏的图，用 B 里的 `screencap -d` 命令，存为 `F-<步骤号>-<id>.png`。
 
+## G. 参考应用：DraStic 等双屏模拟器的窗口结构
+
+目的：DraStic（Thor 版）已经做到"触摸下屏时实体键照常有效"。我们要看它在系统层面是怎么做的：下屏用的是 Presentation 还是第二个 Activity，窗口带哪些 flag，焦点落在哪。
+对 Thor 上**已安装**的每个双屏模拟器都做一遍：DraStic 必做；如果装了 Azahar、melonDS 等也一起测。未安装的不要额外安装。文件名前缀用应用名。
+
+1. 【人工】打开 DraStic，进入任意游戏，确认上下屏都有画面。
+2. 【agent】
+   ```bash
+   adb shell dumpsys window windows                 > G-drastic-1-windows.txt
+   adb shell dumpsys activity activities            > G-drastic-1-activities.txt
+   adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp|mTopFocusedDisplayId" > G-drastic-1-focus.txt
+   adb shell dumpsys input | grep -i -E "focus"     > G-drastic-1-input-focus.txt
+   ```
+   从 `G-drastic-1-windows.txt` 里找出属于该应用包名的**每一个**窗口，列出它的 displayId、`ty=`（窗口类型，比如 APPLICATION 或 PRESENTATION / PRIVATE_PRESENTATION）、`fl=`（重点看有没有 NOT_FOCUSABLE）、是否可见、所属 Activity。
+3. 【人工】在下屏点几下（游戏里有下屏触摸操作的地方），然后马上按十字键和 A 键 → 游戏有没有反应？
+   【agent】再抓一次焦点 → `G-drastic-2-focus.txt`
+4. 【人工】在 DraStic 里按 B 键或返回键：下屏画面会不会消失？
+5. 【人工】看一下 DraStic 的设置里有没有和屏幕布局相关的选项（上下屏交换、单屏或双屏、下屏显示什么），截图保存为 `G-drastic-settings-*.png`，并描述这些选项的交互方式。
+6. 【人工】DraStic 里如果有需要输入文字的地方（比如金手指搜索、存档命名），点一下：键盘弹在哪块屏？
+
 ## 交回格式
 
-目录 `thor-results/T0/`：包括上面所有原始文件，以及一份 `SUMMARY.md`，必须回答下面这些问题（不知道就写"未测"和原因）：
+目录 `thor-results/T0/`：包括上面所有原始文件，以及一份 `SUMMARY.md`，必须回答下面全部问题（不知道就写"未测"和原因）：
 
 | # | 问题 | 结果 |
 |---|---|---|
@@ -137,5 +157,7 @@ adb shell settings list global  > E2-settings-global.txt
 | 8 | 普通应用能不能用 `am start --display` 开到下屏？ | |
 | 9 | 在上屏或下屏点输入框时，键盘分别出现在哪？有没有"键盘固定到下屏"的设置，对应哪个 settings key？ | |
 | 10 | 原版 Paseo 用下来最痛的三个问题 | |
+| 11 | 每个参考模拟器：下屏是 Presentation 还是 Activity？窗口类型和 flags（有没有 NOT_FOCUSABLE）？触摸下屏后实体键还有效吗？按 B 会不会关掉下屏？键盘弹在哪？ | |
+| 12 | 参考模拟器里，屏幕布局相关设置的交互方式（附截图） | |
 
 交回方式：提交到仓库并 push，或者打包成 zip 发给用户，由用户转交给总设计师。
