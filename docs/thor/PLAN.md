@@ -38,6 +38,14 @@ A 确认/允许，B 返回/拒绝，X 按住说话，Start 新建 agent。
 - 遵守上游 `AGENTS.md` / `CLAUDE.md` / `docs/` 中的约定。
 - 未经用户同意不得 `git push`。
 
+## 真机测试流程（Thor 在用户家里，开发机在公司）
+
+1. 公司（本仓库）：总设计师写测试单 `docs/thor/device-tests/Tn-*.md`；codex 产出**自带 JS bundle 的 APK**（不依赖 Metro），连同 sha256 一起交付。
+2. 家里：用户的 agent 拿到测试单和 APK，用 adb 加上人工操作执行，结果放进 `thor-results/Tn/`（原始文件加 `SUMMARY.md`）。
+3. 回传：结果交回给总设计师，由总设计师裁决下一步。
+4. 测试单要写成家里的 agent 能独立执行的样子：标明哪步是【agent】、哪步是【人工】，给出完整命令，并预设好要回答的问题。
+5. 诊断类功能要尽量自动记录，写到文件或 logcat 里，减少人工观察。
+
 ## 技术主线
 
 同一 ReactHost（同一 JS 运行时）内，在 Android `Presentation`（下屏窗口）中再挂一个 RN Surface。
@@ -62,4 +70,5 @@ A 确认/允许，B 返回/拒绝，X 按住说话，Start 新建 agent。
 
 - 2026-11-07：改造上游 Android 端，不重写。理由：业务层（session-store / runtime / timeline）与 UI 解耦可复用；重写需移植约 440 种消息和 Noise 加密中继。
 - 2026-11-07：上屏 = 舞台，下屏 = 控制台；"更改/文件"的内容显示在上屏，下屏只做导航。
+- 2026-11-07：真机在家、开发在公司，采用"测试单 → 家里 agent 执行 → 回传结果"的异步流程；T0 只靠 adb 和官方 Paseo，可以立刻开测。
 - 2026-11-07：PoC 直接在 Paseo fork 内做（真实 RN 0.86/Fabric 环境），不另做独立诊断 APK。
