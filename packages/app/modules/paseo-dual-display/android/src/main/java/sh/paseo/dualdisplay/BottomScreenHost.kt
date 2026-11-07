@@ -21,15 +21,19 @@ internal class BottomScreenHost(
   private var surface: ReactSurface? = null
   private var nextInstanceId = 1
   private var liveInstances = 0
+  private var mountedDisplay: BottomDisplayInfo? = null
+  private var focusable = false
 
-  fun mount(display: BottomDisplayInfo): Boolean {
+  fun mount(display: BottomDisplayInfo, focusable: Boolean = this.focusable): Boolean {
     if (presentation != null) return false
+    this.focusable = focusable
+    this.mountedDisplay = display
     val reactHost = (activity.application as? ReactApplication)?.reactHost ?: run {
       Log.w(LOG_TAG, "surface skipped reason=no-react-host")
       return false
     }
     val instanceId = nextInstanceId++
-    val host = BottomPresentation(activity, display.display)
+    val host = BottomPresentation(activity, display.display, focusable)
     val created = reactHost.createSurface(host.context, BOTTOM_SURFACE_NAME, initialProps(display))
     val view = created.view ?: run {
       Log.w(LOG_TAG, "surface skipped id=$instanceId reason=no-view")
@@ -76,6 +80,17 @@ internal class BottomScreenHost(
     Log.i(LOG_TAG, "surface unmounted reason=$reason live=$liveInstances")
     publishState(false, reason, host.display?.displayId)
   }
+
+  /** Recreates the window so it gains or loses focus; window focus cannot be moved in place. */
+  fun remount(focusable: Boolean, reason: String) {
+    val display = mountedDisplay ?: return
+    release(reason)
+    mount(display, focusable)
+  }
+
+  /** The live presentation window, or null when nothing is mounted. */
+  val bottomWindow: android.view.Window?
+    get() = presentation?.window
 
   fun releaseAll(reason: String) {
     release(reason)

@@ -126,3 +126,35 @@
 
 坑：`InputDevice.SOURCE_KEYBOARD/DPAD/GAMEPAD` 共享 `SOURCE_CLASS_BUTTON` 位，用 `source and SOURCE_GAMEPAD != 0`
 判断会把普通键盘误判成手柄（单元测试当场抓到了）。KeyEvent 的 source 是单值，必须逐个等值比较。
+
+## M5 输入模式：在下屏打字 — 部分通过
+
+改动：
+
+- 原生 `setBottomFocusable(focusable)`：true 时把上屏 Activity 窗口设为 `FLAG_NOT_FOCUSABLE`，并**重建**下屏窗口
+  （新建 Presentation 时不带 `FLAG_NOT_FOCUSABLE`）；false 时重建为不可聚焦、恢复上屏窗口标志、`requestFocus()`。
+  重建是必须的：原地清 `FLAG_NOT_FOCUSABLE` 后 IME 仍然拒绝，日志为
+  `WindowManager: isInputMethodClientFocus: display ID mismatch. from client: 4 from window: 0`。
+- `showBottomIme(window)`：重建后 400ms 对 `decorView.findFocus()`（ReactEditText）补一次 `showSoftInput`，
+  并临时加上 `IME_FLAG_NO_EXTRACT_UI`（RN 的 `TextInputProps` 没有 `imeOptions`，`disableFullscreenUI` 只设置
+  `IME_FLAG_NO_FULLSCREEN`，不足以阻止 Gboard 横屏全屏输入）。
+- JS：`bottom-screen-root.tsx` 用 `EditingTextInput`（仓库规定的入口，非裸 TextInput）+ `onPressIn` → `setBottomFocusable(true)`
+  → 跨帧重试 `focus()`；`onBlur`/发送 → `setBottomFocusable(false)`；发送后写入 store 的 `lastSent`，上屏浮标显示 `sent: <内容>`。
+
+验收（`M5/ime.txt`、`M5/bottom-keyboard.png`、`M5/bottom-typed.png`、`M5/top-after-send.png`、`M5/bottom-after-send.png`）：
+
+- [x] 点下屏输入框 → `mInputShown=true`，`imeDisplayId=4`，`targetDisplayId=4`；截图里键盘停靠在下屏底部，
+      **不是**全屏输入模式，输入框和"发送"按钮都还在（`bottom-keyboard.png`）。
+- [x] `adb shell input text hello` → 文字进入下屏输入框（`bottom-typed.png`）。
+- [x] 点"发送"→ 上屏浮标显示 `sent: hello`（`top-after-send.png`），下屏输入框清空、键盘收起（`bottom-after-send.png`）。
+- [x] 发送后原生日志 `focus restore attempt=requestFocus ok=true topWindowFocused=true`，上屏 Activity 重新获得窗口焦点。
+- [~] `mTopFocusedDisplayId` 在发送后仍是 4，直到**下一次触摸上屏**才回到 0。触摸上屏后实测
+  `mTopFocusedDisplayId=0`，再注入 `DPAD_DOWN` 得到 `key DPAD_DOWN action=up window=top`。
+  即：焦点确实回到上屏窗口，但 WM 的"顶部焦点屏"只随触摸切换，程序无法直接翻转。
+- [ ] 中文输入：需要真人，列入待补测清单。
+
+已知代价（写进报告）：
+
+1. 输入模式会重建下屏窗口与 Surface（日志 `surface mounted id=23` → `id=24`），因此输入框草稿不能只存在组件 state 里，
+   P2 应把草稿放进 store。
+2. 输入期间上屏 Activity 窗口是 `FLAG_NOT_FOCUSABLE`，这是 IME 愿意在下屏弹出的前提。

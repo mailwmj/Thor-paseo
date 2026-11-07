@@ -1,9 +1,11 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Text, View, type LayoutChangeEvent } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { StyleSheet } from "react-native-unistyles";
 import { DiffStat } from "@/components/diff-stat";
 import { Button } from "@/components/ui/button";
+import { EditingTextInput, type EditingTextInputHandle } from "@/components/ui/text-input";
+import { setBottomFocusable } from "./native";
 import { useThorPocStore } from "./poc-store";
 
 /**
@@ -23,6 +25,33 @@ export function BottomScreenRoot({ displayId, widthPx, heightPx, densityDpi }: B
   const increment = useThorPocStore((state) => state.increment);
   const displays = useThorPocStore((state) => state.displays);
   const keyLog = useThorPocStore((state) => state.keyLog);
+  const setLastSent = useThorPocStore((state) => state.setLastSent);
+  const inputRef = useRef<EditingTextInputHandle>(null);
+  // The presentation is NOT_FOCUSABLE by default, so the window has to become focusable before the
+  // field can take focus and ask the IME to open on this screen.
+  const beginEditing = useCallback(() => {
+    // The window stays NOT_FOCUSABLE until now, so the flag change has to reach the window manager
+    // before the field can take focus. Retry across a few frames instead of asking the user to tap
+    // twice.
+    const attemptFocus = (attempt: number) => {
+      setBottomFocusable(true);
+      requestAnimationFrame(() => {
+        inputRef.current?.focus();
+        if (!inputRef.current?.isFocused() && attempt < 10) {
+          setTimeout(() => attemptFocus(attempt + 1), 120);
+        }
+      });
+    };
+    attemptFocus(0);
+  }, []);
+  const endEditing = useCallback(() => setBottomFocusable(false), []);
+  const send = useCallback(() => {
+    const value = inputRef.current?.getText().trim() ?? "";
+    if (value.length > 0) setLastSent(value);
+    inputRef.current?.reset();
+    inputRef.current?.blur();
+    setBottomFocusable(false);
+  }, [setLastSent]);
   const onLayout = useCallback((event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
     setLayout({ width: Math.round(width), height: Math.round(height) });
@@ -49,6 +78,21 @@ export function BottomScreenRoot({ displayId, widthPx, heightPx, densityDpi }: B
             </Text>
           ))}
         </View>
+      </View>
+      <View style={styles.composer}>
+        <EditingTextInput
+          ref={inputRef}
+          style={styles.input}
+          onPressIn={beginEditing}
+          onBlur={endEditing}
+          onSubmitEditing={send}
+          disableFullscreenUI
+          placeholder="底部输入"
+          testID="thor-poc-bottom-input"
+        />
+        <Button variant="default" size="sm" onPress={send} testID="thor-poc-bottom-send">
+          发送
+        </Button>
       </View>
       <Button
         variant="default"
@@ -95,6 +139,26 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: theme.colors.accent,
+  },
+  composer: {
+    position: "absolute",
+    left: 40,
+    right: 40,
+    bottom: 40,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.spacing[3],
+  },
+  input: {
+    flex: 1,
+    height: 56,
+    paddingHorizontal: theme.spacing[3],
+    borderRadius: theme.borderRadius.lg,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    color: theme.colors.foreground,
+    backgroundColor: theme.colors.surface1,
+    fontSize: theme.fontSize.base,
   },
   keyLog: {
     alignItems: "center",
