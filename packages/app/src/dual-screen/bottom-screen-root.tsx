@@ -22,6 +22,7 @@ export function BottomScreenRoot({ displayId, widthPx, heightPx, densityDpi }: B
   const counter = useThorPocStore((state) => state.counter);
   const increment = useThorPocStore((state) => state.increment);
   const displays = useThorPocStore((state) => state.displays);
+  const keyLog = useThorPocStore((state) => state.keyLog);
   const onLayout = useCallback((event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
     setLayout({ width: Math.round(width), height: Math.round(height) });
@@ -41,6 +42,13 @@ export function BottomScreenRoot({ displayId, widthPx, heightPx, densityDpi }: B
         </Text>
         <Text style={styles.line}>displays {displays.length}</Text>
         <DiffStat additions={12} deletions={3} />
+        <View style={styles.keyLog}>
+          {keyLog.slice(0, 10).map((entry) => (
+            <Text key={entry.id} style={styles.line}>
+              {entry.keyName} {entry.action} {entry.window}
+            </Text>
+          ))}
+        </View>
       </View>
       <Button
         variant="default"
@@ -87,6 +95,11 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: theme.colors.accent,
+  },
+  keyLog: {
+    alignItems: "center",
+    gap: 2,
+    minHeight: 120,
   },
   incrementText: {
     fontSize: theme.fontSize["2xl"],

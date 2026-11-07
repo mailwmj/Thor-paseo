@@ -14,6 +14,8 @@ import com.facebook.react.interfaces.fabric.ReactSurface
 internal class BottomScreenHost(
   private val activity: Activity,
   private val publishState: (mounted: Boolean, reason: String, displayId: Int?) -> Unit,
+  private val onWindowCreated: (android.view.Window) -> Unit = {},
+  private val onWindowDestroyed: (android.view.Window) -> Unit = {},
 ) {
   private var presentation: BottomPresentation? = null
   private var surface: ReactSurface? = null
@@ -49,6 +51,7 @@ internal class BottomScreenHost(
       }
     }
     host.show()
+    host.window?.let(onWindowCreated)
     created.start()
     Log.i(LOG_TAG, "surface mounted id=$instanceId live=$liveInstances displayId=${display.displayId}")
     publishState(true, "mounted", display.displayId)
@@ -67,6 +70,7 @@ internal class BottomScreenHost(
     // Stop before detach: the surface must unmount its shadow tree while the view still exists.
     created?.stop()
     created?.detach()
+    host.window?.let(onWindowDestroyed)
     if (host.isShowing) host.dismiss()
     liveInstances -= 1
     Log.i(LOG_TAG, "surface unmounted reason=$reason live=$liveInstances")

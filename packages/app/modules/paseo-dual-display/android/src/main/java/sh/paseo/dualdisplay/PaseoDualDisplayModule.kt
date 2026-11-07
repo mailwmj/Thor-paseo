@@ -7,6 +7,8 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.Display
+import android.view.InputDevice
+import android.view.KeyEvent
 import android.view.Surface
 import android.view.WindowManager
 import expo.modules.kotlin.modules.Module
@@ -19,6 +21,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   private val mainHandler = Handler(Looper.getMainLooper())
   private var activityRef: WeakReference<Activity>? = null
   private var host: BottomScreenHost? = null
+  private val keyRouter = GamepadKeyRouter(::publishKey)
 
   override fun definition() = ModuleDefinition {
     Name("PaseoDualDisplay")
@@ -46,6 +49,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   fun onActivityResumed(activity: Activity) {
     onMain {
       activityRef = WeakReference(activity)
+      keyRouter.observe(activity.window, "top")
       sync("activity-resumed")
     }
   }
@@ -54,6 +58,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     onMain {
       val current = currentActivity()
       if (current != null && current !== activity) return@onMain
+      keyRouter.release(activity.window)
       host?.releaseAll("activity-destroyed")
       host = null
       activityRef = null
@@ -76,6 +81,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     if (!enabled) return
     enabled = false
     displayManager?.unregisterDisplayListener(this)
+    keyRouter.releaseAll()
     host?.releaseAll("module-destroyed")
     host = null
   }
@@ -90,6 +96,9 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     if (!enabled) return
     val activity = currentActivity() ?: return
     if (activity.isFinishing || activity.isDestroyed) return
+    // enable() runs after the activity resumed, so the lifecycle listener has already fired and
+    // the window has to be wrapped here too. observe() is idempotent.
+    keyRouter.observe(activity.window, "top")
     val bottom = presentationDisplays().firstOrNull {
       it.first.role == ROLE_BOTTOM && it.first.state == "on"
     }
@@ -113,18 +122,41 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     val existing = host
     if (existing != null && existing.isFor(activity)) return existing
     existing?.releaseAll("activity-changed")
-    val created = BottomScreenHost(activity) { mounted, stateReason, displayId ->
-      sendEvent(
-        "onBottomSurfaceState",
-        mapOf(
-          "state" to if (mounted) "mounted" else "unmounted",
-          "reason" to stateReason,
-          "displayId" to displayId,
-        ),
-      )
-    }
+    val created = BottomScreenHost(
+      activity = activity,
+      publishState = { mounted, stateReason, displayId ->
+        sendEvent(
+          "onBottomSurfaceState",
+          mapOf(
+            "state" to if (mounted) "mounted" else "unmounted",
+            "reason" to stateReason,
+            "displayId" to displayId,
+          ),
+        )
+      },
+      onWindowCreated = { window -> keyRouter.observe(window, "bottom") },
+      onWindowDestroyed = { window -> keyRouter.release(window) },
+    )
     host = created
     return created
+  }
+
+  private fun publishKey(event: KeyEvent, screen: String) {
+    val deviceName = InputDevice.getDevice(event.deviceId)?.name ?: "unknown"
+    val action = if (event.action == KeyEvent.ACTION_UP) "up" else "down"
+    val keyName = GamepadKeys.keyName(event.keyCode)
+    Log.i(LOG_TAG, "key $keyName action=$action window=$screen device=$deviceName repeat=${event.repeatCount}")
+    sendEvent(
+      "onGamepadKey",
+      mapOf(
+        "keyCode" to event.keyCode,
+        "keyName" to keyName,
+        "action" to action,
+        "repeatCount" to event.repeatCount,
+        "window" to screen,
+        "deviceName" to deviceName,
+      ),
+    )
   }
 
   private inline fun onMain(crossinline block: () -> Unit) {

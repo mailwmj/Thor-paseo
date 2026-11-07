@@ -99,3 +99,30 @@
 
 说明：`displays` 计数在下屏显示为 0，因为原生 `onDisplaysChanged` 只在 `enable()` 时报一次，早于 React 订阅；
 已在 `ThorPocHost` 挂载时补一次 `getDisplays()` 的初始值（下一次构建生效）。
+
+## M4 按键统一入口 — 通过
+
+改动：
+
+- `GamepadKeys.kt`：判定规则 + 键名（`KEYCODE_BUTTON_A` → `BUTTON_A`）。判定顺序：`KeyEvent.isGamepadButton`、
+  `source` 等于 `SOURCE_GAMEPAD`/`SOURCE_JOYSTICK`/`SOURCE_DPAD`、以及 `deviceId < 0` 时的十字键。
+  最后一条是为 `adb shell input keyevent` 留的（注入源是虚拟键盘，`source=0`、`deviceId=-1`），真实键盘的方向键仍然原样放行。
+- `GamepadKeyRouter.kt`：包装 `window.callback`，保留并委托 previous；同一 window 只包一次，
+  重复 resume 不会叠加。非手柄键、软键盘键、非 DOWN/UP 事件全部交回 previous。
+- `PaseoDualDisplayModule.kt`：上屏 Activity 窗口在 `onActivityResumed` 与 `sync()`（`enable()` 之后才拿到 Activity）各观察一次；
+  下屏 Presentation 窗口在创建/销毁时观察/移除。发 `onGamepadKey` 并打 `key ...` 日志。
+- `bottom-screen-root.tsx`：显示最近 10 条按键（`keyName action window`）。
+
+验收（`M4/m4-logcat.txt`、`M4/m4-wrap-check.txt`、`M4/bottom-keylog.png`、`M4/windows.txt`）：
+
+- [x] 14 个键全部收到 down 和 up，共 28 条 `key` 日志，`window=top`：
+      `DPAD_UP/DOWN/LEFT/RIGHT、BUTTON_A/B/X/Y、BUTTON_L1/R1/L2/R2、BUTTON_START/SELECT`。
+- [x] 按完 `BUTTON_B` 后应用仍在前台（`mCurrentFocus=sh.paseo.debug/...MainActivity`），`ty=PRESENTATION` 窗口只有 1 个，下屏仍在。
+- [x] 先 `input -d 4 tap 917 252` 点下屏，再注入 `BUTTON_A`：收到，`window=top`，`mTopFocusedDisplayId=0`。
+- [x] 切后台再回来 5 次后按一次键：只有 2 条 `key` 日志（一次按键的 down + up），没有叠加包装 —
+      `M4/m4-wrap-check.txt`。同文件里没有任何新的 `keys installed` 行，证明没有重复包装。
+- [x] `:paseo-dual-display:testDebugUnitTest` 通过（含新增的 `GamepadKeysTest` 5 例）。
+- [ ] 外接实体键盘的方向键回归：无法用 adb 模拟，列入待补测清单。
+
+坑：`InputDevice.SOURCE_KEYBOARD/DPAD/GAMEPAD` 共享 `SOURCE_CLASS_BUTTON` 位，用 `source and SOURCE_GAMEPAD != 0`
+判断会把普通键盘误判成手柄（单元测试当场抓到了）。KeyEvent 的 source 是单值，必须逐个等值比较。

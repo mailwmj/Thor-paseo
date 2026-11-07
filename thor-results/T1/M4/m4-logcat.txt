@@ -1,0 +1,57 @@
+--------- beginning of main
+11-08 05:17:41.103 32475 32475 I PaseoDual: keys dispatch screen=top code=19 source=0 device=-1 routed=true
+11-08 05:17:41.103 32475 32475 I PaseoDual: key DPAD_UP action=down window=top device=Virtual repeat=0
+11-08 05:17:41.105 32475 32475 I PaseoDual: keys dispatch screen=top code=19 source=0 device=-1 routed=true
+11-08 05:17:41.105 32475 32475 I PaseoDual: key DPAD_UP action=up window=top device=Virtual repeat=0
+11-08 05:17:41.408 32475 32475 I PaseoDual: keys dispatch screen=top code=20 source=0 device=-1 routed=true
+11-08 05:17:41.408 32475 32475 I PaseoDual: key DPAD_DOWN action=down window=top device=Virtual repeat=0
+11-08 05:17:41.410 32475 32475 I PaseoDual: keys dispatch screen=top code=20 source=0 device=-1 routed=true
+11-08 05:17:41.410 32475 32475 I PaseoDual: key DPAD_DOWN action=up window=top device=Virtual repeat=0
+11-08 05:17:41.715 32475 32475 I PaseoDual: keys dispatch screen=top code=21 source=0 device=-1 routed=true
+11-08 05:17:41.715 32475 32475 I PaseoDual: key DPAD_LEFT action=down window=top device=Virtual repeat=0
+11-08 05:17:41.718 32475 32475 I PaseoDual: keys dispatch screen=top code=21 source=0 device=-1 routed=true
+11-08 05:17:41.718 32475 32475 I PaseoDual: key DPAD_LEFT action=up window=top device=Virtual repeat=0
+11-08 05:17:42.017 32475 32475 I PaseoDual: keys dispatch screen=top code=22 source=0 device=-1 routed=true
+11-08 05:17:42.017 32475 32475 I PaseoDual: key DPAD_RIGHT action=down window=top device=Virtual repeat=0
+11-08 05:17:42.020 32475 32475 I PaseoDual: keys dispatch screen=top code=22 source=0 device=-1 routed=true
+11-08 05:17:42.020 32475 32475 I PaseoDual: key DPAD_RIGHT action=up window=top device=Virtual repeat=0
+11-08 05:17:42.305 32475 32475 I PaseoDual: keys dispatch screen=top code=96 source=0 device=-1 routed=true
+11-08 05:17:42.305 32475 32475 I PaseoDual: key BUTTON_A action=down window=top device=Virtual repeat=0
+11-08 05:17:42.306 32475 32475 I PaseoDual: keys dispatch screen=top code=96 source=0 device=-1 routed=true
+11-08 05:17:42.306 32475 32475 I PaseoDual: key BUTTON_A action=up window=top device=Virtual repeat=0
+11-08 05:17:42.608 32475 32475 I PaseoDual: keys dispatch screen=top code=97 source=0 device=-1 routed=true
+11-08 05:17:42.608 32475 32475 I PaseoDual: key BUTTON_B action=down window=top device=Virtual repeat=0
+11-08 05:17:42.609 32475 32475 I PaseoDual: keys dispatch screen=top code=97 source=0 device=-1 routed=true
+11-08 05:17:42.609 32475 32475 I PaseoDual: key BUTTON_B action=up window=top device=Virtual repeat=0
+11-08 05:17:42.921 32475 32475 I PaseoDual: keys dispatch screen=top code=99 source=0 device=-1 routed=true
+11-08 05:17:42.921 32475 32475 I PaseoDual: key BUTTON_X action=down window=top device=Virtual repeat=0
+11-08 05:17:42.923 32475 32475 I PaseoDual: keys dispatch screen=top code=99 source=0 device=-1 routed=true
+11-08 05:17:42.923 32475 32475 I PaseoDual: key BUTTON_X action=up window=top device=Virtual repeat=0
+11-08 05:17:43.217 32475 32475 I PaseoDual: keys dispatch screen=top code=100 source=0 device=-1 routed=true
+11-08 05:17:43.217 32475 32475 I PaseoDual: key BUTTON_Y action=down window=top device=Virtual repeat=0
+11-08 05:17:43.218 32475 32475 I PaseoDual: keys dispatch screen=top code=100 source=0 device=-1 routed=true
+11-08 05:17:43.218 32475 32475 I PaseoDual: key BUTTON_Y action=up window=top device=Virtual repeat=0
+11-08 05:17:43.509 32475 32475 I PaseoDual: keys dispatch screen=top code=102 source=0 device=-1 routed=true
+11-08 05:17:43.509 32475 32475 I PaseoDual: key BUTTON_L1 action=down window=top device=Virtual repeat=0
+11-08 05:17:43.511 32475 32475 I PaseoDual: keys dispatch screen=top code=102 source=0 device=-1 routed=true
+11-08 05:17:43.511 32475 32475 I PaseoDual: key BUTTON_L1 action=up window=top device=Virtual repeat=0
+11-08 05:17:43.809 32475 32475 I PaseoDual: keys dispatch screen=top code=103 source=0 device=-1 routed=true
+11-08 05:17:43.809 32475 32475 I PaseoDual: key BUTTON_R1 action=down window=top device=Virtual repeat=0
+11-08 05:17:43.810 32475 32475 I PaseoDual: keys dispatch screen=top code=103 source=0 device=-1 routed=true
+11-08 05:17:43.810 32475 32475 I PaseoDual: key BUTTON_R1 action=up window=top device=Virtual repeat=0
+11-08 05:17:44.115 32475 32475 I PaseoDual: keys dispatch screen=top code=104 source=0 device=-1 routed=true
+11-08 05:17:44.115 32475 32475 I PaseoDual: key BUTTON_L2 action=down window=top device=Virtual repeat=0
+11-08 05:17:44.116 32475 32475 I PaseoDual: keys dispatch screen=top code=104 source=0 device=-1 routed=true
+11-08 05:17:44.117 32475 32475 I PaseoDual: key BUTTON_L2 action=up window=top device=Virtual repeat=0
+11-08 05:17:44.424 32475 32475 I PaseoDual: keys dispatch screen=top code=105 source=0 device=-1 routed=true
+11-08 05:17:44.424 32475 32475 I PaseoDual: key BUTTON_R2 action=down window=top device=Virtual repeat=0
+11-08 05:17:44.425 32475 32475 I PaseoDual: keys dispatch screen=top code=105 source=0 device=-1 routed=true
+11-08 05:17:44.425 32475 32475 I PaseoDual: key BUTTON_R2 action=up window=top device=Virtual repeat=0
+11-08 05:17:44.726 32475 32475 I PaseoDual: keys dispatch screen=top code=108 source=0 device=-1 routed=true
+11-08 05:17:44.726 32475 32475 I PaseoDual: key BUTTON_START action=down window=top device=Virtual repeat=0
+11-08 05:17:44.727 32475 32475 I PaseoDual: keys dispatch screen=top code=108 source=0 device=-1 routed=true
+11-08 05:17:44.727 32475 32475 I PaseoDual: key BUTTON_START action=up window=top device=Virtual repeat=0
+11-08 05:17:45.025 32475 32475 I PaseoDual: keys dispatch screen=top code=109 source=0 device=-1 routed=true
+11-08 05:17:45.025 32475 32475 I PaseoDual: key BUTTON_SELECT action=down window=top device=Virtual repeat=0
+11-08 05:17:45.026 32475 32475 I PaseoDual: keys dispatch screen=top code=109 source=0 device=-1 routed=true
+11-08 05:17:45.026 32475 32475 I PaseoDual: key BUTTON_SELECT action=up window=top device=Virtual repeat=0
