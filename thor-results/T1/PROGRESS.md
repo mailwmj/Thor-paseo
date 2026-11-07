@@ -158,3 +158,26 @@
 1. 输入模式会重建下屏窗口与 Surface（日志 `surface mounted id=23` → `id=24`），因此输入框草稿不能只存在组件 state 里，
    P2 应把草稿放进 store。
 2. 输入期间上屏 Activity 窗口是 `FLAG_NOT_FOCUSABLE`，这是 IME 愿意在下屏弹出的前提。
+
+## M6 生命周期 — 部分通过
+
+改动：Activity 生命周期从 `ReactActivityLifecycleListener`（随 Activity 创建，错过 JS 启动前那次 resume）
+换成 `Application.ActivityLifecycleCallbacks`，并删掉 `PaseoDualDisplayPackage.kt`。这样 Activity 销毁时下屏
+Presentation 一定会被 `stop()` + `detach()` + `dismiss()`，不会留下挂着已销毁 Activity 的窗口。
+
+验收：
+
+- [x] 深色模式：`MainActivity` 的 `configChanges` 含 `uiMode`，`cmd uimode night yes/no` **不会**重建 Activity；
+      整个过程没有任何 `surface mounted/unmounted`（`live` 保持 1），`logcat -b crash` 为空，计数器保留。
+      下屏配色**部分**跟随：输入框底色变深，页面底色与文字没跟着变（`M6/dark.png`、`M6/light.png`）——部分通过。
+- [x] 灭屏/亮屏（等价于下屏 OFF/ON）：`surface unmounted reason=bottom-off reason=changed 4 live=0` →
+      `surface mounted id=2 live=1`，计数器保留（`M6/after-sleep-wake.png` 显示 2）。
+- [x] 切后台再回来 3 次：`activity resumed MainActivity` ×3，没有多余挂载，`live` 始终 1，无崩溃。
+- [~] 确定性重建：先记录 `always_finish_activities=0`，置 1 后 HOME → 重启应用 3 次。**Activity 并没有被销毁**
+  （`dumpsys activity activities` 仍是 paused 的 ActivityRecord，没有 `activity destroyed` 日志），
+  所以"每次 mounted 前都有 unmounted"这条在本构建上测不到。测完已恢复 `always_finish_activities=0` 并再次 get 确认。
+- [x] 冷启动：`am force-stop` 后启动，`surface mounted` 正好 1 条（`M6/cold-start.txt`）。
+- [~] 关下屏、合盖：adb 无法操作，列入待补测清单。
+
+说明：本构建的 Activity 声明了 `orientation|screenSize|screenLayout|uiMode|smallestScreenSize`，
+旋转、深色、字体缩放都不会重建 Activity，所以"Activity 重建"这条只有在进程级变化或系统回收时才发生。

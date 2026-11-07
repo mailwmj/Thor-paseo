@@ -1,9 +1,11 @@
 package sh.paseo.dualdisplay
 
 import android.app.Activity
+import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.hardware.display.DisplayManager
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -32,10 +34,10 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     Function("enable") { onMain { enable() } }
     Function("getDisplays") { displays().map { it.toJsMap() } }
     Function("setBottomFocusable") { focusable: Boolean -> onMain { setBottomFocusable(focusable) } }
-    OnCreate { DualScreenSession.module = this@PaseoDualDisplayModule }
+    OnCreate { registerActivityCallbacks() }
     OnDestroy {
       disable()
-      if (DualScreenSession.module === this@PaseoDualDisplayModule) DualScreenSession.module = null
+      unregisterActivityCallbacks()
     }
   }
 
@@ -47,24 +49,51 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   // itself is never removed, which is why state changes have to be observed separately.
   override fun onDisplayChanged(displayId: Int) = displayChanged("changed $displayId")
 
-  /** Called by the activity lifecycle listener; the bottom surface must follow the live activity. */
-  fun onActivityResumed(activity: Activity) {
-    onMain {
+  /**
+   * Activity lifecycle comes from application callbacks rather than the React activity listener:
+   * the listener is created with the activity and misses the very resume that precedes JS start,
+   * and the presentation outlives its activity unless it is torn down here.
+   */
+  private val activityCallbacks = object : Application.ActivityLifecycleCallbacks {
+    override fun onActivityResumed(activity: Activity) = onMain {
       activityRef = WeakReference(activity)
       keyRouter.observe(activity.window, "top")
+      Log.i(LOG_TAG, "activity resumed ${activity.javaClass.simpleName} ${focusSnapshot()}")
       sync("activity-resumed")
     }
-  }
 
-  fun onActivityDestroyed(activity: Activity) {
-    onMain {
+    override fun onActivityDestroyed(activity: Activity) = onMain {
       val current = currentActivity()
       if (current != null && current !== activity) return@onMain
+      Log.i(LOG_TAG, "activity destroyed ${activity.javaClass.simpleName}")
       keyRouter.release(activity.window)
       host?.releaseAll("activity-destroyed")
       host = null
       activityRef = null
     }
+
+    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+    override fun onActivityStarted(activity: Activity) = Unit
+    override fun onActivityPaused(activity: Activity) = Unit
+    override fun onActivityStopped(activity: Activity) = Unit
+    override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+  }
+
+  private var callbacksRegistered = false
+
+  private fun registerActivityCallbacks() {
+    if (callbacksRegistered) return
+    val application = appContext.reactContext?.applicationContext as? Application ?: return
+    application.registerActivityLifecycleCallbacks(activityCallbacks)
+    callbacksRegistered = true
+    appContext.currentActivity?.let { activityRef = WeakReference(it) }
+  }
+
+  private fun unregisterActivityCallbacks() {
+    if (!callbacksRegistered) return
+    val application = appContext.reactContext?.applicationContext as? Application
+    application?.unregisterActivityLifecycleCallbacks(activityCallbacks)
+    callbacksRegistered = false
   }
 
   private fun enable() {
