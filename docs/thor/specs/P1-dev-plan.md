@@ -105,6 +105,7 @@ setBottomFocusable(focusable: boolean): void   // M5
 
 **改动**：
 - `src/dual-screen/poc-store.ts`：一个 zustand store，包含 `counter`、`increment()`，以及 `keyLog`（最近 30 条，供 M4 用）和 `displays`。
+- M2 用来验证 Unistyles 的组件，由执行者从 `packages/app/src/components/` 里挑一个只依赖主题色的最小组件，选择和理由写进 PROGRESS。
 - 下屏：`BottomScreenRoot` 显示计数器和一个大的"+1"按钮，放在右上区域，具体坐标写进 PROGRESS，供 adb 点击用。
 - 上屏：仿照 `_layout.tsx:569` 附近 `AppDiagnosticHost` 的挂法，加一个右下角浮标 `PocBadge`（开关打开时才渲染），显示计数器，点一下 +1。
 
@@ -120,7 +121,7 @@ setBottomFocusable(focusable: boolean): void   // M5
 **改动**：
 - 仿照 `PaseoHardwareKeyboardModule.kt` 里替换 `window.callback` 的做法，给**上屏 Activity 的 window** 和 **BottomPresentation 的 window** 都包一层 callback。**不修改 hardware-keyboard 模块，也不调用 `onExtraWindowCreate`**。只处理手柄来源的事件，真实键盘的事件原样交给 previous。
 - **防止重复包装**：hardware-keyboard 会在 onCreate 和 onResume 时调用 `observe()`。先读懂它判断"已经包过"的逻辑，保证不管 onResume 多少次，包装层数都不会增长。
-- 只处理手柄键：`KeyEvent.isGamepadButton(keyCode)` 为真，或者是 `KEYCODE_DPAD_*`，或者事件来源包含 `SOURCE_GAMEPAD`/`SOURCE_JOYSTICK`。命中的键发出 `onGamepadKey`，打日志 `key ...`，然后**吃掉**这个事件（return true）。
+- 只处理手柄键：`KeyEvent.isGamepadButton(keyCode)` 为真，或者事件来源包含 `SOURCE_GAMEPAD`/`SOURCE_JOYSTICK`。`KEYCODE_DPAD_*` 只在来源是手柄，或 `deviceId < 0`（`KeyCharacterMap.VIRTUAL_KEYBOARD`，即 adb 注入，为 PoC 验收而留，代码里要注释说明）时拦截；真实键盘的方向键一律原样交给 previous，不能影响 hardware-keyboard 的列表导航。命中的键发出 `onGamepadKey`，打日志 `key ...`，然后**吃掉**这个事件（return true）。
 - **不要拦截 `KEYCODE_BACK`**，系统返回键交给应用原有的逻辑。B 键是 `KEYCODE_BUTTON_B`，吃掉它就能阻止系统把它转换成返回键。
 - 输入法正在使用、或下屏处于输入模式时，字母、退格、回车不拦截（这些键也不在上面的手柄键范围内）。
 - JS：`poc-store` 订阅 `onGamepadKey`，写进 `keyLog`；下屏显示最近 10 条，格式为 `keyName action window`。
@@ -130,6 +131,7 @@ setBottomFocusable(focusable: boolean): void   // M5
 - [ ] 按完 `BUTTON_B` 后，应用仍在前台（`dumpsys window | findstr mCurrentFocus` 显示 `sh.paseo.debug`），下屏仍在。
 - [ ] 先 `input -d 4 tap` 点一下下屏，再注入 `BUTTON_A`：仍然被收到，且 window 为 `top`。
 - [ ] 切后台再回来 5 次（`input keyevent KEYCODE_HOME` 加 `monkey -p sh.paseo.debug 1`）之后，注入一次 `BUTTON_A`，日志里只出现一条 `key ... down`（说明包装层数没有增长）。
+- [ ] 待补测清单里加一项：外接键盘的方向键在 Paseo 列表里仍然能用。
 - [ ] 回归：真机上 adb 无法模拟实体键盘，hardware-keyboard 原有的行为留给用户补测，写进待补测清单。
 
 ---
@@ -163,7 +165,9 @@ setBottomFocusable(focusable: boolean): void   // M5
 **改动**：根据测试结果修补挂载和卸载逻辑。不能出现重复挂载，也不能泄漏旧的 surface。
 
 **验收**（可以自动执行的部分）：
-- [ ] 深色模式：`adb shell cmd uimode night yes`，等 3 秒，截下屏；再 `night no`，截下屏。下屏恢复且计数器的值保留（说明 JS 状态没丢）。logcat 中每次 `mounted` 前都有对应的 `unmounted`。测完把深色模式恢复成测试前的值（测试前先用 `cmd uimode night` 查一下）。
+- [ ] 深色模式：先查 `MainActivity` 的 `configChanges` 里有没有 `uiMode`，结论写进 PROGRESS。然后 `adb shell cmd uimode night yes`，等 3 秒，截下屏；再 `night no`，截下屏。要求：live 始终为 1、不崩溃、计数器保留、下屏颜色跟着切换。测完把深色模式恢复成测试前的值（测试前先用 `cmd uimode night` 查一下）。
+- [ ] 确定性的 Activity 重建：先记下 `settings get global always_finish_activities` 的原值，再 `settings put global always_finish_activities 1`，然后 HOME → 重新启动应用，重复 3 次。要求：每次 `mounted` 前都有对应的 `unmounted`、live 始终 ≤ 1、计数器保留。**测完必须恢复原值，并再次 get 确认。**这是本计划唯一允许的 settings 写操作。
+- [ ] 冷启动：`adb shell am force-stop sh.paseo.debug` 后重新启动，surface 只挂载一次。
 - [ ] 切到后台再回来：`adb shell input keyevent KEYCODE_HOME`，等 3 秒，然后 `adb shell monkey -p sh.paseo.debug 1`。下屏恢复，surface 只有一个。
 - [ ] 连续执行上面两项各 5 次，应用不崩溃（`adb logcat -b crash -d` 为空）。
 - [ ] 关下屏、合盖：adb 做不到，列入待补测清单。
