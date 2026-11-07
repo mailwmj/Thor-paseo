@@ -11,6 +11,8 @@ import "expo-router/build/fast-refresh";
 import { renderRootComponent } from "expo-router/build/renderRootComponent";
 import { startWatchdog } from "./src/watchdog";
 import { RootApp } from "./src/root-app";
+import { startThorPoc } from "./src/dual-screen/poc";
 
 startWatchdog();
+startThorPoc();
 renderRootComponent(RootApp);
