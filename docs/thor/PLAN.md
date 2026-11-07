@@ -60,7 +60,7 @@ A 确认/允许，B 返回/拒绝，X 按住说话，Start 新建 agent。
 两块屏共享 Zustand store 和 DaemonClient；第二个 Surface 需自建 Provider 树、不使用 Expo Router。
 退路：下屏使用原生 Compose，经事件桥与 JS store 通信。**第 1 阶段的结果决定走哪条。**
 
-**按键统一入口（T0 之后的决定）**：不跟系统的焦点规则硬碰。上屏的 Activity 和下屏的 Presentation 都是我们自己的窗口，不管焦点落在哪个窗口，都把 KeyEvent 转给同一个 JS 按键路由，由路由按当前的 UI 状态决定这个键做什么。Presentation 默认**可以获得焦点**，这样下屏能直接弹键盘。`setCancelable(false)` 并接管 Back，避免按 B 关掉下屏。只有 PoC 证明这条路走不通时，才改用"`FLAG_NOT_FOCUSABLE` 加输入时动态切换"。
+**下屏窗口和焦点（T0-G 之后的决定，取代 T0 之后的版本）**：照搬 DraStic、Azahar、melonDS 在 Thor 上的做法：下屏是 `ty=PRESENTATION` 窗口，平时带 `NOT_FOCUSABLE | NOT_TOUCH_MODAL | FULLSCREEN`，`setCancelable(false)`。这样触摸下屏不会抢走焦点，实体键始终进上屏的 Activity，按 B 也不会关掉下屏。**只有在下屏输入框获得焦点的那段时间**，才临时去掉 `NOT_FOCUSABLE`，让键盘在下屏弹出；输入框失去焦点或发送之后，立刻恢复 `NOT_FOCUSABLE`，焦点回到上屏。实体键统一由上屏 Activity 交给 JS 按键路由；在输入状态下，Presentation 收到的手柄键也转给同一个路由。
 
 **选定下屏**：在 `DisplayManager.DISPLAY_CATEGORY_PRESENTATION` 的结果里选不是 `DEFAULT_DISPLAY` 的内置屏。不写死 id 4，只拿它做验证。下屏 OFF 或不存在时，界面回到原版单屏布局。
 
@@ -69,7 +69,7 @@ A 确认/允许，B 返回/拒绝，X 按住说话，Start 新建 agent。
 | 阶段 | 内容 | 验收标准 | 状态 |
 |---|---|---|---|
 | 0 | fork 落地；APK 改在家里电脑编译（公司电脑编译时被拖垮过） | 家里能按 BUILD.md 编出 APK 并装到 Thor | 进行中 |
-| T0 | 真机基线测试 | `thor-results/T0/` | ✅ 完成（缺 G：模拟器窗口结构） |
+| T0 | 真机基线测试 | `thor-results/T0/` | ✅ 完成（含 G） |
 | 1 | 真机诊断：显示器角色、第二 RN Surface + 共享 store、按键、IME、焦点、合盖/关屏恢复 | research 文档第 7 节表格全部有真机结果；路线 B/A 裁决 | 未开始 |
 | 2 | 双屏骨架：`dual-screen-store`、`useDualScreen()`、单屏回退 | 下屏操作驱动上屏；关下屏回到原版布局 | 未开始 |
 | 3 | MVP：上屏对话；下屏总览 + 回复 + 停止 | 只用 Thor 完成"看进度 → 回复 → 停止" | 未开始 |
@@ -85,5 +85,6 @@ A 确认/允许，B 返回/拒绝，X 按住说话，Start 新建 agent。
 - 2026-11-07：上屏 = 舞台，下屏 = 控制台；"更改/文件"的内容显示在上屏，下屏只做导航。
 - 2026-11-07：真机在家、开发在公司，采用"测试单 → 家里 agent 执行 → 回传结果"的异步流程；T0 只靠 adb 和官方 Paseo，可以立刻开测。
 - 2026-11-07（T0 后）：回复框从"上屏输入、下屏弹键盘"改为**在下屏输入**，因为键盘跟随输入框所在的屏幕。按键改为统一入口，下屏 Presentation 默认可以获得焦点。
+- 2026-11-07（T0-G 后）：下屏 Presentation **默认不可获得焦点**，只在输入时临时可获得焦点（DraStic、Azahar、melonDS 三个应用都是 NOT_FOCUSABLE 的 Presentation，焦点不随触摸转移）。`ime_fixed=1` 会把键盘钉到上屏，对我们没用；`screen_focus_lock` 是"Home 和 Back 跟随焦点锁定"，与我们无关。
 - 2026-11-07：公司电脑不再编译 APK（编译时整机挂掉过），编译和装机都在家里电脑完成。
 - 2026-11-07：PoC 直接在 Paseo fork 内做（真实 RN 0.86/Fabric 环境），不另做独立诊断 APK。
