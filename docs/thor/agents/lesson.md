@@ -19,6 +19,7 @@
 
 | 日期 | 现象 | 对策 |
 |---|---|---|
+| 11-08 | 公司电脑上的 Codex 在 `auto` 模式下，沙箱把 `.git` 设成只读，连 `git fetch` 都要人工批准 | 派只读审查前，总设计师先自己 fetch 好；或者在任务卡里说明"代码已经 fetch 好，不需要再 fetch" |
 | 11-08 | 家里电脑 48GB / 2TB，之前误用了公司电脑的资源限制，拖慢了编译 | 家里编译不设限；只有公司电脑不能编译 |
 | 11-08 | `EXPO_PUBLIC_*` 在 Metro 转换代码时就被写死，转换缓存不会因为环境变量变化而失效 | 切换 PoC 开关前先清掉 Metro 缓存 |
 | 11-08 | Windows 上 `scripts/build-apk.mjs` 跑不了：npm、npx 需要 `shell: true`；系统设置 `NoDefaultCurrentDirectoryInExePath` 导致必须写 `.\gradlew.bat` | 已在 `p1-poc` 分支上做了只影响 win32 的兼容改动 |
