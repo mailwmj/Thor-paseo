@@ -81,11 +81,12 @@ adb logcat --pid="$(adb shell pidof sh.paseo | tr -d '\r')" -v threadtime > pase
 
 ### 官方脚本兼容性说明
 
-官方 `scripts/build-apk.mjs` 在 Windows 原生环境下无法直接运行，原因：
+官方 `scripts/build-apk.mjs` 原本在 Windows 原生环境下无法直接运行，原因：
+
 1. 脚本使用 `child_process.spawnSync("npm", ...)` 与 `spawnSync("npx", ...)`，未设置 `{ shell: true }`，在 Windows 下直接抛出 `spawnSync npm ENOENT`。
 2. 脚本直接调用 Unix 可执行脚本 `./gradlew`，而 Windows 原生需调用 `gradlew.bat`。
 
-下一个 agent 请直接执行下方验证通过的命令序列。
+`p1-poc` 分支已修补这两点（`process.platform === "win32"` 时用 shell 启动 npm/npx，并改用 `gradlew.bat`），Linux 与 macOS 的行为不变。现在 `mise exec -- npm run build:apk:arm64` 在 PowerShell 下可用，见文末「Thor PoC 构建」。下面的命令序列是逐条执行的验证记录。
 
 ### 实际验证通过的确切命令序列
 
@@ -134,6 +135,7 @@ Copy-Item "packages/app/android/app/build/outputs/apk/release/app-release.apk" "
 ### Gradle 与环境资源限制
 
 构建过程中使用以下限制避免内存溢出与系统卡顿：
+
 - `org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1024m`
 - `kotlin.daemon.jvm.options=-Xmx1024m`
 - `org.gradle.parallel=false`
@@ -160,7 +162,46 @@ Copy-Item "packages/app/android/app/build/outputs/apk/release/app-release.apk" "
 ### 真机安装与调试（未验证）
 
 由于当前环境为构建验证环境，真机安装步骤未在本机连接验证：
+
 - `adb devices`（未验证）
 - `adb install -r artifacts/paseo-dogfood-arm64.apk`（未验证）
 - `adb shell am start -n sh.paseo/sh.paseo.MainActivity`（未验证）
 
+## Thor PoC 构建
+
+`p1-poc` 分支上，`scripts/build-apk.mjs` 已能在 Windows 原生环境直接跑（PowerShell 下 npm、npx、gradlew.bat 经 shell 启动），因此 PoC 版用一条命令构建。真机需要和商店版 `sh.paseo` 并存，所以固定用 `APP_VARIANT=development`（包名 `sh.paseo.debug`，显示名 Paseo Debug）。
+
+**切换 variant 前必须先删掉 `packages/app/android`**，否则 prebuild 残留的旧包名不会更新：
+
+```powershell
+Remove-Item -Recurse -Force "packages/app/android" -ErrorAction SilentlyContinue
+```
+
+然后在仓库根目录执行（PowerShell）：
+
+```powershell
+$env:APP_VARIANT = "development"
+$env:EXPO_PUBLIC_THOR_POC = "1"
+$env:GRADLE_OPTS = "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1024m -Dkotlin.daemon.jvm.options=-Xmx1024m"
+$env:JAVA_TOOL_OPTIONS = "-XX:ActiveProcessorCount=2"
+$env:CMAKE_BUILD_PARALLEL_LEVEL = "2"
+$env:MAX_JOBS = "2"
+$env:NODE_OPTIONS = "--max-old-space-size=2048"
+$env:CI = "1"
+mise exec -- npm run build:apk:arm64
+```
+
+产物在 `artifacts/paseo-dogfood-arm64.apk`。`EXPO_PUBLIC_THOR_POC` 在打包时内联，不设这个变量编出的 APK 与上游行为一致。
+
+如果 shell 里同时有 `ANDROID_HOME` 和 `ANDROID_SDK_ROOT`，且两者指向同一个 SDK 但写法不同，Gradle 会报 "Several environment variables ... contain different paths to the SDK" 并中止。构建前清掉一个：
+
+```powershell
+Remove-Item Env:ANDROID_SDK_ROOT -ErrorAction SilentlyContinue
+```
+
+验包名：
+
+```powershell
+mise exec -- aapt dump badging artifacts/paseo-dogfood-arm64.apk | Select-String "package:"
+mise exec -- adb shell pm list packages | Select-String "paseo"
+```
