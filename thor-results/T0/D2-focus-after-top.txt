@@ -1,0 +1,5 @@
+﻿  mCurrentFocus=Window{a30ed9 u0 com.android.settings/com.android.settings.homepage.SettingsHomepageActivity}
+  mFocusedApp=ActivityRecord{b77e990 u0 com.android.settings/.homepage.SettingsHomepageActivity} t69}
+  mCurrentFocus=Window{a26416b u0 com.android.chrome/com.google.android.apps.chrome.Main}
+  mFocusedApp=ActivityRecord{e377b5a u0 com.android.chrome/com.google.android.apps.chrome.Main} t57}
+  mTopFocusedDisplayId=0

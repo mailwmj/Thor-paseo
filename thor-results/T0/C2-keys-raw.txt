@@ -1,0 +1,2 @@
+# 用户指令跳过实际按键录制：按键你可以不测，应该都是好的
+# 实体键码已从系统提取的 /system/usr/keylayout/Vendor_2020_Product_0111.kl 中获取
