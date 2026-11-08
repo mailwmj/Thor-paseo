@@ -90,7 +90,7 @@ import { toWorktreeArchiveRisk } from "@/git/worktree-archive-warning";
 import { hasVisibleOrderChanged, mergeWithRemainder } from "@/utils/sidebar-reorder";
 import { confirmDialog } from "@/utils/confirm-dialog";
 import type { SidebarStateBucket } from "@/utils/sidebar-agent-state";
-import { SidebarStatusWorkspaceListContent } from "@/components/sidebar/sidebar-status-list";
+import { SidebarStatusWorkspaceList } from "@/components/sidebar/sidebar-status-list";
 import type { SidebarWorkspaceGroup } from "@/components/sidebar/sidebar-labels";
 import {
   SidebarWorkspaceContextMenu,
@@ -240,9 +240,6 @@ interface SidebarWorkspaceListProps {
   /** Gesture ref for coordinating with parent gestures (e.g., sidebar close) */
   parentGestureRef?: MutableRefObject<GestureType | undefined>;
   dragGestureHostActive?: boolean;
-  // THOR(bottom-workspaces): allow injecting active workspace selection and pathname
-  activeWorkspaceSelection?: ActiveWorkspaceSelection | null;
-  pathname?: string;
 }
 
 interface ProjectHeaderRowProps {
@@ -1945,8 +1942,7 @@ function areProjectBlockSelectionsEqual(
 
 const MemoProjectBlock = memo(ProjectBlock, areProjectBlockPropsEqual);
 
-// THOR(bottom-workspaces): Pure rendering content component without route hooks
-export function SidebarWorkspaceListContent({
+export function SidebarWorkspaceList({
   workspaceGroups,
   projectIconTargets,
   pinnedGroups,
@@ -1967,9 +1963,8 @@ export function SidebarWorkspaceListContent({
   listHeaderComponent,
   parentGestureRef,
   dragGestureHostActive,
-  activeWorkspaceSelection = null,
-  pathname = "",
 }: SidebarWorkspaceListProps) {
+  const pathname = usePathname();
   const hosts = useHosts();
   const rowItems = useSidebarRowItems();
   // Host badge visibility is a lattice, not three competing switches: this gate is the global
@@ -2041,7 +2036,6 @@ export function SidebarWorkspaceListContent({
         sidebarFilterEmpty={sidebarFilterEmpty}
         parentGestureRef={parentGestureRef}
         dragGestureHostActive={dragGestureHostActive}
-        activeWorkspaceSelection={activeWorkspaceSelection}
       />
     ) : (
       <ProjectModeList
@@ -2062,7 +2056,6 @@ export function SidebarWorkspaceListContent({
         parentGestureRef={parentGestureRef}
         dragGestureHostActive={dragGestureHostActive}
         pathname={pathname}
-        activeWorkspaceSelection={activeWorkspaceSelection}
         hostBadgeByServerId={hostBadgeByServerId}
         supportsMultiplicityByServerId={supportsMultiplicityByServerId}
         supportsPinningByServerId={supportsPinningByServerId}
@@ -2072,25 +2065,6 @@ export function SidebarWorkspaceListContent({
     );
 
   return content;
-}
-
-// THOR(bottom-workspaces): Routing wrapper for upstream callers (e.g. LeftSidebar)
-export function SidebarWorkspaceList(props: SidebarWorkspaceListProps) {
-  const routerPathname = usePathname();
-  const hookActiveWorkspaceSelection = useActiveWorkspaceSelection();
-  const pathname = props.pathname !== undefined ? props.pathname : routerPathname;
-  const activeWorkspaceSelection =
-    props.activeWorkspaceSelection !== undefined
-      ? props.activeWorkspaceSelection
-      : hookActiveWorkspaceSelection;
-
-  return (
-    <SidebarWorkspaceListContent
-      {...props}
-      pathname={pathname}
-      activeWorkspaceSelection={activeWorkspaceSelection}
-    />
-  );
 }
 
 /**
@@ -2114,8 +2088,6 @@ function SidebarGroupedModeList({
   sidebarFilterEmpty,
   parentGestureRef,
   dragGestureHostActive,
-  // THOR(bottom-workspaces): allow injecting active workspace selection
-  activeWorkspaceSelection,
 }: {
   workspaceGroups: SidebarWorkspaceGroup[];
   pinnedGroups: PinnedSidebarGroups;
@@ -2131,7 +2103,6 @@ function SidebarGroupedModeList({
   sidebarFilterEmpty: boolean;
   parentGestureRef?: MutableRefObject<GestureType | undefined>;
   dragGestureHostActive?: boolean;
-  activeWorkspaceSelection?: ActiveWorkspaceSelection | null;
 }) {
   const showShortcutBadges = useShowShortcutBadges();
   const pinnedWorkspaces = useMemo(
@@ -2144,7 +2115,7 @@ function SidebarGroupedModeList({
   );
 
   return (
-    <SidebarStatusWorkspaceListContent
+    <SidebarStatusWorkspaceList
       groups={workspaceGroups}
       pinnedWorkspaces={pinnedWorkspaces}
       projectIconByProjectViewKey={projectIconByProjectViewKey}
@@ -2159,7 +2130,6 @@ function SidebarGroupedModeList({
       sidebarFilterEmpty={sidebarFilterEmpty}
       parentGestureRef={parentGestureRef}
       dragGestureHostActive={dragGestureHostActive}
-      activeWorkspaceSelection={activeWorkspaceSelection}
     />
   );
 }
@@ -2182,7 +2152,6 @@ function ProjectModeList({
   parentGestureRef,
   dragGestureHostActive,
   pathname,
-  activeWorkspaceSelection,
   hostBadgeByServerId,
   supportsMultiplicityByServerId,
   supportsPinningByServerId,
@@ -2201,7 +2170,6 @@ function ProjectModeList({
   sidebarFilterEmpty: boolean;
   projectIconByProjectViewKey: ReadonlyMap<string, string | null>;
   pathname: string;
-  activeWorkspaceSelection: ActiveWorkspaceSelection | null;
   hostBadgeByServerId: ReadonlyMap<string, HostBadgeModel>;
   supportsMultiplicityByServerId: ReadonlyMap<string, boolean>;
   supportsPinningByServerId: ReadonlyMap<string, boolean>;
@@ -2230,11 +2198,8 @@ function ProjectModeList({
     () => Boolean(pathname && parseHostWorkspaceRouteFromPathname(pathname)),
     [pathname],
   );
-  // THOR(bottom-workspaces): when activeWorkspaceSelection is provided, selection is enabled when not null
-  const selectionEnabled =
-    activeWorkspaceSelection !== undefined && activeWorkspaceSelection !== null
-      ? Boolean(activeWorkspaceSelection)
-      : isWorkspaceRoute;
+  const selectionEnabled = isWorkspaceRoute;
+  const activeWorkspaceSelection = useActiveWorkspaceSelection();
   const { pinnedChats, unpinnedProjects } = pinnedGroups;
   const {
     leadingItem: leadingPinnedChat,

@@ -18,11 +18,8 @@ import {
 } from "react-native";
 import { NestableScrollContainer } from "react-native-draggable-flatlist";
 import type { GestureType } from "react-native-gesture-handler";
-import {
-  navigateToWorkspace,
-  useActiveWorkspaceSelection,
-  type ActiveWorkspaceSelection,
-} from "@/stores/navigation-active-workspace-store";
+import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
+import { useActiveWorkspaceSelection } from "@/stores/navigation-active-workspace-store";
 import { type SidebarWorkspaceEntry } from "@/hooks/use-sidebar-workspaces-list";
 import type { StatusBucket } from "@/hooks/sidebar-status-view-model";
 import type { SidebarWorkspaceGroup } from "@/components/sidebar/sidebar-labels";
@@ -131,12 +128,9 @@ interface StatusWorkspaceListProps {
   sidebarFilterEmpty?: boolean;
   parentGestureRef?: MutableRefObject<GestureType | undefined>;
   dragGestureHostActive?: boolean;
-  // THOR(bottom-workspaces): allow injecting active workspace selection from lower root / props
-  activeWorkspaceSelection?: ActiveWorkspaceSelection | null;
 }
 
-// THOR(bottom-workspaces): Pure rendering content component without route hooks
-export function SidebarStatusWorkspaceListContent({
+export function SidebarStatusWorkspaceList({
   groups,
   pinnedWorkspaces,
   projectIconByProjectViewKey,
@@ -151,9 +145,9 @@ export function SidebarStatusWorkspaceListContent({
   sidebarFilterEmpty = false,
   parentGestureRef,
   dragGestureHostActive,
-  activeWorkspaceSelection = null,
 }: StatusWorkspaceListProps) {
   const { t } = useTranslation();
+  const activeWorkspaceSelection = useActiveWorkspaceSelection();
   const collapsedWorkspaceGroupKeys = useSidebarCollapsedSectionsStore(
     (state) => state.collapsedWorkspaceGroupKeys,
   );
@@ -195,7 +189,6 @@ export function SidebarStatusWorkspaceListContent({
         canPin={supportsPinningByServerId.get(workspace.serverId) === true}
         onToggleWorkspacePin={onToggleWorkspacePin}
         onWorkspacePress={onWorkspacePress}
-        activeWorkspaceSelection={activeWorkspaceSelection}
         drag={input?.drag}
         isDragging={input?.isDragging}
         dragHandleProps={input?.dragHandleProps}
@@ -209,7 +202,6 @@ export function SidebarStatusWorkspaceListContent({
       showShortcutBadges,
       statusShortcutIndex,
       supportsPinningByServerId,
-      activeWorkspaceSelection,
     ],
   );
   const renderPinnedWorkspace = useCallback(
@@ -276,7 +268,6 @@ export function SidebarStatusWorkspaceListContent({
           hostBadgeByServerId={hostBadgeByServerId}
           supportsPinningByServerId={supportsPinningByServerId}
           onToggleWorkspacePin={onToggleWorkspacePin}
-          activeWorkspaceSelection={activeWorkspaceSelection}
         />
       )}
     </>
@@ -317,7 +308,6 @@ function StatusGroupList({
   hostBadgeByServerId,
   supportsPinningByServerId,
   onToggleWorkspacePin,
-  activeWorkspaceSelection,
 }: {
   groups: SidebarWorkspaceGroup[];
   collapsedWorkspaceGroupKeys: ReadonlySet<string>;
@@ -328,7 +318,6 @@ function StatusGroupList({
   hostBadgeByServerId: ReadonlyMap<string, HostBadgeModel>;
   supportsPinningByServerId: ReadonlyMap<string, boolean>;
   onToggleWorkspacePin: ToggleSidebarWorkspacePin;
-  activeWorkspaceSelection?: ActiveWorkspaceSelection | null;
 }) {
   return (
     <>
@@ -344,26 +333,9 @@ function StatusGroupList({
           hostBadgeByServerId={hostBadgeByServerId}
           supportsPinningByServerId={supportsPinningByServerId}
           onToggleWorkspacePin={onToggleWorkspacePin}
-          activeWorkspaceSelection={activeWorkspaceSelection}
         />
       ))}
     </>
-  );
-}
-
-// THOR(bottom-workspaces): Routing wrapper for upstream callers (e.g. LeftSidebar)
-export function SidebarStatusWorkspaceList(props: StatusWorkspaceListProps) {
-  const hookActiveWorkspaceSelection = useActiveWorkspaceSelection();
-  const activeWorkspaceSelection =
-    props.activeWorkspaceSelection !== undefined
-      ? props.activeWorkspaceSelection
-      : hookActiveWorkspaceSelection;
-
-  return (
-    <SidebarStatusWorkspaceListContent
-      {...props}
-      activeWorkspaceSelection={activeWorkspaceSelection}
-    />
   );
 }
 
@@ -382,7 +354,6 @@ function StatusGroupRows({
   hostBadgeByServerId,
   supportsPinningByServerId,
   onToggleWorkspacePin,
-  activeWorkspaceSelection = null,
 }: {
   group: SidebarWorkspaceGroup;
   collapsed: boolean;
@@ -393,8 +364,8 @@ function StatusGroupRows({
   hostBadgeByServerId: ReadonlyMap<string, HostBadgeModel>;
   supportsPinningByServerId: ReadonlyMap<string, boolean>;
   onToggleWorkspacePin: ToggleSidebarWorkspacePin;
-  activeWorkspaceSelection?: ActiveWorkspaceSelection | null;
 }) {
+  const activeWorkspaceSelection = useActiveWorkspaceSelection();
   const {
     leadingItem: leadingWorkspace,
     visibleItems: visibleWorkspaces,
@@ -422,7 +393,6 @@ function StatusGroupRows({
         canPin={supportsPinningByServerId.get(workspace.serverId) === true}
         onToggleWorkspacePin={onToggleWorkspacePin}
         onWorkspacePress={onWorkspacePress}
-        activeWorkspaceSelection={activeWorkspaceSelection}
       />
     );
   }
@@ -576,7 +546,6 @@ const StatusWorkspaceRow = memo(function StatusWorkspaceRow({
   drag,
   isDragging = false,
   dragHandleProps,
-  activeWorkspaceSelection = null,
 }: {
   workspace: SidebarWorkspaceEntry;
   hostBadge: HostBadgeModel | null;
@@ -596,8 +565,8 @@ const StatusWorkspaceRow = memo(function StatusWorkspaceRow({
   drag?: () => void;
   isDragging?: boolean;
   dragHandleProps?: DraggableListDragHandleProps;
-  activeWorkspaceSelection?: ActiveWorkspaceSelection | null;
 }) {
+  const activeWorkspaceSelection = useActiveWorkspaceSelection();
   const selected =
     activeWorkspaceSelection?.serverId === workspace.serverId &&
     activeWorkspaceSelection?.workspaceId === workspace.workspaceId;

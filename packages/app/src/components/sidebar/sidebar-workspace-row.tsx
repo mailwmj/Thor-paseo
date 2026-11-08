@@ -56,8 +56,6 @@ interface SidebarWorkspaceRowProps {
   drag?: () => void;
   isDragging?: boolean;
   dragHandleProps?: DraggableListDragHandleProps;
-  // THOR(bottom-workspaces): allow injecting testID for console workspaces tab
-  testID?: string;
 }
 
 export function SidebarWorkspaceRow({
@@ -72,7 +70,6 @@ export function SidebarWorkspaceRow({
   drag,
   isDragging = false,
   dragHandleProps,
-  testID,
 }: SidebarWorkspaceRowProps) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -176,7 +173,6 @@ export function SidebarWorkspaceRow({
         onMarkAsRead={hasClearableAttention ? handleMarkAsRead : undefined}
         onMarkAsUnread={canMarkUnread ? handleMarkAsUnread : undefined}
         archiveShortcutKeys={selected ? archiveShortcutKeys : null}
-        testID={testID}
       />
       <WorkspaceRenameModal
         visible={isRenameOpen}
@@ -210,7 +206,6 @@ interface WorkspaceRowBodyProps {
   onMarkAsRead?: () => void;
   onMarkAsUnread?: () => void;
   archiveShortcutKeys?: ShortcutKey[][] | null;
-  testID?: string;
 }
 
 function WorkspaceRowBody({
@@ -235,7 +230,6 @@ function WorkspaceRowBody({
   onMarkAsRead,
   onMarkAsUnread,
   archiveShortcutKeys,
-  testID,
 }: WorkspaceRowBodyProps) {
   const isCompact = useIsCompactFormFactor();
   const isTouchPlatform = platformIsNative || isCompact;
@@ -324,7 +318,7 @@ function WorkspaceRowBody({
               onTouchMove={draggable ? interaction.handleTouchMove : undefined}
               onPressOut={handleWorkspacePressOut}
               onPress={handlePress}
-              testID={testID ?? `sidebar-workspace-row-${workspace.workspaceKey}`}
+              testID={`sidebar-workspace-row-${workspace.workspaceKey}`}
             >
               <SidebarWorkspaceRowContent
                 workspace={workspace}
