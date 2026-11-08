@@ -854,6 +854,7 @@ function ControlledAgentControls({
             showLabels={presentation.showModelLabel}
             modelSelectorServerId={modelSelectorServerId}
             canSwitchProvider={Boolean(onSelectProviderAndModel)}
+            isCompactLayout={isCompact}
           />
         )}
       </View>
@@ -1182,6 +1183,7 @@ interface SheetAgentControlsContentProps {
   showLabels: boolean;
   modelSelectorServerId: string | null;
   canSwitchProvider: boolean;
+  isCompactLayout?: boolean;
 }
 
 function SheetAgentControlsContent(props: SheetAgentControlsContentProps) {
@@ -1222,6 +1224,7 @@ function SheetAgentControlsContent(props: SheetAgentControlsContentProps) {
     showLabels,
     modelSelectorServerId,
     canSwitchProvider,
+    isCompactLayout,
   } = props;
 
   const thinkingAnchorRef = useRef<View | null>(null);
@@ -1269,11 +1272,14 @@ function SheetAgentControlsContent(props: SheetAgentControlsContentProps) {
             anchorRef={thinkingAnchorRef}
             renderOption={renderThinkingOption}
             presentation="push"
+            isCompactLayout={isCompactLayout}
           />
         </>
       ) : null}
 
-      {modeControl ? <AgentModeControl {...modeControl} surface="sheet" /> : null}
+      {modeControl ? (
+        <AgentModeControl {...modeControl} surface="sheet" isCompactLayout={isCompactLayout} />
+      ) : null}
 
       {(features ?? []).map((feature) => (
         <SheetFeatureItem
@@ -1283,6 +1289,7 @@ function SheetAgentControlsContent(props: SheetAgentControlsContentProps) {
           openSelector={openSelector}
           handleOpenChange={handleOpenChange}
           onSetFeature={onSetFeature}
+          isCompactLayout={isCompactLayout}
         />
       ))}
     </View>
@@ -1310,6 +1317,7 @@ function SheetAgentControlsContent(props: SheetAgentControlsContentProps) {
       glyphs={glyphs}
       showLabels={showLabels}
       canSwitchProvider={canSwitchProvider}
+      isCompactLayout={isCompactLayout}
     >
       {sheetControls}
     </CompactModelSheet>
@@ -1443,12 +1451,14 @@ function SheetFeatureItem({
   openSelector,
   handleOpenChange,
   onSetFeature,
+  isCompactLayout,
 }: {
   feature: AgentFeature;
   disabled: boolean;
   openSelector: AgentControlSelector | null;
   handleOpenChange: (selector: AgentControlSelector) => (nextOpen: boolean) => void;
   onSetFeature?: (featureId: string, value: unknown) => void;
+  isCompactLayout?: boolean;
 }) {
   const { theme } = useUnistyles();
   const { t } = useTranslation();
@@ -1512,6 +1522,7 @@ function SheetFeatureItem({
           presentation="push"
           searchable={false}
           header={sheetHeader}
+          isCompactLayout={isCompactLayout}
         />
       </>
     );
@@ -1548,6 +1559,7 @@ function SheetFeatureItem({
           anchorRef={featureAnchorRef}
           presentation="push"
           header={sheetHeader}
+          isCompactLayout={isCompactLayout}
         />
       </>
     );

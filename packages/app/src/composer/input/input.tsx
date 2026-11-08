@@ -322,6 +322,7 @@ function AttachmentDropdown({
   renderAttachButtonIcon,
   attachmentMenuItems,
   addAttachmentLabel,
+  compactLayout,
 }: {
   visible: boolean;
   isConnected: boolean;
@@ -330,11 +331,12 @@ function AttachmentDropdown({
   renderAttachButtonIcon: (input: { hovered?: boolean }) => React.ReactElement;
   attachmentMenuItems: AttachmentMenuItem[];
   addAttachmentLabel: string;
+  compactLayout?: boolean;
 }) {
   const isButtonDisabled = !isConnected || disabled;
   if (!visible) return null;
   return (
-    <DropdownMenu compactMode="sheet">
+    <DropdownMenu compactMode="sheet" isCompactLayout={compactLayout}>
       <Tooltip delayDuration={0} enabledOnDesktop enabledOnMobile={false}>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger
@@ -2225,6 +2227,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
               renderAttachButtonIcon={renderAttachButtonIcon}
               attachmentMenuItems={attachmentMenuItems}
               addAttachmentLabel={t("composer.input.addAttachment")}
+              compactLayout={props.compactLayout}
             />
             {leftContent}
           </View>
@@ -2257,6 +2260,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
         attachButtonStyle,
         renderAttachButtonIcon,
         attachmentMenuItems,
+        props.compactLayout,
         t,
         leftContent,
         beforeVoiceContent,

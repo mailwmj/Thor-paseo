@@ -141,6 +141,7 @@ import { useAppSettings } from "@/hooks/use-settings";
 import { RenderProfile } from "@/utils/render-profiler";
 import { AfterPaintPublication } from "@/composer/after-paint-publication";
 import { isWeb, isNative } from "@/constants/platform";
+import { restoreBottomSurfaceInputFocus } from "@/dual-screen/overlays/picker-focus";
 import type { ForgeSearchItem } from "@getpaseo/protocol/messages";
 import type {
   AttachmentMetadata,
@@ -1781,9 +1782,11 @@ function ComposerContentImpl({
       pickImages,
       persister: composerImageAttachmentPersister,
     });
+    // THOR(bottom-overlays): system pickers open on the top display; focus comes back here (O5).
+    restoreBottomSurfaceInputFocus({ isBottomSurface, messageInputRef });
     if (newImages.length === 0) return;
     addImages(newImages);
-  }, [addImages, pickImages]);
+  }, [addImages, isBottomSurface, pickImages]);
 
   const handlePasteImage = useCallback(async () => {
     try {
@@ -1861,6 +1864,8 @@ function ComposerContentImpl({
     }
     try {
       const files = await pickFiles();
+      // THOR(bottom-overlays): the document picker is a top-display activity; restore this input.
+      restoreBottomSurfaceInputFocus({ isBottomSurface, messageInputRef });
       if (!files) return;
       await uploadSelectedFiles(files);
     } catch (error) {
@@ -1869,7 +1874,7 @@ function ComposerContentImpl({
         error instanceof Error ? error.message : t("composer.errors.uploadFailed"),
       );
     }
-  }, [client, pickFiles, t, uploadSelectedFiles]);
+  }, [client, isBottomSurface, pickFiles, t, uploadSelectedFiles]);
 
   const handleGenericFilesDropped = useCallback(
     async (items: DroppedItem[]) => {
@@ -2564,6 +2569,7 @@ function ComposerContentImpl({
                 anchorRef={attachButtonRef}
                 emptyText={githubEmptyText}
                 renderOption={renderGithubPickerOption}
+                isCompactLayout={isBottomSurface ? isCompactLayout : undefined}
               />
               {pluginAttachments.picker}
             </ComposerAutocompleteBinding>
