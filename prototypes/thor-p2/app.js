@@ -4,180 +4,226 @@
  */
 
 (function () {
-  'use strict';
+  "use strict";
 
   // =========================================================================
   // 1. 假数据体系 (覆盖所有设计状态、工具调用、审批请求与产物)
   // =========================================================================
   const MOCK_DATA = {
     projects: [
-      { id: 'proj-thor', name: 'Thor-paseo', desc: '双屏客户端改造' },
-      { id: 'proj-hub', name: 'agent-hub', desc: '后台中继与调度服务' },
-      { id: 'proj-docs', name: 'thor-docs', desc: '产品与交互设计规范' }
+      { id: "proj-thor", name: "Thor-paseo", desc: "双屏客户端改造" },
+      { id: "proj-hub", name: "agent-hub", desc: "后台中继与调度服务" },
+      { id: "proj-docs", name: "thor-docs", desc: "产品与交互设计规范" },
     ],
     agents: [
       // Thor-paseo
       {
-        id: 'ag-1',
-        projectId: 'proj-thor',
-        name: 'fix-ime-overlay',
-        model: 'Claude 3.7 Sonnet',
-        state: 'waiting_approval', // 等待审批 (排最前)
-        lastUpdate: '权限请求: bash - adb shell input keyevent 4',
+        id: "ag-1",
+        projectId: "proj-thor",
+        name: "fix-ime-overlay",
+        model: "Claude 3.7 Sonnet",
+        state: "waiting_approval", // 等待审批 (排最前)
+        lastUpdate: "权限请求: bash - adb shell input keyevent 4",
         messages: [
-          { role: 'user', content: '排查 Thor 下屏返回键拦截问题，在 Presentation 模式下按 B 为什么有时会穿透到桌面？' },
-          { role: 'assistant', content: '我检查了 `Vendor_2020_Product_0111.kl` 和 Android 13 的窗口焦点。当 Presentation 带有 `NOT_FOCUSABLE` 时，Back 键默认由上屏 Activity 捕获。我需要通过 adb 注入 keyevent 4 来录制真实焦点变动。' },
           {
-            role: 'tool',
-            name: 'bash',
-            command: 'adb shell dumpsys window displays | grep mTopFocusedDisplayId',
-            result: '  mTopFocusedDisplayId=4 (Screen-2 presentation)'
+            role: "user",
+            content:
+              "排查 Thor 下屏返回键拦截问题，在 Presentation 模式下按 B 为什么有时会穿透到桌面？",
           },
-          { role: 'assistant', content: '已定位，现在需要执行物理返回键测试，需要您批准执行权限。' }
+          {
+            role: "assistant",
+            content:
+              "我检查了 `Vendor_2020_Product_0111.kl` 和 Android 13 的窗口焦点。当 Presentation 带有 `NOT_FOCUSABLE` 时，Back 键默认由上屏 Activity 捕获。我需要通过 adb 注入 keyevent 4 来录制真实焦点变动。",
+          },
+          {
+            role: "tool",
+            name: "bash",
+            command: "adb shell dumpsys window displays | grep mTopFocusedDisplayId",
+            result: "  mTopFocusedDisplayId=4 (Screen-2 presentation)",
+          },
+          {
+            role: "assistant",
+            content: "已定位，现在需要执行物理返回键测试，需要您批准执行权限。",
+          },
         ],
         pendingApproval: {
-          id: 'appr-101',
-          tool: 'bash',
-          command: 'adb shell input keyevent 4',
-          reason: '测试 Presentation 模式下 Back 键拦截与分发行为，确保不会退回系统桌面。',
-          status: 'pending' // pending | approved | rejected
-        }
+          id: "appr-101",
+          tool: "bash",
+          command: "adb shell input keyevent 4",
+          reason: "测试 Presentation 模式下 Back 键拦截与分发行为，确保不会退回系统桌面。",
+          status: "pending", // pending | approved | rejected
+        },
       },
       {
-        id: 'ag-2',
-        projectId: 'proj-thor',
-        name: 'refactor-surface',
-        model: 'Gemini 2.5 Flash',
-        state: 'running',
-        lastUpdate: '正在编写 DualScreenProvider 并解耦 Expo Router...',
+        id: "ag-2",
+        projectId: "proj-thor",
+        name: "refactor-surface",
+        model: "Gemini 2.5 Flash",
+        state: "running",
+        lastUpdate: "正在编写 DualScreenProvider 并解耦 Expo Router...",
         messages: [
-          { role: 'user', content: '把下屏的 RN Surface 拆分成独立的 Provider 树，不要挂载 Expo Router。' },
-          { role: 'assistant', content: '收到。由于下屏是同一个 JS 运行时中的第二个 Surface，共享 Zustand store 和 DaemonClient。我正在构建独立的 RootProvider 并隔离 navigation container。' },
           {
-            role: 'tool',
-            name: 'edit_file',
-            command: 'packages/app/src/dual-screen/provider.tsx',
-            result: '✓ File updated successfully: 84 lines modified'
+            role: "user",
+            content: "把下屏的 RN Surface 拆分成独立的 Provider 树，不要挂载 Expo Router。",
           },
-          { role: 'assistant', content: '正在同步更新 types 与事件总线...' }
-        ]
+          {
+            role: "assistant",
+            content:
+              "收到。由于下屏是同一个 JS 运行时中的第二个 Surface，共享 Zustand store 和 DaemonClient。我正在构建独立的 RootProvider 并隔离 navigation container。",
+          },
+          {
+            role: "tool",
+            name: "edit_file",
+            command: "packages/app/src/dual-screen/provider.tsx",
+            result: "✓ File updated successfully: 84 lines modified",
+          },
+          { role: "assistant", content: "正在同步更新 types 与事件总线..." },
+        ],
       },
       {
-        id: 'ag-3',
-        projectId: 'proj-thor',
-        name: 'dual-screen-layout',
-        model: 'Claude 3.7 Sonnet',
-        state: 'completed_unread', // 刚完成未读 (排最前)
-        lastUpdate: '双屏自适应容器与弹性切屏完成',
+        id: "ag-3",
+        projectId: "proj-thor",
+        name: "dual-screen-layout",
+        model: "Claude 3.7 Sonnet",
+        state: "completed_unread", // 刚完成未读 (排最前)
+        lastUpdate: "双屏自适应容器与弹性切屏完成",
         messages: [
-          { role: 'user', content: '实现上下屏互换（Select 键）和回复模式布局。' },
-          { role: 'assistant', content: '已完成！当按 Select 键时，舞台在对话与产物之间快速互换；控制台会随舞台自适应切换为精简对话和回复框。' }
-        ]
+          { role: "user", content: "实现上下屏互换（Select 键）和回复模式布局。" },
+          {
+            role: "assistant",
+            content:
+              "已完成！当按 Select 键时，舞台在对话与产物之间快速互换；控制台会随舞台自适应切换为精简对话和回复框。",
+          },
+        ],
       },
       {
-        id: 'ag-4',
-        projectId: 'proj-thor',
-        name: 'cleanup-expo-av',
-        model: 'GPT-4o',
-        state: 'completed',
-        lastUpdate: '已清理废弃的原生录音依赖',
+        id: "ag-4",
+        projectId: "proj-thor",
+        name: "cleanup-expo-av",
+        model: "GPT-4o",
+        state: "completed",
+        lastUpdate: "已清理废弃的原生录音依赖",
         messages: [
-          { role: 'user', content: '清理无用的 expo-av 引用。' },
-          { role: 'assistant', content: '已从 package.json 与 AndroidManifest 中彻底移除 expo-av。' }
-        ]
+          { role: "user", content: "清理无用的 expo-av 引用。" },
+          {
+            role: "assistant",
+            content: "已从 package.json 与 AndroidManifest 中彻底移除 expo-av。",
+          },
+        ],
       },
 
       // agent-hub
       {
-        id: 'ag-5',
-        projectId: 'proj-hub',
-        name: 'relay-e2e-test',
-        model: 'Claude 3.7 Sonnet',
-        state: 'failed', // 失败 (排最前)
-        lastUpdate: '连接中继节点握手超时 (ETIMEDOUT: 10001)',
+        id: "ag-5",
+        projectId: "proj-hub",
+        name: "relay-e2e-test",
+        model: "Claude 3.7 Sonnet",
+        state: "failed", // 失败 (排最前)
+        lastUpdate: "连接中继节点握手超时 (ETIMEDOUT: 10001)",
         messages: [
-          { role: 'user', content: '执行中继穿透测试与证书交换。' },
-          { role: 'assistant', content: '正在发起 WebSocket 连接到 wss://relay.paseo.internal:9443...' },
+          { role: "user", content: "执行中继穿透测试与证书交换。" },
           {
-            role: 'tool',
-            name: 'run_command',
-            command: 'npm run test:e2e:relay',
-            result: 'Error: Connection timed out after 10000ms. Handshake Noise NK failed.'
+            role: "assistant",
+            content: "正在发起 WebSocket 连接到 wss://relay.paseo.internal:9443...",
           },
-          { role: 'assistant', content: '❌ 中继连接失败：请确认本机的 Noise NK 私钥已加入允许列表。' }
-        ]
+          {
+            role: "tool",
+            name: "run_command",
+            command: "npm run test:e2e:relay",
+            result: "Error: Connection timed out after 10000ms. Handshake Noise NK failed.",
+          },
+          {
+            role: "assistant",
+            content: "❌ 中继连接失败：请确认本机的 Noise NK 私钥已加入允许列表。",
+          },
+        ],
       },
       {
-        id: 'ag-6',
-        projectId: 'proj-hub',
-        name: 'websocket-rpc',
-        model: 'Gemini 2.5 Flash',
-        state: 'running',
-        lastUpdate: '正在实现点分命名空间 RPC 转换协议...',
+        id: "ag-6",
+        projectId: "proj-hub",
+        name: "websocket-rpc",
+        model: "Gemini 2.5 Flash",
+        state: "running",
+        lastUpdate: "正在实现点分命名空间 RPC 转换协议...",
         messages: [
-          { role: 'user', content: '把平铺的 RPC 改为带方向后缀的点分命名法。' },
-          { role: 'assistant', content: '遵循 `docs/rpc-namespacing.md`，正在将平铺的方法名重写为 `terminal.stream.subscribe.request` 格式。' }
-        ]
+          { role: "user", content: "把平铺的 RPC 改为带方向后缀的点分命名法。" },
+          {
+            role: "assistant",
+            content:
+              "遵循 `docs/rpc-namespacing.md`，正在将平铺的方法名重写为 `terminal.stream.subscribe.request` 格式。",
+          },
+        ],
       },
       {
-        id: 'ag-7',
-        projectId: 'proj-hub',
-        name: 'auth-handshake',
-        model: 'GPT-4o',
-        state: 'completed',
-        lastUpdate: 'Noise NK 握手与公钥验证已合入',
+        id: "ag-7",
+        projectId: "proj-hub",
+        name: "auth-handshake",
+        model: "GPT-4o",
+        state: "completed",
+        lastUpdate: "Noise NK 握手与公钥验证已合入",
         messages: [
-          { role: 'user', content: '检查并验证 Noise NK 鉴权流程。' },
-          { role: 'assistant', content: '单元测试全绿，握手耗时稳定在 12ms。' }
-        ]
+          { role: "user", content: "检查并验证 Noise NK 鉴权流程。" },
+          { role: "assistant", content: "单元测试全绿，握手耗时稳定在 12ms。" },
+        ],
       },
 
       // thor-docs
       {
-        id: 'ag-8',
-        projectId: 'proj-docs',
-        name: 'p2-spec-sync',
-        model: 'Claude 3.7 Sonnet',
-        state: 'completed_unread', // 刚完成未读 (排最前)
-        lastUpdate: '已同步 P2 实体键映射与真机 T0 约束',
+        id: "ag-8",
+        projectId: "proj-docs",
+        name: "p2-spec-sync",
+        model: "Claude 3.7 Sonnet",
+        state: "completed_unread", // 刚完成未读 (排最前)
+        lastUpdate: "已同步 P2 实体键映射与真机 T0 约束",
         messages: [
-          { role: 'user', content: '把 T0 测出的 Odin Controller 键码和 Presentation 特性写入 P2 设计草案。' },
-          { role: 'assistant', content: '已更新 `docs/thor/design/P2-UX-v0.md`，重点标注了下屏 Presentation、B 不退出、软键盘占位等真机事实。' }
-        ]
+          {
+            role: "user",
+            content: "把 T0 测出的 Odin Controller 键码和 Presentation 特性写入 P2 设计草案。",
+          },
+          {
+            role: "assistant",
+            content:
+              "已更新 `docs/thor/design/P2-UX-v0.md`，重点标注了下屏 Presentation、B 不退出、软键盘占位等真机事实。",
+          },
+        ],
       },
       {
-        id: 'ag-9',
-        projectId: 'proj-docs',
-        name: 'hardware-glossary',
-        model: 'GPT-4o',
-        state: 'completed',
-        lastUpdate: '新增 displayId 与 SurfaceFlinger 术语',
+        id: "ag-9",
+        projectId: "proj-docs",
+        name: "hardware-glossary",
+        model: "GPT-4o",
+        state: "completed",
+        lastUpdate: "新增 displayId 与 SurfaceFlinger 术语",
         messages: [
-          { role: 'user', content: '补充硬件术语表。' },
-          { role: 'assistant', content: '已在术语表中补充 DisplayId 0（主屏）、DisplayId 4（Screen-2）以及 FLAG_PRESENTATION 的定义。' }
-        ]
-      }
+          { role: "user", content: "补充硬件术语表。" },
+          {
+            role: "assistant",
+            content:
+              "已在术语表中补充 DisplayId 0（主屏）、DisplayId 4（Screen-2）以及 FLAG_PRESENTATION 的定义。",
+          },
+        ],
+      },
     ],
 
     terminalLines: [
-      '[paseo-server] Listening on ws://0.0.0.0:6767 (dev mode)',
-      '[dual-display] Presentation surface attached to Screen-2 (1240x1080@369dpi)',
-      '[input-router] Odin Controller detected (/dev/input/event9, Product_0111)',
-      '',
-      'mir@thor:~/Thor-paseo$ vitest run src/dual-screen --bail=1',
-      ' ✓ src/dual-screen/key-router.test.ts (4 tests) 142ms',
-      ' ✓ src/dual-screen/stage-console.test.ts (6 tests) 205ms',
-      ' Test Files  2 passed (2)',
-      '      Tests  10 passed (10)',
-      '   Duration  680ms',
-      '',
-      'mir@thor:~/Thor-paseo$ git status -s',
-      ' M packages/app/modules/paseo-dual-display/android/Surface.kt',
-      ' M packages/app/src/dual-screen/layout.tsx',
-      '?? prototypes/thor-p2/',
-      '',
-      'mir@thor:~/Thor-paseo$ '
-    ]
+      "[paseo-server] Listening on ws://0.0.0.0:6767 (dev mode)",
+      "[dual-display] Presentation surface attached to Screen-2 (1240x1080@369dpi)",
+      "[input-router] Odin Controller detected (/dev/input/event9, Product_0111)",
+      "",
+      "mir@thor:~/Thor-paseo$ vitest run src/dual-screen --bail=1",
+      " ✓ src/dual-screen/key-router.test.ts (4 tests) 142ms",
+      " ✓ src/dual-screen/stage-console.test.ts (6 tests) 205ms",
+      " Test Files  2 passed (2)",
+      "      Tests  10 passed (10)",
+      "   Duration  680ms",
+      "",
+      "mir@thor:~/Thor-paseo$ git status -s",
+      " M packages/app/modules/paseo-dual-display/android/Surface.kt",
+      " M packages/app/src/dual-screen/layout.tsx",
+      "?? prototypes/thor-p2/",
+      "",
+      "mir@thor:~/Thor-paseo$ ",
+    ],
   };
 
   // 状态注意力优先级（需要我处理的排在最前：等待审批 > 失败 > 刚完成未读 > 运行中 > 已完成）
@@ -186,25 +232,25 @@
     failed: 2,
     completed_unread: 3,
     running: 4,
-    completed: 5
+    completed: 5,
   };
 
   // =========================================================================
   // 2. 原型核心状态管理
   // =========================================================================
   const state = {
-    activeProjectId: 'proj-thor',
-    activeAgentId: 'ag-1',
-    stageTab: 'chat', // 'chat' | 'artifacts' | 'terminal'
-    lastNonChatTab: 'artifacts', // 供 Select 互换使用
-    activeArtifact: 'md', // 'md' | 'html' | 'web'
-    consoleMode: 'approval', // 初始当前选中的 ag-1 有待审批，直接进入 approval 抢占模式
-    prevConsoleMode: 'overview',
+    activeProjectId: "proj-thor",
+    activeAgentId: "ag-1",
+    stageTab: "chat", // 'chat' | 'artifacts' | 'terminal'
+    lastNonChatTab: "artifacts", // 供 Select 互换使用
+    activeArtifact: "md", // 'md' | 'html' | 'web'
+    consoleMode: "approval", // 初始当前选中的 ag-1 有待审批，直接进入 approval 抢占模式
+    prevConsoleMode: "overview",
     isKeyboardVisible: false,
     focusedIndex: 0,
-    zoomScale: 'auto',
+    zoomScale: "auto",
     isLegendOpen: false, // 默认折叠，不遮挡设备
-    isCondensedChatExpanded: false // 产物模式下精简对话默认收起为单行
+    isCondensedChatExpanded: false, // 产物模式下精简对话默认收起为单行
   };
 
   // =========================================================================
@@ -213,59 +259,59 @@
   let els = {};
 
   function escapeHtml(str) {
-    if (typeof str !== 'string') return '';
+    if (typeof str !== "string") return "";
     return str
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#039;');
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
   }
 
   function initElements() {
     els = {
-      wrapper: document.getElementById('device-wrapper'),
-      scaler: document.getElementById('viewport-scaler'),
-      stageScreen: document.getElementById('stage-screen'),
-      consoleScreen: document.getElementById('console-screen'),
-      stageTabChat: document.getElementById('tab-chat'),
-      stageTabArtifacts: document.getElementById('tab-artifacts'),
-      stageTabTerminal: document.getElementById('tab-terminal'),
-      stageContent: document.getElementById('stage-content'),
-      consoleModeTitle: document.getElementById('console-mode-title'),
-      consoleModeBadge: document.getElementById('console-mode-badge'),
-      consoleContent: document.getElementById('console-content'),
-      virtualKeyboard: document.getElementById('virtual-keyboard'),
-      legendDock: document.getElementById('legend-dock'),
-      legendContent: document.getElementById('legend-content'),
-      legendToggleBtn: document.getElementById('legend-toggle-btn')
+      wrapper: document.getElementById("device-wrapper"),
+      scaler: document.getElementById("viewport-scaler"),
+      stageScreen: document.getElementById("stage-screen"),
+      consoleScreen: document.getElementById("console-screen"),
+      stageTabChat: document.getElementById("tab-chat"),
+      stageTabArtifacts: document.getElementById("tab-artifacts"),
+      stageTabTerminal: document.getElementById("tab-terminal"),
+      stageContent: document.getElementById("stage-content"),
+      consoleModeTitle: document.getElementById("console-mode-title"),
+      consoleModeBadge: document.getElementById("console-mode-badge"),
+      consoleContent: document.getElementById("console-content"),
+      virtualKeyboard: document.getElementById("virtual-keyboard"),
+      legendDock: document.getElementById("legend-dock"),
+      legendContent: document.getElementById("legend-content"),
+      legendToggleBtn: document.getElementById("legend-toggle-btn"),
     };
   }
 
   function getActiveAgent() {
-    return MOCK_DATA.agents.find(a => a.id === state.activeAgentId) || MOCK_DATA.agents[0];
+    return MOCK_DATA.agents.find((a) => a.id === state.activeAgentId) || MOCK_DATA.agents[0];
   }
 
   function getActiveProject() {
     const ag = getActiveAgent();
-    return MOCK_DATA.projects.find(p => p.id === ag.projectId) || MOCK_DATA.projects[0];
+    return MOCK_DATA.projects.find((p) => p.id === ag.projectId) || MOCK_DATA.projects[0];
   }
 
   function updateConsoleForStageTab(tab) {
-    if (state.consoleMode === 'approval' || state.consoleMode === 'new_agent') {
+    if (state.consoleMode === "approval" || state.consoleMode === "new_agent") {
       return; // 抢占与模态不被舞台切标签打断
     }
-    if (tab === 'chat') {
+    if (tab === "chat") {
       const agent = getActiveAgent();
-      if (agent && agent.pendingApproval && agent.pendingApproval.status === 'pending') {
-        state.consoleMode = 'approval';
+      if (agent && agent.pendingApproval && agent.pendingApproval.status === "pending") {
+        state.consoleMode = "approval";
       } else {
-        state.consoleMode = state.activeAgentId ? 'reply' : 'overview';
+        state.consoleMode = state.activeAgentId ? "reply" : "overview";
       }
-    } else if (tab === 'artifacts') {
-      state.consoleMode = 'artifacts';
-    } else if (tab === 'terminal') {
-      state.consoleMode = 'terminal';
+    } else if (tab === "artifacts") {
+      state.consoleMode = "artifacts";
+    } else if (tab === "terminal") {
+      state.consoleMode = "terminal";
     }
     renderConsole();
   }
@@ -274,23 +320,23 @@
   // 4. 渲染舞台 (上屏 1920×1080)
   // =========================================================================
   function renderStage() {
-    els.stageTabChat.classList.toggle('active', state.stageTab === 'chat');
-    els.stageTabArtifacts.classList.toggle('active', state.stageTab === 'artifacts');
-    els.stageTabTerminal.classList.toggle('active', state.stageTab === 'terminal');
+    els.stageTabChat.classList.toggle("active", state.stageTab === "chat");
+    els.stageTabArtifacts.classList.toggle("active", state.stageTab === "artifacts");
+    els.stageTabTerminal.classList.toggle("active", state.stageTab === "terminal");
 
     const agent = getActiveAgent();
     const project = getActiveProject();
 
-    const agentBadge = document.getElementById('stage-agent-badge');
-    const projectBadge = document.getElementById('stage-project-badge');
+    const agentBadge = document.getElementById("stage-agent-badge");
+    const projectBadge = document.getElementById("stage-project-badge");
     if (agentBadge) agentBadge.textContent = agent.name;
     if (projectBadge) projectBadge.textContent = project.name;
 
-    if (state.stageTab === 'chat') {
+    if (state.stageTab === "chat") {
       renderStageChat(agent);
-    } else if (state.stageTab === 'artifacts') {
+    } else if (state.stageTab === "artifacts") {
       renderStageArtifacts();
-    } else if (state.stageTab === 'terminal') {
+    } else if (state.stageTab === "terminal") {
       renderStageTerminal();
     }
   }
@@ -299,14 +345,14 @@
   function renderStageChat(agent) {
     let html = `<div class="chat-timeline" id="chat-timeline">`;
 
-    agent.messages.forEach(msg => {
-      if (msg.role === 'user') {
+    agent.messages.forEach((msg) => {
+      if (msg.role === "user") {
         html += `
           <div class="chat-bubble user">
             <div class="bubble-body">${escapeHtml(msg.content)}</div>
           </div>
         `;
-      } else if (msg.role === 'assistant') {
+      } else if (msg.role === "assistant") {
         html += `
           <div class="chat-bubble assistant">
             <div class="bubble-header">
@@ -316,7 +362,7 @@
             <div class="bubble-body">${escapeHtml(msg.content)}</div>
           </div>
         `;
-      } else if (msg.role === 'tool') {
+      } else if (msg.role === "tool") {
         html += `
           <div class="tool-call-card">
             <div class="tool-header">
@@ -331,20 +377,24 @@
 
     if (agent.pendingApproval) {
       const appr = agent.pendingApproval;
-      const isPending = appr.status === 'pending';
-      const isApproved = appr.status === 'approved';
-      const isRejected = appr.status === 'rejected';
+      const isPending = appr.status === "pending";
+      const isApproved = appr.status === "approved";
+      const isRejected = appr.status === "rejected";
 
-      const borderClass = isApproved ? 'style="border-color: var(--status-success); background: rgba(53,194,100,0.08);"' : (isRejected ? 'style="border-color: var(--status-danger); background: rgba(247,121,109,0.08);"' : '');
+      const borderClass = isApproved
+        ? 'style="border-color: var(--status-success); background: rgba(53,194,100,0.08);"'
+        : isRejected
+          ? 'style="border-color: var(--status-danger); background: rgba(247,121,109,0.08);"'
+          : "";
 
       html += `
-        <div class="approval-card-stage ${state.consoleMode === 'approval' ? 'highlight-pulse' : ''}" id="stage-approval-card" ${borderClass}>
+        <div class="approval-card-stage ${state.consoleMode === "approval" ? "highlight-pulse" : ""}" id="stage-approval-card" ${borderClass}>
           <div class="approval-stage-header">
             <div class="approval-stage-title">
               <span>权限请求 (${appr.tool})</span>
             </div>
-            <span class="badge-tag" style="color: ${isApproved ? 'var(--status-success)' : (isRejected ? 'var(--status-danger)' : 'var(--status-warning)')}">
-              ${isPending ? '等待审批' : (isApproved ? '已允许' : '已拒绝')}
+            <span class="badge-tag" style="color: ${isApproved ? "var(--status-success)" : isRejected ? "var(--status-danger)" : "var(--status-warning)"}">
+              ${isPending ? "等待审批" : isApproved ? "已允许" : "已拒绝"}
             </span>
           </div>
           <div style="font-size:18px; color:var(--foreground-muted); margin-bottom:12px;">${escapeHtml(appr.reason)}</div>
@@ -365,13 +415,13 @@
   function renderStageArtifacts() {
     let subTabHtml = `
       <div class="artifact-sub-nav">
-        <button class="artifact-sub-tab focus-item ${state.activeArtifact === 'md' ? 'active' : ''}" onclick="window.protoApp.selectArtifact('md')">
+        <button class="artifact-sub-tab focus-item ${state.activeArtifact === "md" ? "active" : ""}" onclick="window.protoApp.selectArtifact('md')">
           Markdown 设计稿 (P2-UX-v0.md)
         </button>
-        <button class="artifact-sub-tab focus-item ${state.activeArtifact === 'html' ? 'active' : ''}" onclick="window.protoApp.selectArtifact('html')">
+        <button class="artifact-sub-tab focus-item ${state.activeArtifact === "html" ? "active" : ""}" onclick="window.protoApp.selectArtifact('html')">
           单文件 HTML (preview-card.html)
         </button>
-        <button class="artifact-sub-tab focus-item ${state.activeArtifact === 'web' ? 'active' : ''}" onclick="window.protoApp.selectArtifact('web')">
+        <button class="artifact-sub-tab focus-item ${state.activeArtifact === "web" ? "active" : ""}" onclick="window.protoApp.selectArtifact('web')">
           网页服务 (Tailscale)
         </button>
       </div>
@@ -379,7 +429,7 @@
 
     let viewerHtml = `<div class="artifact-viewer-container">`;
 
-    if (state.activeArtifact === 'md') {
+    if (state.activeArtifact === "md") {
       viewerHtml += `
         <div class="md-document">
           <h1>P2 交互设计 v0（讨论稿）</h1>
@@ -410,7 +460,7 @@
           </table>
         </div>
       `;
-    } else if (state.activeArtifact === 'html') {
+    } else if (state.activeArtifact === "html") {
       viewerHtml += `
         <div style="max-width: 900px; margin: 0 auto; background: var(--surface-1); border: 1px solid var(--border); border-radius: 20px; padding: 40px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
           <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:20px; margin-bottom:28px;">
@@ -433,7 +483,7 @@
           </div>
         </div>
       `;
-    } else if (state.activeArtifact === 'web') {
+    } else if (state.activeArtifact === "web") {
       viewerHtml += `
         <div class="web-browser-container">
           <div class="browser-chrome-bar">
@@ -488,14 +538,17 @@
         </div>
     `;
 
-    MOCK_DATA.terminalLines.forEach(line => {
+    MOCK_DATA.terminalLines.forEach((line) => {
       let styledLine = escapeHtml(line);
-      if (line.includes('✓')) {
+      if (line.includes("✓")) {
         styledLine = `<span style="color:var(--status-success);">${styledLine}</span>`;
-      } else if (line.includes('Error:') || line.includes('❌')) {
+      } else if (line.includes("Error:") || line.includes("❌")) {
         styledLine = `<span style="color:var(--status-danger);">${styledLine}</span>`;
-      } else if (line.includes('mir@thor:')) {
-        styledLine = styledLine.replace('mir@thor:~/Thor-paseo$', '<span class="terminal-prompt">mir@thor:~/Thor-paseo$</span>');
+      } else if (line.includes("mir@thor:")) {
+        styledLine = styledLine.replace(
+          "mir@thor:~/Thor-paseo$",
+          '<span class="terminal-prompt">mir@thor:~/Thor-paseo$</span>',
+        );
       }
       html += `<div class="terminal-line">${styledLine}</div>`;
     });
@@ -515,42 +568,42 @@
     const agent = getActiveAgent();
 
     const modeLabels = {
-      overview: { title: '项目与 Agent', badge: '总览' },
-      reply: { title: `${agent.name}`, badge: '回复' },
-      approval: { title: '待审批权限请求', badge: '抢占' },
-      artifacts: { title: '产物速览', badge: '产物' },
-      terminal: { title: '终端输入', badge: '终端' },
-      git: { title: 'Git 提交推送', badge: 'Git' },
-      new_agent: { title: '新建 Agent', badge: '新建' }
+      overview: { title: "项目与 Agent", badge: "总览" },
+      reply: { title: `${agent.name}`, badge: "回复" },
+      approval: { title: "待审批权限请求", badge: "抢占" },
+      artifacts: { title: "产物速览", badge: "产物" },
+      terminal: { title: "终端输入", badge: "终端" },
+      git: { title: "Git 提交推送", badge: "Git" },
+      new_agent: { title: "新建 Agent", badge: "新建" },
     };
 
-    const currentMeta = modeLabels[state.consoleMode] || { title: '控制台', badge: '' };
+    const currentMeta = modeLabels[state.consoleMode] || { title: "控制台", badge: "" };
     els.consoleModeTitle.innerHTML = `
-      ${state.consoleMode !== 'overview' ? '<button class="focus-item btn-pill btn-secondary" style="padding:6px 14px; margin-right:8px; font-size:14px;" onclick="window.protoApp.handleBack()">← 返回</button>' : ''}
+      ${state.consoleMode !== "overview" ? '<button class="focus-item btn-pill btn-secondary" style="padding:6px 14px; margin-right:8px; font-size:14px;" onclick="window.protoApp.handleBack()">← 返回</button>' : ""}
       <span>${currentMeta.title}</span>
     `;
     els.consoleModeBadge.textContent = currentMeta.badge;
 
     switch (state.consoleMode) {
-      case 'overview':
+      case "overview":
         renderConsoleOverview();
         break;
-      case 'reply':
+      case "reply":
         renderConsoleReply(agent);
         break;
-      case 'approval':
+      case "approval":
         renderConsoleApproval(agent);
         break;
-      case 'artifacts':
+      case "artifacts":
         renderConsoleArtifacts(agent);
         break;
-      case 'terminal':
+      case "terminal":
         renderConsoleTerminal();
         break;
-      case 'git':
+      case "git":
         renderConsoleGit(agent);
         break;
-      case 'new_agent':
+      case "new_agent":
         renderConsoleNewAgent();
         break;
     }
@@ -562,9 +615,9 @@
   function renderConsoleOverview() {
     let html = `<div style="padding: 10px 0;">`;
 
-    MOCK_DATA.projects.forEach(proj => {
+    MOCK_DATA.projects.forEach((proj) => {
       const projAgents = MOCK_DATA.agents
-        .filter(a => a.projectId === proj.id)
+        .filter((a) => a.projectId === proj.id)
         .sort((a, b) => STATE_WEIGHT[a.state] - STATE_WEIGHT[b.state]);
 
       if (projAgents.length === 0) return;
@@ -577,18 +630,19 @@
           </div>
       `;
 
-      projAgents.forEach(ag => {
+      projAgents.forEach((ag) => {
         const isCurrent = ag.id === state.activeAgentId;
-        const dotClass = {
-          waiting_approval: 'waiting',
-          failed: 'failed',
-          completed_unread: 'unread',
-          running: 'running',
-          completed: 'completed'
-        }[ag.state] || 'completed';
+        const dotClass =
+          {
+            waiting_approval: "waiting",
+            failed: "failed",
+            completed_unread: "unread",
+            running: "running",
+            completed: "completed",
+          }[ag.state] || "completed";
 
         html += `
-          <div class="agent-row-item focus-item ${isCurrent ? 'active' : ''}" data-agent-id="${ag.id}" onclick="window.protoApp.selectAgent('${ag.id}')">
+          <div class="agent-row-item focus-item ${isCurrent ? "active" : ""}" data-agent-id="${ag.id}" onclick="window.protoApp.selectAgent('${ag.id}')">
             <div class="status-dot ${dotClass}"></div>
             <div class="agent-row-content">
               <div class="agent-row-title-line">
@@ -666,9 +720,9 @@
   // 控制台模式 3: 审批模式 (Approval - 抢占，大号按钮，无冗余说明)
   function renderConsoleApproval(agent) {
     const appr = agent.pendingApproval || {
-      tool: 'bash',
-      command: 'adb shell input keyevent 4',
-      reason: '请求模拟系统返回键，验证 Thor 双屏焦点拦截。'
+      tool: "bash",
+      command: "adb shell input keyevent 4",
+      reason: "请求模拟系统返回键，验证 Thor 双屏焦点拦截。",
     };
 
     let html = `
@@ -706,19 +760,22 @@
   // 控制台模式 4: 产物控制台模式 (采纳建议 3：顶部胶囊 + 一行精简对话折叠 + 下部回复框)
   function renderConsoleArtifacts(agent) {
     const recentMsgs = agent.messages.slice(-3);
-    const lastMsg = agent.messages[agent.messages.length - 1] || { role: 'assistant', content: '暂无消息' };
+    const lastMsg = agent.messages[agent.messages.length - 1] || {
+      role: "assistant",
+      content: "暂无消息",
+    };
 
     let html = `
       <div class="artifacts-console-view">
         <!-- 顶部产物切换胶囊 -->
         <div class="artifact-capsule-row">
-          <button class="focus-item btn-pill ${state.activeArtifact === 'md' ? 'btn-primary' : 'btn-secondary'}" onclick="window.protoApp.selectArtifact('md')">
+          <button class="focus-item btn-pill ${state.activeArtifact === "md" ? "btn-primary" : "btn-secondary"}" onclick="window.protoApp.selectArtifact('md')">
             Markdown 设计稿
           </button>
-          <button class="focus-item btn-pill ${state.activeArtifact === 'html' ? 'btn-primary' : 'btn-secondary'}" onclick="window.protoApp.selectArtifact('html')">
+          <button class="focus-item btn-pill ${state.activeArtifact === "html" ? "btn-primary" : "btn-secondary"}" onclick="window.protoApp.selectArtifact('html')">
             单文件 HTML
           </button>
-          <button class="focus-item btn-pill ${state.activeArtifact === 'web' ? 'btn-primary' : 'btn-secondary'}" onclick="window.protoApp.selectArtifact('web')">
+          <button class="focus-item btn-pill ${state.activeArtifact === "web" ? "btn-primary" : "btn-secondary"}" onclick="window.protoApp.selectArtifact('web')">
             局域网服务
           </button>
         </div>
@@ -727,25 +784,33 @@
         <div class="condensed-chat-strip-v2" onclick="window.protoApp.toggleCondensedChat()">
           <div class="condensed-single-line">
             <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:1050px;">
-              <strong>${lastMsg.role === 'user' ? '你' : agent.name}:</strong> ${escapeHtml(lastMsg.content)}
+              <strong>${lastMsg.role === "user" ? "你" : agent.name}:</strong> ${escapeHtml(lastMsg.content)}
             </span>
             <span style="font-size:13px; color:var(--foreground-extra-muted); margin-left:12px;">
-              ${state.isCondensedChatExpanded ? '收起 ▴' : '展开 ▾'}
+              ${state.isCondensedChatExpanded ? "收起 ▴" : "展开 ▾"}
             </span>
           </div>
 
-          ${state.isCondensedChatExpanded ? `
+          ${
+            state.isCondensedChatExpanded
+              ? `
             <div class="condensed-history-box">
-              ${recentMsgs.map(m => `
+              ${recentMsgs
+                .map(
+                  (m) => `
                 <div>
-                  <span style="font-weight:600; color:${m.role === 'user' ? 'var(--accent-bright)' : 'var(--foreground)'};">
-                    ${m.role === 'user' ? '你' : agent.name}:
+                  <span style="font-weight:600; color:${m.role === "user" ? "var(--accent-bright)" : "var(--foreground)"};">
+                    ${m.role === "user" ? "你" : agent.name}:
                   </span>
                   <span>${escapeHtml(m.content)}</span>
                 </div>
-              `).join('')}
+              `,
+                )
+                .join("")}
             </div>
-          ` : ''}
+          `
+              : ""
+          }
         </div>
 
         <!-- 下方回复框与发送 -->
@@ -851,10 +916,10 @@
           <div class="chips-row">
     `;
 
-    MOCK_DATA.projects.forEach(p => {
+    MOCK_DATA.projects.forEach((p) => {
       const isSel = p.id === state.activeProjectId;
       html += `
-        <button class="focus-item chip-btn ${isSel ? 'selected' : ''}" onclick="window.protoApp.selectNewAgentProject('${p.id}')">
+        <button class="focus-item chip-btn ${isSel ? "selected" : ""}" onclick="window.protoApp.selectNewAgentProject('${p.id}')">
           ${p.name}
         </button>
       `;
@@ -899,13 +964,13 @@
     if (!els.virtualKeyboard) return;
 
     if (!state.isKeyboardVisible) {
-      els.virtualKeyboard.style.display = 'none';
-      if (els.consoleContent) els.consoleContent.classList.remove('keyboard-open');
+      els.virtualKeyboard.style.display = "none";
+      if (els.consoleContent) els.consoleContent.classList.remove("keyboard-open");
       return;
     }
 
-    if (els.consoleContent) els.consoleContent.classList.add('keyboard-open');
-    els.virtualKeyboard.style.display = 'flex';
+    if (els.consoleContent) els.consoleContent.classList.add("keyboard-open");
+    els.virtualKeyboard.style.display = "flex";
     els.virtualKeyboard.innerHTML = `
       <div class="keyboard-toolbar">
         <div style="display:flex; align-items:center; gap:14px;">
@@ -968,7 +1033,9 @@
   let focusableElements = [];
 
   function refreshFocusables() {
-    focusableElements = Array.from(document.querySelectorAll('.screen-console-container .focus-item:not([disabled])'));
+    focusableElements = Array.from(
+      document.querySelectorAll(".screen-console-container .focus-item:not([disabled])"),
+    );
     if (focusableElements.length === 0) return;
 
     if (state.focusedIndex >= focusableElements.length) {
@@ -976,21 +1043,22 @@
     }
 
     focusableElements.forEach((el, idx) => {
-      el.classList.toggle('is-focused', idx === state.focusedIndex);
+      el.classList.toggle("is-focused", idx === state.focusedIndex);
     });
 
     const curr = focusableElements[state.focusedIndex];
-    if (curr && typeof curr.scrollIntoViewIfNeeded === 'function') {
+    if (curr && typeof curr.scrollIntoViewIfNeeded === "function") {
       curr.scrollIntoViewIfNeeded();
     }
   }
 
   function moveFocus(dir) {
     if (focusableElements.length === 0) return;
-    if (dir === 'down' || dir === 'right') {
+    if (dir === "down" || dir === "right") {
       state.focusedIndex = (state.focusedIndex + 1) % focusableElements.length;
-    } else if (dir === 'up' || dir === 'left') {
-      state.focusedIndex = (state.focusedIndex - 1 + focusableElements.length) % focusableElements.length;
+    } else if (dir === "up" || dir === "left") {
+      state.focusedIndex =
+        (state.focusedIndex - 1 + focusableElements.length) % focusableElements.length;
     }
     refreshFocusables();
   }
@@ -1005,23 +1073,23 @@
   // 8. 实体键键盘映射与事件监听
   // =========================================================================
   function initKeyboardListeners() {
-    window.addEventListener('keydown', function (e) {
-      const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
-      const isTyping = activeTag === 'textarea' || activeTag === 'input';
+    window.addEventListener("keydown", function (e) {
+      const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : "";
+      const isTyping = activeTag === "textarea" || activeTag === "input";
 
       // 采纳建议 2：Esc / Backspace 键二段式响应
-      if (e.key === 'Escape') {
+      if (e.key === "Escape") {
         e.preventDefault();
         window.protoApp.handleBack();
         return;
       }
 
       if (isTyping) {
-        if (e.key === 'Enter' && !e.shiftKey) {
+        if (e.key === "Enter" && !e.shiftKey) {
           e.preventDefault();
-          if (activeTag === 'textarea') {
+          if (activeTag === "textarea") {
             window.protoApp.sendReply();
-          } else if (document.getElementById('term-input') === document.activeElement) {
+          } else if (document.getElementById("term-input") === document.activeElement) {
             window.protoApp.sendTerminalCommand();
           }
         }
@@ -1030,90 +1098,90 @@
 
       // 全局手柄模拟按键
       switch (e.key) {
-        case 'ArrowUp':
+        case "ArrowUp":
           e.preventDefault();
-          moveFocus('up');
+          moveFocus("up");
           break;
-        case 'ArrowDown':
+        case "ArrowDown":
           e.preventDefault();
-          moveFocus('down');
+          moveFocus("down");
           break;
-        case 'ArrowLeft':
+        case "ArrowLeft":
           e.preventDefault();
-          moveFocus('left');
+          moveFocus("left");
           break;
-        case 'ArrowRight':
+        case "ArrowRight":
           e.preventDefault();
-          moveFocus('right');
+          moveFocus("right");
           break;
 
-        case 'Enter': // A 键 (确认 / 允许)
+        case "Enter": // A 键 (确认 / 允许)
           e.preventDefault();
           triggerActiveFocus();
           break;
 
-        case 'Backspace': // B 键 (二段式返回)
+        case "Backspace": // B 键 (二段式返回)
           e.preventDefault();
           window.protoApp.handleBack();
           break;
 
-        case 'x':
-        case 'X': // X 键 (聚焦输入框 / 弹键盘)
+        case "x":
+        case "X": // X 键 (聚焦输入框 / 弹键盘)
           e.preventDefault();
           window.protoApp.handleXKey();
           break;
 
-        case 'y':
-        case 'Y': // Y 键 (快捷操作 / Git)
+        case "y":
+        case "Y": // Y 键 (快捷操作 / Git)
           e.preventDefault();
           window.protoApp.handleYKey();
           break;
 
-        case 'q':
-        case 'Q': // L1 (同项目切换上一个 agent)
+        case "q":
+        case "Q": // L1 (同项目切换上一个 agent)
           e.preventDefault();
           window.protoApp.cycleAgent(-1);
           break;
 
-        case 'e':
-        case 'E': // R1 (同项目切换下一个 agent)
+        case "e":
+        case "E": // R1 (同项目切换下一个 agent)
           e.preventDefault();
           window.protoApp.cycleAgent(1);
           break;
 
-        case '1': // L2 (切换上一个项目)
+        case "1": // L2 (切换上一个项目)
           e.preventDefault();
           window.protoApp.cycleProject(-1);
           break;
 
-        case '3': // R2 (切换下一个项目)
+        case "3": // R2 (切换下一个项目)
           e.preventDefault();
           window.protoApp.cycleProject(1);
           break;
 
-        case 'Tab': // Select 键 (互换：对话 ↔ 产物/终端)
+        case "Tab": // Select 键 (互换：对话 ↔ 产物/终端)
           e.preventDefault();
           window.protoApp.handleSelectSwap();
           break;
 
-        case 's':
-        case 'S': // Start 键 (新建 agent)
+        case "s":
+        case "S": // Start 键 (新建 agent)
           e.preventDefault();
           window.protoApp.openNewAgent();
           break;
 
-        case 'PageUp': // 右摇杆向上滚舞台
+        case "PageUp": // 右摇杆向上滚舞台
           e.preventDefault();
           scrollStage(-160);
           break;
 
-        case 'PageDown': // 右摇杆向下滚舞台
+        case "PageDown": // 右摇杆向下滚舞台
           e.preventDefault();
           scrollStage(160);
           break;
 
-        case 'p':
-        case 'P': // 模拟触发审批抢占
+        case "p":
+        case "P": // 模拟触发审批抢占
           e.preventDefault();
           window.protoApp.simulateApprovalPreemption();
           break;
@@ -1140,7 +1208,7 @@
     const availH = window.innerHeight - 32;
 
     let scale = 1.0;
-    if (state.zoomScale === 'auto') {
+    if (state.zoomScale === "auto") {
       scale = Math.min(availW / DEVICE_W, availH / DEVICE_H);
     } else {
       scale = parseFloat(state.zoomScale);
@@ -1164,12 +1232,12 @@
       state.activeAgentId = agentId;
       const agent = getActiveAgent();
       state.activeProjectId = agent.projectId;
-      state.stageTab = 'chat';
+      state.stageTab = "chat";
 
-      if (agent.pendingApproval && agent.pendingApproval.status === 'pending') {
-        state.consoleMode = 'approval';
+      if (agent.pendingApproval && agent.pendingApproval.status === "pending") {
+        state.consoleMode = "approval";
       } else {
-        state.consoleMode = 'reply';
+        state.consoleMode = "reply";
       }
 
       renderStage();
@@ -1178,23 +1246,23 @@
 
     // 流程 2: 回复当前 agent
     sendReply() {
-      const replyEl = document.getElementById('reply-textarea');
-      const text = (replyEl ? replyEl.value : '').trim();
+      const replyEl = document.getElementById("reply-textarea");
+      const text = (replyEl ? replyEl.value : "").trim();
       if (!text) return;
 
       const agent = getActiveAgent();
-      agent.messages.push({ role: 'user', content: text });
+      agent.messages.push({ role: "user", content: text });
 
-      if (replyEl) replyEl.value = '';
-      if (document.activeElement && typeof document.activeElement.blur === 'function') {
+      if (replyEl) replyEl.value = "";
+      if (document.activeElement && typeof document.activeElement.blur === "function") {
         document.activeElement.blur();
       }
       this.showKeyboard(false);
 
       setTimeout(() => {
         agent.messages.push({
-          role: 'assistant',
-          content: `收到您的指令：「${text}」，已开始分析并执行对应动作。`
+          role: "assistant",
+          content: `收到您的指令：「${text}」，已开始分析并执行对应动作。`,
         });
         renderStage();
       }, 700);
@@ -1203,7 +1271,7 @@
     },
 
     insertQuickText(txt) {
-      const replyEl = document.getElementById('reply-textarea');
+      const replyEl = document.getElementById("reply-textarea");
       if (replyEl) {
         replyEl.value = txt;
         replyEl.focus();
@@ -1214,33 +1282,33 @@
     resolveApproval(allow) {
       const agent = getActiveAgent();
       if (agent.pendingApproval) {
-        agent.pendingApproval.status = allow ? 'approved' : 'rejected';
-        agent.state = allow ? 'running' : 'completed';
-        agent.lastUpdate = allow ? '已授权执行 bash 指令，正在运行...' : '已拒绝指令授权';
+        agent.pendingApproval.status = allow ? "approved" : "rejected";
+        agent.state = allow ? "running" : "completed";
+        agent.lastUpdate = allow ? "已授权执行 bash 指令，正在运行..." : "已拒绝指令授权";
       }
 
       // 处理完毕，进入回复模式
-      state.consoleMode = 'reply';
+      state.consoleMode = "reply";
       renderStage();
       renderConsole();
     },
 
     // 模拟收到审批请求 (抢占模式测试)
     simulateApprovalPreemption() {
-      state.activeAgentId = 'ag-1';
+      state.activeAgentId = "ag-1";
       const agent = getActiveAgent();
       agent.pendingApproval = {
-        id: 'appr-' + Date.now(),
-        tool: 'bash',
-        command: 'adb shell input keyevent 4',
-        reason: '测试 Presentation 模式下 Back 键拦截与分发行为。',
-        status: 'pending'
+        id: "appr-" + Date.now(),
+        tool: "bash",
+        command: "adb shell input keyevent 4",
+        reason: "测试 Presentation 模式下 Back 键拦截与分发行为。",
+        status: "pending",
       };
-      agent.state = 'waiting_approval';
+      agent.state = "waiting_approval";
 
       state.prevConsoleMode = state.consoleMode;
-      state.consoleMode = 'approval';
-      state.stageTab = 'chat';
+      state.consoleMode = "approval";
+      state.stageTab = "chat";
 
       renderStage();
       renderConsole();
@@ -1249,9 +1317,9 @@
     // 流程 4: 看产物
     selectArtifact(type) {
       state.activeArtifact = type;
-      state.stageTab = 'artifacts';
-      state.lastNonChatTab = 'artifacts';
-      updateConsoleForStageTab('artifacts');
+      state.stageTab = "artifacts";
+      state.lastNonChatTab = "artifacts";
+      updateConsoleForStageTab("artifacts");
       renderStage();
     },
 
@@ -1267,13 +1335,13 @@
     // 流程 5: 提交推送 (Git 模式)
     openGitMode() {
       state.prevConsoleMode = state.consoleMode;
-      state.consoleMode = 'git';
+      state.consoleMode = "git";
       renderConsole();
     },
 
     executeGitPush() {
       setTimeout(() => {
-        state.consoleMode = 'reply';
+        state.consoleMode = "reply";
         renderConsole();
       }, 300);
     },
@@ -1281,7 +1349,7 @@
     // 流程 6: 终端模式
     selectStageTab(tab) {
       state.stageTab = tab;
-      if (tab !== 'chat') {
+      if (tab !== "chat") {
         state.lastNonChatTab = tab;
       }
       updateConsoleForStageTab(tab);
@@ -1289,37 +1357,37 @@
     },
 
     sendTerminalCommand() {
-      const input = document.getElementById('term-input');
-      const cmd = (input ? input.value : '').trim();
+      const input = document.getElementById("term-input");
+      const cmd = (input ? input.value : "").trim();
       if (!cmd) return;
 
       MOCK_DATA.terminalLines.push(`mir@thor:~/Thor-paseo$ ${cmd}`);
-      if (cmd === 'npm test') {
-        MOCK_DATA.terminalLines.push('Test Files  2 passed (2)');
-        MOCK_DATA.terminalLines.push('     Tests  10 passed (10)');
-      } else if (cmd === 'git status') {
-        MOCK_DATA.terminalLines.push('On branch thor-p2, nothing to commit, working tree clean');
-      } else if (cmd === 'clear') {
-        MOCK_DATA.terminalLines = ['mir@thor:~/Thor-paseo$ '];
+      if (cmd === "npm test") {
+        MOCK_DATA.terminalLines.push("Test Files  2 passed (2)");
+        MOCK_DATA.terminalLines.push("     Tests  10 passed (10)");
+      } else if (cmd === "git status") {
+        MOCK_DATA.terminalLines.push("On branch thor-p2, nothing to commit, working tree clean");
+      } else if (cmd === "clear") {
+        MOCK_DATA.terminalLines = ["mir@thor:~/Thor-paseo$ "];
       } else {
         MOCK_DATA.terminalLines.push(`[executed] ${cmd} (exit code: 0)`);
       }
-      MOCK_DATA.terminalLines.push('');
+      MOCK_DATA.terminalLines.push("");
 
-      if (input) input.value = '';
+      if (input) input.value = "";
       renderStage();
     },
 
     sendSpecialKey(keyName) {
-      if (keyName === 'Ctrl+C') {
-        MOCK_DATA.terminalLines.push('^C');
-        MOCK_DATA.terminalLines.push('mir@thor:~/Thor-paseo$ ');
+      if (keyName === "Ctrl+C") {
+        MOCK_DATA.terminalLines.push("^C");
+        MOCK_DATA.terminalLines.push("mir@thor:~/Thor-paseo$ ");
         renderStage();
       }
     },
 
     insertTerminalCmd(cmd) {
-      const input = document.getElementById('term-input');
+      const input = document.getElementById("term-input");
       if (input) {
         input.value = cmd;
         input.focus();
@@ -1329,7 +1397,7 @@
     // 流程 7: 新建 Agent
     openNewAgent() {
       state.prevConsoleMode = state.consoleMode;
-      state.consoleMode = 'new_agent';
+      state.consoleMode = "new_agent";
       renderConsole();
     },
 
@@ -1339,27 +1407,27 @@
     },
 
     createAgent() {
-      const promptEl = document.getElementById('new-agent-prompt');
-      const prompt = (promptEl ? promptEl.value : '').trim() || '新任务指令';
+      const promptEl = document.getElementById("new-agent-prompt");
+      const prompt = (promptEl ? promptEl.value : "").trim() || "新任务指令";
 
-      const newId = 'ag-' + (MOCK_DATA.agents.length + 1);
+      const newId = "ag-" + (MOCK_DATA.agents.length + 1);
       const newAgent = {
         id: newId,
         projectId: state.activeProjectId,
         name: `task-${Date.now().toString().slice(-4)}`,
-        model: 'Claude 3.7 Sonnet',
-        state: 'running',
-        lastUpdate: '正在执行第一条指令...',
+        model: "Claude 3.7 Sonnet",
+        state: "running",
+        lastUpdate: "正在执行第一条指令...",
         messages: [
-          { role: 'user', content: prompt },
-          { role: 'assistant', content: `收到新任务：「${prompt}」，正在初始化工作环境...` }
-        ]
+          { role: "user", content: prompt },
+          { role: "assistant", content: `收到新任务：「${prompt}」，正在初始化工作环境...` },
+        ],
       };
 
       MOCK_DATA.agents.unshift(newAgent);
       state.activeAgentId = newId;
-      state.stageTab = 'chat';
-      state.consoleMode = 'reply';
+      state.stageTab = "chat";
+      state.consoleMode = "reply";
 
       renderStage();
       renderConsole();
@@ -1368,29 +1436,34 @@
     // 采纳建议 2：B 键二段式响应
     handleBack() {
       const activeEl = document.activeElement;
-      const isInputFocused = activeEl && (activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'INPUT');
+      const isInputFocused =
+        activeEl && (activeEl.tagName === "TEXTAREA" || activeEl.tagName === "INPUT");
 
       // 第一段：键盘激活或输入框聚焦时，按 B 只收起键盘并让输入框失焦
       if (state.isKeyboardVisible || isInputFocused) {
         this.showKeyboard(false);
-        if (activeEl && typeof activeEl.blur === 'function') {
+        if (activeEl && typeof activeEl.blur === "function") {
           activeEl.blur();
         }
         return;
       }
 
       // 第二段：返回上一级
-      if (state.consoleMode === 'approval') {
+      if (state.consoleMode === "approval") {
         this.resolveApproval(false);
         return;
       }
-      if (state.consoleMode === 'git' || state.consoleMode === 'new_agent') {
-        state.consoleMode = state.prevConsoleMode || 'reply';
+      if (state.consoleMode === "git" || state.consoleMode === "new_agent") {
+        state.consoleMode = state.prevConsoleMode || "reply";
         renderConsole();
         return;
       }
-      if (state.consoleMode === 'reply' || state.consoleMode === 'artifacts' || state.consoleMode === 'terminal') {
-        state.consoleMode = 'overview';
+      if (
+        state.consoleMode === "reply" ||
+        state.consoleMode === "artifacts" ||
+        state.consoleMode === "terminal"
+      ) {
+        state.consoleMode = "overview";
         renderConsole();
         return;
       }
@@ -1399,13 +1472,13 @@
     handleXKey() {
       this.showKeyboard(!state.isKeyboardVisible);
       if (state.isKeyboardVisible) {
-        const replyEl = document.getElementById('reply-textarea');
+        const replyEl = document.getElementById("reply-textarea");
         if (replyEl) replyEl.focus();
       }
     },
 
     handleYKey() {
-      if (state.consoleMode === 'reply') {
+      if (state.consoleMode === "reply") {
         this.openGitMode();
       } else {
         this.toggleShortcutsMenu();
@@ -1413,28 +1486,30 @@
     },
 
     handleSelectSwap() {
-      if (state.stageTab === 'chat') {
-        state.stageTab = state.lastNonChatTab || 'artifacts';
+      if (state.stageTab === "chat") {
+        state.stageTab = state.lastNonChatTab || "artifacts";
       } else {
-        state.stageTab = 'chat';
+        state.stageTab = "chat";
       }
       updateConsoleForStageTab(state.stageTab);
       renderStage();
     },
 
     cycleAgent(dir) {
-      const currentProjAgents = MOCK_DATA.agents.filter(a => a.projectId === state.activeProjectId);
+      const currentProjAgents = MOCK_DATA.agents.filter(
+        (a) => a.projectId === state.activeProjectId,
+      );
       if (currentProjAgents.length <= 1) return;
-      const idx = currentProjAgents.findIndex(a => a.id === state.activeAgentId);
+      const idx = currentProjAgents.findIndex((a) => a.id === state.activeAgentId);
       const nextIdx = (idx + dir + currentProjAgents.length) % currentProjAgents.length;
       this.selectAgent(currentProjAgents[nextIdx].id);
     },
 
     cycleProject(dir) {
-      const pIdx = MOCK_DATA.projects.findIndex(p => p.id === state.activeProjectId);
+      const pIdx = MOCK_DATA.projects.findIndex((p) => p.id === state.activeProjectId);
       const nextPIdx = (pIdx + dir + MOCK_DATA.projects.length) % MOCK_DATA.projects.length;
       state.activeProjectId = MOCK_DATA.projects[nextPIdx].id;
-      const firstAgent = MOCK_DATA.agents.find(a => a.projectId === state.activeProjectId);
+      const firstAgent = MOCK_DATA.agents.find((a) => a.projectId === state.activeProjectId);
       if (firstAgent) {
         this.selectAgent(firstAgent.id);
       }
@@ -1442,8 +1517,8 @@
 
     stopAgent() {
       const agent = getActiveAgent();
-      agent.state = 'completed';
-      agent.lastUpdate = '已停止运行';
+      agent.state = "completed";
+      agent.lastUpdate = "已停止运行";
       renderStage();
       renderConsole();
     },
@@ -1462,14 +1537,14 @@
     },
 
     typeChar(c) {
-      const replyEl = document.getElementById('reply-textarea');
+      const replyEl = document.getElementById("reply-textarea");
       if (replyEl) {
         replyEl.value += c;
       }
     },
 
     backspaceChar() {
-      const replyEl = document.getElementById('reply-textarea');
+      const replyEl = document.getElementById("reply-textarea");
       if (replyEl && replyEl.value.length > 0) {
         replyEl.value = replyEl.value.slice(0, -1);
       }
@@ -1477,32 +1552,31 @@
 
     setZoom(scale) {
       state.zoomScale = scale;
-      document.querySelectorAll('.scale-btn').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.scale === scale);
+      document.querySelectorAll(".scale-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.scale === scale);
       });
       updateViewportScale();
     },
 
     toggleLegend() {
       state.isLegendOpen = !state.isLegendOpen;
-      els.legendContent.style.display = state.isLegendOpen ? 'flex' : 'none';
-      els.legendToggleBtn.textContent = state.isLegendOpen ? '▲ 收起' : '▼ 展开';
-    }
+      els.legendContent.style.display = state.isLegendOpen ? "flex" : "none";
+      els.legendToggleBtn.textContent = state.isLegendOpen ? "▲ 收起" : "▼ 展开";
+    },
   };
 
   // =========================================================================
   // 11. 页面启动与绑定
   // =========================================================================
-  window.addEventListener('DOMContentLoaded', () => {
+  window.addEventListener("DOMContentLoaded", () => {
     initElements();
     initKeyboardListeners();
 
-    window.addEventListener('resize', updateViewportScale);
+    window.addEventListener("resize", updateViewportScale);
 
     renderStage();
     renderConsole();
     renderVirtualKeyboard();
     updateViewportScale();
   });
-
 })();

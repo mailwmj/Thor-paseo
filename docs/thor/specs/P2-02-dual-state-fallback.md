@@ -23,15 +23,15 @@
 
 ### B. 原生生命周期
 
-| # | 问题 | 来源 | 要求 |
-|---|---|---|---|
-| L1 | 模块销毁不在主线程 | P1 审查 I2 | `OnDestroy` → `disable()` → 注销回调，全部走 `onMain` |
-| L2 | 旧 Activity 销毁时跳过 `keyRouter.release`，旧窗口被强引用 | P1 审查 I3、F1 审查 I5 | 每个 Activity 销毁时都释放它**自己的**窗口；只有"清理当前宿主和当前引用"才按当前 Activity 身份判断；只观察本应用的主 Activity |
-| L3 | 被其他 wrapper 包住后，撤不掉自己的 callback，旧的 emit 可能继续吞键 | P1 审查 I4 | `RoutedWindowCallback` 加失效标记：release 后一律透传，不再 emit |
-| L4 | 延迟任务没有失效条件 | P1 审查 I5 | 现存的一次性 `decorView.post` 等延迟任务，在退出双屏、窗口销毁时取消，或执行前重新检查条件 |
-| L5 | 显示器角色变化后保留旧的挂载目标 | P1 审查 I6 | `mount` 比较 displayId、尺寸和 density，不一致就卸载后重挂 |
-| L6 | 应用退到后台后，下屏仍显示 | F1 结果第 8 节第 4 条 | **用户 11-08 已同意：下屏跟随 Activity**。`onStop` 时隐藏下屏（把下屏还给系统），`onStart` 时恢复；当前标签和草稿不丢 |
-| L7 | RN Modal 打开时点下屏必崩：`findFieldAt` 里 `offsetDescendantRectToMyCoords` 抛 "parameter must be a descendant of this view" | P2-01 MATRIX 第 3 节、Terra 审查"重要 2" | **先定位再修**：失败时在 UI 线程记录 view 类、parent 链、decor 和窗口身份，找到真实原因；再在坐标转换前验证 parent 链确实到达目标 decor（decor 自身单独处理，失效节点跳过）。`rootView` 相同不够：同根的兄弟不是后代。复现步骤用 P2-01 的 O3 |
+| #   | 问题                                                                                                                          | 来源                                     | 要求                                                                                                                                                                                                                                         |
+| --- | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| L1  | 模块销毁不在主线程                                                                                                            | P1 审查 I2                               | `OnDestroy` → `disable()` → 注销回调，全部走 `onMain`                                                                                                                                                                                        |
+| L2  | 旧 Activity 销毁时跳过 `keyRouter.release`，旧窗口被强引用                                                                    | P1 审查 I3、F1 审查 I5                   | 每个 Activity 销毁时都释放它**自己的**窗口；只有"清理当前宿主和当前引用"才按当前 Activity 身份判断；只观察本应用的主 Activity                                                                                                                |
+| L3  | 被其他 wrapper 包住后，撤不掉自己的 callback，旧的 emit 可能继续吞键                                                          | P1 审查 I4                               | `RoutedWindowCallback` 加失效标记：release 后一律透传，不再 emit                                                                                                                                                                             |
+| L4  | 延迟任务没有失效条件                                                                                                          | P1 审查 I5                               | 现存的一次性 `decorView.post` 等延迟任务，在退出双屏、窗口销毁时取消，或执行前重新检查条件                                                                                                                                                   |
+| L5  | 显示器角色变化后保留旧的挂载目标                                                                                              | P1 审查 I6                               | `mount` 比较 displayId、尺寸和 density，不一致就卸载后重挂                                                                                                                                                                                   |
+| L6  | 应用退到后台后，下屏仍显示                                                                                                    | F1 结果第 8 节第 4 条                    | **用户 11-08 已同意：下屏跟随 Activity**。`onStop` 时隐藏下屏（把下屏还给系统），`onStart` 时恢复；当前标签和草稿不丢                                                                                                                        |
+| L7  | RN Modal 打开时点下屏必崩：`findFieldAt` 里 `offsetDescendantRectToMyCoords` 抛 "parameter must be a descendant of this view" | P2-01 MATRIX 第 3 节、Terra 审查"重要 2" | **先定位再修**：失败时在 UI 线程记录 view 类、parent 链、decor 和窗口身份，找到真实原因；再在坐标转换前验证 parent 链确实到达目标 decor（decor 自身单独处理，失效节点跳过）。`rootView` 相同不够：同根的兄弟不是后代。复现步骤用 P2-01 的 O3 |
 
 ### C. JS 双屏状态
 
@@ -48,7 +48,7 @@ P2-01 证明：下屏 root 里 `Dimensions` / `useWindowDimensions` 报的是上
   1. JS 可以随时读当前值（快照），不只靠订阅之后的事件；
   2. 下屏窗口卸载或重挂时发布归零，并带上代际号（generation），旧窗口迟到的事件要丢掉；
   3. 换算成 dp 时保留小数。
-  在下屏 subtree 里提供 hook（比如 `useBottomImeInset()`）。接入 ComposerDock 和 KeyboardShift 的方式留给 P2-06，这张卡**不改** dock 的布局，也不用 `paddingBottom` 硬抬。
+     在下屏 subtree 里提供 hook（比如 `useBottomImeInset()`）。接入 ComposerDock 和 KeyboardShift 的方式留给 P2-06，这张卡**不改** dock 的布局，也不用 `paddingBottom` 硬抬。
 - **下屏 root 不挂 keyboard-controller 的 `KeyboardProvider`**：它测的是 Activity 窗口，对下屏没用，而且会在同一个 Activity root 上再装一个 inset listener，可能影响上屏（Terra 审查建议 4）。
 
 ### E. 控制台外壳和 provider 树
@@ -81,17 +81,17 @@ P2-01 证明：下屏 root 里 `Dimensions` / `useWindowDimensions` 报的是上
 
 结果存进 `thor-results/P2-02/`，证据来自最后一个提交编出来的 APK（写明 sha256 和提交号），失败尝试放进 `attempts/`。改过的设备设置要恢复原值。稳定的项测 1 轮，标了"3 轮"的测 3 轮。
 
-| # | 内容 | 证据 |
-|---|---|---|
-| V1 | 开关关闭的构建（用 `EXPO_PUBLIC_THOR_DUAL` 未设置编一个 APK）：logcat 里没有 `PaseoDual`；按 B 的行为和上游一致；`dumpsys window` 里没有下屏窗口 | 日志、dumpsys |
-| V2 | 开关打开：冷启动进入双屏，`isDualActive=true`；关下屏 → false，上屏回到上游布局；再开下屏 → true（3 轮） | 日志、两屏截图 |
-| V3 | HOME 后回来、合盖再打开：下屏随 Activity 隐藏和恢复，不残留（L6，3 轮） | 截图、dumpsys |
-| V4 | 进程被杀后冷启动：状态正确，下屏只有一个 Surface | 日志、dumpsys |
-| V5 | 连续 10 次 HOME 和回来：router 观察的窗口数量不增长（L2） | 日志里打印观察集合的大小 |
-| V6 | L7：打开一个 RN Modal（可以临时用调试入口触发，验收后删掉）时点下屏 10 次，不崩溃；附定位到的真实原因 | logcat、原因说明 |
-| V7 | D：下屏 hook 报 538×468dp；下屏键盘弹出时报约 261dp，收起归零；关下屏再开，值不残留、没有旧代际的事件 | 日志 |
-| V8 | 单屏回退时上屏的键盘：双屏 → 关下屏 → 在上屏的 composer 里打字，键盘不遮住输入框（确认下屏没有破坏上屏的 keyboard-controller） | 截图 |
-| V9 | Kotlin 单元测试覆盖 L2、L3、L5；JS 单元测试覆盖 `isDualActive` 的状态迁移和键盘值的代际丢弃；typecheck、lint 通过 | 测试输出 |
+| #   | 内容                                                                                                                                             | 证据                     |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------ |
+| V1  | 开关关闭的构建（用 `EXPO_PUBLIC_THOR_DUAL` 未设置编一个 APK）：logcat 里没有 `PaseoDual`；按 B 的行为和上游一致；`dumpsys window` 里没有下屏窗口 | 日志、dumpsys            |
+| V2  | 开关打开：冷启动进入双屏，`isDualActive=true`；关下屏 → false，上屏回到上游布局；再开下屏 → true（3 轮）                                         | 日志、两屏截图           |
+| V3  | HOME 后回来、合盖再打开：下屏随 Activity 隐藏和恢复，不残留（L6，3 轮）                                                                          | 截图、dumpsys            |
+| V4  | 进程被杀后冷启动：状态正确，下屏只有一个 Surface                                                                                                 | 日志、dumpsys            |
+| V5  | 连续 10 次 HOME 和回来：router 观察的窗口数量不增长（L2）                                                                                        | 日志里打印观察集合的大小 |
+| V6  | L7：打开一个 RN Modal（可以临时用调试入口触发，验收后删掉）时点下屏 10 次，不崩溃；附定位到的真实原因                                            | logcat、原因说明         |
+| V7  | D：下屏 hook 报 538×468dp；下屏键盘弹出时报约 261dp，收起归零；关下屏再开，值不残留、没有旧代际的事件                                            | 日志                     |
+| V8  | 单屏回退时上屏的键盘：双屏 → 关下屏 → 在上屏的 composer 里打字，键盘不遮住输入框（确认下屏没有破坏上屏的 keyboard-controller）                   | 截图                     |
+| V9  | Kotlin 单元测试覆盖 L2、L3、L5；JS 单元测试覆盖 `isDualActive` 的状态迁移和键盘值的代际丢弃；typecheck、lint 通过                                | 测试输出                 |
 
 ## 停止条件
 
