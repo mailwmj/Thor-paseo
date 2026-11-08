@@ -24,6 +24,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   private var activityResumed = false
   private val mainHandler = Handler(Looper.getMainLooper())
   private var activityRef: WeakReference<Activity>? = null
+  private var application: Application? = null
   private var host: BottomScreenHost? = null
   private val keyRouter = GamepadKeyRouter(::publishKey, ::dispatchBackToTop)
 
@@ -36,12 +37,10 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     // Nothing is registered on creation: the build switch lives in JS, so the activity callbacks,
     // the display listener and the window key wrappers start only when JS calls enable(). That is
     // what keeps an ordinary build free of PaseoDual logging and of key interception.
-    OnDestroy {
-      onMain {
-        disable()
-        unregisterActivityCallbacks()
-      }
-    }
+    //
+    // Teardown runs on main like everything else that touches windows and views; `disable()` is the
+    // single place that unregisters, so the module cannot leave a callback behind.
+    OnDestroy { onMain { disable() } }
   }
 
   override fun onDisplayAdded(displayId: Int) = displayChanged("added $displayId")
@@ -94,6 +93,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     if (callbacksRegistered) return
     val application = appContext.reactContext?.applicationContext as? Application ?: return
     application.registerActivityLifecycleCallbacks(activityCallbacks)
+    this.application = application
     callbacksRegistered = true
     appContext.currentActivity?.let {
       activityRef = WeakReference(it)
@@ -103,8 +103,8 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
 
   private fun unregisterActivityCallbacks() {
     if (!callbacksRegistered) return
-    val application = appContext.reactContext?.applicationContext as? Application
     application?.unregisterActivityLifecycleCallbacks(activityCallbacks)
+    application = null
     callbacksRegistered = false
   }
 
@@ -126,6 +126,9 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     enabled = false
     activityResumed = false
     displayManager?.unregisterDisplayListener(this)
+    // Unregistering from the same place that registered is what makes "module destroyed" leave no
+    // lifecycle callback behind, whichever thread the module happens to be destroyed on.
+    unregisterActivityCallbacks()
     keyRouter.releaseAll()
     host?.releaseAll("module-destroyed")
     host = null
