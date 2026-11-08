@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useCallback, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import type {
   AgentPermissionAction,
@@ -7,136 +6,143 @@ import type {
 } from "@getpaseo/protocol/agent-types";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import type { PendingPermission } from "@/types/shared";
+import { useSessionStore } from "@/stores/session-store";
 import { clearQuestionFormDraft } from "@/components/question-form-card-draft-cache";
 
-/**
- * The one submission path for a permission request.
- *
- * THOR(approval-takeover): dual-screen leaves this controller with a single owner (the bottom
- * takeover host). The upper screen's card is read-only, so the request never has two `useMutation`
- * instances that can both submit (`docs/thor/design/P2-reuse-map.md` §4.5).
- */
 export interface PermissionRequestController {
   isResponding: boolean;
   isError: boolean;
   errorMessage: string | null;
-  /** Localized error for the question card, which owns its own error/retry presentation. */
   responseError: string | null;
   respondingActionId: string | null;
   respond: (response: AgentPermissionResponse) => void;
   respondToAction: (action: AgentPermissionAction) => void;
 }
 
-const INERT_RESPOND = () => {};
+interface ResponseState {
+  isResponding: boolean;
+  errorMessage: string | null;
+  respondingActionId: string | null;
+}
+interface ResponseOwner {
+  state: ResponseState;
+  listeners: Set<() => void>;
+}
+const owners = new Map<string, ResponseOwner>();
+const INITIAL: ResponseState = {
+  isResponding: false,
+  errorMessage: null,
+  respondingActionId: null,
+};
 
-export function createInertPermissionRequestController(): PermissionRequestController {
-  return {
-    isResponding: false,
-    isError: false,
-    errorMessage: null,
-    responseError: null,
-    respondingActionId: null,
-    respond: INERT_RESPOND,
-    respondToAction: INERT_RESPOND,
-  };
+// THOR(approval-takeover): identity and submission state outlive either screen's card.
+export function permissionIdentity(serverId: string, key: string): string {
+  return JSON.stringify([serverId, key]);
+}
+export function clearPermissionResponse(serverId: string, key: string): void {
+  owners.delete(permissionIdentity(serverId, key));
+}
+function getOwner(identity: string): ResponseOwner {
+  let owner = owners.get(identity);
+  if (!owner) {
+    owner = { state: INITIAL, listeners: new Set() };
+    owners.set(identity, owner);
+  }
+  return owner;
+}
+function update(owner: ResponseOwner, state: ResponseState) {
+  owner.state = state;
+  for (const listener of owner.listeners) listener();
 }
 
 interface PermissionRequestControllerInput {
   permission: PendingPermission;
   client: DaemonClient | null;
+  serverId?: string;
 }
-
 export function usePermissionRequestController({
   permission,
   client,
+  serverId = "",
 }: PermissionRequestControllerInput): PermissionRequestController {
   const { t } = useTranslation();
-  const permissionMutation = useMutation({
-    mutationFn: async (input: {
-      agentId: string;
-      requestId: string;
-      response: AgentPermissionResponse;
-    }) => {
-      if (!client) {
-        throw new Error(t("common.errors.daemonClientUnavailable"));
-      }
-      return client.respondToPermissionAndWait(
-        input.agentId,
-        input.requestId,
-        input.response,
-        15000,
-      );
+  const identity = permissionIdentity(serverId, permission.key);
+  const owner = getOwner(identity);
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      owner.listeners.add(listener);
+      return () => {
+        owner.listeners.delete(listener);
+      };
     },
-  });
-  const {
-    reset: resetPermissionMutation,
-    mutateAsync: respondToPermission,
-    isPending: isResponding,
-  } = permissionMutation;
-
-  const [respondingActionId, setRespondingActionId] = useState<string | null>(null);
-  // Covers a second click in the same tick, before React Query's `isPending` commits.
-  const isSubmittingRef = useRef(false);
-
-  useEffect(() => {
-    resetPermissionMutation();
-    setRespondingActionId(null);
-    isSubmittingRef.current = false;
-  }, [permission.request.id, resetPermissionMutation]);
-
-  const respond = useCallback(
-    (response: AgentPermissionResponse) => {
-      if (isSubmittingRef.current || isResponding) {
-        return;
-      }
-      isSubmittingRef.current = true;
-      respondToPermission({
-        agentId: permission.agentId,
-        requestId: permission.request.id,
-        response,
-      })
-        // The request is resolved; the local answer draft is no longer needed.
-        .then(() => clearQuestionFormDraft(permission.key))
+    [owner],
+  );
+  const getSnapshot = useCallback(() => owner.state, [owner]);
+  const state = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const submit = useCallback(
+    (response: AgentPermissionResponse, actionId: string | null) => {
+      if (owner.state.isResponding) return;
+      update(owner, { isResponding: true, errorMessage: null, respondingActionId: actionId });
+      Promise.resolve()
+        .then(() => {
+          if (!client) throw new Error(t("common.errors.daemonClientUnavailable"));
+          return client.respondToPermissionAndWait(
+            permission.agentId,
+            permission.request.id,
+            response,
+            15000,
+          );
+        })
+        .then(() => {
+          clearQuestionFormDraft(identity);
+          // Stay locked until the pending request disappears from the session store.
+          return undefined;
+        })
         .catch((error: unknown) => {
-          // Keep the request and its answers usable for a retry.
-          isSubmittingRef.current = false;
+          update(owner, {
+            isResponding: false,
+            respondingActionId: null,
+            errorMessage: error instanceof Error ? error.message : String(error),
+          });
           console.error("[permission-request-controller] Failed to respond:", error);
         });
     },
-    [permission.agentId, permission.key, permission.request.id, respondToPermission, isResponding],
+    [client, identity, owner, permission.agentId, permission.request.id, t],
   );
-
+  const respond = useCallback(
+    (response: AgentPermissionResponse) => submit(response, null),
+    [submit],
+  );
   const respondToAction = useCallback(
     (action: AgentPermissionAction) => {
-      if (isSubmittingRef.current || isResponding) {
-        return;
-      }
-      setRespondingActionId(action.id);
-      if (action.behavior === "allow") {
-        respond({ behavior: "allow", selectedActionId: action.id });
-        return;
-      }
-      respond({
-        behavior: "deny",
-        selectedActionId: action.id,
-        message: "Denied by user",
-      });
+      submit(
+        action.behavior === "allow"
+          ? { behavior: "allow", selectedActionId: action.id }
+          : { behavior: "deny", selectedActionId: action.id, message: "Denied by user" },
+        action.id,
+      );
     },
-    [respond, isResponding],
+    [submit],
   );
-
-  const responseFailed =
-    permissionMutation.isError &&
-    permissionMutation.variables?.agentId === permission.agentId &&
-    permissionMutation.variables?.requestId === permission.request.id;
-
   return {
-    isResponding,
-    isError: permissionMutation.isError,
-    errorMessage: permissionMutation.error?.message ?? null,
-    responseError: responseFailed ? t("message.question.responseFailed") : null,
-    respondingActionId,
+    ...state,
+    isError: state.errorMessage !== null,
+    responseError: state.errorMessage !== null ? t("message.question.responseFailed") : null,
     respond,
     respondToAction,
   };
 }
+
+// THOR(approval-takeover): discard completed and externally resolved request state.
+useSessionStore.subscribe((state, previous) => {
+  for (const [serverId, session] of Object.entries(previous.sessions)) {
+    if (!session) continue;
+    const pending = state.sessions[serverId]?.pendingPermissions;
+    for (const key of session.pendingPermissions.keys()) {
+      if (!pending?.has(key)) {
+        clearPermissionResponse(serverId, key);
+        clearQuestionFormDraft(permissionIdentity(serverId, key));
+      }
+    }
+  }
+});

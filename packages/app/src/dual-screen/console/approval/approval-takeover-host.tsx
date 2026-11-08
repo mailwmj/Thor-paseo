@@ -169,7 +169,11 @@ function CurrentApproval({
   total: number;
 }) {
   const client = useHostRuntimeClient(item.serverId);
-  const controller = usePermissionRequestController({ permission: item.permission, client });
+  const controller = usePermissionRequestController({
+    permission: item.permission,
+    client,
+    serverId: item.serverId,
+  });
   return (
     <ApprovalTakeoverCard item={item} controller={controller} position={position} total={total} />
   );

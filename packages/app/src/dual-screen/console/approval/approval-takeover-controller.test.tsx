@@ -9,6 +9,7 @@ import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import type { PendingPermission } from "@/types/shared";
 import {
   usePermissionRequestController,
+  clearPermissionResponse,
   type PermissionRequestController,
 } from "@/agent-stream/permission-request-controller";
 
@@ -97,6 +98,7 @@ describe("usePermissionRequestController", () => {
     act(() => root.unmount());
     container.remove();
     queryClient.clear();
+    clearPermissionResponse("", PERMISSION.key);
   });
 
   function mount(Probe: () => null) {
@@ -131,7 +133,42 @@ describe("usePermissionRequestController", () => {
       resolveResponse({ status: "ok" });
       await pending;
     });
-    expect(clearQuestionFormDraftMock).toHaveBeenCalledWith("perm-1");
+    expect(clearQuestionFormDraftMock).toHaveBeenCalledWith(JSON.stringify(["", "perm-1"]));
+  });
+
+  it("shares an in-flight response and failure across a screen remount", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    let rejectResponse: (error: Error) => void = () => {};
+    const client = createClient(
+      () =>
+        new Promise((_, reject) => {
+          rejectResponse = reject;
+        }),
+    );
+    const first = createHarness(client);
+    const second = createHarness(client);
+    mount(first.Probe);
+    await act(async () => {
+      first.controller.respond({ behavior: "allow" });
+      await Promise.resolve();
+    });
+    mount(second.Probe);
+    await act(async () => {
+      second.controller.respond({ behavior: "allow" });
+      await Promise.resolve();
+    });
+    expect(client.respondToPermissionAndWait).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      rejectResponse(new Error("offline"));
+      await flushAsyncWork();
+    });
+    expect(second.controller.isError).toBe(true);
+    await act(async () => {
+      second.controller.respond({ behavior: "allow" });
+      await Promise.resolve();
+    });
+    expect(client.respondToPermissionAndWait).toHaveBeenCalledTimes(2);
+    errorSpy.mockRestore();
   });
 
   it("keeps the request retryable after a failed response", async () => {
@@ -157,7 +194,7 @@ describe("usePermissionRequestController", () => {
       await flushAsyncWork();
     });
     expect(client.respondToPermissionAndWait).toHaveBeenCalledTimes(2);
-    expect(clearQuestionFormDraftMock).toHaveBeenCalledWith("perm-1");
+    expect(clearQuestionFormDraftMock).toHaveBeenCalledWith(JSON.stringify(["", "perm-1"]));
     errorSpy.mockRestore();
   });
 

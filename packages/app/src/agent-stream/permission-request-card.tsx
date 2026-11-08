@@ -15,7 +15,6 @@ import { ToolCallDetailsContent } from "@/components/tool-call-details";
 import { QuestionFormCard } from "@/components/question-form-card";
 import type { Theme } from "@/styles/theme";
 import {
-  createInertPermissionRequestController,
   usePermissionRequestController as usePermissionRequestControllerOwner,
   type PermissionRequestController,
 } from "./permission-request-controller";
@@ -90,6 +89,7 @@ function PermissionActionButton({
 export interface PermissionRequestCardProps {
   permission: PendingPermission;
   client?: DaemonClient | null;
+  serverId?: string;
   readOnly?: boolean;
   /**
    * THOR(approval-takeover): In dual-screen mode the bottom screen owns the one submission path and
@@ -99,35 +99,37 @@ export interface PermissionRequestCardProps {
   controller?: PermissionRequestController;
 }
 
-const READ_ONLY_CONTROLLER = createInertPermissionRequestController();
-
 export function PermissionRequestCard(props: PermissionRequestCardProps) {
-  if (props.readOnly && !props.controller) {
+  if (props.controller) {
     return (
       <PermissionRequestCardBody
         permission={props.permission}
-        readOnly
-        controller={READ_ONLY_CONTROLLER}
+        controller={props.controller}
+        readOnly={props.readOnly}
       />
     );
   }
-  if (props.controller) {
-    return (
-      <PermissionRequestCardBody permission={props.permission} controller={props.controller} />
-    );
-  }
-  return <OwnedPermissionRequestCard permission={props.permission} client={props.client ?? null} />;
+  return <OwnedPermissionRequestCard {...props} />;
 }
 
 function OwnedPermissionRequestCard({
   permission,
   client,
-}: {
-  permission: PendingPermission;
-  client: DaemonClient | null;
-}) {
-  const controller = usePermissionRequestControllerOwner({ permission, client });
-  return <PermissionRequestCardBody permission={permission} controller={controller} />;
+  serverId,
+  readOnly,
+}: PermissionRequestCardProps) {
+  const controller = usePermissionRequestControllerOwner({
+    permission,
+    client: client ?? null,
+    serverId,
+  });
+  return (
+    <PermissionRequestCardBody
+      permission={permission}
+      controller={controller}
+      readOnly={readOnly}
+    />
+  );
 }
 
 function PermissionRequestCardBody({
@@ -213,6 +215,13 @@ function PermissionRequestCardBody({
       readOnly ? (
         <View style={permissionStyles.readOnlyContainer} testID="permission-request-readonly">
           <Text style={permissionStyles.readOnlyText}>{t("agentStream.permission.required")}</Text>
+          {controller.isError ? (
+            <Alert
+              variant="error"
+              title={controller.errorMessage || t("message.question.responseFailed")}
+              testID="permission-response-error"
+            />
+          ) : null}
         </View>
       ) : (
         <>

@@ -4,7 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { StyleSheet } from "react-native-unistyles";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { dualLog } from "../dual-screen-connection";
-import { useBottomImeInset, useBottomSurfaceMetrics } from "../dual-screen-store";
+import { useBottomImeInset, useBottomSurfaceMetrics, useDualActive } from "../dual-screen-store";
 import { ConsoleTabBar } from "./console-tabbar";
 import { useConsoleTabStore } from "./console-tab-store";
 import { ApprovalTakeoverHost } from "./approval/approval-takeover-host";
@@ -19,6 +19,7 @@ const RESERVED_INPUT_AREA_MIN_HEIGHT = 110;
 export function ConsoleShell() {
   const surface = useBottomSurfaceMetrics();
   const imeDp = useBottomImeInset();
+  const dualActive = useDualActive();
 
   const activeTab = useConsoleTabStore((state) => state.activeTab);
   const remindersResult = useConsoleReminders();
@@ -68,7 +69,7 @@ export function ConsoleShell() {
           <View style={styles.tabContentEmpty} testID={`console-tab-content-${activeTab}`} />
         )}
         {/* THOR(approval-takeover): covers the tab content while a permission request is pending. */}
-        <ApprovalTakeoverHost />
+        {dualActive ? <ApprovalTakeoverHost /> : null}
       </View>
       <View style={styles.reservedInputArea} testID="console-reserved-input-area" />
     </SafeAreaView>

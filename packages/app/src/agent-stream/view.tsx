@@ -129,6 +129,7 @@ function BottomOverlayInset({ height }: { height: number }) {
 function renderPendingPermissionsNode(input: {
   pendingPermissions: PendingPermission[];
   client: DaemonClient | null;
+  serverId: string;
   readOnly?: boolean;
 }): ReactNode {
   if (input.pendingPermissions.length === 0) {
@@ -141,6 +142,7 @@ function renderPendingPermissionsNode(input: {
           key={permission.key}
           permission={permission}
           client={input.client}
+          serverId={input.serverId}
           readOnly={input.readOnly}
         />
       ))}
@@ -1005,9 +1007,10 @@ const AgentStreamViewComponent = forwardRef<AgentStreamViewHandle, AgentStreamVi
         renderPendingPermissionsNode({
           pendingPermissions: pendingPermissionItems,
           client,
+          serverId: resolvedServerId,
           readOnly: isThorDualActive,
         }),
-      [client, isThorDualActive, pendingPermissionItems],
+      [client, resolvedServerId, isThorDualActive, pendingPermissionItems],
     );
     const turnFooterNode = useMemo(
       () =>
