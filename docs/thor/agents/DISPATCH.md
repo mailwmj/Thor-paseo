@@ -20,6 +20,8 @@
 
 ## 3. 选模型
 
+**用户 11-08 晚的分工（优先于下表）**：前端 = agy，agy 没额度时换**公司的 DeepSeek Flash**（`pi/tb-ds/deepseek-flash`）；后端和复杂逻辑 = **Terra 6.1**（`codex/gpt-6.1-terra`）实现，审查改由 Sol 做（实现和审查不能是同一个模型会话）；核对（对照任务卡、设计规范和审查条目）= **Terra**（用户 11-08 晚改定，不用 DeepSeek）；Terra 实现的卡由 Sol 审查和核对，不让同一个模型核对自己的实现。两边的 DeepSeek 额度都充足；家里的更快，但家里同一时间只能有一个写入者，所以**家里只做必须在家里做的事**（原生、编译、真机、长时间执行），纯 JS 卡和核对都在公司做（各开 worktree 并行）。
+
 | 任务类型                                             | 首选                                                                                         | 备选        | 备注                                                            |
 | ---------------------------------------------------- | -------------------------------------------------------------------------------------------- | ----------- | --------------------------------------------------------------- |
 | 前端（RN、TSX 界面、样式、交互）                     | agy（`antigravity/gemini-3.8-flash-high`）                                                   | Sol         | 用户的判断；产出要经过审查                                      |
@@ -36,7 +38,7 @@
 - 推理档位：执行类任务（编译、装机、截图、按清单验收）用 high；诊断和设计类任务才用 max 或 xhigh。
 - 家里的 Codex 只做短的写代码任务，并且边做边提交；编译和真机验收一律交给 DeepSeek。
 - 验收轮数：稳定的项测 1 轮；出现过时好时坏的项（比如键盘弹出）测 3 轮。
-- 任务卡里先写清楚"遇到这些情况自己处理，不用问"（比如 adb 和 Gradle 一律用 `scripts/thor/` 下的包装脚本），只有真正需要决策的事才停下来问。
+- 任务卡里先写清楚"遇到这些情况自己处理，不用问"（比如 PATH 里没有 Java 就改用 `scripts/thor/gradle.ps1`），只有真正需要决策的事才停下来问。
 - **快速迭代流程已可用**（分支 `thor`，`scripts/thor/`，实测见 BUILD.md 的"快速迭代"一节）：只改 JS 时用 `dev-loop.ps1`，Metro 热更新不到 1 秒，上下屏都能刷新；改了 Kotlin 用 `build-fast.ps1`，约 50 秒；最终验收和发布用 `build-poc.ps1`，约 7 分钟。adb、Java、Gradle 一律通过 `scripts/thor/adb.ps1` 和 `gradle.ps1` 调用，不再使用 `artifacts/*.ps1`。
 
 **提速规则二**（用户 11-08 第二次问"为什么这么慢"之后定的，起因是 P2-02 用了 5 个多小时）：
@@ -85,14 +87,7 @@
 - `send_agent_prompt` 默认用 steer。**对 agy，在它跑长命令（比如编译）时不要插话**，插话可能打断命令。
 - 让 agent "只读等待"的时候，要明确允许它 `git pull --ff-only`，否则它会读到旧文件（见 lesson.md）。
 - 远程 agent 的权限请求或提问，`respond_to_permission` 处理不了，要用 `send_agent_prompt` 回答。
-- 家里的任务卡要写明编译和 adb 的调用方式（这些脚本已纳入版本管理，`scripts/thor/`）：
-  - adb：`powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/thor/adb.ps1 devices`（参数原样传给 adb，`-d`、`-r` 这类以减号开头的参数照写）
-  - Gradle：`... -File scripts/thor/gradle.ps1 --version`（在 `packages/app/android` 下执行 `gradlew.bat`）
-  - 最终验收的 release APK：`... -File scripts/thor/build-poc.ps1`（完整编译，约 6 分钟）
-  - 原生代码迭代：`... -File scripts/thor/build-fast.ps1`（增量，无改动约 40 秒，改一行 Kotlin 约 50 秒）
-  - 改 JS：`... -File scripts/thor/dev-loop.ps1`（debug 版 + Metro，保存后上下屏都热更新；之后加 `-SkipBuild` 直接进 Metro）
-  - 新会话不用手动设 Java/Android SDK：以上脚本都会自己通过 mise 加载工具链。
-  - `artifacts/dev.ps1`、`artifacts/poc-build.ps1` 等旧脚本没有纳入版本管理，只作参考，不要再在任务卡里引用。
+- 家里的任务卡要写明编译和 adb 的调用方式：一律用 `thor` 分支上受跟踪的 `scripts/thor/*.ps1`（`adb.ps1`、`gradle.ps1`、`dev-loop.ps1`、`build-fast.ps1`、`build-poc.ps1`，用法见 `docs/thor/BUILD.md` 的"快速迭代"一节）。新开的会话 PATH 里没有 Java 和 adb，脚本会自己加载环境。
 - 家里 agent 的结果通过仓库传回（`thor-results/` 和代码分支），不通过回复内容传大段数据。
 - 额度快用完时，用定时检查（heartbeat）或者公司的看门狗 agent 来唤醒总设计师。
 
