@@ -1,0 +1,32 @@
+# P2-01 开测基线（用户重启 Thor 之后）
+
+记录时间：2026-11-08T16:05:51+08:00
+
+## 1. adb shell 用时（重启后）
+```
+$ time scripts/thor/adb.ps1 shell true
+real 0m0.457s
+$ time adb shell true
+real 0m0.059s（前一次）
+```
+重启前同一命令要 4-6 分钟；重启并重新连接后恢复亚秒级。
+
+## 2. 设备设置原值（开测前读取，未改动）
+```
+ime_fixed=0
+ime_show_on_second=null
+screen_focus_lock=0
+dual_screen_display_mode=0
+```
+
+## 3. 两块屏的状态
+```
+DisplayDeviceInfo{"内置屏幕": uniqueId="local:4630946441858561667", 1080 x 1920 state ON, committedState ON
+DisplayDeviceInfo{"Screen-2": uniqueId="local:4630946482288158084", 1080 x 1240 state ON, committedState ON
+```
+
+## 4. 已安装的应用包
+```
+package:sh.paseo.debug
+package:sh.paseo
+```

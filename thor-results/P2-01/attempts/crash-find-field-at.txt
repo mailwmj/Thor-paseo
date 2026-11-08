@@ -1,0 +1,70 @@
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: FATAL EXCEPTION: main
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: Process: sh.paseo.debug, PID: 12617
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: java.lang.IllegalArgumentException: parameter must be a descendant of this view
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at android.view.ViewGroup.offsetRectBetweenParentAndChild(ViewGroup.java:6296)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at android.view.ViewGroup.offsetDescendantRectToMyCoords(ViewGroup.java:6225)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at sh.paseo.dualdisplay.BottomScreenHost.findFieldAt$search(BottomScreenHost.kt:197)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at sh.paseo.dualdisplay.BottomScreenHost.findFieldAt$search(BottomScreenHost.kt:202)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at sh.paseo.dualdisplay.BottomScreenHost.findFieldAt$search(BottomScreenHost.kt:202)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at sh.paseo.dualdisplay.BottomScreenHost.findFieldAt$search(BottomScreenHost.kt:202)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at sh.paseo.dualdisplay.BottomScreenHost.findFieldAt$search(BottomScreenHost.kt:202)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at sh.paseo.dualdisplay.BottomScreenHost.findFieldAt$search(BottomScreenHost.kt:202)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at sh.paseo.dualdisplay.BottomScreenHost.findFieldAt$search(BottomScreenHost.kt:202)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at sh.paseo.dualdisplay.BottomScreenHost.findFieldAt$search(BottomScreenHost.kt:202)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at sh.paseo.dualdisplay.BottomScreenHost.findFieldAt$search(BottomScreenHost.kt:202)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at sh.paseo.dualdisplay.BottomScreenHost.findFieldAt(BottomScreenHost.kt:206)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at sh.paseo.dualdisplay.BottomScreenHost.requestKeyboard(BottomScreenHost.kt:166)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at sh.paseo.dualdisplay.BottomScreenHost.access$requestKeyboard(BottomScreenHost.kt:26)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at sh.paseo.dualdisplay.BottomScreenHost$keepKeyboardInline$touchCallback$1.dispatchTouchEvent(BottomScreenHost.kt:142)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at sh.paseo.dualdisplay.GamepadKeyRouter$RoutedWindowCallback.dispatchTouchEvent(Unknown Source:2)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at com.android.internal.policy.DecorView.dispatchTouchEvent(DecorView.java:494)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at android.view.View.dispatchPointerEvent(View.java:15346)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at android.view.ViewRootImpl$ViewPostImeInputStage.processPointerEvent(ViewRootImpl.java:6846)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at android.view.ViewRootImpl$ViewPostImeInputStage.onProcess(ViewRootImpl.java:6646)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at android.view.ViewRootImpl$InputStage.deliver(ViewRootImpl.java:6102)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at android.view.ViewRootImpl$InputStage.onDeliverToNext(ViewRootImpl.java:6159)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at android.view.ViewRootImpl$InputStage.forward(ViewRootImpl.java:6125)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at android.view.ViewRootImpl$AsyncInputStage.forward(ViewRootImpl.java:6290)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at android.view.ViewRootImpl$InputStage.apply(ViewRootImpl.java:6133)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at android.view.ViewRootImpl$AsyncInputStage.apply(ViewRootImpl.java:6347)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at android.view.ViewRootImpl$InputStage.deliver(ViewRootImpl.java:6106)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at android.view.ViewRootImpl$InputStage.onDeliverToNext(ViewRootImpl.java:6159)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at android.view.ViewRootImpl$InputStage.forward(ViewRootImpl.java:6125)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at android.view.ViewRootImpl$InputStage.apply(ViewRootImpl.java:6133)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at android.view.ViewRootImpl$InputStage.deliver(ViewRootImpl.java:6106)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at android.view.ViewRootImpl.deliverInputEvent(ViewRootImpl.java:9318)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at android.view.ViewRootImpl.doProcessInputEvents(ViewRootImpl.java:9269)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at android.view.ViewRootImpl.enqueueInputEvent(ViewRootImpl.java:9237)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at android.view.ViewRootImpl$WindowInputEventReceiver.onInputEvent(ViewRootImpl.java:9441)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at android.view.InputEventReceiver.dispatchInputEvent(InputEventReceiver.java:268)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at android.os.MessageQueue.nativePollOnce(Native Method)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at android.os.MessageQueue.next(MessageQueue.java:335)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at android.os.Looper.loopOnce(Looper.java:161)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:288)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at android.app.ActivityThread.main(ActivityThread.java:8195)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at java.lang.reflect.Method.invoke(Native Method)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:548)
+11-08 16:29:13.531 12617 12617 E AndroidRuntime: 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:942)
+11-08 16:29:13.534  2127 12789 I DropBoxManagerService: add tag=data_app_crash isTagEnabled=true flags=0x2
+11-08 16:29:13.535  2127  7695 W ActivityTaskManager:   Force finishing activity sh.paseo.debug/.MainActivity
+11-08 16:29:13.547  2127  7695 D ActivityTrigger: ActivityTrigger activityPauseTrigger 
+11-08 16:29:13.555 12617 12617 I Process : Sending signal. PID: 12617 SIG: 9
+11-08 16:29:13.559  2127  2162 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.DROPBOX_ENTRY_ADDED flg=0x10 (has extras) } to com.google.android.gms/.stats.service.DropBoxEntryAddedReceiver
+11-08 16:29:13.560  2646  2646 I PServiceBridgeV2: Send code=0, data=[setprop persist.sys.volume.skip 0, 0]
+11-08 16:29:13.560  2127  7695 D CompatibilityChangeReporter: Compat change id reported: 168419799; UID 10067; state: DISABLED
+11-08 16:29:13.560  2127  7695 D CompatibilityChangeReporter: Compat change id reported: 273564678; UID 10067; state: DISABLED
+11-08 16:29:13.555  2646  2646 I n.gameassistant: type=1400 audit(0.0:1331): avc: denied { call } for scontext=u:r:system_app:s0 tcontext=u:r:pservice:s0 tclass=binder permissive=1
+11-08 16:29:13.561  2127  2162 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.DROPBOX_ENTRY_ADDED flg=0x10 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
+11-08 16:29:13.571 12792 12792 I sh      : type=1400 audit(0.0:1332): avc: denied { getattr } for path="/system/bin/toolbox" dev="dm-14" ino=1635 scontext=u:r:pservice:s0 tcontext=u:object_r:toolbox_exec:s0 tclass=file permissive=1
+11-08 16:29:13.571 12792 12792 I sh      : type=1400 audit(0.0:1333): avc: denied { execute } for name="toolbox" dev="dm-14" ino=1635 scontext=u:r:pservice:s0 tcontext=u:object_r:toolbox_exec:s0 tclass=file permissive=1
+11-08 16:29:13.604  2127 12607 I WindowManager: WIN DEATH: Window{ad34e0a u0 sh.paseo.debug/sh.paseo.debug.MainActivity}
+11-08 16:29:13.604  1810  1810 I Zygote  : Process 12617 exited due to signal 9 (Killed)
+11-08 16:29:13.612  2127  7695 I ActivityManager: Process sh.paseo.debug (pid 12617) has died: vis+1 TOP 
+11-08 16:29:13.612  2127  2166 I libprocessgroup: Successfully killed process cgroup uid 10128 pid 12617 in 0ms
+11-08 16:29:13.612  2127 12607 W InputManager-JNI: Input channel object 'ad34e0a sh.paseo.debug/sh.paseo.debug.MainActivity (client)' was disposed without first being removed with the input manager!
+11-08 16:29:13.613  2646  2646 D n       : refreshVisibility() -> isVisible = false
+11-08 16:29:13.615  2127  6869 I WindowManager: WIN DEATH: Window{6e77d1 u0 sh.paseo.debug}
+11-08 16:29:13.616  2127  6869 W InputManager-JNI: Input channel object '6e77d1 sh.paseo.debug (client)' was disposed without first being removed with the input manager!
+11-08 16:29:13.616  2127  2423 W InputDispatcher: Window 6e77d1 sh.paseo.debug already unregistered input channel
+11-08 16:29:13.617  2127  6869 W WindowManager: Could not report config changes to the window token client.
+11-08 16:29:13.622  2756  2914 D FanBase : mSmartAction temp control curve; result /sys/devices/virtual/thermal/   null result.temperature = 41.82222366333008 speedPercentage = 20 smartSpeed = 10000

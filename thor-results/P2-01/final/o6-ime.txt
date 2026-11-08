@@ -1,0 +1,4 @@
+  mCurTokenDisplayId=4
+  mShowRequested=true mShowExplicitlyRequested=true mShowForced=false mInputShown=true
+  Window #3 Window{ac75d62 u0 InputMethod}:
+    mDisplayId=4 rootTaskId=226 mSession=Session{6e22496 3272:u0a10077} mClient=android.os.BinderProxy@7aa742d

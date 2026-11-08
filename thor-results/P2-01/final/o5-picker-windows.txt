@@ -1,0 +1,6 @@
+  Window #13 Window{62e9fc1 u0 com.android.documentsui/com.android.documentsui.picker.PickActivity}:
+    mDisplayId=0 rootTaskId=233 mSession=Session{bb49214 8493:u0a10025} mClient=android.os.BinderProxy@9fbd8a8
+  Window #14 Window{5720501 u0 sh.paseo.debug/sh.paseo.debug.MainActivity}:
+    mDisplayId=0 rootTaskId=233 mSession=Session{edcc4ce 13807:u0a10128} mClient=android.os.BinderProxy@8c48ae8
+  Window #20 Window{7d8a26e u0 sh.paseo.debug}:
+    mDisplayId=4 rootTaskId=226 mSession=Session{edcc4ce 13807:u0a10128} mClient=android.os.BinderProxy@788b5e9
