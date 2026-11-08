@@ -41,7 +41,9 @@ describe("bottom composer target", () => {
   it("uses the agent recorded on a browser preview", () => {
     expect(
       resolveBottomComposerTarget(
-        layout(tab({ kind: "browser", browserId: "b" }, { bottomComposerAgentId: "a" })),
+        layout(
+          tab({ kind: "browser", browserId: "b" }, { __thorBottomComposer: { agentId: "a" } }),
+        ),
       ),
     ).toEqual({ kind: "agent", tabId: "tab-1", agentId: "a" });
   });
@@ -59,7 +61,7 @@ describe("bottom composer target", () => {
 it("uses the binding on a file, and never borrows another visible agent", () => {
   expect(
     resolveBottomComposerTarget(
-      layout(tab({ kind: "file", path: "a.ts" }, { bottomComposerAgentId: "a" })),
+      layout(tab({ kind: "file", path: "a.ts" }, { __thorBottomComposer: { agentId: "a" } })),
     ),
   ).toEqual({ kind: "agent", tabId: "tab-1", agentId: "a" });
   expect(resolveBottomComposerTarget(layout(tab({ kind: "file", path: "a.ts" })))).toBeNull();
@@ -69,8 +71,7 @@ it("binds a new preview once while preserving its other state", async () => {
   const { bindPreviewToFocusedAgent } = await import("./target");
   const before = layout(tab({ kind: "agent", agentId: "a" }));
   expect(bindPreviewToFocusedAgent(before, { kind: "file", path: "a" }, { position: 4 })).toEqual({
-    position: 4,
-    bottomComposerAgentId: "a",
+    __thorBottomComposer: { agentId: "a", value: { position: 4 } },
   });
   expect(
     bindPreviewToFocusedAgent(before, { kind: "terminal", terminalId: "t" }, undefined),
@@ -79,10 +80,12 @@ it("binds a new preview once while preserving its other state", async () => {
 
 it("keeps the original binding when a file panel replaces its state", async () => {
   const { preservePreviewBinding } = await import("./target");
-  const preview = tab({ kind: "file", path: "a" }, { bottomComposerAgentId: "a", position: 1 });
+  const preview = tab(
+    { kind: "file", path: "a" },
+    { __thorBottomComposer: { agentId: "a", value: { position: 1 } } },
+  );
   expect(preservePreviewBinding(preview, { position: 2 })).toEqual({
-    bottomComposerAgentId: "a",
-    position: 2,
+    __thorBottomComposer: { agentId: "a", value: { position: 2 } },
   });
 });
 
@@ -97,6 +100,20 @@ it("records the focused agent when opening a file and keeps it on reveal", async
     store
       .getState()
       .openTab({ workspaceKey, target: { kind: "agent", agentId: "a" }, intent: "reveal" });
+    const originalAgentTab = collectAllTabs(
+      store.getState().layoutByWorkspace[workspaceKey]!.root,
+    ).find((entry) => entry.target.kind === "agent")!;
+    const browser = store
+      .getState()
+      .replaceTab(workspaceKey, originalAgentTab.tabId, { kind: "browser", browserId: "browser" });
+    expect(
+      collectAllTabs(store.getState().layoutByWorkspace[workspaceKey]!.root).find(
+        (entry) => entry.tabId === browser,
+      )?.state,
+    ).toEqual({ __thorBottomComposer: { agentId: "a" } });
+    store
+      .getState()
+      .openTab({ workspaceKey, target: { kind: "agent", agentId: "a" }, intent: "reveal" });
     const file = store
       .getState()
       .openTab({ workspaceKey, target: { kind: "file", path: "a.ts" }, intent: "reveal" });
@@ -108,7 +125,7 @@ it("records the focused agent when opening a file and keeps it on reveal", async
       .openTab({ workspaceKey, target: { kind: "file", path: "a.ts" }, intent: "reveal" });
     const resultLayout = store.getState().layoutByWorkspace[workspaceKey]!;
     expect(collectAllTabs(resultLayout.root).find((entry) => entry.tabId === file)?.state).toEqual({
-      bottomComposerAgentId: "a",
+      __thorBottomComposer: { agentId: "a" },
     });
     expect(resolveBottomComposerTarget(resultLayout)).toEqual({
       kind: "agent",
@@ -124,7 +141,7 @@ it("keeps agent commands from replacing a focused preview", async () => {
   const { findComposerAgentTab } = await import("./target");
   const agent = tab({ kind: "agent", agentId: "a" });
   const preview = {
-    ...tab({ kind: "file", path: "a" }, { bottomComposerAgentId: "a" }),
+    ...tab({ kind: "file", path: "a" }, { __thorBottomComposer: { agentId: "a" } }),
     tabId: "file",
   };
   const workspace = {
@@ -141,4 +158,20 @@ it("keeps agent commands from replacing a focused preview", async () => {
   } as WorkspaceLayout;
   expect(findComposerAgentTab(workspace, "a")?.tabId).toBe(agent.tabId);
   expect(findComposerAgentTab(workspace, "missing")).toBeNull();
+});
+
+it("preserves arbitrary file state while exposing the original value to its panel", async () => {
+  const { bindPreviewToFocusedAgent, preservePreviewBinding, unwrapPreviewState } =
+    await import("./target");
+  const before = layout(tab({ kind: "agent", agentId: "a" }));
+  const previewTarget = { kind: "file", path: "a" } as const;
+  const initial = bindPreviewToFocusedAgent(before, previewTarget, ["cursor", 4]);
+  expect(unwrapPreviewState(previewTarget, initial)).toEqual(["cursor", 4]);
+  const updated = preservePreviewBinding(tab(previewTarget, initial), "changed");
+  expect(unwrapPreviewState(previewTarget, updated)).toBe("changed");
+  expect(resolveBottomComposerTarget(layout(tab(previewTarget, updated)))).toEqual({
+    kind: "agent",
+    tabId: "tab-1",
+    agentId: "a",
+  });
 });

@@ -1617,12 +1617,27 @@ export function createWorkspaceLayoutStore(
             set(promoted?.patch ?? withoutSheet(next, normalizedWorkspaceKey, normalizedTabId));
             return promoted?.tabId ?? null;
           }
+          const currentLayout = getWorkspaceLayout(get().layoutByWorkspace, normalizedWorkspaceKey);
+          const previousTab = collectAllTabs(currentLayout.root).find(
+            (tab) => tab.tabId === normalizedTabId,
+          );
+          // THOR(bottom-composer): A launcher can replace a tab instead of calling openTab.
+          let nextState = tabState;
+          if (normalizedTarget.kind === "file" || normalizedTarget.kind === "browser") {
+            if (previousTab?.target.kind === normalizedTarget.kind) {
+              if (THOR_DUAL_ENABLED && tabState !== undefined) {
+                nextState = preservePreviewBinding(previousTab, tabState);
+              }
+            } else if (getIsThorDualActive()) {
+              nextState = bindPreviewToFocusedAgent(currentLayout, normalizedTarget, tabState);
+            }
+          }
           const result = replaceTabTargetInLayout({
-            layout: getWorkspaceLayout(get().layoutByWorkspace, normalizedWorkspaceKey),
+            layout: currentLayout,
             tabId: normalizedTabId,
             target: normalizedTarget,
             createTabId: createWorkspaceTabInstanceId,
-            state: tabState,
+            state: nextState,
           });
           if (!result) return null;
           set((state) => ({
@@ -1651,9 +1666,13 @@ export function createWorkspaceLayoutStore(
             if (findSheet(state, normalizedWorkspaceKey, normalizedTabId)) {
               return withSheetTab(state, normalizedWorkspaceKey, normalizedTabId, (sheet) => {
                 const { state: _previous, ...tab } = sheet.tab;
+                // THOR(bottom-composer): A sheet may update the same preview's panel state.
+                const nextState = THOR_DUAL_ENABLED
+                  ? preservePreviewBinding(sheet.tab, tabState)
+                  : tabState;
                 return {
                   ...sheet,
-                  tab: tabState === undefined ? tab : { ...tab, state: tabState },
+                  tab: nextState === undefined ? tab : { ...tab, state: nextState },
                 };
               });
             }

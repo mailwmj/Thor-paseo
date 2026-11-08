@@ -1,10 +1,15 @@
 // THOR(bottom-composer): Focused target and preview binding for the lower editor.
+import type { JsonValue } from "@getpaseo/protocol/agent-types";
 import {
   collectAllTabs,
   findPaneById,
   type WorkspaceLayout,
 } from "@/stores/workspace-layout-actions";
-import type { WorkspaceDraftTabSetup } from "@/workspace-tabs/model";
+import type {
+  WorkspaceDraftTabSetup,
+  WorkspaceTab,
+  WorkspaceTabTarget,
+} from "@/workspace-tabs/model";
 
 export type BottomComposerTarget =
   | { kind: "agent"; tabId: string; agentId: string }
@@ -13,6 +18,25 @@ export type BottomComposerTarget =
       tabId: string;
       target: { kind: "draft"; draftId: string; setup?: WorkspaceDraftTabSetup };
     };
+
+function previewBinding(target: WorkspaceTabTarget, state: JsonValue | undefined) {
+  if (
+    (target.kind !== "file" && target.kind !== "browser") ||
+    !state ||
+    typeof state !== "object" ||
+    Array.isArray(state)
+  )
+    return null;
+  const binding = state.__thorBottomComposer;
+  if (
+    !binding ||
+    typeof binding !== "object" ||
+    Array.isArray(binding) ||
+    typeof binding.agentId !== "string"
+  )
+    return null;
+  return binding;
+}
 
 /** Resolve only the focused tab. Supporting views carry their binding from opening time. */
 export function resolveBottomComposerTarget(
@@ -25,49 +49,41 @@ export function resolveBottomComposerTarget(
   if (tab.target.kind === "agent")
     return { kind: "agent", tabId: tab.tabId, agentId: tab.target.agentId };
   if (tab.target.kind === "draft") return { kind: "draft", tabId: tab.tabId, target: tab.target };
-  if (
-    (tab.target.kind === "file" || tab.target.kind === "browser") &&
-    tab.state &&
-    typeof tab.state === "object" &&
-    !Array.isArray(tab.state) &&
-    typeof tab.state.bottomComposerAgentId === "string"
-  ) {
-    return { kind: "agent", tabId: tab.tabId, agentId: tab.state.bottomComposerAgentId };
-  }
-  return null;
+  const binding = previewBinding(tab.target, tab.state);
+  return binding ? { kind: "agent", tabId: tab.tabId, agentId: binding.agentId as string } : null;
 }
 
-/** Attach a supporting tab to the focused agent at creation, leaving existing state intact. */
+function wrapPreviewState(agentId: string, value: JsonValue | undefined): JsonValue {
+  return { __thorBottomComposer: { agentId, ...(value === undefined ? {} : { value }) } };
+}
+
+/** Attach a supporting tab to the focused agent at creation, preserving arbitrary panel state. */
 export function bindPreviewToFocusedAgent(
   layout: WorkspaceLayout | undefined,
-  target: import("@/workspace-tabs/model").WorkspaceTabTarget,
-  state: import("@getpaseo/protocol/agent-types").JsonValue | undefined,
-): import("@getpaseo/protocol/agent-types").JsonValue | undefined {
+  target: WorkspaceTabTarget,
+  state: JsonValue | undefined,
+): JsonValue | undefined {
   if (target.kind !== "file" && target.kind !== "browser") return state;
   const focused = resolveBottomComposerTarget(layout);
-  if (focused?.kind !== "agent") return state;
-  if (state !== undefined && (state === null || typeof state !== "object" || Array.isArray(state)))
-    return state;
-  return { ...state, bottomComposerAgentId: focused.agentId };
+  return focused?.kind === "agent" ? wrapPreviewState(focused.agentId, state) : state;
 }
 
 export function preservePreviewBinding(
-  tab: import("@/workspace-tabs/model").WorkspaceTab | undefined,
-  next: import("@getpaseo/protocol/agent-types").JsonValue | undefined,
-): import("@getpaseo/protocol/agent-types").JsonValue | undefined {
-  const state = tab?.state;
-  if (
-    !tab ||
-    (tab.target.kind !== "file" && tab.target.kind !== "browser") ||
-    !state ||
-    typeof state !== "object" ||
-    Array.isArray(state) ||
-    typeof state.bottomComposerAgentId !== "string"
-  )
-    return next;
-  if (next !== undefined && (next === null || typeof next !== "object" || Array.isArray(next)))
-    return next;
-  return { ...next, bottomComposerAgentId: state.bottomComposerAgentId };
+  tab: WorkspaceTab | undefined,
+  next: JsonValue | undefined,
+): JsonValue | undefined {
+  if (!tab) return next;
+  const binding = previewBinding(tab.target, tab.state);
+  return binding ? wrapPreviewState(binding.agentId as string, next) : next;
+}
+
+/** The panel still receives exactly the value it wrote before Thor added its binding. */
+export function unwrapPreviewState(
+  target: WorkspaceTabTarget,
+  state: JsonValue | undefined,
+): JsonValue | undefined {
+  const binding = previewBinding(target, state);
+  return binding ? binding.value : state;
 }
 
 /** Client slash commands operate on the agent's tab, never the supporting preview. */

@@ -1,3 +1,4 @@
+import { unwrapPreviewState } from "@/workspace-tabs/bottom-composer-target";
 import { ComposerEditingScope } from "@/composer/editing-session";
 import React, { useMemo, type ComponentType } from "react";
 import invariant from "tiny-invariant";
@@ -66,7 +67,8 @@ export function buildWorkspacePaneContentModel({
       host,
       tabId: tab.tabId,
       target: tab.target,
-      state: tab.state,
+      // THOR(bottom-composer): The panel sees its own state, not the preview binding envelope.
+      state: unwrapPreviewState(tab.target, tab.state),
       panelRevision,
       openTab: onOpenTab,
       openPreferredTarget: onOpenPreferredTarget,
