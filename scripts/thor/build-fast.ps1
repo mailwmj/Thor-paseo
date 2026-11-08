@@ -33,7 +33,7 @@ $env:EXPO_PUBLIC_THOR_POC = "1"
 # 和上游 build-apk.mjs 一致：watchdog 标记会进 expo 配置和 Metro 的 cacheVersion。
 $env:PASEO_WATCHDOG_BUILD = "1"
 $env:PASEO_DIAGNOSTIC_BUILD_TIME = (Get-Date).ToUniversalTime().ToString("o")
-$env:PASEO_DIAGNOSTIC_REVISION = (& git rev-parse --short HEAD).Trim()
+$env:PASEO_DIAGNOSTIC_REVISION = Get-ThorGitText -RepoRoot $ThorRepoRoot -Arguments @("rev-parse", "--short", "HEAD")
 $env:NODE_OPTIONS = "--max-old-space-size=8192"
 $env:CI = "1"
 $env:GRADLE_OPTS =

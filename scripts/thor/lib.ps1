@@ -100,6 +100,24 @@ function Get-ThorNativeInputsHash {
   }
 }
 
+# git 没有输出时（比如工作区干净时的 git status）返回空字符串。直接
+# (& git ...).Trim() 在输出为空时会抛 "不能在 Null 值表达式上调用方法"。
+function Get-ThorGitText {
+  param(
+    [Parameter(Mandatory = $true)][string] $RepoRoot,
+    [Parameter(Mandatory = $true)][string[]] $Arguments
+  )
+
+  $output = & git -C $RepoRoot @Arguments
+  if ($LASTEXITCODE -ne 0) {
+    throw "git $($Arguments -join ' ') 失败（退出码 $LASTEXITCODE）"
+  }
+  if ($null -eq $output) {
+    return ""
+  }
+  return ($output | Out-String).Trim()
+}
+
 function Read-ThorStamp {
   param([Parameter(Mandatory = $true)][string] $Path)
 
@@ -177,8 +195,8 @@ function Get-ThorApkReport {
   }
   $item = Get-Item -LiteralPath $ApkPath
   $hash = (Get-FileHash -LiteralPath $ApkPath -Algorithm SHA256).Hash.ToLowerInvariant()
-  $commit = (& git -C $RepoRoot rev-parse --short HEAD).Trim()
-  if ((& git -C $RepoRoot status --porcelain --untracked-files=no).Trim()) {
+  $commit = Get-ThorGitText -RepoRoot $RepoRoot -Arguments @("rev-parse", "--short", "HEAD")
+  if (Get-ThorGitText -RepoRoot $RepoRoot -Arguments @("status", "--porcelain", "--untracked-files=no")) {
     $commit = "$commit-dirty"
   }
 
