@@ -15,24 +15,29 @@ internal class GamepadKeyRouter(
   private val emit: (KeyEvent, String, Boolean) -> Unit,
   private val onBottomBack: () -> Boolean,
 ) {
-  private val observed = Collections.newSetFromMap(IdentityHashMap<Window, Boolean>())
+  private val observed = ObservedWindowSet<Window>()
   private val keySequence = GamepadKeySequence()
+
+  /** Number of windows currently wrapped; logged so leak checks have a number, not an impression. */
+  val observedCount: Int get() = observed.size
 
   fun observe(window: Window, screen: String) {
     if (!observed.add(window)) return
     val previous = window.callback
     window.callback = RoutedWindowCallback(previous, screen, emit, onBottomBack, keySequence)
-    Log.i(LOG_TAG, "keys installed screen=$screen previous=${previous?.javaClass?.name}")
+    Log.i(LOG_TAG, "keys installed screen=$screen observed=$observedCount previous=${previous?.javaClass?.name}")
   }
 
   fun release(window: Window) {
     if (!observed.remove(window)) return
     val callback = window.callback
     if (callback is RoutedWindowCallback) window.callback = callback.previous
+    Log.i(LOG_TAG, "keys released observed=$observedCount")
   }
 
   fun releaseAll() {
-    observed.toList().forEach { release(it) }
+    Log.i(LOG_TAG, "keys release-all observed=$observedCount")
+    observed.snapshot().forEach { release(it) }
     keySequence.clear()
   }
 
@@ -76,6 +81,26 @@ internal class GamepadKeyRouter(
       return true
     }
   }
+}
+
+/**
+ * Windows the router has wrapped, keyed by identity.
+ *
+ * Every window belongs to exactly one activity, so a release always targets that one window. An
+ * activity that is no longer the current one still owns the window the router wrapped: skipping its
+ * release leaves a wrapped callback pointing at the dead activity, which keeps it alive and keeps
+ * sinking keys into a window nobody shows (P1 review I3, F1 review I5).
+ */
+internal class ObservedWindowSet<T : Any> {
+  private val windows: MutableSet<T> = Collections.newSetFromMap(IdentityHashMap())
+
+  val size: Int get() = windows.size
+
+  fun add(window: T): Boolean = windows.add(window)
+
+  fun remove(window: T): Boolean = windows.remove(window)
+
+  fun snapshot(): List<T> = windows.toList()
 }
 
 /**

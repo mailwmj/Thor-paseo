@@ -25,6 +25,8 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   private val mainHandler = Handler(Looper.getMainLooper())
   private var activityRef: WeakReference<Activity>? = null
   private var application: Application? = null
+  private var resolvedMainActivityClassName: String? = null
+  private var mainActivityResolved = false
   private var host: BottomScreenHost? = null
   private val keyRouter = GamepadKeyRouter(::publishKey, ::dispatchBackToTop)
 
@@ -58,6 +60,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
    */
   private val activityCallbacks = object : Application.ActivityLifecycleCallbacks {
     override fun onActivityResumed(activity: Activity) = onMain {
+      if (!isMainActivity(activity)) return@onMain
       activityRef = WeakReference(activity)
       activityResumed = true
       keyRouter.observe(activity.window, GamepadKeyRouter.SCREEN_TOP)
@@ -66,11 +69,21 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     }
 
     override fun onActivityDestroyed(activity: Activity) = onMain {
-      val current = currentActivity()
-      if (current != null && current !== activity) return@onMain
-      Log.i(LOG_TAG, "activity destroyed ${activity.javaClass.simpleName}")
-      activityResumed = false
+      // The destroyed activity's own window is released whether or not it is still the current one:
+      // skipping that case is what left the previous activity's window wrapped and referenced.
       keyRouter.release(activity.window)
+      if (currentActivity() !== activity) {
+        Log.i(
+          LOG_TAG,
+          "activity destroyed ${activity.javaClass.simpleName} current=false observed=${keyRouter.observedCount}",
+        )
+        return@onMain
+      }
+      Log.i(
+        LOG_TAG,
+        "activity destroyed ${activity.javaClass.simpleName} current=true observed=${keyRouter.observedCount}",
+      )
+      activityResumed = false
       host?.releaseAll("activity-destroyed")
       host = null
       activityRef = null
@@ -85,6 +98,35 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     }
     override fun onActivityStopped(activity: Activity) = Unit
     override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+  }
+
+  /**
+   * Only the app's own main activity owns the top screen. The process also hosts picker and
+   * permission activities; wrapping their windows would route their keys into the dual-screen router
+   * and keep a reference to them after they finish.
+   */
+  private fun isMainActivity(activity: Activity): Boolean {
+    val main = mainActivityClassName()
+    if (main == null) return true
+    return activity.javaClass.name == main
+  }
+
+  private fun mainActivityClassName(): String? {
+    if (mainActivityResolved) return resolvedMainActivityClassName
+    mainActivityResolved = true
+    val context = appContext.reactContext ?: run {
+      mainActivityResolved = false
+      return null
+    }
+    val name =
+      context.packageManager.getLaunchIntentForPackage(context.packageName)?.component?.className
+    if (name == null) {
+      Log.w(LOG_TAG, "main activity unresolved: every activity is observed")
+    } else {
+      Log.i(LOG_TAG, "main activity resolved name=$name")
+    }
+    resolvedMainActivityClassName = name
+    return name
   }
 
   private var callbacksRegistered = false
@@ -144,6 +186,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     if (!enabled || !activityResumed) return
     val activity = currentActivity() ?: return
     if (activity.isFinishing || activity.isDestroyed) return
+    if (!isMainActivity(activity)) return
     // enable() runs after the activity resumed, so the lifecycle listener has already fired and
     // the window has to be wrapped here too. observe() is idempotent.
     keyRouter.observe(activity.window, GamepadKeyRouter.SCREEN_TOP)
