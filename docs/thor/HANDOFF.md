@@ -63,11 +63,10 @@
 
 | agent | 机器 | 任务 | 下一步 |
 |---|---|---|---|
-| `6a222f83-381a-4fd4-bb24-d241b912705f`（DeepSeek max） | Home-PC | P2-02 第二轮修复（Terra 复审的 4 处） | 总设计师对照 `docs/thor/reviews/P2-02-review.md` 的"复审"一节核对后合进 `thor`，不再完整复审 |
 | `c8762a40-17c9-4a6c-9434-4fb49afd9faf`（agy） | 公司 worktree `p2-04-top-clean` | P2-04 上屏净化 | 基于 `p2-02-dual-state`；P2-02 合并后合一次 `thor` |
 | `75f5a7a2-521b-49f4-bc1a-1e8be54b1ffc`（agy） | 公司 worktree `p2-20-console-shell` | P2-20 下屏控制台外壳 | 同上 |
 
-已完成：P2-01、P2-03（已在 `thor`）；设计定稿（原型 v6.3）；卡片清单在 PLAN.md 的"第 2 阶段卡片"。
+已完成：P2-01、P2-02、P2-03（都已在 `thor`，`6338652c5`；命令行开关下屏见 BUILD.md）；设计定稿（原型 v6.3）；卡片清单在 PLAN.md 的"第 2 阶段卡片"。
 
 ## 9. 接下来的路线
 
