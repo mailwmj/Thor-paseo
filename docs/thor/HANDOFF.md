@@ -63,10 +63,10 @@
 
 | agent | 机器 | 任务 | 下一步 |
 |---|---|---|---|
-| `c8762a40-17c9-4a6c-9434-4fb49afd9faf`（agy） | 公司 worktree `p2-04-top-clean` | P2-04 上屏净化 | 基于 `p2-02-dual-state`；P2-02 合并后合一次 `thor` |
-| `75f5a7a2-521b-49f4-bc1a-1e8be54b1ffc`（agy） | 公司 worktree `p2-20-console-shell` | P2-20 下屏控制台外壳 | 同上 |
+| `c8762a40-17c9-4a6c-9434-4fb49afd9faf`（agy） | 公司 worktree `p2-04-top-clean` | P2-04 上屏净化（按核对意见修复中） | Terra 核对修改部分后合并；之后开 P2-06（Terra 实现、Sol 核对） |
+| `b6e480a1-4993-4c42-830c-50a2cf4d0a42`（agy） | 公司 worktree `p2-05-bottom-workspaces` | P2-05 下屏工作区标签 | Terra 核对后合并 |
 
-已完成：P2-01、P2-02、P2-03（都已在 `thor`，`6338652c5`；命令行开关下屏见 BUILD.md）；设计定稿（原型 v6.3）；卡片清单在 PLAN.md 的"第 2 阶段卡片"。
+已完成：P2-01、P2-02、P2-03、P2-20（都已在 `thor`，`d24b2c956`；命令行开关下屏见 BUILD.md）；设计定稿（原型 v6.3）；卡片清单在 PLAN.md 的"第 2 阶段卡片"。
 
 ## 9. 接下来的路线
 
