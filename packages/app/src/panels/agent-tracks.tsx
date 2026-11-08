@@ -1,5 +1,5 @@
 import type { AgentAddress } from "@getpaseo/protocol/addresses";
-import { memo, useCallback, useMemo, type ReactElement } from "react";
+import { memo, useCallback, useMemo, type ReactElement, type ReactNode } from "react";
 import { BackgroundWorkTrack, createHostBackgroundWorkModel } from "@/background-work";
 import { WorkspaceDiffStatPill } from "@/composer/diff-stat-pill";
 import { AgentTaskList } from "@/composer/task-list";
@@ -17,7 +17,7 @@ import {
   useSubagentsForParent,
 } from "@/subagents";
 import { ParentAgentPill } from "@/subagents/parent";
-import { SubagentsTrack } from "@/subagents/track";
+import { BottomSubagentsTrack, SubagentsTrack } from "@/subagents/track";
 import type { TodoEntry } from "@/types/stream";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
 import { buildWorkspaceTabPersistenceKey, type WorkspaceTabTarget } from "@/workspace-tabs/model";
@@ -36,11 +36,16 @@ export const AgentTracks = memo(function AgentTracks({
   workspaceId,
   agentId,
   parentAgentId,
+  trailingContent,
+  isBottomSurface = false,
 }: {
   serverId: string;
   workspaceId: string;
   agentId: string;
   parentAgentId: string | null;
+  // THOR(bottom-composer): Send feedback shares the existing pill rail.
+  trailingContent?: ReactNode;
+  isBottomSurface?: boolean;
 }): ReactElement {
   const subagentRows = useSubagentsForParent({ serverId, parentAgentId: agentId });
   const tasks = useSessionStore((state): TodoEntry[] | undefined =>
@@ -119,12 +124,14 @@ export const AgentTracks = memo(function AgentTracks({
     });
   }, [isCompact, openInSidePane, workspaceKey]);
 
+  // THOR(bottom-composer): Keep the pill while deferring lower sheet pages to P2-07.
+  const TrackComponent = isBottomSurface ? BottomSubagentsTrack : SubagentsTrack;
   return (
     <ComposerTrackBar>
       <BackgroundWorkTrack model={backgroundModel} count={backgroundWorkCount} />
       {parentAgentId ? <ParentAgentPill serverId={serverId} parentAgentId={parentAgentId} /> : null}
       <AgentTaskList tasks={tasks} />
-      <SubagentsTrack
+      <TrackComponent
         serverId={serverId}
         rows={subagentRows}
         onOpenSubagent={handleOpenSubagent}
@@ -146,6 +153,7 @@ export const AgentTracks = memo(function AgentTracks({
         workspaceId={workspaceId}
         onPress={handleOpenChanges}
       />
+      {trailingContent}
     </ComposerTrackBar>
   );
 });

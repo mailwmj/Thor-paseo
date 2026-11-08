@@ -68,7 +68,17 @@ function useRowPresentation(row: SubagentRow, serverId: string): WorkspaceTabPre
   };
 }
 
-export function SubagentsTrack({
+export function SubagentsTrack(props: SubagentsTrackProps): ReactElement | null {
+  const sheetPanePage = useSheetPanePage();
+  return <SubagentsTrackContent {...props} sheetPanePage={sheetPanePage} />;
+}
+
+// THOR(bottom-composer): Lower overlays do not have the upper sheet-pane host (P2-07).
+export function BottomSubagentsTrack(props: SubagentsTrackProps): ReactElement | null {
+  return <SubagentsTrackContent {...props} sheetPanePage={null} />;
+}
+
+function SubagentsTrackContent({
   serverId,
   rows,
   onOpenSubagent,
@@ -78,9 +88,11 @@ export function SubagentsTrack({
   onArchiveFinished,
   archiveFinishedStatus = IDLE_ARCHIVE_FINISHED_STATUS,
   onDetachSubagent,
-}: SubagentsTrackProps): ReactElement | null {
+  sheetPanePage,
+}: SubagentsTrackProps & {
+  sheetPanePage: ReturnType<typeof useSheetPanePage> | null;
+}): ReactElement | null {
   const { t } = useTranslation();
-  const sheetPanePage = useSheetPanePage();
 
   const isArchivingFinished = archiveFinishedStatus.kind === "archiving";
   const isArchiveFinishedFailed = archiveFinishedStatus.kind === "failed";
@@ -91,8 +103,10 @@ export function SubagentsTrack({
   const pill = buildSubagentPillPresentation(t, rows);
   const finishedCount = countFinishedSubagents(rows);
   const showArchiveFinished = finishedCount > 0 || isArchivingFinished || isArchiveFinishedFailed;
-  const sheets = rows.map(sheetTabFor);
-  const pages = sheets.flatMap((sheet) => (sheet ? [sheetPanePage(sheet)] : []));
+  const sheets = sheetPanePage ? rows.map(sheetTabFor) : rows.map(() => null);
+  const pages = sheetPanePage
+    ? sheets.flatMap((sheet) => (sheet ? [sheetPanePage(sheet)] : []))
+    : [];
 
   return (
     <ComposerTrackPill

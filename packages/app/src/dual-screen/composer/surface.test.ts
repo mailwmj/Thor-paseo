@@ -1,17 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { composerSurfaceState } from "./surface";
+import { resolveTopComposerFullscreen } from "@/dual-top-clean";
 
-describe("composer surface ownership", () => {
-  it("mounts only the upper editor in single screen and only the lower editor in dual screen", () => {
-    expect(composerSurfaceState(false, true)).toEqual({
-      topEditor: true,
-      bottomEditor: false,
-      topFullscreen: true,
-    });
-    expect(composerSurfaceState(true, true)).toEqual({
-      topEditor: false,
-      bottomEditor: true,
-      topFullscreen: false,
-    });
+describe("upper composer fullscreen", () => {
+  it("preserves fullscreen in single-screen mode and ignores lower fullscreen in dual-screen mode", () => {
+    expect(resolveTopComposerFullscreen(true, false)).toBe(true);
+    expect(resolveTopComposerFullscreen(true, true)).toBe(false);
+    expect(resolveTopComposerFullscreen(false, false)).toBe(false);
   });
 });

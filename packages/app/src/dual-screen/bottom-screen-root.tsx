@@ -1,7 +1,7 @@
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { StyleSheet } from "react-native-unistyles";
 import { BottomScreenProviders } from "./bottom-screen-providers";
-import { ConsoleShell } from "./console";
+import { BottomComposerScreen } from "./composer/bottom-composer";
 
 /**
  * Root component of the bottom-screen surface. It must not use Expo Router, and it must not mount
@@ -11,7 +11,7 @@ export function BottomScreenRoot() {
   return (
     <GestureHandlerRootView style={styles.root}>
       <BottomScreenProviders>
-        <ConsoleShell />
+        <BottomComposerScreen />
       </BottomScreenProviders>
     </GestureHandlerRootView>
   );

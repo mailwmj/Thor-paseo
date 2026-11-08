@@ -153,3 +153,8 @@ export function resolveThorCleanExplorerVisible(input: {
 export function shouldPreventSidebarToggle(isDualActive: boolean): boolean {
   return isDualActive;
 }
+
+// THOR(bottom-composer): Fullscreen presentation belongs to the screen containing the editor.
+export function resolveTopComposerFullscreen(fullscreen: boolean, dualActive: boolean): boolean {
+  return fullscreen && !dualActive;
+}

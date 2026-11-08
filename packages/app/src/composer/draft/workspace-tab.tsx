@@ -256,6 +256,11 @@ interface WorkspaceDraftComposerProps {
   editingSession: ComposerEditingSession;
   onCreated: (snapshot: AgentSnapshotPayload) => void;
   onOpenImportSheet?: () => void;
+  // THOR(bottom-composer): The draft lives in the bottom window while dual mode is active.
+  isBottomSurface?: boolean;
+  compactLayout?: boolean;
+  surfaceHeight?: number;
+  onSendStart?: () => (result: "submitted" | "failed", retry: () => void) => void;
 }
 
 function resolveImportPillPress(
@@ -272,6 +277,10 @@ function resolveImportPillPress(
  * Creates the agent from the draft's first prompt. The conversation panel shows that prompt in
  * the timeline from the create-flow store while the agent is created.
  */
+function bottomDraftLabels(isBottomSurface: boolean) {
+  return isBottomSurface ? { placeholder: "新 agent 的第一条指令…", submitLabel: "启动" } : {};
+}
+
 export function WorkspaceDraftComposer({
   serverId,
   workspaceId,
@@ -282,6 +291,10 @@ export function WorkspaceDraftComposer({
   editingSession,
   onCreated,
   onOpenImportSheet,
+  isBottomSurface = false,
+  compactLayout,
+  surfaceHeight,
+  onSendStart,
 }: WorkspaceDraftComposerProps) {
   const { t } = useTranslation();
   const client = useHostRuntimeClient(serverId);
@@ -589,7 +602,11 @@ export function WorkspaceDraftComposer({
         serverId={serverId}
         workspaceId={workspaceId}
         isPaneFocused={isPaneFocused}
+        isBottomSurface={isBottomSurface}
+        surfaceHeight={surfaceHeight}
+        {...bottomDraftLabels(isBottomSurface)}
         onSubmitMessage={handleCreateFromInput}
+        onSendStart={onSendStart}
         isSubmitLoading={isSubmitting}
         blurOnSubmit={true}
         textSource={draftInput.textSource}
@@ -607,7 +624,7 @@ export function WorkspaceDraftComposer({
         onFocusInput={handleFocusInputCallback}
         commandDraft={composerState.commandDraft}
         agentControls={composerAgentControls}
-        isCompactLayout={isCompactComposerLayout}
+        isCompactLayout={compactLayout ?? isCompactComposerLayout}
       />
     </View>
   );

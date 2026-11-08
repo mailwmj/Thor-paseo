@@ -1,3 +1,4 @@
+// THOR(bottom-composer): Focused target and preview binding for the lower editor.
 import {
   collectAllTabs,
   findPaneById,

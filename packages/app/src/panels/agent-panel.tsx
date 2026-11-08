@@ -1,3 +1,5 @@
+import { resolveTopComposerFullscreen, useIsThorDualActive } from "@/dual-top-clean";
+import { topComposerActions } from "@/composer/top-surface-actions";
 import { getHostRuntimeStore } from "@/runtime/host-runtime";
 import { Button } from "@/components/ui/button";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
@@ -1094,7 +1096,28 @@ const ChatAgentReadyContent = memo(function ChatAgentReadyContent({
   const showsComposer = draft !== null || paneHost !== "sheet";
   // The dock lays out fullscreen for the same session the composer edits in.
   const composerEditingSession = useComposerEditingSession("chat");
-  const isComposerFullscreen = useComposerFullscreen(composerEditingSession);
+  // THOR(bottom-composer): The shared session controls fullscreen only on the editor surface.
+  const dualActive = useIsThorDualActive();
+  const sessionFullscreen = useComposerFullscreen(composerEditingSession);
+  const isComposerFullscreen = resolveTopComposerFullscreen(sessionFullscreen, dualActive);
+  // THOR(bottom-composer): Keep upper attention and timeline actions attached to their owner.
+  useEffect(() => {
+    if (!dualActive || !isPaneFocused || draft) return;
+    return topComposerActions.register(serverId, agentId, {
+      focus: onAttentionInputFocus,
+      submit: handleMessageSent,
+      sent: onAttentionPromptSend,
+    });
+  }, [
+    dualActive,
+    isPaneFocused,
+    draft,
+    serverId,
+    agentId,
+    onAttentionInputFocus,
+    handleMessageSent,
+    onAttentionPromptSend,
+  ]);
   const hasActiveComposer = !agentState.archivedAt && !isArchivingCurrentAgent;
   const parentAgentId = useParentAgentId(serverId, agentId);
   // With a composer the parent is a pill above it; without one, the box takes the composer's place.
@@ -1198,12 +1221,12 @@ const ChatAgentReadyContent = memo(function ChatAgentReadyContent({
           draft={draft}
           routeBottomAnchorRequest={routeBottomAnchorRequest}
           hasAppliedAuthoritativeHistory={hasAppliedAuthoritativeHistory}
-          hasActiveComposer={hasActiveComposer}
+          hasActiveComposer={hasActiveComposer && !dualActive}
           toast={toastApi}
           onOpenWorkspaceFile={onOpenWorkspaceFile}
         />
       </RenderProfile>
-      {hasActiveComposer && !draft ? (
+      {hasActiveComposer && !draft && !dualActive ? (
         <AgentTracks
           serverId={serverId}
           workspaceId={workspaceId}
@@ -1237,7 +1260,11 @@ const ChatAgentReadyContent = memo(function ChatAgentReadyContent({
   );
 
   const dock = (
-    <ChatSurface disabled={isArchivingCurrentAgent} fullscreen={isComposerFullscreen}>
+    <ChatSurface
+      disabled={isArchivingCurrentAgent}
+      fullscreen={isComposerFullscreen}
+      hideComposer={dualActive}
+    >
       {dockContent}
       {composerSection}
       {dockOverlay}
@@ -1297,15 +1324,26 @@ function wrapAgentCommandProvider({
   );
 }
 
-function ChatSurface({
+// THOR(bottom-composer): Shared dock surface exposes the editor-placement boundary for testing.
+export function ChatSurface({
   children,
   disabled,
   fullscreen,
+  hideComposer,
 }: {
   children: [ReactNode, ReactNode, ReactNode];
   disabled: boolean;
   fullscreen: boolean;
+  hideComposer: boolean;
 }) {
+  // THOR(bottom-composer): The upper timeline needs no dock reservation when the editor is below.
+  if (hideComposer)
+    return (
+      <View style={styles.container}>
+        {children[0]}
+        {children[2]}
+      </View>
+    );
   return (
     <FileDropZone style={styles.container} disabled={disabled}>
       <ComposerDock fullscreen={fullscreen}>{children}</ComposerDock>
@@ -1471,16 +1509,25 @@ const AgentStreamSection = memo(function AgentStreamSection({
 });
 
 /** The draft's composer, which creates the agent and retargets this tab to it. */
-function DraftComposerSection({
+// THOR(bottom-composer): Reuse the existing draft creation path on the lower surface.
+export function DraftComposerSection({
   serverId,
   draft,
   isPaneFocused,
   editingSession,
+  isBottomSurface = false,
+  compactLayout,
+  surfaceHeight,
+  onSendStart,
 }: {
   serverId: string;
   draft: DraftConversation;
   isPaneFocused: boolean;
   editingSession: ComposerEditingSession;
+  isBottomSurface?: boolean;
+  compactLayout?: boolean;
+  surfaceHeight?: number;
+  onSendStart?: () => (result: "submitted" | "failed", retry: () => void) => void;
 }) {
   const { openImportSheet, retargetCurrentTab } = usePaneContext();
   const handleCreated = useCallback(
@@ -1500,6 +1547,10 @@ function DraftComposerSection({
       tabId={draft.tabId}
       draftId={draft.draftId}
       initialSetup={draft.setup}
+      isBottomSurface={isBottomSurface}
+      compactLayout={compactLayout}
+      surfaceHeight={surfaceHeight}
+      onSendStart={onSendStart}
       isPaneFocused={isPaneFocused}
       editingSession={editingSession}
       onCreated={handleCreated}
@@ -1564,7 +1615,8 @@ const AgentComposerSection = memo(function AgentComposerSection({
   );
 });
 
-function ActiveAgentComposer({
+// THOR(bottom-composer): Both surfaces assemble the same agent composer.
+export function ActiveAgentComposer({
   agentId,
   serverId,
   isPaneFocused,
@@ -1576,6 +1628,11 @@ function ActiveAgentComposer({
   onAttentionPromptSend,
   onComposerHeightChange,
   onMessageSent,
+  isBottomSurface = false,
+  placeholder,
+  compactLayout,
+  onSendStart,
+  surfaceHeight,
 }: {
   agentId: string;
   serverId: string;
@@ -1588,6 +1645,11 @@ function ActiveAgentComposer({
   onAttentionPromptSend: () => void;
   onComposerHeightChange: (height: number) => void;
   onMessageSent: () => void;
+  isBottomSurface?: boolean;
+  placeholder?: string;
+  compactLayout?: boolean;
+  onSendStart?: () => (result: "submitted" | "failed", retry: () => void) => void;
+  surfaceHeight?: number;
 }) {
   const isCompactFormFactor = useIsCompactFormFactor();
   const { onLayout: onInputAreaLayout, isBelow: isCompactComposerLayout } = useContainerWidthBelow(
@@ -1670,6 +1732,9 @@ function ActiveAgentComposer({
         workspaceId={workspaceId}
         blurOnSubmit={isNative}
         isPaneFocused={isPaneFocused}
+        isBottomSurface={isBottomSurface}
+        surfaceHeight={surfaceHeight}
+        placeholder={placeholder}
         textSource={agentInputDraft.textSource}
         onChangeText={agentInputDraft.editText}
         textReplacement={agentInputDraft.textReplacement}
@@ -1687,8 +1752,9 @@ function ActiveAgentComposer({
         onAttentionPromptSend={onAttentionPromptSend}
         onComposerHeightChange={onComposerHeightChange}
         onMessageSent={onMessageSent}
+        onSendStart={onSendStart}
         onClientSlashCommand={handleClientSlashCommand}
-        isCompactLayout={isCompactComposerLayout}
+        isCompactLayout={compactLayout ?? isCompactComposerLayout}
       />
     </View>
   );

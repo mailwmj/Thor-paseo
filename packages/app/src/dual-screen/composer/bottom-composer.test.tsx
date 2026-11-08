@@ -1,0 +1,228 @@
+/** @vitest-environment jsdom */
+import React, { act, useCallback, useEffect } from "react";
+import { createRoot } from "react-dom/client";
+import { describe, expect, it, vi } from "vitest";
+import {
+  ComposerEditingSessions,
+  ComposerEditingSessionsProvider,
+} from "@/composer/editing-session";
+import {
+  collectAllTabs,
+  findPaneById,
+  type WorkspaceLayout,
+} from "@/stores/workspace-layout-actions";
+
+const state = vi.hoisted(() => ({
+  active: true,
+  layout: undefined as unknown,
+  text: "",
+  finish: undefined as undefined | ((result: "submitted" | "failed", retry: () => void) => void),
+}));
+vi.stubGlobal("React", React);
+vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+vi.mock("@/dual-screen/dual-screen-store", () => ({
+  useDualActive: () => state.active,
+  useBottomSurfaceMetrics: () => ({ widthDp: 538, heightDp: 800 }),
+  useBottomImeInset: () => 0,
+}));
+vi.mock("@/dual-screen/shared/visible-workspace", () => ({
+  useVisibleWorkspace: () => ({ ready: true, selection: { serverId: "host", workspaceId: "ws" } }),
+}));
+vi.mock("@/dual-screen/console", () => ({ ConsoleShell: () => <div>console</div> }));
+vi.mock("./keyboard-shift", () => ({
+  BottomKeyboardShiftProvider: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock("@/composer/tracks", () => ({
+  ComposerTrackBar: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+}));
+vi.mock("@/composer/dock", () => ({
+  ComposerDock: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+}));
+vi.mock("@/composer", () => ({ Composer: () => <div data-testid="disabled" /> }));
+vi.mock("@/composer/draft/input-draft", () => ({ useAgentInputDraft: () => ({}) }));
+vi.mock("@/panels/agent-tracks", () => ({
+  AgentTracks: ({ trailingContent }: { trailingContent: React.ReactNode }) => (
+    <div>{trailingContent}</div>
+  ),
+}));
+vi.mock("@/subagents/parent", () => ({ useParentAgentId: () => null }));
+vi.mock("@/stores/session-store", () => ({
+  useSessionStore: (selector: (s: unknown) => unknown) =>
+    selector({
+      sessions: {
+        host: {
+          agents: new Map([
+            ["a", { title: "A", cwd: "/a" }],
+            ["b", { title: "B", cwd: "/b" }],
+          ]),
+        },
+      },
+    }),
+}));
+vi.mock("@/stores/workspace-layout-store", () => {
+  const store = (selector: (s: unknown) => unknown) =>
+    selector({ layoutByWorkspace: { "host:ws": state.layout } });
+  store.getState = () => ({});
+  return { useWorkspaceLayoutStore: store, collectAllTabs, findPaneById };
+});
+vi.mock("@/panels/agent-panel", () => ({
+  ActiveAgentComposer: ({
+    agentId,
+    editingSession,
+    onSendStart,
+  }: {
+    agentId: string;
+    onSendStart: () => (result: "submitted" | "failed", retry: () => void) => void;
+    editingSession: import("@/composer/editing-session").ComposerEditingSession;
+  }) => {
+    useEffect(
+      () =>
+        editingSession.attachEditor({
+          getText: () => state.text,
+          replaceText: (text) => {
+            state.text = text;
+          },
+          focus: () => {},
+        }),
+      [editingSession],
+    );
+    const send = useCallback(() => {
+      state.finish = onSendStart();
+    }, [onSendStart]);
+    return (
+      <div data-testid="editor" onClick={send}>
+        {agentId}
+      </div>
+    );
+  },
+  DraftComposerSection: ({
+    onSendStart,
+  }: {
+    onSendStart: () => (result: "submitted" | "failed", retry: () => void) => void;
+  }) => {
+    const send = useCallback(() => {
+      state.finish = onSendStart();
+    }, [onSendStart]);
+    return (
+      <button type="button" data-testid="draft-editor" onClick={send}>
+        draft
+      </button>
+    );
+  },
+}));
+
+import { BottomComposerScreen } from "./bottom-composer";
+
+function layout(kind: "agent" | "terminal", id: string): WorkspaceLayout {
+  const target = kind === "agent" ? { kind, agentId: id } : { kind, terminalId: id };
+  return {
+    root: {
+      kind: "pane",
+      pane: {
+        id: "main",
+        tabIds: [id],
+        focusedTabId: id,
+        tabs: [{ tabId: id, target, createdAt: 1 }],
+      },
+    },
+    focusedPaneId: "main",
+  } as WorkspaceLayout;
+}
+
+function draftLayout(): WorkspaceLayout {
+  return {
+    root: {
+      kind: "pane",
+      pane: {
+        id: "main",
+        tabIds: ["a"],
+        focusedTabId: "a",
+        tabs: [{ tabId: "a", target: { kind: "draft", draftId: "d" }, createdAt: 1 }],
+      },
+    },
+    focusedPaneId: "main",
+  } as WorkspaceLayout;
+}
+
+describe("bottom composer screen", () => {
+  it("mounts the focused editor, routes upper commands to it and unmounts on single screen", async () => {
+    const sessions = new ComposerEditingSessions();
+    const node = document.createElement("div");
+    const root = createRoot(node);
+    const render = async () =>
+      act(async () => {
+        root.render(
+          <ComposerEditingSessionsProvider sessions={sessions}>
+            <BottomComposerScreen />
+          </ComposerEditingSessionsProvider>,
+        );
+      });
+    state.active = true;
+    state.text = "";
+    state.layout = layout("agent", "a");
+    await render();
+    expect(node.querySelectorAll('[data-testid="editor"]')).toHaveLength(1);
+    expect(node.textContent).toContain("a");
+    sessions
+      .get("host:ws", "a", JSON.stringify({ kind: "agent", agentId: "a" }), "chat")
+      .insertCommand("/review");
+    expect(state.text).toBe("/review ");
+    await act(async () => {
+      node.querySelector<HTMLElement>('[data-testid="editor"]')!.click();
+    });
+    expect(node.textContent).toContain("发送中");
+    state.layout = layout("agent", "b");
+    await render();
+    const retry = vi.fn();
+    await act(async () => {
+      state.finish!("failed", retry);
+    });
+    expect(node.textContent).not.toContain("失败，点击重试");
+    state.layout = layout("agent", "a");
+    await render();
+    expect(node.textContent).toContain("失败，点击重试");
+    state.layout = layout("agent", "b");
+    await render();
+    expect(node.querySelectorAll('[data-testid="editor"]')).toHaveLength(1);
+    expect(node.textContent).toContain("b");
+    state.layout = layout("agent", "missing");
+    await render();
+    expect(node.querySelector('[data-testid="disabled"]')).not.toBeNull();
+    state.layout = layout("terminal", "t");
+    await render();
+    expect(node.querySelector('[data-testid="editor"]')).toBeNull();
+    expect(node.querySelector('[data-testid="disabled"]')).not.toBeNull();
+    state.active = false;
+    await render();
+    expect(node.innerHTML).toBe("");
+    await act(async () => root.unmount());
+  });
+  it("keeps draft send feedback when creation turns its tab into an agent", async () => {
+    const sessions = new ComposerEditingSessions();
+    const node = document.createElement("div");
+    const root = createRoot(node);
+    const render = async () =>
+      act(async () => {
+        root.render(
+          <ComposerEditingSessionsProvider sessions={sessions}>
+            <BottomComposerScreen />
+          </ComposerEditingSessionsProvider>,
+        );
+      });
+    state.active = true;
+    state.layout = draftLayout();
+    await render();
+    await act(async () => {
+      node.querySelector<HTMLButtonElement>('[data-testid="draft-editor"]')!.click();
+    });
+    expect(node.textContent).toContain("发送中");
+    state.layout = layout("agent", "a");
+    await render();
+    const retry = vi.fn();
+    await act(async () => {
+      state.finish!("submitted", retry);
+    });
+    expect(node.textContent).toContain("已送达 ✓");
+    await act(async () => root.unmount());
+  });
+});

@@ -15,7 +15,11 @@ import { useConsoleReminders } from "./reminders-model";
  */
 const RESERVED_INPUT_AREA_MIN_HEIGHT = 110;
 
-export function ConsoleShell() {
+export function ConsoleShell({
+  showReservedInputArea = true,
+}: {
+  showReservedInputArea?: boolean;
+}) {
   const surface = useBottomSurfaceMetrics();
   const imeDp = useBottomImeInset();
 
@@ -67,7 +71,9 @@ export function ConsoleShell() {
           <View style={styles.tabContentEmpty} testID={`console-tab-content-${activeTab}`} />
         )}
       </View>
-      <View style={styles.reservedInputArea} testID="console-reserved-input-area" />
+      {showReservedInputArea ? (
+        <View style={styles.reservedInputArea} testID="console-reserved-input-area" />
+      ) : null}
     </SafeAreaView>
   );
 }
