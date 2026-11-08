@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="sh.paseo.dualdisplay.GamepadKeysTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2026-11-08T01:59:25.875Z" hostname="DESKTOP-CMU8JU6" time="0.004">
+  <properties/>
+  <testcase name="text keys from a gamepad are not routed" classname="sh.paseo.dualdisplay.GamepadKeysTest" time="0.003"/>
+  <testcase name="a standalone dpad source is not a gamepad" classname="sh.paseo.dualdisplay.GamepadKeysTest" time="0.0"/>
+  <testcase name="enter from a gamepad reaches the text field" classname="sh.paseo.dualdisplay.GamepadKeysTest" time="0.0"/>
+  <testcase name="adb injected back is not routed" classname="sh.paseo.dualdisplay.GamepadKeysTest" time="0.0"/>
+  <testcase name="dpad from a gamepad source is routed" classname="sh.paseo.dualdisplay.GamepadKeysTest" time="0.0"/>
+  <testcase name="gamepad buttons are routed even without a gamepad source" classname="sh.paseo.dualdisplay.GamepadKeysTest" time="0.0"/>
+  <testcase name="back from a gamepad is not routed" classname="sh.paseo.dualdisplay.GamepadKeysTest" time="0.001"/>
+  <testcase name="adb injected letters are not routed" classname="sh.paseo.dualdisplay.GamepadKeysTest" time="0.0"/>
+  <testcase name="a combined gamepad and joystick source is routed" classname="sh.paseo.dualdisplay.GamepadKeysTest" time="0.0"/>
+  <testcase name="a real keyboard keeps its arrow keys" classname="sh.paseo.dualdisplay.GamepadKeysTest" time="0.0"/>
+  <testcase name="adb injected dpad is routed" classname="sh.paseo.dualdisplay.GamepadKeysTest" time="0.0"/>
+  <testcase name="a joystick source is routed for non-text keys" classname="sh.paseo.dualdisplay.GamepadKeysTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

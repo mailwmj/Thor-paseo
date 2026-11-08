@@ -1,0 +1,13 @@
+--------- beginning of main
+11-08 10:09:21.543 I/PaseoDual(12775): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 10:09:21.544 I/PaseoDual(12775): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 10:09:21.544 I/PaseoDual(12775): displays reason=enabled count=2 {displayId=4 name=Screen-2 state=on 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 10:09:21.544 I/PaseoDual(12775): keys installed screen=top previous=sh.paseo.keyboard.KeyboardWindowCallback
+11-08 10:09:21.544 I/PaseoDual(12775): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 10:09:21.545 I/PaseoDual(12775): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 10:09:21.553 I/PaseoDual(12775): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 10:09:21.553 I/PaseoDual(12775): surface mounted id=1 live=1 displayId=4
+11-08 10:09:21.589 I/PaseoDual(12775): ime no-extract applied field=ReactEditText
+11-08 10:09:21.592 I/PaseoDual(12775): ime client claimed field=ReactEditText show=false
+11-08 10:09:21.939 I/PaseoDual(12775): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 10:09:21.939 I/PaseoDual(12775): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
