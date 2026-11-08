@@ -106,7 +106,7 @@ vi.mock("@/components/provider-icons", () => ({
   useProviderIcon: () => () => <span data-testid="provider-icon" />,
 }));
 
-import type { ConsoleProjectItem } from "./workspaces-model";
+import type { ConsoleFocusedTarget, ConsoleProjectItem } from "./workspaces-model";
 import type { Agent, WorkspaceDescriptor } from "@/stores/session-store";
 import { DRAFT_CAPABILITIES } from "@/composer/draft/timeline";
 import { TURN_LIVENESS_IDLE } from "@/timeline/turn-liveness";
@@ -164,13 +164,17 @@ const mockModelData = vi.hoisted(() => ({
     totalProjects: 0,
     totalWorkspaces: 0,
     totalAgents: 0,
-    activeAgentId: null as string | null,
+    focusedTarget: null as ConsoleFocusedTarget | null,
   },
 }));
 
-vi.mock("./workspaces-model", () => ({
-  useConsoleWorkspacesModel: () => mockModelData.current,
-}));
+vi.mock("./workspaces-model", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./workspaces-model")>();
+  return {
+    ...actual,
+    useConsoleWorkspacesModel: () => mockModelData.current,
+  };
+});
 
 vi.stubGlobal("React", React);
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -209,7 +213,7 @@ describe("ConsoleWorkspacesTab", () => {
       totalProjects: 0,
       totalWorkspaces: 0,
       totalAgents: 0,
-      activeAgentId: null,
+      focusedTarget: null,
     };
 
     act(() => {
@@ -255,7 +259,12 @@ describe("ConsoleWorkspacesTab", () => {
       totalProjects: 1,
       totalWorkspaces: 1,
       totalAgents: 1,
-      activeAgentId: "ag-1",
+      focusedTarget: {
+        kind: "agent",
+        serverId: "srv-1",
+        workspaceId: "ws-1",
+        agentId: "ag-1",
+      },
       projects: [
         {
           id: "proj-1",
@@ -296,7 +305,7 @@ describe("ConsoleWorkspacesTab", () => {
 
     // Check workspace row (SidebarWorkspaceRow rendered)
     const workspaceRow = container?.querySelector(
-      '[data-testid="console-workspace-row-srv-1:ws-1"]',
+      '[data-testid="sidebar-workspace-row-srv-1:ws-1"]',
     );
     expect(workspaceRow).not.toBeNull();
     expect(workspaceRow?.textContent).toContain("main");
@@ -326,7 +335,7 @@ describe("ConsoleWorkspacesTab", () => {
       totalProjects: 1,
       totalWorkspaces: 1,
       totalAgents: 0,
-      activeAgentId: null,
+      focusedTarget: null,
       projects: [
         {
           id: "proj-1",
@@ -352,7 +361,7 @@ describe("ConsoleWorkspacesTab", () => {
     });
 
     const workspaceRow = container?.querySelector(
-      '[data-testid="console-workspace-row-srv-1:ws-1"]',
+      '[data-testid="sidebar-workspace-row-srv-1:ws-1"]',
     );
     expect(workspaceRow).not.toBeNull();
 
@@ -375,7 +384,7 @@ describe("ConsoleWorkspacesTab", () => {
       totalProjects: 1,
       totalWorkspaces: 1,
       totalAgents: 1,
-      activeAgentId: null,
+      focusedTarget: null,
       projects: [
         {
           id: "proj-1",
@@ -446,7 +455,7 @@ describe("ConsoleWorkspacesTab", () => {
       totalProjects: 1,
       totalWorkspaces: 1,
       totalAgents: 1,
-      activeAgentId: null,
+      focusedTarget: null,
       projects: [
         {
           id: "proj-1",
@@ -516,7 +525,7 @@ describe("ConsoleWorkspacesTab", () => {
       totalProjects: 1,
       totalWorkspaces: 1,
       totalAgents: 1,
-      activeAgentId: null,
+      focusedTarget: null,
       projects: [
         {
           id: "proj-1",
@@ -595,7 +604,12 @@ describe("ConsoleWorkspacesTab", () => {
       totalProjects: 1,
       totalWorkspaces: 1,
       totalAgents: 1,
-      activeAgentId: "sub-focused",
+      focusedTarget: {
+        kind: "agent",
+        serverId: "srv-1",
+        workspaceId: "ws-1",
+        agentId: "sub-focused",
+      },
       projects: [
         {
           id: "proj-1",
@@ -633,5 +647,84 @@ describe("ConsoleWorkspacesTab", () => {
     const subagentRow = container?.querySelector('[data-testid="subagent-item-sub-focused"]');
     expect(agentRow?.getAttribute("aria-selected")).toBe("false");
     expect(subagentRow?.getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("highlights only the provider subagent whose parent matches when two parents share a subagent id", () => {
+    const rawWs = mockWorkspaceDescriptor("ws-1", "main");
+    const wsEntry = createSidebarWorkspaceEntry({ serverId: "srv-1", workspace: rawWs });
+
+    const sharedProviderSubagent = {
+      kind: "provider" as const,
+      id: "prov-dup",
+      provider: "claude" as const,
+      title: "Search",
+      description: null,
+      subtitle: null,
+      status: "running" as const,
+      requiresAttention: false,
+      createdAt: new Date(),
+    };
+
+    mockModelData.current = {
+      totalProjects: 1,
+      totalWorkspaces: 1,
+      totalAgents: 2,
+      focusedTarget: {
+        kind: "provider_subagent",
+        serverId: "srv-1",
+        workspaceId: "ws-1",
+        parentAgentId: "ag-2",
+        subagentId: "prov-dup",
+      },
+      projects: [
+        {
+          id: "proj-1",
+          displayName: "PaseoCore",
+          bucket: "running",
+          workspaces: [
+            {
+              serverId: "srv-1",
+              workspaceKey: "srv-1:ws-1",
+              workspaceId: "ws-1",
+              workspace: wsEntry,
+              bucket: "running",
+              isSelected: true,
+              agents: [
+                {
+                  serverId: "srv-1",
+                  workspaceId: "ws-1",
+                  bucket: "running",
+                  isActive: false,
+                  agent: mockAgent("ag-1", "Parent One"),
+                  subagents: [{ ...sharedProviderSubagent, parentAgentId: "ag-1" }],
+                },
+                {
+                  serverId: "srv-1",
+                  workspaceId: "ws-1",
+                  bucket: "running",
+                  isActive: false,
+                  agent: mockAgent("ag-2", "Parent Two"),
+                  subagents: [{ ...sharedProviderSubagent, parentAgentId: "ag-2" }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+
+    act(() => {
+      root?.render(<ConsoleWorkspacesTab />);
+    });
+
+    const parentOneRow = container?.querySelector(
+      '[data-testid="console-agent-block-ag-1"] [data-testid="subagent-item-prov-dup"]',
+    );
+    const parentTwoRow = container?.querySelector(
+      '[data-testid="console-agent-block-ag-2"] [data-testid="subagent-item-prov-dup"]',
+    );
+
+    expect(parentOneRow?.getAttribute("aria-selected")).toBe("false");
+    expect(parentTwoRow?.getAttribute("aria-selected")).toBe("true");
   });
 });

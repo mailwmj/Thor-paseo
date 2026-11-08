@@ -18,7 +18,9 @@ import type { AgentAddress } from "@getpaseo/protocol/addresses";
 import type { SidebarStateBucket } from "@/utils/sidebar-agent-state";
 import { density } from "@/styles/density";
 import {
+  isSubagentRowFocused,
   useConsoleWorkspacesModel,
+  type ConsoleFocusedTarget,
   type ConsoleProjectItem,
   type ConsoleWorkspaceAgent,
   type ConsoleWorkspaceItem,
@@ -55,7 +57,7 @@ export function ConsoleWorkspacesTab() {
         <ConsoleProjectSection
           key={project.id}
           project={project}
-          activeAgentId={model.activeAgentId}
+          focusedTarget={model.focusedTarget}
         />
       ))}
     </ScrollView>
@@ -64,10 +66,10 @@ export function ConsoleWorkspacesTab() {
 
 function ConsoleProjectSection({
   project,
-  activeAgentId,
+  focusedTarget,
 }: {
   project: ConsoleProjectItem;
-  activeAgentId: string | null;
+  focusedTarget: ConsoleFocusedTarget | null;
 }) {
   return (
     <View style={styles.projectSection} testID={`console-project-section-${project.id}`}>
@@ -80,7 +82,7 @@ function ConsoleProjectSection({
           <ConsoleWorkspaceBlock
             key={workspace.workspaceKey}
             workspaceItem={workspace}
-            activeAgentId={activeAgentId}
+            focusedTarget={focusedTarget}
           />
         ))}
       </View>
@@ -90,10 +92,10 @@ function ConsoleProjectSection({
 
 function ConsoleWorkspaceBlock({
   workspaceItem,
-  activeAgentId,
+  focusedTarget,
 }: {
   workspaceItem: ConsoleWorkspaceItem;
-  activeAgentId: string | null;
+  focusedTarget: ConsoleFocusedTarget | null;
 }) {
   const { workspace, serverId, workspaceKey, isSelected, agents } = workspaceItem;
 
@@ -110,7 +112,6 @@ function ConsoleWorkspaceBlock({
         showShortcutBadge={false}
         canCopyBranchName={workspace.projectKind === "git"}
         onPress={handleWorkspacePress}
-        testID={`console-workspace-row-${workspaceKey}`}
       />
 
       {agents.length > 0 ? (
@@ -121,7 +122,7 @@ function ConsoleWorkspaceBlock({
               agentItem={agentItem}
               workspaceId={workspace.workspaceId}
               workspaceKey={workspaceKey}
-              activeAgentId={activeAgentId}
+              focusedTarget={focusedTarget}
             />
           ))}
         </View>
@@ -134,12 +135,12 @@ function ConsoleAgentBlock({
   agentItem,
   workspaceId,
   workspaceKey,
-  activeAgentId,
+  focusedTarget,
 }: {
   agentItem: ConsoleWorkspaceAgent;
   workspaceId: string;
   workspaceKey: string;
-  activeAgentId: string | null;
+  focusedTarget: ConsoleFocusedTarget | null;
 }) {
   const { agent, serverId, bucket, isActive, subagents } = agentItem;
   const { t } = useTranslation();
@@ -202,7 +203,12 @@ function ConsoleAgentBlock({
           key={subagent.id}
           serverId={serverId}
           row={subagent}
-          isActive={activeAgentId === subagent.id}
+          isActive={isSubagentRowFocused({
+            row: subagent,
+            serverId,
+            workspaceId,
+            focusedTarget,
+          })}
           onOpenSubagent={handleOpenSubagent}
           onOpenProviderSubagent={handleOpenProviderSubagent}
           style={styles.subagentIndent}

@@ -11,12 +11,13 @@ import {
 } from "@/stores/workspace-layout-store";
 import { useProviderSubagentStore } from "@/subagents/provider-store";
 import {
+  mergeSubagentRows,
   selectSubagentsForParent,
   selectProviderSubagentsForParent,
   type ProviderSubagentSelectState,
   type SubagentRow,
 } from "@/subagents/select";
-import { buildWorkspaceTabPersistenceKey } from "@/workspace-tabs/model";
+import { buildWorkspaceTabPersistenceKey, type WorkspaceTabTarget } from "@/workspace-tabs/model";
 import {
   STATUS_BUCKET_ORDER,
   aggregateSidebarStateBuckets,
@@ -57,19 +58,34 @@ export interface ConsoleProjectItem {
   workspaces: ConsoleWorkspaceItem[];
 }
 
+/**
+ * What the upper screen currently has focused, named by full identity rather than by id alone.
+ * Provider subagent ids are only unique within their parent (the store indexes them by
+ * server/parent/id), so an id comparison highlights every same-named child in the tree.
+ */
+export type ConsoleFocusedTarget =
+  | { kind: "agent"; serverId: string; workspaceId: string; agentId: string }
+  | {
+      kind: "provider_subagent";
+      serverId: string;
+      workspaceId: string;
+      parentAgentId: string;
+      subagentId: string;
+    };
+
 export interface ConsoleWorkspacesModel {
   projects: ConsoleProjectItem[];
   totalProjects: number;
   totalWorkspaces: number;
   totalAgents: number;
-  activeAgentId: string | null;
+  focusedTarget: ConsoleFocusedTarget | null;
 }
 
 export interface ConsoleWorkspacesInput {
   agents?: Record<string, Map<string, Agent> | undefined>;
   workspaces?: Record<string, Map<string, WorkspaceDescriptor> | undefined>;
   visibleSelection: ActiveWorkspaceSelection | null;
-  activeAgentId: string | null;
+  focusedTarget: ConsoleFocusedTarget | null;
   providerSubagents?: ProviderSubagentSelectState;
   /** The status groups reuse the sidebar's labels, so the caller owns the translation function. */
   t: TFunction;
@@ -91,6 +107,65 @@ function compareAgentsByStatus(a: ConsoleWorkspaceAgent, b: ConsoleWorkspaceAgen
 }
 
 /**
+ * Names the upper screen's focused tab by full identity. The focused tab target alone says
+ * `agentId` or `subagentId`; the workspace comes from the selection the tab lives under.
+ */
+export function deriveConsoleFocusedTarget(input: {
+  selection: ActiveWorkspaceSelection | null;
+  target: WorkspaceTabTarget | null;
+}): ConsoleFocusedTarget | null {
+  const { selection, target } = input;
+  if (!selection || !target) return null;
+  if (target.kind === "agent") {
+    return {
+      kind: "agent",
+      serverId: selection.serverId,
+      workspaceId: selection.workspaceId,
+      agentId: target.agentId,
+    };
+  }
+  if (target.kind === "provider_subagent") {
+    return {
+      kind: "provider_subagent",
+      serverId: selection.serverId,
+      workspaceId: selection.workspaceId,
+      parentAgentId: target.parentAgentId,
+      subagentId: target.subagentId,
+    };
+  }
+  return null;
+}
+
+/**
+ * Whether the upper screen has this child row focused. A managed child is a plain agent tab, so
+ * its address (server + agent id) is the identity; a provider child is only reachable through
+ * its parent's tab target, so the parent and workspace are part of the match.
+ */
+export function isSubagentRowFocused(input: {
+  row: SubagentRow;
+  serverId: string;
+  workspaceId: string;
+  focusedTarget: ConsoleFocusedTarget | null;
+}): boolean {
+  const { row, serverId, workspaceId, focusedTarget } = input;
+  if (!focusedTarget) return false;
+  if (row.kind === "paseo") {
+    return (
+      focusedTarget.kind === "agent" &&
+      focusedTarget.serverId === row.address.serverId &&
+      focusedTarget.agentId === row.address.agentId
+    );
+  }
+  return (
+    focusedTarget.kind === "provider_subagent" &&
+    focusedTarget.serverId === serverId &&
+    focusedTarget.workspaceId === workspaceId &&
+    focusedTarget.parentAgentId === row.parentAgentId &&
+    focusedTarget.subagentId === row.id
+  );
+}
+
+/**
  * Composes one workspace's agent level: top-level agents, each with the rows the shared
  * subagent selectors return. Status and ordering come from the sidebar's derivations
  * (`deriveSidebarStateBucket`, `STATUS_BUCKET_ORDER`); nothing here re-derives them.
@@ -100,16 +175,14 @@ function deriveWorkspaceAgents({
   sessions,
   serverId,
   workspaceId,
-  isWorkspaceSelected,
-  activeAgentId,
+  focusedTarget,
   providerSubagents,
 }: {
   agentsMap: Map<string, Agent> | undefined;
   sessions: Record<string, { agents: Map<string, Agent> }>;
   serverId: string;
   workspaceId: string;
-  isWorkspaceSelected: boolean;
-  activeAgentId: string | null;
+  focusedTarget: ConsoleFocusedTarget | null;
   providerSubagents?: ProviderSubagentSelectState;
 }): ConsoleWorkspaceAgent[] {
   if (!agentsMap) return [];
@@ -137,17 +210,17 @@ function deriveWorkspaceAgents({
     const providerRows = providerSubagents
       ? selectProviderSubagentsForParent(providerSubagents, params, true)
       : [];
-    const subagents = [...paseoRows, ...providerRows].sort(
-      (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
-    );
-
     result.push({
       agent,
       serverId,
       workspaceId,
       bucket,
-      isActive: isWorkspaceSelected && activeAgentId === agent.id,
-      subagents,
+      isActive:
+        focusedTarget?.kind === "agent" &&
+        focusedTarget.serverId === serverId &&
+        focusedTarget.workspaceId === workspaceId &&
+        focusedTarget.agentId === agent.id,
+      subagents: mergeSubagentRows(paseoRows, providerRows),
     });
   }
 
@@ -200,7 +273,7 @@ function collectEntriesByProject(
 export function selectConsoleWorkspacesModel(
   input: ConsoleWorkspacesInput,
 ): ConsoleWorkspacesModel {
-  const { visibleSelection, activeAgentId, providerSubagents, t } = input;
+  const { visibleSelection, focusedTarget, providerSubagents, t } = input;
   const serverAgents = input.agents ?? {};
   const serverWorkspaces = input.workspaces ?? {};
 
@@ -231,8 +304,7 @@ export function selectConsoleWorkspacesModel(
           sessions,
           serverId: entry.serverId,
           workspaceId: entry.workspaceId,
-          isWorkspaceSelected: isSelected,
-          activeAgentId,
+          focusedTarget,
           providerSubagents,
         });
         totalAgents += agents.length;
@@ -267,7 +339,7 @@ export function selectConsoleWorkspacesModel(
     totalProjects: projects.length,
     totalWorkspaces,
     totalAgents,
-    activeAgentId,
+    focusedTarget,
   };
 }
 
@@ -296,7 +368,7 @@ export function useConsoleWorkspacesModel(): ConsoleWorkspacesModel {
     }),
   );
 
-  const activeAgentId = useWorkspaceLayoutStore((state) => {
+  const focusedTabTarget = useWorkspaceLayoutStore((state) => {
     if (!visibleSelection) return null;
     const workspaceKey = buildWorkspaceTabPersistenceKey(visibleSelection);
     if (!workspaceKey) return null;
@@ -304,15 +376,12 @@ export function useConsoleWorkspacesModel(): ConsoleWorkspacesModel {
     if (!layout) return null;
     const focusedTabId = findPaneById(layout.root, layout.focusedPaneId)?.focusedTabId;
     if (!focusedTabId) return null;
-    const focusedTab = collectAllTabs(layout.root).find((tab) => tab.tabId === focusedTabId);
-    if (focusedTab?.target.kind === "agent") {
-      return focusedTab.target.agentId;
-    }
-    if (focusedTab?.target.kind === "provider_subagent") {
-      return focusedTab.target.subagentId;
-    }
-    return null;
+    return collectAllTabs(layout.root).find((tab) => tab.tabId === focusedTabId)?.target ?? null;
   });
+  const focusedTarget = useMemo(
+    () => deriveConsoleFocusedTarget({ selection: visibleSelection, target: focusedTabTarget }),
+    [visibleSelection, focusedTabTarget],
+  );
 
   const providerSubagents = useProviderSubagentStore(
     useShallow((state) => ({
@@ -327,10 +396,10 @@ export function useConsoleWorkspacesModel(): ConsoleWorkspacesModel {
         agents: serverAgents,
         workspaces: serverWorkspaces,
         visibleSelection,
-        activeAgentId,
+        focusedTarget,
         providerSubagents,
         t,
       }),
-    [serverAgents, serverWorkspaces, visibleSelection, activeAgentId, providerSubagents, t],
+    [serverAgents, serverWorkspaces, visibleSelection, focusedTarget, providerSubagents, t],
   );
 }

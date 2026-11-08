@@ -4,7 +4,12 @@ import { parentAddressLabels } from "@getpaseo/protocol/agent-labels";
 import type { Agent, WorkspaceDescriptor } from "@/stores/session-store";
 import { TURN_LIVENESS_IDLE } from "@/timeline/turn-liveness";
 import { DRAFT_CAPABILITIES } from "@/composer/draft/timeline";
-import { selectConsoleWorkspacesModel, type ConsoleWorkspacesInput } from "./workspaces-model";
+import {
+  selectConsoleWorkspacesModel,
+  deriveConsoleFocusedTarget,
+  isSubagentRowFocused,
+  type ConsoleWorkspacesInput,
+} from "./workspaces-model";
 
 // Status group labels are not rendered here; the model only needs a callable `t`.
 const t = ((key: string) => key) as TFunction;
@@ -109,7 +114,12 @@ describe("workspaces-model", () => {
         ]),
       },
       visibleSelection: { serverId: "server-1", workspaceId: "ws-1" },
-      activeAgentId: "ag-1",
+      focusedTarget: {
+        kind: "agent",
+        serverId: "server-1",
+        workspaceId: "ws-1",
+        agentId: "ag-1",
+      },
       t,
     };
 
@@ -140,7 +150,7 @@ describe("workspaces-model", () => {
       agents: { "server-1": new Map() },
       workspaces: { "server-1": new Map([["ws-custom", wsCustom]]) },
       visibleSelection: null,
-      activeAgentId: null,
+      focusedTarget: null,
       t,
     };
 
@@ -190,7 +200,7 @@ describe("workspaces-model", () => {
         "server-1": new Map([["ws-1", ws]]),
       },
       visibleSelection: null,
-      activeAgentId: null,
+      focusedTarget: null,
       t,
     };
 
@@ -228,7 +238,7 @@ describe("workspaces-model", () => {
         "server-1": new Map([["ws-1", ws]]),
       },
       visibleSelection: null,
-      activeAgentId: null,
+      focusedTarget: null,
       t,
     };
 
@@ -257,7 +267,12 @@ describe("workspaces-model", () => {
         ]),
       },
       visibleSelection: { serverId: "server-1", workspaceId: "ws-1" },
-      activeAgentId: "ag-2",
+      focusedTarget: {
+        kind: "agent",
+        serverId: "server-1",
+        workspaceId: "ws-1",
+        agentId: "ag-2",
+      },
       t,
     };
 
@@ -295,7 +310,7 @@ describe("workspaces-model", () => {
         "server-1": new Map([["ws-1", ws]]),
       },
       visibleSelection: null,
-      activeAgentId: null,
+      focusedTarget: null,
       t,
       providerSubagents: {
         descriptors: new Map([
@@ -332,5 +347,105 @@ describe("workspaces-model", () => {
 
     expect(topAgents[0].subagents[1].id).toBe("prov-sub-1");
     expect(topAgents[0].subagents[1].kind).toBe("provider");
+  });
+
+  it("derives the focused target identity from the visible workspace and focused tab", () => {
+    const selection = { serverId: "server-1", workspaceId: "ws-1" };
+
+    expect(
+      deriveConsoleFocusedTarget({
+        selection,
+        target: { kind: "agent", agentId: "ag-1" },
+      }),
+    ).toEqual({ kind: "agent", serverId: "server-1", workspaceId: "ws-1", agentId: "ag-1" });
+
+    expect(
+      deriveConsoleFocusedTarget({
+        selection,
+        target: { kind: "provider_subagent", parentAgentId: "ag-1", subagentId: "prov-1" },
+      }),
+    ).toEqual({
+      kind: "provider_subagent",
+      serverId: "server-1",
+      workspaceId: "ws-1",
+      parentAgentId: "ag-1",
+      subagentId: "prov-1",
+    });
+
+    expect(
+      deriveConsoleFocusedTarget({ selection: null, target: { kind: "agent", agentId: "ag-1" } }),
+    ).toBeNull();
+    expect(deriveConsoleFocusedTarget({ selection, target: { kind: "files" } })).toBeNull();
+  });
+
+  it("highlights only the provider subagent whose parent and id both match, when ids repeat across parents", () => {
+    const focusedTarget = {
+      kind: "provider_subagent" as const,
+      serverId: "server-1",
+      workspaceId: "ws-1",
+      parentAgentId: "parent-2",
+      subagentId: "prov-dup",
+    };
+    const shared = {
+      id: "prov-dup",
+      provider: "claude" as const,
+      title: "Search",
+      description: null,
+      subtitle: null,
+      status: "running" as const,
+      requiresAttention: false,
+      createdAt: new Date("2026-01-01T00:00:00Z"),
+    };
+    const underParent1 = { ...shared, kind: "provider" as const, parentAgentId: "parent-1" };
+    const underParent2 = { ...shared, kind: "provider" as const, parentAgentId: "parent-2" };
+
+    const focused = [underParent1, underParent2].filter((row) =>
+      isSubagentRowFocused({ row, serverId: "server-1", workspaceId: "ws-1", focusedTarget }),
+    );
+
+    expect(focused).toEqual([underParent2]);
+  });
+
+  it("matches managed subagents by address, so the same id on another server stays unhighlighted", () => {
+    const row = {
+      kind: "paseo" as const,
+      address: { serverId: "server-1", agentId: "child-1" },
+      id: "child-1",
+      provider: "claude" as const,
+      title: "Child",
+      description: null,
+      subtitle: null,
+      status: "running" as const,
+      turn: TURN_LIVENESS_IDLE,
+      requiresAttention: false,
+      createdAt: new Date("2026-01-01T00:00:00Z"),
+    };
+
+    expect(
+      isSubagentRowFocused({
+        row,
+        serverId: "server-1",
+        workspaceId: "ws-1",
+        focusedTarget: {
+          kind: "agent",
+          serverId: "server-1",
+          workspaceId: "ws-1",
+          agentId: "child-1",
+        },
+      }),
+    ).toBe(true);
+    expect(
+      isSubagentRowFocused({
+        row,
+        serverId: "server-1",
+        workspaceId: "ws-1",
+        focusedTarget: {
+          kind: "agent",
+          serverId: "server-2",
+          workspaceId: "ws-1",
+          agentId: "child-1",
+        },
+      }),
+    ).toBe(false);
   });
 });
