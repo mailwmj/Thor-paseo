@@ -13,11 +13,10 @@ import type React from "react";
 import { AppRegistry } from "react-native";
 import { startWatchdog } from "./src/watchdog";
 import { RootApp } from "./src/root-app";
-import { startThorPoc, THOR_POC_ENABLED } from "./src/dual-screen/poc";
 
 startWatchdog();
-if (THOR_POC_ENABLED) {
-  // The surface is registered only for the PoC so ordinary bundles stay identical to upstream.
+// THOR(cross-root-shared): Do not evaluate any Thor module in ordinary builds, including the old PoC entry.
+if (process.env.EXPO_PUBLIC_THOR_DUAL === "1") {
   // oxlint-disable-next-line import/no-commonjs -- Registration must not pull the tree into other builds.
   const { BottomScreenRoot } = require("./src/dual-screen/bottom-screen-root") as {
     BottomScreenRoot: React.ComponentType<Record<string, unknown>>;
@@ -25,4 +24,10 @@ if (THOR_POC_ENABLED) {
   AppRegistry.registerComponent("PaseoBottomScreen", () => BottomScreenRoot);
 }
 renderRootComponent(RootApp);
-startThorPoc();
+// THOR(cross-root-shared): P2-02 will replace this guarded PoC startup with its formal host.
+if (process.env.EXPO_PUBLIC_THOR_DUAL === "1") {
+  // oxlint-disable-next-line import/no-commonjs -- The disabled build must not load the native bridge.
+  const { startThorPoc } =
+    require("./src/dual-screen/poc") as typeof import("./src/dual-screen/poc");
+  startThorPoc();
+}

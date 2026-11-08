@@ -1333,6 +1333,31 @@ function WorkspaceScreenContent({
   });
   const lastMainPaneId = lastMainPaneRef.current.paneId;
   const hasHydratedWorkspaceLayoutStore = useWorkspaceLayoutStoreHydrated();
+  // THOR(cross-root-shared): Only the matched, focused upper route publishes; old cleanup cannot clear a new owner.
+  useEffect(() => {
+    if (process.env.EXPO_PUBLIC_THOR_DUAL !== "1") return;
+    if (!isRouteFocused || !normalizedServerId || !normalizedWorkspaceId) return;
+    const isVisibleWorkspaceReady =
+      workspaceRouteState.kind === "ready" &&
+      hasHydratedWorkspaces &&
+      hasHydratedWorkspaceLayoutStore &&
+      !isMissingWorkspaceDirectory;
+    // oxlint-disable-next-line import/no-commonjs -- Keep Thor modules unevaluated in ordinary builds.
+    const { visibleWorkspaceStore } =
+      require("@/dual-screen/shared/visible-workspace") as typeof import("@/dual-screen/shared/visible-workspace");
+    return visibleWorkspaceStore.publish({
+      selection: { serverId: normalizedServerId, workspaceId: normalizedWorkspaceId },
+      ready: isVisibleWorkspaceReady,
+    });
+  }, [
+    isRouteFocused,
+    normalizedServerId,
+    normalizedWorkspaceId,
+    workspaceRouteState.kind,
+    hasHydratedWorkspaces,
+    hasHydratedWorkspaceLayoutStore,
+    isMissingWorkspaceDirectory,
+  ]);
   const workspaceSetupStatus = getWorkspaceSetupStatus(workspaceDescriptor);
   const claimFailedSetupSurface = useWorkspaceSetupStore((state) => state.claimFailedSetupSurface);
   const supportsSetupObservation = useHostFeature(normalizedServerId, "workspaceSetupObservation");

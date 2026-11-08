@@ -48,7 +48,6 @@ import { KeyboardShortcutsDialog } from "@/components/keyboard-shortcuts-dialog"
 import { ChangelogHost } from "@/changelog";
 import { OnboardingHost, useIsSetupDecisionPending } from "@/onboarding";
 import { AppDiagnosticHost } from "@/components/app-diagnostic-host";
-import { ThorPocHost } from "@/dual-screen/poc-host";
 import { AppearanceStyleBoundary } from "@/components/appearance-style-boundary";
 import { LeftSidebar } from "@/components/left-sidebar";
 import { WindowSidebarMenuToggle } from "@/components/headers/sidebar-menu-toggle";
@@ -157,6 +156,20 @@ export interface HostRuntimeBootstrapState {
   storeReady: boolean;
   startupBlocker: StartupBlocker;
 }
+
+// THOR(cross-root-shared): Compile-time guards keep every Thor module unevaluated when disabled.
+const thorSharedRootInstances =
+  process.env.EXPO_PUBLIC_THOR_DUAL === "1"
+    ? // oxlint-disable-next-line import/no-commonjs -- Sharing across RN roots requires a gated module singleton.
+      (require("@/dual-screen/shared/instances") as typeof import("@/dual-screen/shared/instances"))
+        .sharedRootInstances
+    : undefined;
+// THOR(cross-root-shared): Gate the existing PoC host until P2-02 replaces it with the formal host.
+const ThorPocHost =
+  process.env.EXPO_PUBLIC_THOR_DUAL === "1"
+    ? // oxlint-disable-next-line import/no-commonjs -- A static import would evaluate Thor while disabled.
+      (require("@/dual-screen/poc-host") as typeof import("@/dual-screen/poc-host")).ThorPocHost
+    : null;
 
 const HostRuntimeBootstrapContext = createContext<HostRuntimeBootstrapState>({
   splashError: null,
@@ -568,7 +581,7 @@ function AppContainer({ children, chromeEnabled: chromeEnabledOverride }: AppCon
         <WorkspaceSetupDialog />
         <KeyboardShortcutsDialog />
         <AppDiagnosticHost />
-        <ThorPocHost />
+        {ThorPocHost ? <ThorPocHost /> : null}
         <ChangelogHost />
         <QuittingOverlay />
       </AppearanceStyleBoundary>
@@ -594,8 +607,9 @@ function AppContainerLifetime({
   sidebarGesturesEnabled: boolean;
 }) {
   return (
-    <ComposerEditingSessionsProvider>
-      <CommandCenterProvider>
+    // THOR(cross-root-shared): The upper lifetime borrows shared state only in dual-screen builds.
+    <ComposerEditingSessionsProvider sessions={thorSharedRootInstances?.sessions}>
+      <CommandCenterProvider registry={thorSharedRootInstances?.registry}>
         <MobileGestureWrapper chromeEnabled={sidebarGesturesEnabled}>
           {children}
         </MobileGestureWrapper>
@@ -959,7 +973,8 @@ function RootOverlayProviders({ children }: { children: ReactNode }) {
 
 function RootProviders({ children }: { children: ReactNode }) {
   return (
-    <KeyboardActionDispatcherProvider>
+    // THOR(cross-root-shared): Lower-root actions must reach the existing upper workspace handlers.
+    <KeyboardActionDispatcherProvider dispatcher={thorSharedRootInstances?.dispatcher}>
       <WindowLayoutProvider>
         <WindowChromeProvider>
           <KeyboardProvider>
