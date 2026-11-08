@@ -7,6 +7,7 @@ import { dualLog } from "../dual-screen-connection";
 import { useBottomImeInset, useBottomSurfaceMetrics } from "../dual-screen-store";
 import { ConsoleTabBar } from "./console-tabbar";
 import { useConsoleTabStore } from "./console-tab-store";
+import { ApprovalTakeoverHost } from "./approval/approval-takeover-host";
 import { HomeReminderRow } from "./home-reminder-row";
 import { useConsoleReminders } from "./reminders-model";
 
@@ -66,6 +67,8 @@ export function ConsoleShell() {
         ) : (
           <View style={styles.tabContentEmpty} testID={`console-tab-content-${activeTab}`} />
         )}
+        {/* THOR(approval-takeover): covers the tab content while a permission request is pending. */}
+        <ApprovalTakeoverHost />
       </View>
       <View style={styles.reservedInputArea} testID="console-reserved-input-area" />
     </SafeAreaView>

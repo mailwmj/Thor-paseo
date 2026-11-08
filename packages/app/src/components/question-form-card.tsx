@@ -1,6 +1,6 @@
 import { Alert } from "@/components/ui/alert";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
-import { useState, useCallback, useMemo, useRef, type RefObject } from "react";
+import { useState, useCallback, useEffect, useMemo, useRef, type RefObject } from "react";
 import {
   View,
   Text,
@@ -19,6 +19,7 @@ import { EditingTextInput as TextInput } from "@/components/ui/text-input";
 import type { EditingTextInputHandle } from "@/components/ui/text-input/types";
 import { ScrollableCodeSurface } from "@/components/ui/scrollable-code-surface";
 import { MarkdownRenderer } from "@/components/markdown/renderer";
+import { getQuestionFormDraft, saveQuestionFormDraft } from "./question-form-card-draft-cache";
 import {
   areQuestionsAnswered,
   buildQuestionFormAnswers,
@@ -31,11 +32,15 @@ import {
   type QuestionOption,
 } from "./question-form-card-core";
 
+// THOR(approval-takeover): Cache draft answers across container switches.
+export { clearQuestionFormDraft, getQuestionFormDraft } from "./question-form-card-draft-cache";
+
 interface QuestionFormCardProps {
   permission: PendingPermission;
   onRespond: (response: AgentPermissionResponse) => void;
   isResponding: boolean;
   responseError: string | null;
+  readOnly?: boolean;
 }
 
 const IS_WEB = isWeb;
@@ -353,11 +358,26 @@ function QuestionOtherInput({
   );
 }
 
+function resolveActiveQuestionIndex(
+  questions: QuestionFormQuestion[] | null,
+  activeQuestionIndex: number,
+): number {
+  return questions ? Math.min(activeQuestionIndex, questions.length - 1) : 0;
+}
+
+function resolveIsLastQuestion(
+  questions: QuestionFormQuestion[] | null,
+  activeQuestionIndex: number,
+): boolean {
+  return questions ? activeQuestionIndex === questions.length - 1 : true;
+}
+
 export function QuestionFormCard({
   permission,
   onRespond,
   isResponding,
   responseError,
+  readOnly = false,
 }: QuestionFormCardProps) {
   const { theme } = useUnistyles();
   const { t } = useTranslation();
@@ -367,11 +387,28 @@ export function QuestionFormCard({
     [permission.request.input],
   );
 
-  const [selections, setSelections] = useState<Record<number, Set<number>>>({});
-  const [otherTexts, setOtherTexts] = useState<Record<number, string>>({});
+  const permissionKey = permission.key;
+  const initialDraft = useMemo(() => getQuestionFormDraft(permissionKey), [permissionKey]);
+
+  const [selections, setSelections] = useState<Record<number, Set<number>>>(
+    () => initialDraft?.selections ?? {},
+  );
+  const [otherTexts, setOtherTexts] = useState<Record<number, string>>(
+    () => initialDraft?.otherTexts ?? {},
+  );
   const otherInputRef = useRef<EditingTextInputHandle | null>(null);
   const [respondingAction, setRespondingAction] = useState<"submit" | "dismiss" | null>(null);
-  const [activeQuestionIndex, setActiveQuestionIndex] = useState(0);
+  const [activeQuestionIndex, setActiveQuestionIndex] = useState(
+    () => initialDraft?.activeQuestionIndex ?? 0,
+  );
+
+  useEffect(() => {
+    saveQuestionFormDraft(permissionKey, {
+      selections,
+      otherTexts,
+      activeQuestionIndex,
+    });
+  }, [permissionKey, selections, otherTexts, activeQuestionIndex]);
 
   const toggleOption = useCallback(
     (qIndex: number, optIndex: number, multiSelect: boolean) => {
@@ -423,14 +460,12 @@ export function QuestionFormCard({
   );
 
   const allAnswered = areQuestionsAnswered(questions, selections, otherTexts);
-  const resolvedActiveQuestionIndex = questions
-    ? Math.min(activeQuestionIndex, questions.length - 1)
-    : 0;
+  const resolvedActiveQuestionIndex = resolveActiveQuestionIndex(questions, activeQuestionIndex);
   const activeQuestion = questions?.[resolvedActiveQuestionIndex];
   const activeQuestionAnswered = activeQuestion
     ? isQuestionAnswered(activeQuestion, resolvedActiveQuestionIndex, selections, otherTexts)
     : false;
-  const isLastQuestion = questions ? resolvedActiveQuestionIndex === questions.length - 1 : true;
+  const isLastQuestion = resolveIsLastQuestion(questions, resolvedActiveQuestionIndex);
 
   const handleSubmit = useCallback(() => {
     if (!questions || !allAnswered || isResponding) return;
@@ -503,6 +538,7 @@ export function QuestionFormCard({
   );
 
   const pendingAction = isResponding ? respondingAction : null;
+  const isInteractionLocked = isResponding || readOnly;
   const primaryDisabled = isResponding || (isLastQuestion ? !allAnswered : !activeQuestionAnswered);
   const primaryActionLabel = isLastQuestion
     ? t("message.question.submit")
@@ -570,7 +606,7 @@ export function QuestionFormCard({
         questions={questions}
         activeIndex={resolvedActiveQuestionIndex}
         isAnswered={navIsAnswered}
-        isResponding={isResponding}
+        isResponding={isInteractionLocked}
         onSelect={handleSelectQuestion}
       />
       <View style={styles.questionHeader}>
@@ -591,7 +627,7 @@ export function QuestionFormCard({
                   option={opt}
                   isSelected={selected.has(optIndex)}
                   multiSelect={activeQuestion.multiSelect}
-                  isResponding={isResponding}
+                  isResponding={isInteractionLocked}
                   onToggle={toggleOption}
                 />
               ))}
@@ -608,7 +644,7 @@ export function QuestionFormCard({
                 answerPlaceholder: t("message.question.answerPlaceholder"),
                 otherPlaceholder: t("message.question.otherPlaceholder"),
               })}
-              isResponding={isResponding}
+              isResponding={isInteractionLocked}
               onChange={setOtherText}
               onSubmit={handlePrimaryAction}
             />
@@ -618,43 +654,49 @@ export function QuestionFormCard({
 
       {responseError ? <Alert variant="error" description={responseError} size="sm" /> : null}
 
-      <View style={actionsContainerStyle}>
-        <Pressable
-          style={dismissButtonStyle}
-          onPress={handleDeny}
-          disabled={isResponding}
-          accessibilityRole="button"
-          accessibilityLabel={dismissLabel}
-          testID="question-form-dismiss"
-        >
-          {pendingAction === "dismiss" ? (
-            <LoadingSpinner size="small" color={theme.colors.foregroundMuted} />
-          ) : (
-            <View style={styles.actionContent}>
-              <X size={14} color={theme.colors.foregroundMuted} />
-              <Text style={dismissActionTextStyle}>{dismissLabel}</Text>
-            </View>
-          )}
-        </Pressable>
+      {readOnly ? (
+        <View style={styles.readOnlyContainer} testID="question-form-readonly">
+          <Text style={styles.readOnlyText}>{t("agentStream.permission.required")}</Text>
+        </View>
+      ) : (
+        <View style={actionsContainerStyle}>
+          <Pressable
+            style={dismissButtonStyle}
+            onPress={handleDeny}
+            disabled={isResponding}
+            accessibilityRole="button"
+            accessibilityLabel={dismissLabel}
+            testID="question-form-dismiss"
+          >
+            {pendingAction === "dismiss" ? (
+              <LoadingSpinner size="small" color={theme.colors.foregroundMuted} />
+            ) : (
+              <View style={styles.actionContent}>
+                <X size={14} color={theme.colors.foregroundMuted} />
+                <Text style={dismissActionTextStyle}>{dismissLabel}</Text>
+              </View>
+            )}
+          </Pressable>
 
-        <Pressable
-          style={submitButtonStyle}
-          onPress={handlePrimaryAction}
-          disabled={primaryDisabled}
-          accessibilityRole="button"
-          accessibilityLabel={primaryActionLabel}
-          testID="question-form-primary-action"
-        >
-          {pendingAction === "submit" ? (
-            <LoadingSpinner size="small" color={theme.colors.accentForeground} />
-          ) : (
-            <View style={styles.actionContent}>
-              <Check size={14} color={submitActionTextColor} />
-              <Text style={submitActionTextStyle}>{primaryActionLabel}</Text>
-            </View>
-          )}
-        </Pressable>
-      </View>
+          <Pressable
+            style={submitButtonStyle}
+            onPress={handlePrimaryAction}
+            disabled={primaryDisabled}
+            accessibilityRole="button"
+            accessibilityLabel={primaryActionLabel}
+            testID="question-form-primary-action"
+          >
+            {pendingAction === "submit" ? (
+              <LoadingSpinner size="small" color={theme.colors.accentForeground} />
+            ) : (
+              <View style={styles.actionContent}>
+                <Check size={14} color={submitActionTextColor} />
+                <Text style={submitActionTextStyle}>{primaryActionLabel}</Text>
+              </View>
+            )}
+          </Pressable>
+        </View>
+      )}
     </View>
   );
 }
@@ -776,5 +818,14 @@ const styles = StyleSheet.create((theme) => ({
   },
   actionText: {
     fontSize: theme.fontSize.base,
+  },
+  readOnlyContainer: {
+    paddingVertical: theme.spacing[2],
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  readOnlyText: {
+    fontSize: theme.fontSize.sm,
+    color: theme.colors.foregroundMuted,
   },
 }));
