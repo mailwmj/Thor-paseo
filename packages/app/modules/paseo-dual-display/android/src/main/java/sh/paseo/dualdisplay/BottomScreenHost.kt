@@ -40,12 +40,22 @@ internal class BottomScreenHost(
   private var liveInstances = 0
   private var clearKeyboardInline: (() -> Unit)? = null
   private var clearImeInsets: (() -> Unit)? = null
+  /** The surface exists but its window is hidden because the activity stopped (L6). */
+  private var suspended = false
+  /** Epoch of the current (or last released) surface, for logs that have to line up with JS. */
+  private var generation = 0
 
-  fun mount(display: BottomDisplayInfo): Boolean {
+  /** True while a surface is mounted, whether or not its window is currently visible. */
+  val isMounted: Boolean get() = presentation != null
+
+  fun mount(display: BottomDisplayInfo, reason: String): Boolean {
     mountedInfo?.let { mounted ->
       // Reusing a surface that shows another display, size or density is what leaves the console
       // laid out for the wrong screen after an external display change (P1 review I6).
-      if (!requiresRemount(mounted.target(), display.target())) return false
+      if (!requiresRemount(mounted.target(), display.target())) {
+        resume(reason)
+        return false
+      }
       Log.i(LOG_TAG, "surface remount reason=target-changed from=${mounted.target()} to=${display.target()}")
       release("display-changed")
     }
@@ -72,6 +82,7 @@ internal class BottomScreenHost(
     presentation = host
     surface = created
     mountedInfo = display
+    suspended = false
     liveInstances += 1
     host.setOnDismissListener {
       if (presentation === host) {
@@ -81,7 +92,7 @@ internal class BottomScreenHost(
     host.show()
     host.window?.let(onWindowCreated)
     created.start()
-    val generation = nextGeneration()
+    generation = nextGeneration()
     Log.i(
       LOG_TAG,
       "surface mounted id=$instanceId generation=$generation live=$liveInstances " +
@@ -103,12 +114,34 @@ internal class BottomScreenHost(
     release(reason)
   }
 
+  /**
+   * Hides the window and gives the bottom screen back to the system while keeping the surface
+   * alive. `hide()` only toggles the window's visibility, so the React tree, its state and the
+   * keyboard client are not rebuilt when the app comes back (L6).
+   */
+  fun suspend(reason: String) {
+    val host = presentation ?: return
+    if (suspended) return
+    suspended = true
+    host.hide()
+    Log.i(LOG_TAG, "surface suspended reason=$reason generation=$generation live=$liveInstances")
+  }
+
+  private fun resume(reason: String) {
+    val host = presentation ?: return
+    if (!suspended) return
+    suspended = false
+    host.show()
+    Log.i(LOG_TAG, "surface resumed reason=$reason generation=$generation")
+  }
+
   private fun release(reason: String) {
     val host = presentation ?: return
     val created = surface
     presentation = null
     surface = null
     mountedInfo = null
+    suspended = false
     // Listener and pending-post cleanup runs while the window still exists, before stop/detach:
     // a deferred re-attempt that fires after the view tree is gone would touch a dead window.
     clearKeyboardInline?.invoke()
@@ -121,7 +154,7 @@ internal class BottomScreenHost(
     host.window?.let(onWindowDestroyed)
     if (host.isShowing) host.dismiss()
     liveInstances -= 1
-    val generation = nextGeneration()
+    generation = nextGeneration()
     Log.i(LOG_TAG, "surface unmounted reason=$reason generation=$generation live=$liveInstances")
     publishState(false, reason, host.display?.displayId)
   }
