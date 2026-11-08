@@ -1,0 +1,25 @@
+11-08 07:53:30.905 D/InputMethodManager(10604): showSoftInput() view=com.facebook.react.views.textinput.ReactEditText{aecb0df VFED..CL. .F...... 92,859-1001,989 #b12 aid=18} flags=1 reason=SHOW_SOFT_INPUT
+11-08 07:53:30.905 I/PaseoDual(10604): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 07:53:31.051 D/InputMethodManager(10604): showSoftInput() view=com.facebook.react.views.textinput.ReactEditText{aecb0df VFED..CL. .F...... 92,859-1001,989 #b12 aid=18} flags=1 reason=SHOW_SOFT_INPUT
+11-08 07:53:31.051 I/PaseoDual(10604): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 07:53:31.218 D/InputMethodManager(10604): showSoftInput() view=com.facebook.react.views.textinput.ReactEditText{aecb0df VFED..CL. .F...... 92,859-1001,989 #b12 aid=18} flags=1 reason=SHOW_SOFT_INPUT
+11-08 07:53:31.220 I/PaseoDual(10604): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 07:53:59.679 I/ActivityManager( 2162): Skipping next CPU consuming process, not a java proc: 10604
+11-08 07:53:59.680 I/ActivityManager( 2162): Collecting stacks for pid 10604
+11-08 07:53:59.681 I/system_server( 2162): libdebuggerd_client: started dumping process 10604
+11-08 07:53:59.682 I/tombstoned( 1040): registered intercept for pid 10604 and type kDebuggerdJavaBacktrace
+11-08 07:53:59.682 I/sh.paseo.debug(10604): Thread[2,tid=10611,WaitingInMainSignalCatcherLoop,Thread*=0xb400007c03bdc2c0,peer=0x141401c0,"Signal Catcher"]: reacting to signal 3
+11-08 07:53:59.682 I/sh.paseo.debug(10604): 
+11-08 07:53:59.767 I/tombstoned( 1040): received crash request for pid 10604
+11-08 07:53:59.767 I/tombstoned( 1040): found intercept fd 512 for pid 10604 and type kDebuggerdJavaBacktrace
+11-08 07:53:59.767 I/sh.paseo.debug(10604): Wrote stack traces to tombstoned
+11-08 07:53:59.767 I/system_server( 2162): libdebuggerd_client: done dumping process 10604
+11-08 07:54:02.451 E/ActivityManager( 2162): PID: 10604
+11-08 07:54:02.451 E/ActivityManager( 2162):   7.6% 10604/sh.paseo.debug: 5.1% user + 2.4% kernel / faults: 11432 minor 2 major
+11-08 07:54:02.451 E/ActivityManager( 2162):   4.4% 10604/sh.paseo.debug: 4.4% user + 0% kernel / faults: 7 minor
+11-08 07:54:02.451 E/ActivityManager( 2162):     4.4% 10604/sh.paseo.debug: 4.4% user + 0% kernel
+11-08 07:54:14.231 I/ActivityManager( 2162): Killing 10604:sh.paseo.debug/u0a128 (adj 0): user request after error
+11-08 07:54:14.239 I/libprocessgroup( 2162): Successfully killed process cgroup uid 10128 pid 10604 in 1ms
+11-08 07:54:14.257 I/Zygote  ( 1722): Process 10604 exited due to signal 9 (Killed)
+11-08 07:54:14.297 I/Process ( 2162): Sending signal. PID: 10604 SIG: 9
+11-08 07:54:14.300 W/ActivityManager( 2162): setHasOverlayUi called on unknown pid: 10604

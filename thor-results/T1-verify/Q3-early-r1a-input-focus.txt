@@ -1,0 +1,6 @@
+597:  FocusedDisplayId: 0
+598:  FocusedApplications:
+765:    478: channelName='63859f0 InputMethod (server)', windowName='63859f0 InputMethod (server)', status=NORMAL, monitor=false, responsive=true
+860:  FocusedDisplayId: 0
+861:  FocusedApplications:
+937:    438: channelName='8154617 InputMethod (server)', windowName='8154617 InputMethod (server)', status=NORMAL, monitor=false, responsive=true

@@ -1,0 +1,20 @@
+### 输入框聚焦后（未注入任何键），逐屏焦点
+  Display: mDisplayId=4 (organized)
+  mCurrentFocus=Window{ca29cc6 u0 sh.paseo.debug}
+  Display: mDisplayId=0 (organized)
+  mCurrentFocus=null
+--- FocusRequests:
+  FocusedDisplayId: 0
+  FocusedApplications:
+    displayId=4, name='ActivityRecord{bf1bb4e u0 com.antutu.ABenchMark/org.citra.emu.ui.MainActivity} t93}', dispatchingTimeout=5000ms
+    displayId=0, name='ActivityRecord{bdf6f06 u0 sh.paseo.debug/.MainActivity} t103}', dispatchingTimeout=5000ms
+  FocusedWindows:
+    displayId=4, name='ca29cc6 sh.paseo.debug'
+  FocusRequests:
+    displayId=4, name='ca29cc6 sh.paseo.debug' result='OK'
+    displayId=0, name='<null>' result='NOT_FOCUSABLE'
+  Pointer Capture Requested: false
+  FocusedDisplayId: 0
+  FocusedApplications:
+--- ime:
+  mShowRequested=false mShowExplicitlyRequested=false mShowForced=false mInputShown=false

@@ -1,0 +1,25 @@
+=== 循环 1: HOME
+  回后台后 pid=15459  下屏窗口=1
+  回来后 pid=15459
+  期间 PaseoDual(surface/keys): []
+  逐屏焦点:   mCurrentFocus=Window{c9a99c0 u0 com.antutu.ABenchMark/org.citra.emu.ui.MainActivity}|  mCurrentFocus=Window{a207d6c u0 sh.paseo.debug/sh.paseo.debug.MainActivity}|
+=== 循环 2: HOME
+  回后台后 pid=15459  下屏窗口=1
+  回来后 pid=15459
+  期间 PaseoDual(surface/keys): []
+  逐屏焦点:   mCurrentFocus=Window{c9a99c0 u0 com.antutu.ABenchMark/org.citra.emu.ui.MainActivity}|  mCurrentFocus=Window{a207d6c u0 sh.paseo.debug/sh.paseo.debug.MainActivity}|
+=== 循环 3: HOME
+  回后台后 pid=15459  下屏窗口=1
+  回来后 pid=15459
+  期间 PaseoDual(surface/keys): []
+  逐屏焦点:   mCurrentFocus=Window{c9a99c0 u0 com.antutu.ABenchMark/org.citra.emu.ui.MainActivity}|  mCurrentFocus=Window{a207d6c u0 sh.paseo.debug/sh.paseo.debug.MainActivity}|
+=== 循环 4: HOME
+  回后台后 pid=15459  下屏窗口=1
+  回来后 pid=15459
+  期间 PaseoDual(surface/keys): []
+  逐屏焦点:   mCurrentFocus=Window{c9a99c0 u0 com.antutu.ABenchMark/org.citra.emu.ui.MainActivity}|  mCurrentFocus=Window{a207d6c u0 sh.paseo.debug/sh.paseo.debug.MainActivity}|
+=== 循环 5: HOME
+  回后台后 pid=15459  下屏窗口=1
+  回来后 pid=15459
+  期间 PaseoDual(surface/keys): []
+  逐屏焦点:   mCurrentFocus=Window{c9a99c0 u0 com.antutu.ABenchMark/org.citra.emu.ui.MainActivity}|  mCurrentFocus=Window{a207d6c u0 sh.paseo.debug/sh.paseo.debug.MainActivity}|

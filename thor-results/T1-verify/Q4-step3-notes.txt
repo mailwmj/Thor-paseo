@@ -1,0 +1,37 @@
+=== 分步说明（来自 logcat.txt，时间戳为设备本地时间）
+[1] 14 键依次注入（DPAD_UP/DOWN/LEFT/RIGHT、A/B/X/Y、L1/R1/L2/R2、START/SELECT），每个键 down+up 各一行，共 28 行，window 全部为 top
+11-08 07:52:46.418 I/PaseoDual(10604): key DPAD_UP action=up window=top device=Virtual repeat=0
+11-08 07:52:46.524 I/PaseoDual(10604): key DPAD_DOWN action=down window=top device=Virtual repeat=0
+11-08 07:52:46.527 I/PaseoDual(10604): key DPAD_DOWN action=up window=top device=Virtual repeat=0
+11-08 07:52:46.629 I/PaseoDual(10604): key DPAD_LEFT action=down window=top device=Virtual repeat=0
+11-08 07:52:46.630 I/PaseoDual(10604): key DPAD_LEFT action=up window=top device=Virtual repeat=0
+11-08 07:52:46.718 I/PaseoDual(10604): key DPAD_RIGHT action=down window=top device=Virtual repeat=0
+11-08 07:52:46.720 I/PaseoDual(10604): key DPAD_RIGHT action=up window=top device=Virtual repeat=0
+11-08 07:52:46.815 I/PaseoDual(10604): key BUTTON_A action=down window=top device=Virtual repeat=0
+11-08 07:52:46.816 I/PaseoDual(10604): key BUTTON_A action=up window=top device=Virtual repeat=0
+11-08 07:52:46.919 I/PaseoDual(10604): key BUTTON_B action=down window=top device=Virtual repeat=0
+11-08 07:52:46.920 I/PaseoDual(10604): key BUTTON_B action=up window=top device=Virtual repeat=0
+11-08 07:52:47.019 I/PaseoDual(10604): key BUTTON_X action=down window=top device=Virtual repeat=0
+11-08 07:52:47.021 I/PaseoDual(10604): key BUTTON_X action=up window=top device=Virtual repeat=0
+11-08 07:52:47.114 I/PaseoDual(10604): key BUTTON_Y action=down window=top device=Virtual repeat=0
+11-08 07:52:47.116 I/PaseoDual(10604): key BUTTON_Y action=up window=top device=Virtual repeat=0
+11-08 07:52:47.223 I/PaseoDual(10604): key BUTTON_L1 action=down window=top device=Virtual repeat=0
+11-08 07:52:47.226 I/PaseoDual(10604): key BUTTON_L1 action=up window=top device=Virtual repeat=0
+11-08 07:52:47.316 I/PaseoDual(10604): key BUTTON_R1 action=down window=top device=Virtual repeat=0
+11-08 07:52:47.317 I/PaseoDual(10604): key BUTTON_R1 action=up window=top device=Virtual repeat=0
+11-08 07:52:47.412 I/PaseoDual(10604): key BUTTON_L2 action=down window=top device=Virtual repeat=0
+11-08 07:52:47.413 I/PaseoDual(10604): key BUTTON_L2 action=up window=top device=Virtual repeat=0
+11-08 07:52:47.513 I/PaseoDual(10604): key BUTTON_R2 action=down window=top device=Virtual repeat=0
+11-08 07:52:47.514 I/PaseoDual(10604): key BUTTON_R2 action=up window=top device=Virtual repeat=0
+11-08 07:52:47.613 I/PaseoDual(10604): key BUTTON_START action=down window=top device=Virtual repeat=0
+11-08 07:52:47.614 I/PaseoDual(10604): key BUTTON_START action=up window=top device=Virtual repeat=0
+11-08 07:52:47.709 I/PaseoDual(10604): key BUTTON_SELECT action=down window=top device=Virtual repeat=0
+11-08 07:52:47.710 I/PaseoDual(10604): key BUTTON_SELECT action=up window=top device=Virtual repeat=0
+
+[2] 按 BUTTON_B 之后：mCurrentFocus 仍为上屏 Paseo Activity，mTopFocusedDisplayId=0，下屏窗口仍在（证据 Q4-bottom-after-B.png，计数器 5 保留）
+11-08 07:52:54.434 I/PaseoDual(10604): key BUTTON_B action=down window=top device=Virtual repeat=0
+11-08 07:52:54.436 I/PaseoDual(10604): key BUTTON_B action=up window=top device=Virtual repeat=0
+
+[3] 先 input -d 4 tap 200 800 点下屏空白，mTopFocusedDisplayId=0（未变），再注入 BUTTON_A：
+11-08 07:53:21.358 I/PaseoDual(10604): key BUTTON_A action=down window=top device=Virtual repeat=0
+11-08 07:53:21.359 I/PaseoDual(10604): key BUTTON_A action=up window=top device=Virtual repeat=0

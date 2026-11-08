@@ -1,0 +1,1 @@
+d843e22fe3ef27ac78f4d8c5c8399e1e9aeac41fc0e4ac0751d3f457af9665bf *thor-results/T1-verify/apk/paseo-dogfood-arm64.apk
