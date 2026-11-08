@@ -51,6 +51,7 @@ export { clearQuestionFormDraft, getQuestionFormDraft } from "./question-form-ca
 interface QuestionFormCardProps {
   permission: PendingPermission;
   serverId?: string;
+  layout?: "takeover";
   onRespond: (response: AgentPermissionResponse) => void;
   isResponding: boolean;
   responseError: string | null;
@@ -444,6 +445,7 @@ function useQuestionDraft(serverId: string | undefined, key: string, readOnly: b
 export function QuestionFormCard({
   permission,
   serverId,
+  layout,
   onRespond,
   isResponding,
   responseError,
@@ -596,13 +598,14 @@ export function QuestionFormCard({
   const dismissButtonStyle = useCallback(
     ({ pressed, hovered }: PressableStateCallbackType & { hovered?: boolean }) => [
       styles.actionButton,
+      layout === "takeover" && styles.takeoverAction,
       {
         backgroundColor: hovered ? theme.colors.surface2 : theme.colors.surface1,
         borderColor: theme.colors.borderAccent,
       },
       pressed && styles.optionItemPressed,
     ],
-    [theme.colors.surface2, theme.colors.surface1, theme.colors.borderAccent],
+    [layout, theme.colors.surface2, theme.colors.surface1, theme.colors.borderAccent],
   );
 
   const pendingAction = isResponding ? respondingAction : null;
@@ -614,6 +617,7 @@ export function QuestionFormCard({
   const submitButtonStyle = useCallback(
     ({ pressed }: PressableStateCallbackType & { hovered?: boolean }) => [
       styles.actionButton,
+      layout === "takeover" && styles.takeoverAction,
       {
         backgroundColor: theme.colors.accent,
         borderColor: theme.colors.accent,
@@ -621,7 +625,7 @@ export function QuestionFormCard({
       },
       pressed && !primaryDisabled ? styles.optionItemPressed : null,
     ],
-    [primaryDisabled, theme.colors.accent],
+    [layout, primaryDisabled, theme.colors.accent],
   );
 
   const containerStyle = useMemo(
@@ -646,8 +650,11 @@ export function QuestionFormCard({
     [activeQuestion],
   );
   const actionsContainerStyle = useMemo(
-    () => [styles.actionsContainer, !isMobile && styles.actionsContainerDesktop],
-    [isMobile],
+    () => [
+      styles.actionsContainer,
+      (!isMobile || layout === "takeover") && styles.actionsContainerDesktop,
+    ],
+    [isMobile, layout],
   );
   const dismissActionTextStyle = useMemo(
     () => [styles.actionText, { color: theme.colors.foregroundMuted }],
@@ -879,6 +886,12 @@ const styles = StyleSheet.create((theme) => ({
     borderRadius: theme.borderRadius.md,
     alignItems: "center",
     borderWidth: theme.borderWidth[1],
+  },
+  takeoverAction: {
+    minHeight: theme.spacing[12],
+    flexGrow: 1,
+    flexBasis: "40%",
+    justifyContent: "center",
   },
   actionContent: {
     flexDirection: "row",

@@ -181,6 +181,31 @@ describe("approval takeover cards", () => {
     ).toBe("1/2");
   });
 
+  it("shows every provider action in the takeover layout", () => {
+    const permission: PendingPermission = {
+      ...TOOL_PERMISSION,
+      request: {
+        ...TOOL_PERMISSION.request,
+        actions: [
+          { id: "deny", label: "Deny", behavior: "deny" },
+          { id: "once", label: "Allow once", behavior: "allow" },
+          { id: "always", label: "Always allow", behavior: "allow" },
+        ],
+      },
+    };
+    render(
+      <ApprovalTakeoverCard
+        item={createItem(permission)}
+        controller={createController()}
+        position={1}
+        total={1}
+      />,
+    );
+    expect(within(container).getByRole("button", { name: "Allow once" })).toBeTruthy();
+    expect(within(container).getByRole("button", { name: "Always allow" })).toBeTruthy();
+    expect(within(container).getByRole("button", { name: "Deny" })).toBeTruthy();
+  });
+
   it("passes the provider's action to the single controller", () => {
     const controller = createController();
     render(

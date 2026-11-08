@@ -43,6 +43,7 @@ export function ApprovalTakeoverCard({
           permission={item.permission}
           serverId={item.serverId}
           controller={controller}
+          layout="takeover"
         />
       </ScrollView>
     </View>
@@ -61,6 +62,7 @@ const styles = StyleSheet.create((theme) => ({
     padding: theme.spacing[3],
     gap: theme.spacing[2],
     flexGrow: 1,
+    justifyContent: "center",
   },
   header: {
     flexDirection: "row",

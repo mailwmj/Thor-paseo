@@ -47,6 +47,7 @@ interface PermissionActionButtonProps {
   isRespondingAction: boolean;
   isResponding: boolean;
   isPrimary: boolean;
+  takeoverLayout: boolean;
   Icon: typeof ThemedCheckIcon;
   testID: string;
   onPress: (action: AgentPermissionAction) => void;
@@ -57,11 +58,19 @@ function PermissionActionButton({
   isRespondingAction,
   isResponding,
   isPrimary,
+  takeoverLayout,
   Icon,
   testID,
   onPress,
 }: PermissionActionButtonProps) {
   const handlePress = useCallback(() => onPress(action), [onPress, action]);
+  const buttonStyle = useCallback(
+    (state: PressableStateCallbackType & { hovered?: boolean }) => [
+      pressableStyle(state),
+      takeoverLayout && permissionStyles.takeoverOption,
+    ],
+    [takeoverLayout],
+  );
   const optionTextStyle = isPrimary
     ? [permissionStyles.optionText, permissionStyles.optionTextPrimary]
     : permissionStyles.optionText;
@@ -70,7 +79,7 @@ function PermissionActionButton({
     <PressHighlight
       accessibilityRole="button"
       testID={testID}
-      style={pressableStyle}
+      style={buttonStyle}
       onPress={handlePress}
       disabled={isResponding}
     >
@@ -91,6 +100,7 @@ export interface PermissionRequestCardProps {
   client?: DaemonClient | null;
   serverId?: string;
   readOnly?: boolean;
+  layout?: "takeover";
   /**
    * THOR(approval-takeover): In dual-screen mode the bottom screen owns the one submission path and
    * passes its controller in. The upper screen passes `readOnly` instead, so it never installs a
@@ -105,6 +115,7 @@ export function PermissionRequestCard(props: PermissionRequestCardProps) {
       <PermissionRequestCardBody
         permission={props.permission}
         serverId={props.serverId}
+        layout={props.layout}
         controller={props.controller}
         readOnly={props.readOnly}
       />
@@ -118,6 +129,7 @@ function OwnedPermissionRequestCard({
   client,
   serverId,
   readOnly,
+  layout,
 }: PermissionRequestCardProps) {
   const controller = usePermissionRequestControllerOwner({
     permission,
@@ -128,6 +140,7 @@ function OwnedPermissionRequestCard({
     <PermissionRequestCardBody
       permission={permission}
       serverId={serverId}
+      layout={layout}
       controller={controller}
       readOnly={readOnly}
     />
@@ -137,11 +150,13 @@ function OwnedPermissionRequestCard({
 function PermissionRequestCardBody({
   permission,
   serverId,
+  layout,
   controller,
   readOnly = false,
 }: {
   permission: PendingPermission;
   serverId?: string;
+  layout?: "takeover";
   controller: PermissionRequestController;
   readOnly?: boolean;
 }) {
@@ -209,9 +224,9 @@ function PermissionRequestCardBody({
   const optionsContainerStyle = useMemo(
     () => [
       permissionStyles.optionsContainer,
-      !isMobile && permissionStyles.optionsContainerDesktop,
+      (!isMobile || layout === "takeover") && permissionStyles.optionsContainerDesktop,
     ],
-    [isMobile],
+    [isMobile, layout],
   );
 
   const footer = useMemo(
@@ -259,6 +274,7 @@ function PermissionRequestCardBody({
                   isRespondingAction={isRespondingAction}
                   isResponding={isResponding}
                   isPrimary={isPrimary}
+                  takeoverLayout={layout === "takeover"}
                   Icon={Icon}
                   testID={testID}
                   onPress={controller.respondToAction}
@@ -278,6 +294,7 @@ function PermissionRequestCardBody({
       resolvedActions,
       respondingActionId,
       isResponding,
+      layout,
     ],
   );
 
@@ -286,6 +303,7 @@ function PermissionRequestCardBody({
       <QuestionFormCard
         permission={permission}
         serverId={serverId}
+        layout={layout}
         onRespond={controller.respond}
         isResponding={isResponding}
         responseError={controller.responseError}
@@ -382,6 +400,12 @@ const permissionStyles = StyleSheet.create((theme) => ({
     borderWidth: theme.borderWidth[1],
     backgroundColor: theme.colors.surface1,
     borderColor: theme.colors.borderAccent,
+  },
+  takeoverOption: {
+    minHeight: theme.spacing[12],
+    flexGrow: 1,
+    flexBasis: "40%",
+    justifyContent: "center",
   },
   optionButtonHovered: {
     backgroundColor: theme.colors.surface2,
