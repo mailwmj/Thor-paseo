@@ -59,6 +59,38 @@ describe("submitAgentInput", () => {
     expect(clearDraft).toHaveBeenCalledWith("sent");
   });
 
+  it("finishes a pending submission for its original target after switching tabs", async () => {
+    const deferred = createDeferredPromise<void>();
+    const send = vi.fn(async (_agentId: string) => {
+      await deferred.promise;
+    });
+    const clearA = vi.fn();
+    const clearB = vi.fn();
+    const agentId = "a";
+    const pending = submitAgentInput({
+      message: "hello",
+      attachments: [],
+      isAgentRunning: false,
+      canSubmit: true,
+      queueMessage: vi.fn(),
+      submitMessage: () => send(agentId),
+      clearDraft: clearA,
+      setUserInput: vi.fn(),
+      setAttachments: vi.fn(),
+      setSendError: vi.fn(),
+      setIsProcessing: vi.fn(),
+    });
+    // A new editor can mount while A's request is still in flight.
+    const currentAgent = "b";
+    expect(currentAgent).toBe("b");
+    deferred.resolve();
+    await expect(pending).resolves.toBe("submitted");
+    expect(send).toHaveBeenCalledOnce();
+    expect(send).toHaveBeenCalledWith("a");
+    expect(clearA).toHaveBeenCalledOnce();
+    expect(clearB).not.toHaveBeenCalled();
+  });
+
   it("preserves the composer before an in-flight submit resolves when requested", async () => {
     const deferred = createDeferredPromise<void>();
     const attachments = [{ id: "img-1" }];

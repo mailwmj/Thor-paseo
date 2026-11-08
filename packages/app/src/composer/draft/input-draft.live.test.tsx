@@ -245,6 +245,38 @@ describe("useAgentInputDraft live contract", () => {
     expect(getLatest().attachments).toEqual([{ kind: "image", metadata: image }]);
   });
 
+  it("restores each agent's text and attachments after A to B to A", async () => {
+    let latest: ReturnType<typeof useAgentInputDraft> | undefined;
+    const attachment = createWorkspaceFileAttachment({ path: "src/a.ts" });
+    function Probe({ draftKey }: { draftKey: string }) {
+      latest = useAgentInputDraft({ draftKey });
+      return null;
+    }
+    const root = createTestRoot(document.getElementById("root")!);
+    const client = new QueryClient();
+    async function show(key: string) {
+      await act(async () =>
+        root.render(
+          <QueryClientProvider client={client}>
+            <Probe key={key} draftKey={key} />
+          </QueryClientProvider>,
+        ),
+      );
+    }
+    await show("agent:host-1:a");
+    await act(async () => {
+      latest!.editText("draft A");
+      latest!.setAttachments([attachment]);
+    });
+    await show("agent:host-1:b");
+    await act(async () => {
+      latest!.editText("draft B");
+    });
+    await show("agent:host-1:a");
+    expect(latest!.textSource.getSnapshot()).toBe("draft A");
+    expect(latest!.attachments).toEqual([attachment]);
+  });
+
   it("migrates legacy image drafts to image attachments on hydration", async () => {
     let latest: ReturnType<typeof useAgentInputDraft> | null = null;
     const image: AttachmentMetadata = {

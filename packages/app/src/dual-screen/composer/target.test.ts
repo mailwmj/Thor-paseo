@@ -55,3 +55,12 @@ describe("bottom composer target", () => {
     expect(resolveBottomComposerTarget(undefined)).toBeNull();
   });
 });
+
+it("uses the binding on a file, and never borrows another visible agent", () => {
+  expect(
+    resolveBottomComposerTarget(
+      layout(tab({ kind: "file", path: "a.ts" }, { bottomComposerAgentId: "a" })),
+    ),
+  ).toEqual({ kind: "agent", tabId: "tab-1", agentId: "a" });
+  expect(resolveBottomComposerTarget(layout(tab({ kind: "file", path: "a.ts" })))).toBeNull();
+});
