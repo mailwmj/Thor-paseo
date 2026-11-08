@@ -103,6 +103,17 @@ export function resolveThorCleanFocusModeEnabled(input: {
 }
 
 /**
+ * Resolves whether the explorer should be considered visible when calculating active agents.
+ * In dual-screen mode, the explorer is hidden on the top screen.
+ */
+export function resolveThorCleanExplorerVisible(input: {
+  isDualActive: boolean;
+  explorerShowing: boolean;
+}): boolean {
+  return input.isDualActive ? false : input.explorerShowing;
+}
+
+/**
  * Returns true if sidebar toggles (left or right) should be blocked.
  * In dual-screen mode, opening or toggling sidebars from the top screen is disabled.
  */

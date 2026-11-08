@@ -17,6 +17,7 @@ import {
 import { isExplorerSidebarOpen, showExplorerSidebar } from "@/workspace-tabs/explorer-sidebar";
 import {
   resolveThorCleanExplorerIsOpen,
+  resolveThorCleanExplorerVisible,
   resolveThorCleanFocusModeEnabled,
   resolveThorCleanGestureEnabled,
   resolveThorCleanShowScreenHeader,
@@ -105,6 +106,13 @@ describe("P2-04 Thor clean overrides depend strictly on isDualActive", () => {
     ).toBe(true);
 
     expect(
+      resolveThorCleanExplorerVisible({
+        isDualActive: false,
+        explorerShowing: true,
+      }),
+    ).toBe(true);
+
+    expect(
       resolveThorCleanFocusModeEnabled({
         isDualActive: false,
         focusModeEnabled: true,
@@ -161,6 +169,13 @@ describe("P2-04 Thor clean overrides depend strictly on isDualActive", () => {
       resolveThorCleanExplorerIsOpen({
         isDualActive: true,
         standardIsOpen: true,
+      }),
+    ).toBe(false);
+
+    expect(
+      resolveThorCleanExplorerVisible({
+        isDualActive: true,
+        explorerShowing: true,
       }),
     ).toBe(false);
 
