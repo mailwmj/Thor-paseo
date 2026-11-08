@@ -240,6 +240,9 @@ interface SidebarWorkspaceListProps {
   /** Gesture ref for coordinating with parent gestures (e.g., sidebar close) */
   parentGestureRef?: MutableRefObject<GestureType | undefined>;
   dragGestureHostActive?: boolean;
+  // THOR(bottom-workspaces): allow injecting active workspace selection and pathname
+  activeWorkspaceSelection?: ActiveWorkspaceSelection | null;
+  pathname?: string;
 }
 
 interface ProjectHeaderRowProps {
@@ -1963,8 +1966,18 @@ export function SidebarWorkspaceList({
   listHeaderComponent,
   parentGestureRef,
   dragGestureHostActive,
+  // THOR(bottom-workspaces): allow injecting active workspace selection and pathname
+  activeWorkspaceSelection: propActiveWorkspaceSelection,
+  pathname: propPathname,
 }: SidebarWorkspaceListProps) {
-  const pathname = usePathname();
+  const routerPathname = usePathname();
+  const hookActiveWorkspaceSelection = useActiveWorkspaceSelection();
+  // THOR(bottom-workspaces): use injected selection/pathname when provided
+  const pathname = propPathname !== undefined ? propPathname : routerPathname;
+  const activeWorkspaceSelection =
+    propActiveWorkspaceSelection !== undefined
+      ? propActiveWorkspaceSelection
+      : hookActiveWorkspaceSelection;
   const hosts = useHosts();
   const rowItems = useSidebarRowItems();
   // Host badge visibility is a lattice, not three competing switches: this gate is the global
@@ -2036,6 +2049,7 @@ export function SidebarWorkspaceList({
         sidebarFilterEmpty={sidebarFilterEmpty}
         parentGestureRef={parentGestureRef}
         dragGestureHostActive={dragGestureHostActive}
+        activeWorkspaceSelection={activeWorkspaceSelection}
       />
     ) : (
       <ProjectModeList
@@ -2056,6 +2070,7 @@ export function SidebarWorkspaceList({
         parentGestureRef={parentGestureRef}
         dragGestureHostActive={dragGestureHostActive}
         pathname={pathname}
+        activeWorkspaceSelection={activeWorkspaceSelection}
         hostBadgeByServerId={hostBadgeByServerId}
         supportsMultiplicityByServerId={supportsMultiplicityByServerId}
         supportsPinningByServerId={supportsPinningByServerId}
@@ -2088,6 +2103,8 @@ function SidebarGroupedModeList({
   sidebarFilterEmpty,
   parentGestureRef,
   dragGestureHostActive,
+  // THOR(bottom-workspaces): allow injecting active workspace selection
+  activeWorkspaceSelection,
 }: {
   workspaceGroups: SidebarWorkspaceGroup[];
   pinnedGroups: PinnedSidebarGroups;
@@ -2103,6 +2120,7 @@ function SidebarGroupedModeList({
   sidebarFilterEmpty: boolean;
   parentGestureRef?: MutableRefObject<GestureType | undefined>;
   dragGestureHostActive?: boolean;
+  activeWorkspaceSelection?: ActiveWorkspaceSelection | null;
 }) {
   const showShortcutBadges = useShowShortcutBadges();
   const pinnedWorkspaces = useMemo(
@@ -2130,6 +2148,7 @@ function SidebarGroupedModeList({
       sidebarFilterEmpty={sidebarFilterEmpty}
       parentGestureRef={parentGestureRef}
       dragGestureHostActive={dragGestureHostActive}
+      activeWorkspaceSelection={activeWorkspaceSelection}
     />
   );
 }
@@ -2152,6 +2171,7 @@ function ProjectModeList({
   parentGestureRef,
   dragGestureHostActive,
   pathname,
+  activeWorkspaceSelection: propActiveWorkspaceSelection,
   hostBadgeByServerId,
   supportsMultiplicityByServerId,
   supportsPinningByServerId,
@@ -2198,8 +2218,16 @@ function ProjectModeList({
     () => Boolean(pathname && parseHostWorkspaceRouteFromPathname(pathname)),
     [pathname],
   );
-  const selectionEnabled = isWorkspaceRoute;
-  const activeWorkspaceSelection = useActiveWorkspaceSelection();
+  // THOR(bottom-workspaces): when activeWorkspaceSelection is provided, selection is enabled when not null
+  const selectionEnabled =
+    propActiveWorkspaceSelection !== undefined
+      ? Boolean(propActiveWorkspaceSelection)
+      : isWorkspaceRoute;
+  const hookActiveWorkspaceSelection = useActiveWorkspaceSelection();
+  const activeWorkspaceSelection =
+    propActiveWorkspaceSelection !== undefined
+      ? propActiveWorkspaceSelection
+      : hookActiveWorkspaceSelection;
   const { pinnedChats, unpinnedProjects } = pinnedGroups;
   const {
     leadingItem: leadingPinnedChat,

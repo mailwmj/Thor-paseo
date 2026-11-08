@@ -1,0 +1,301 @@
+import { describe, expect, it } from "vitest";
+import { parentAddressLabels } from "@getpaseo/protocol/agent-labels";
+import type { Agent, WorkspaceDescriptor } from "@/stores/session-store";
+import { TURN_LIVENESS_IDLE } from "@/timeline/turn-liveness";
+import { DRAFT_CAPABILITIES } from "@/composer/draft/timeline";
+import { selectConsoleWorkspacesModel, type ConsoleWorkspacesInput } from "./workspaces-model";
+
+function createMockAgent(overrides: Partial<Agent> & { id: string }): Agent {
+  return {
+    serverId: "server-1",
+    workspaceId: "ws-1",
+    provider: "claude",
+    title: `Agent ${overrides.id}`,
+    status: "idle",
+    turn: TURN_LIVENESS_IDLE,
+    archivedAt: null,
+    background: false,
+    requiresAttention: false,
+    createdAt: new Date("2026-01-01T00:00:00Z"),
+    updatedAt: new Date("2026-01-01T00:00:00Z"),
+    lastUserMessageAt: null,
+    lastActivityAt: new Date("2026-01-01T00:00:00Z"),
+    capabilities: DRAFT_CAPABILITIES,
+    currentModeId: null,
+    availableModes: [],
+    cwd: overrides.cwd ?? "/repo/ws/1",
+    model: overrides.model ?? null,
+    parentAgentId: overrides.parentAgentId ?? null,
+    labels: overrides.labels ?? {},
+    pendingPermissions: overrides.pendingPermissions ?? [],
+    persistence: overrides.persistence ?? null,
+    ...overrides,
+  };
+}
+
+function createMockWorkspace(
+  overrides: Partial<WorkspaceDescriptor> & { id: string },
+): WorkspaceDescriptor {
+  return {
+    name: overrides.id,
+    projectId: "project-1",
+    projectDisplayName: "Project Alpha",
+    projectRootPath: `/repo/project-1`,
+    workspaceDirectory: `/repo/ws/${overrides.id}`,
+    projectKind: "git",
+    workspaceKind: "local_checkout",
+    status: "done",
+    statusEnteredAt: null,
+    archivingAt: null,
+    diffStat: null,
+    scripts: [],
+    createdAt: overrides.createdAt ?? null,
+    lastUserMessageAt: overrides.lastUserMessageAt ?? null,
+    ...overrides,
+  };
+}
+
+describe("workspaces-model", () => {
+  it("groups all projects -> workspaces -> agents", () => {
+    const ws1 = createMockWorkspace({
+      id: "ws-1",
+      name: "main",
+      projectId: "p1",
+      projectDisplayName: "Paseo",
+    });
+    const ws2 = createMockWorkspace({
+      id: "ws-2",
+      name: "feature",
+      projectId: "p1",
+      projectDisplayName: "Paseo",
+    });
+    const ws3 = createMockWorkspace({
+      id: "ws-3",
+      name: "main",
+      projectId: "p2",
+      projectDisplayName: "Backend",
+    });
+
+    const agent1 = createMockAgent({ id: "ag-1", workspaceId: "ws-1", status: "running" });
+    const agent2 = createMockAgent({ id: "ag-2", workspaceId: "ws-2", status: "idle" });
+    const agent3 = createMockAgent({
+      id: "ag-3",
+      workspaceId: "ws-3",
+      status: "error",
+      requiresAttention: true,
+      attentionReason: "error",
+    });
+
+    const input: ConsoleWorkspacesInput = {
+      agents: {
+        "server-1": new Map([
+          ["ag-1", agent1],
+          ["ag-2", agent2],
+          ["ag-3", agent3],
+        ]),
+      },
+      workspaces: {
+        "server-1": new Map([
+          ["ws-1", ws1],
+          ["ws-2", ws2],
+          ["ws-3", ws3],
+        ]),
+      },
+      visibleSelection: { serverId: "server-1", workspaceId: "ws-1" },
+      activeAgentId: "ag-1",
+    };
+
+    const model = selectConsoleWorkspacesModel(input);
+
+    expect(model.projects.length).toBe(2);
+    // Backend has error agent -> needs handling first!
+    expect(model.projects[0].displayName).toBe("Backend");
+    expect(model.projects[1].displayName).toBe("Paseo");
+
+    const paseo = model.projects[1];
+    expect(paseo.workspaces.length).toBe(2);
+    // ws-1 has running agent -> ranks before idle ws-2
+    expect(paseo.workspaces[0].workspace.id).toBe("ws-1");
+    expect(paseo.workspaces[0].isSelected).toBe(true);
+    expect(paseo.workspaces[0].agents[0].isActive).toBe(true);
+  });
+
+  it("sorts agents by STATUS_BUCKET_ORDER: needs_input -> failed -> attention -> running -> done", () => {
+    const ws = createMockWorkspace({ id: "ws-1", projectId: "p1" });
+
+    const agDone = createMockAgent({ id: "done-1", workspaceId: "ws-1", status: "idle" });
+    const agRunning = createMockAgent({ id: "run-1", workspaceId: "ws-1", status: "running" });
+    const agAttention = createMockAgent({
+      id: "att-1",
+      workspaceId: "ws-1",
+      status: "idle",
+      requiresAttention: true,
+      attentionReason: "finished",
+    });
+    const agFailed = createMockAgent({
+      id: "fail-1",
+      workspaceId: "ws-1",
+      status: "error",
+      requiresAttention: true,
+      attentionReason: "error",
+    });
+    const agNeedsInput = createMockAgent({
+      id: "input-1",
+      workspaceId: "ws-1",
+      status: "idle",
+      pendingPermissions: [
+        { id: "perm-1", provider: "claude", name: "perm-1", kind: "tool", title: "Allow terminal" },
+      ],
+    });
+
+    const input: ConsoleWorkspacesInput = {
+      agents: {
+        "server-1": new Map([
+          ["done-1", agDone],
+          ["run-1", agRunning],
+          ["att-1", agAttention],
+          ["fail-1", agFailed],
+          ["input-1", agNeedsInput],
+        ]),
+      },
+      workspaces: {
+        "server-1": new Map([["ws-1", ws]]),
+      },
+      visibleSelection: null,
+      activeAgentId: null,
+    };
+
+    const model = selectConsoleWorkspacesModel(input);
+    const agents = model.projects[0].workspaces[0].agents;
+
+    expect(agents.map((a) => a.agent.id)).toEqual([
+      "input-1",
+      "fail-1",
+      "att-1",
+      "run-1",
+      "done-1",
+    ]);
+  });
+
+  it("excludes archived and background agents from workspace agent list", () => {
+    const ws = createMockWorkspace({ id: "ws-1", projectId: "p1" });
+    const normal = createMockAgent({ id: "ag-normal", workspaceId: "ws-1" });
+    const archived = createMockAgent({
+      id: "ag-archived",
+      workspaceId: "ws-1",
+      archivedAt: new Date("2026-01-01T00:00:00Z"),
+    });
+    const bg = createMockAgent({ id: "ag-bg", workspaceId: "ws-1", background: true });
+
+    const input: ConsoleWorkspacesInput = {
+      agents: {
+        "server-1": new Map([
+          ["ag-normal", normal],
+          ["ag-archived", archived],
+          ["ag-bg", bg],
+        ]),
+      },
+      workspaces: {
+        "server-1": new Map([["ws-1", ws]]),
+      },
+      visibleSelection: null,
+      activeAgentId: null,
+    };
+
+    const model = selectConsoleWorkspacesModel(input);
+    const agentIds = model.projects[0].workspaces[0].agents.map((a) => a.agent.id);
+    expect(agentIds).toEqual(["ag-normal"]);
+  });
+
+  it("derives upper screen visible workspace and active agent highlighting", () => {
+    const ws1 = createMockWorkspace({ id: "ws-1", projectId: "p1" });
+    const ws2 = createMockWorkspace({ id: "ws-2", projectId: "p1" });
+    const ag1 = createMockAgent({ id: "ag-1", workspaceId: "ws-1" });
+    const ag2 = createMockAgent({ id: "ag-2", workspaceId: "ws-1" });
+
+    const input: ConsoleWorkspacesInput = {
+      agents: {
+        "server-1": new Map([
+          ["ag-1", ag1],
+          ["ag-2", ag2],
+        ]),
+      },
+      workspaces: {
+        "server-1": new Map([
+          ["ws-1", ws1],
+          ["ws-2", ws2],
+        ]),
+      },
+      visibleSelection: { serverId: "server-1", workspaceId: "ws-1" },
+      activeAgentId: "ag-2",
+    };
+
+    const model = selectConsoleWorkspacesModel(input);
+    const wsEntries = model.projects[0].workspaces;
+
+    const w1 = wsEntries.find((w) => w.workspace.id === "ws-1")!;
+    const w2 = wsEntries.find((w) => w.workspace.id === "ws-2")!;
+
+    expect(w1.isSelected).toBe(true);
+    expect(w2.isSelected).toBe(false);
+
+    expect(w1.agents.find((a) => a.agent.id === "ag-1")!.isActive).toBe(false);
+    expect(w1.agents.find((a) => a.agent.id === "ag-2")!.isActive).toBe(true);
+  });
+
+  it("identifies subagents and attaches them to parent agent", () => {
+    const ws = createMockWorkspace({ id: "ws-1", projectId: "p1" });
+    const parentAgent = createMockAgent({ id: "parent-1", workspaceId: "ws-1" });
+    const childAgent = createMockAgent({
+      id: "child-1",
+      workspaceId: "ws-1",
+      labels: parentAddressLabels({ serverId: "server-1", agentId: "parent-1" }),
+    });
+
+    const input: ConsoleWorkspacesInput = {
+      agents: {
+        "server-1": new Map([
+          ["parent-1", parentAgent],
+          ["child-1", childAgent],
+        ]),
+      },
+      workspaces: {
+        "server-1": new Map([["ws-1", ws]]),
+      },
+      visibleSelection: null,
+      activeAgentId: null,
+      providerSubagents: new Map([
+        [
+          "server-1\0parent-1\0prov-sub-1",
+          {
+            id: "prov-sub-1",
+            parentAgentId: "parent-1",
+            toolCallId: "tool-1",
+            provider: "claude",
+            status: "running",
+            title: "Code Search",
+            description: "Searching files",
+            createdAt: "2026-01-01T00:00:00Z",
+            updatedAt: "2026-01-01T00:00:00Z",
+          },
+        ],
+      ]),
+    };
+
+    const model = selectConsoleWorkspacesModel(input);
+    const topAgents = model.projects[0].workspaces[0].agents;
+
+    // Only parent is a top-level agent row
+    expect(topAgents.length).toBe(1);
+    expect(topAgents[0].agent.id).toBe("parent-1");
+
+    // Children are attached
+    expect(topAgents[0].subagents.length).toBe(1);
+    expect(topAgents[0].subagents[0].id).toBe("child-1");
+    expect(topAgents[0].subagents[0].isProviderSubagent).toBe(false);
+
+    expect(topAgents[0].providerSubagents.length).toBe(1);
+    expect(topAgents[0].providerSubagents[0].id).toBe("prov-sub-1");
+    expect(topAgents[0].providerSubagents[0].isProviderSubagent).toBe(true);
+  });
+});
