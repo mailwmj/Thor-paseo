@@ -3,7 +3,6 @@ package sh.paseo.dualdisplay
 import android.util.Log
 import android.view.KeyEvent
 import android.view.Window
-import java.util.Collections
 import java.util.IdentityHashMap
 
 /**
@@ -15,24 +14,33 @@ internal class GamepadKeyRouter(
   private val emit: (KeyEvent, String, Boolean) -> Unit,
   private val onBottomBack: () -> Boolean,
 ) {
-  private val observed = ObservedWindowSet<Window>()
+  private val observed = ObservedWindows<Window, RoutedWindowCallback>()
   private val keySequence = GamepadKeySequence()
 
   /** Number of windows currently wrapped; logged so leak checks have a number, not an impression. */
   val observedCount: Int get() = observed.size
 
   fun observe(window: Window, screen: String) {
-    if (!observed.add(window)) return
+    if (observed.installedFor(window) != null) return
     val previous = window.callback
-    window.callback = RoutedWindowCallback(previous, screen, emit, onBottomBack, keySequence)
-    Log.i(LOG_TAG, "keys installed screen=$screen observed=$observedCount previous=${previous?.javaClass?.name}")
+    val callback = RoutedWindowCallback(previous, screen, emit, onBottomBack, keySequence)
+    window.callback = callback
+    observed.install(window, callback)
+    Log.i(
+      LOG_TAG,
+      "keys installed screen=$screen observed=$observedCount previous=${previous?.javaClass?.name}",
+    )
   }
 
   fun release(window: Window) {
-    if (!observed.remove(window)) return
-    val callback = window.callback
-    if (callback is RoutedWindowCallback) window.callback = callback.previous
-    Log.i(LOG_TAG, "keys released observed=$observedCount")
+    val callback = observed.remove(window) ?: return
+    // Invalidate before restoring: a later wrapper (keyboard controller, a dialog) can sit on top of
+    // ours and keep holding it, and an invalidated callback passes keys through instead of emitting
+    // or swallowing them (P1 review I4).
+    callback.invalidate()
+    val restored = window.callback === callback
+    if (restored) window.callback = callback.previous
+    Log.i(LOG_TAG, "keys released observed=$observedCount restored=$restored")
   }
 
   fun releaseAll() {
@@ -45,62 +53,106 @@ internal class GamepadKeyRouter(
     const val SCREEN_TOP = "top"
     const val SCREEN_BOTTOM = "bottom"
   }
+}
 
-  private class RoutedWindowCallback(
-    val previous: Window.Callback,
-    private val screen: String,
-    private val emit: (KeyEvent, String, Boolean) -> Unit,
-    private val onBottomBack: () -> Boolean,
-    private val keySequence: GamepadKeySequence,
-  ) : Window.Callback by previous {
-    private val backPress = BackPressPolicy()
+/**
+ * The keys one wrapped window is allowed to consume.
+ *
+ * The decision lives here rather than inline in the callback so it can be tested without a real
+ * [KeyEvent]: releasing a window has to stop it from emitting and from swallowing BACK even when an
+ * outer wrapper still holds it.
+ */
+internal class RoutedKeyGate(private val keySequence: GamepadKeySequence) {
+  private var live = true
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-      if (event.flags and KeyEvent.FLAG_SOFT_KEYBOARD != 0) return previous.dispatchKeyEvent(event)
-      if (event.action != KeyEvent.ACTION_DOWN && event.action != KeyEvent.ACTION_UP) {
-        return previous.dispatchKeyEvent(event)
-      }
-      // The bottom window is focusable from creation, so BACK arrives here instead of reaching
-      // the activity. Forward one initial DOWN and swallow its repeats/UP so a long press cannot
-      // invoke the dispatcher more than once. If the activity is unavailable, preserve default
-      // system handling by delegating to the previous callback.
-      if (event.keyCode == KeyEvent.KEYCODE_BACK && screen == SCREEN_BOTTOM) {
-        val handled = backPress.dispatch(event.action, event.repeatCount, onBottomBack)
-        return if (handled) true else previous.dispatchKeyEvent(event)
-      }
-      val routed = GamepadKeys.isGamepadKey(
+  fun invalidate() {
+    live = false
+    keySequence.clear()
+  }
+
+  fun decide(keyCode: Int, screen: String, isGamepadKey: () -> Boolean): RoutedKeyDecision {
+    if (!live) return RoutedKeyDecision.PASS_THROUGH
+    // The bottom window is focusable from creation, so BACK arrives here instead of reaching the
+    // activity.
+    if (keyCode == KeyEvent.KEYCODE_BACK && screen == GamepadKeyRouter.SCREEN_BOTTOM) {
+      return RoutedKeyDecision.HANDLE_BACK
+    }
+    return if (isGamepadKey()) RoutedKeyDecision.EMIT_GAMEPAD else RoutedKeyDecision.PASS_THROUGH
+  }
+}
+
+internal enum class RoutedKeyDecision { EMIT_GAMEPAD, HANDLE_BACK, PASS_THROUGH }
+
+internal class RoutedWindowCallback(
+  val previous: Window.Callback,
+  private val screen: String,
+  private val emit: (KeyEvent, String, Boolean) -> Unit,
+  private val onBottomBack: () -> Boolean,
+  private val keySequence: GamepadKeySequence,
+) : Window.Callback by previous {
+  private val backPress = BackPressPolicy()
+  private val gate = RoutedKeyGate(keySequence)
+
+  /** Stops this callback from emitting or swallowing keys even if something still holds it. */
+  fun invalidate() = gate.invalidate()
+
+  override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+    if (event.flags and KeyEvent.FLAG_SOFT_KEYBOARD != 0) return previous.dispatchKeyEvent(event)
+    if (event.action != KeyEvent.ACTION_DOWN && event.action != KeyEvent.ACTION_UP) {
+      return previous.dispatchKeyEvent(event)
+    }
+    val decision = gate.decide(event.keyCode, screen) {
+      GamepadKeys.isGamepadKey(
         keyCode = event.keyCode,
         source = event.source,
         deviceId = event.deviceId,
         isGamepadButton = KeyEvent::isGamepadButton,
       )
-      if (!routed) return previous.dispatchKeyEvent(event)
-      keySequence.route(event.action, event.keyCode, event.repeatCount).forEach { action ->
-        emit(action.toKeyEvent(event), screen, action.synthetic)
+    }
+    return when (decision) {
+      RoutedKeyDecision.PASS_THROUGH -> previous.dispatchKeyEvent(event)
+      // Forward one initial DOWN and swallow its repeats/UP so a long press cannot invoke the
+      // dispatcher more than once. If the activity is unavailable, preserve default system handling
+      // by delegating to the previous callback.
+      RoutedKeyDecision.HANDLE_BACK ->
+        if (backPress.dispatch(event.action, event.repeatCount, onBottomBack)) {
+          true
+        } else {
+          previous.dispatchKeyEvent(event)
+        }
+      RoutedKeyDecision.EMIT_GAMEPAD -> {
+        keySequence.route(event.action, event.keyCode, event.repeatCount).forEach { action ->
+          emit(action.toKeyEvent(event), screen, action.synthetic)
+        }
+        true
       }
-      return true
     }
   }
 }
 
 /**
- * Windows the router has wrapped, keyed by identity.
+ * Windows the router has wrapped, keyed by identity, together with the callback it installed.
  *
  * Every window belongs to exactly one activity, so a release always targets that one window. An
  * activity that is no longer the current one still owns the window the router wrapped: skipping its
  * release leaves a wrapped callback pointing at the dead activity, which keeps it alive and keeps
- * sinking keys into a window nobody shows (P1 review I3, F1 review I5).
+ * sinking keys into a window nobody shows (P1 review I3, F1 review I5). Keeping the installed
+ * callback is what lets a release invalidate it even when an outer wrapper is on top.
  */
-internal class ObservedWindowSet<T : Any> {
-  private val windows: MutableSet<T> = Collections.newSetFromMap(IdentityHashMap())
+internal class ObservedWindows<T : Any, C : Any> {
+  private val windows = IdentityHashMap<T, C>()
 
   val size: Int get() = windows.size
 
-  fun add(window: T): Boolean = windows.add(window)
+  fun install(window: T, callback: C) {
+    windows[window] = callback
+  }
 
-  fun remove(window: T): Boolean = windows.remove(window)
+  fun installedFor(window: T): C? = windows[window]
 
-  fun snapshot(): List<T> = windows.toList()
+  fun remove(window: T): C? = windows.remove(window)
+
+  fun snapshot(): List<T> = windows.keys.toList()
 }
 
 /**
