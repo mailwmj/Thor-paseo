@@ -1,0 +1,126 @@
+===== P2 第 1 轮（旧发送流程：reset 后 blur）=====
+--- 输入 hello（键盘已开，发送按钮上移到 1088,440）
+--- 发送前的焦点状态
+  mCurrentFocus=Window{3b0ca8b u0 sh.paseo.debug/sh.paseo.debug.MainActivity}
+  mFocusedApp=ActivityRecord{7e45833 u0 sh.paseo.debug/.MainActivity} t152}
+  mCurrentFocus=Window{9e11bdc u0 sh.paseo.debug}
+  mFocusedApp=ActivityRecord{eb8e01f u0 com.android.launcher3/.secondarydisplay.SecondaryDisplayLauncher} t53}
+mTopFocusedDisplayId=4
+  FocusedDisplayId: 4
+  FocusedWindows:
+  FocusedDisplayId: 0
+  FocusedWindows:
+--- 发送后的焦点状态
+  mCurrentFocus=Window{3b0ca8b u0 sh.paseo.debug/sh.paseo.debug.MainActivity}
+  mFocusedApp=ActivityRecord{7e45833 u0 sh.paseo.debug/.MainActivity} t152}
+  mCurrentFocus=Window{9e11bdc u0 sh.paseo.debug}
+  mFocusedApp=ActivityRecord{eb8e01f u0 com.android.launcher3/.secondarydisplay.SecondaryDisplayLauncher} t53}
+mTopFocusedDisplayId=4
+  FocusedDisplayId: 4
+  FocusedWindows:
+  FocusedDisplayId: 0
+  FocusedWindows:
+--- 发送后 IME
+    inputContext=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@b09930d finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+    inputContext=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@76f5e71 finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+  mCurClient=ClientState{e4030e8 uid=10128 pid=26054 displayId=4} mCurSeq=785
+  mCurTokenDisplayId=4
+  mShowRequested=false mShowExplicitlyRequested=false mShowForced=false mInputShown=false
+  mFallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@37c8101 finished=false mParentInputMethodManager.isActive()=true mServedView=null}
+  mServedView=com.facebook.react.views.textinput.ReactEditText{b4289b8 VFED..CL. .F...... 92,859-1001,989 #3c aid=0}
+  mServedInputConnection=RemoteInputConnectionImpl{connection=androidx.emoji2.viewsintegration.EmojiInputConnection@a451994 finished=false mParentInputMethodManager.isActive()=true mServedView=com.facebook.react.views.textinput.ReactEditText{b4289b8 VFED..CL. .F...... 92,859-1001,989 #3c aid=0}}
+--- 发送后不触摸，注入 DPAD_DOWN(20)
+--- 再注入 BUTTON_A(96)
+11-08 11:52:32.650 I/PaseoDual(26054): raw screen=bottom action=0 key=DPAD_DOWN repeat=0 source=0x0 device=-1 downTime=48901364 eventTime=48901364 flags=0x0
+11-08 11:52:32.651 I/PaseoDual(26054): key DPAD_DOWN action=down window=bottom device=Virtual repeat=0 synthetic=false
+11-08 11:52:32.652 I/PaseoDual(26054): raw screen=bottom action=1 key=DPAD_DOWN repeat=0 source=0x0 device=-1 downTime=48901364 eventTime=48901364 flags=0x0
+11-08 11:52:32.652 I/PaseoDual(26054): key DPAD_DOWN action=up window=bottom device=Virtual repeat=0 synthetic=false
+11-08 11:52:34.029 I/PaseoDual(26054): raw screen=bottom action=0 key=BUTTON_A repeat=0 source=0x0 device=-1 downTime=48902743 eventTime=48902743 flags=0x0
+11-08 11:52:34.029 I/PaseoDual(26054): key BUTTON_A action=down window=bottom device=Virtual repeat=0 synthetic=false
+11-08 11:52:34.031 I/PaseoDual(26054): raw screen=bottom action=1 key=BUTTON_A repeat=0 source=0x0 device=-1 downTime=48902743 eventTime=48902743 flags=0x0
+11-08 11:52:34.031 I/PaseoDual(26054): key BUTTON_A action=up window=bottom device=Virtual repeat=0 synthetic=false
+pid: 26054
+===== P2 第 2 轮（旧发送流程：reset 后 blur）=====
+--- 输入 hello（键盘已开，发送按钮上移到 1088,440）
+--- 发送前的焦点状态
+  mCurrentFocus=Window{329674f u0 sh.paseo.debug/sh.paseo.debug.MainActivity}
+  mFocusedApp=ActivityRecord{5d23e77 u0 sh.paseo.debug/.MainActivity} t153}
+  mCurrentFocus=Window{d4cb92f u0 sh.paseo.debug}
+  mFocusedApp=ActivityRecord{eb8e01f u0 com.android.launcher3/.secondarydisplay.SecondaryDisplayLauncher} t53}
+mTopFocusedDisplayId=4
+  FocusedDisplayId: 4
+  FocusedWindows:
+  FocusedDisplayId: 0
+  FocusedWindows:
+--- 发送后的焦点状态
+  mCurrentFocus=Window{329674f u0 sh.paseo.debug/sh.paseo.debug.MainActivity}
+  mFocusedApp=ActivityRecord{5d23e77 u0 sh.paseo.debug/.MainActivity} t153}
+  mCurrentFocus=Window{d4cb92f u0 sh.paseo.debug}
+  mFocusedApp=ActivityRecord{eb8e01f u0 com.android.launcher3/.secondarydisplay.SecondaryDisplayLauncher} t53}
+mTopFocusedDisplayId=4
+  FocusedDisplayId: 4
+  FocusedWindows:
+  FocusedDisplayId: 0
+  FocusedWindows:
+--- 发送后 IME
+    inputContext=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@b09930d finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+    inputContext=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@76f5e71 finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+  mCurClient=ClientState{31277ad uid=10128 pid=26296 displayId=4} mCurSeq=789
+  mCurTokenDisplayId=4
+  mShowRequested=false mShowExplicitlyRequested=false mShowForced=false mInputShown=false
+  mFallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@dea9814 finished=false mParentInputMethodManager.isActive()=true mServedView=null}
+  mServedView=com.facebook.react.views.textinput.ReactEditText{7f20d09 VFED..CL. .F...... 92,859-1001,989 #b6 aid=2}
+  mServedInputConnection=RemoteInputConnectionImpl{connection=androidx.emoji2.viewsintegration.EmojiInputConnection@7545e03 finished=false mParentInputMethodManager.isActive()=true mServedView=com.facebook.react.views.textinput.ReactEditText{7f20d09 VFED..CL. .F...... 92,859-1001,989 #b6 aid=2}}
+--- 发送后不触摸，注入 DPAD_DOWN(20)
+--- 再注入 BUTTON_A(96)
+11-08 11:53:01.318 I/PaseoDual(26296): raw screen=bottom action=0 key=DPAD_DOWN repeat=0 source=0x0 device=-1 downTime=48930031 eventTime=48930031 flags=0x0
+11-08 11:53:01.318 I/PaseoDual(26296): key DPAD_DOWN action=down window=bottom device=Virtual repeat=0 synthetic=false
+11-08 11:53:01.320 I/PaseoDual(26296): raw screen=bottom action=1 key=DPAD_DOWN repeat=0 source=0x0 device=-1 downTime=48930031 eventTime=48930031 flags=0x0
+11-08 11:53:01.320 I/PaseoDual(26296): key DPAD_DOWN action=up window=bottom device=Virtual repeat=0 synthetic=false
+11-08 11:53:02.704 I/PaseoDual(26296): raw screen=bottom action=0 key=BUTTON_A repeat=0 source=0x0 device=-1 downTime=48931417 eventTime=48931417 flags=0x0
+11-08 11:53:02.704 I/PaseoDual(26296): key BUTTON_A action=down window=bottom device=Virtual repeat=0 synthetic=false
+11-08 11:53:02.705 I/PaseoDual(26296): raw screen=bottom action=1 key=BUTTON_A repeat=0 source=0x0 device=-1 downTime=48931417 eventTime=48931417 flags=0x0
+11-08 11:53:02.705 I/PaseoDual(26296): key BUTTON_A action=up window=bottom device=Virtual repeat=0 synthetic=false
+pid: 26296
+===== P2 第 3 轮（旧发送流程：reset 后 blur）=====
+--- 输入 hello（键盘已开，发送按钮上移到 1088,440）
+--- 发送前的焦点状态
+  mCurrentFocus=Window{144e110 u0 sh.paseo.debug/sh.paseo.debug.MainActivity}
+  mFocusedApp=ActivityRecord{b240098 u0 sh.paseo.debug/.MainActivity} t154}
+  mCurrentFocus=Window{a562770 u0 sh.paseo.debug}
+  mFocusedApp=ActivityRecord{eb8e01f u0 com.android.launcher3/.secondarydisplay.SecondaryDisplayLauncher} t53}
+mTopFocusedDisplayId=4
+  FocusedDisplayId: 4
+  FocusedWindows:
+  FocusedDisplayId: 0
+  FocusedWindows:
+--- 发送后的焦点状态
+  mCurrentFocus=Window{144e110 u0 sh.paseo.debug/sh.paseo.debug.MainActivity}
+  mFocusedApp=ActivityRecord{b240098 u0 sh.paseo.debug/.MainActivity} t154}
+  mCurrentFocus=Window{a562770 u0 sh.paseo.debug}
+  mFocusedApp=ActivityRecord{eb8e01f u0 com.android.launcher3/.secondarydisplay.SecondaryDisplayLauncher} t53}
+mTopFocusedDisplayId=4
+  FocusedDisplayId: 4
+  FocusedWindows:
+  FocusedDisplayId: 0
+  FocusedWindows:
+--- 发送后 IME
+    inputContext=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@b09930d finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+    inputContext=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@76f5e71 finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+  mCurClient=ClientState{ac660b7 uid=10128 pid=26531 displayId=4} mCurSeq=793
+  mCurTokenDisplayId=4
+  mShowRequested=false mShowExplicitlyRequested=false mShowForced=false mInputShown=false
+  mFallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@f2e6bda finished=false mParentInputMethodManager.isActive()=true mServedView=null}
+  mServedView=com.facebook.react.views.textinput.ReactEditText{b4289b8 VFED..CL. .F...... 92,859-1001,989 #3c aid=1}
+  mServedInputConnection=RemoteInputConnectionImpl{connection=androidx.emoji2.viewsintegration.EmojiInputConnection@37c8101 finished=false mParentInputMethodManager.isActive()=true mServedView=com.facebook.react.views.textinput.ReactEditText{b4289b8 VFED..CL. .F...... 92,859-1001,989 #3c aid=1}}
+--- 发送后不触摸，注入 DPAD_DOWN(20)
+--- 再注入 BUTTON_A(96)
+11-08 11:53:29.858 I/PaseoDual(26531): raw screen=bottom action=0 key=DPAD_DOWN repeat=0 source=0x0 device=-1 downTime=48958571 eventTime=48958571 flags=0x0
+11-08 11:53:29.858 I/PaseoDual(26531): key DPAD_DOWN action=down window=bottom device=Virtual repeat=0 synthetic=false
+11-08 11:53:29.860 I/PaseoDual(26531): raw screen=bottom action=1 key=DPAD_DOWN repeat=0 source=0x0 device=-1 downTime=48958571 eventTime=48958571 flags=0x0
+11-08 11:53:29.860 I/PaseoDual(26531): key DPAD_DOWN action=up window=bottom device=Virtual repeat=0 synthetic=false
+11-08 11:53:31.233 I/PaseoDual(26531): raw screen=bottom action=0 key=BUTTON_A repeat=0 source=0x0 device=-1 downTime=48959947 eventTime=48959947 flags=0x0
+11-08 11:53:31.234 I/PaseoDual(26531): key BUTTON_A action=down window=bottom device=Virtual repeat=0 synthetic=false
+11-08 11:53:31.235 I/PaseoDual(26531): raw screen=bottom action=1 key=BUTTON_A repeat=0 source=0x0 device=-1 downTime=48959947 eventTime=48959947 flags=0x0
+11-08 11:53:31.235 I/PaseoDual(26531): key BUTTON_A action=up window=bottom device=Virtual repeat=0 synthetic=false
+pid: 26531

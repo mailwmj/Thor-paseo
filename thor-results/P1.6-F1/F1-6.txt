@@ -1,0 +1,14 @@
+############ F1-6：长按 BACK 只返回一次 ############
+
+===== 第 1 轮 =====
+注入前 mTopFocusedDisplayId: mTopFocusedDisplayId=4
+日志 -> F1-6-r1-logcat.txt
+11-08 13:32:28.314 I/PaseoDual(25801): back forwarded from bottom topWindowFocused=true
+back forwarded 条数: 1
+back ignored 条数: 0
+BACK raw down 条数: 0
+上屏焦点:   mCurrentFocus=Window{cb2fa25 u0 com.android.launcher3/com.android.launcher3.uioverrides.QuickstepLauncher}
+  mCurrentFocus=Window{3e80a15 u0 sh.paseo.debug}
+下屏窗口数: 1
+pid: 25801
+截图 -> F1-6-r1-after-{top,bottom}.png

@@ -1,0 +1,61 @@
+diff --git a/packages/app/modules/paseo-dual-display/android/src/main/java/sh/paseo/dualdisplay/BottomScreenHost.kt b/packages/app/modules/paseo-dual-display/android/src/main/java/sh/paseo/dualdisplay/BottomScreenHost.kt
+index 986175005..3559ba752 100644
+--- a/packages/app/modules/paseo-dual-display/android/src/main/java/sh/paseo/dualdisplay/BottomScreenHost.kt
++++ b/packages/app/modules/paseo-dual-display/android/src/main/java/sh/paseo/dualdisplay/BottomScreenHost.kt
+@@ -9,6 +9,7 @@ import android.view.View
+ import android.view.ViewGroup
+ import android.view.ViewTreeObserver
+ import android.view.Window
++import android.view.WindowInsets
+ import android.view.inputmethod.EditorInfo
+ import android.view.inputmethod.InputMethodManager
+ import android.widget.EditText
+@@ -116,11 +117,20 @@ internal class BottomScreenHost(
+       claimImeClientIfNeeded(decorView, field)
+     }
+ 
+-    val globalFocusListener = ViewTreeObserver.OnGlobalFocusChangeListener { _, focused ->
++    val globalFocusListener = ViewTreeObserver.OnGlobalFocusChangeListener { old, focused ->
++      Log.i(LOG_TAG, "diag focus old=${old?.javaClass?.simpleName} new=${focused?.javaClass?.simpleName}")
+       (focused as? EditText)?.takeIf { it.rootView === decorView.rootView }?.let(::claim)
+     }
+     val windowFocusListener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
+-      if (hasFocus) (decorView.findFocus() as? EditText)?.let(::claim)
++      val field = decorView.findFocus() as? EditText
++      val manager = field?.context?.getSystemService(InputMethodManager::class.java)
++      Log.i(
++        LOG_TAG,
++        "diag window focus=$hasFocus field=${field?.javaClass?.simpleName} " +
++          "isActive=${field?.let { manager?.isActive(it) }} acceptingText=${manager?.isAcceptingText()} " +
++          "imeVisible=${imeVisible(decorView)}",
++      )
++      if (hasFocus) field?.let(::claim)
+     }
+     val preDrawListener = object : ViewTreeObserver.OnPreDrawListener {
+       override fun onPreDraw(): Boolean {
+@@ -143,6 +153,15 @@ internal class BottomScreenHost(
+     val touchCallback = object : Window.Callback by previousCallback {
+       override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+         val field = decorView.findFocus() as? EditText
++        val manager = field?.context?.getSystemService(InputMethodManager::class.java)
++        Log.i(
++          LOG_TAG,
++          "diag touch action=${event.actionMasked} windowFocus=${decorView.hasWindowFocus()} " +
++            "field=${field?.javaClass?.simpleName} raw=(${event.rawX},${event.rawY}) " +
++            "inside=${field?.let { isInside(it, event.rawX, event.rawY) }} " +
++            "isActive=${field?.let { manager?.isActive(it) }} acceptingText=${manager?.isAcceptingText()} " +
++            "imeVisible=${imeVisible(decorView)}",
++        )
+         if (field != null && event.actionMasked == MotionEvent.ACTION_DOWN &&
+           isInside(field, event.rawX, event.rawY)
+         ) {
+@@ -168,6 +187,9 @@ internal class BottomScreenHost(
+     return field.getGlobalVisibleRect(bounds) && bounds.contains(x.toInt(), y.toInt())
+   }
+ 
++  private fun imeVisible(decorView: View): Boolean? =
++    decorView.rootWindowInsets?.isVisible(WindowInsets.Type.ime())
++
+   /**
+    * Restarts the input connection only when the IME is not already serving this field. Restarting a
+    * served field cancels the composition the user may be in the middle of; it also replayed the

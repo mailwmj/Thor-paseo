@@ -1,0 +1,35 @@
+===== F1-2-recovery 第 1 轮 =====
+--- IME 关键字段
+mCurTokenDisplayId=0
+mShowRequested=false
+mInputShown=false
+--- 本轮 PaseoDual 日志
+截图 -> thor-results/P1.6-F1/F1-2-recovery-r1-{top,bottom}.png
+===== F1-2-recovery 第 2 轮 =====
+--- IME 关键字段
+mCurTokenDisplayId=0
+mShowRequested=false
+mInputShown=false
+--- 本轮 PaseoDual 日志
+截图 -> thor-results/P1.6-F1/F1-2-recovery-r2-{top,bottom}.png
+===== F1-2-recovery 第 3 轮 =====
+--- IME 关键字段
+mCurTokenDisplayId=0
+mShowRequested=false
+mInputShown=false
+--- 本轮 PaseoDual 日志
+截图 -> thor-results/P1.6-F1/F1-2-recovery-r3-{top,bottom}.png
+===== F1-2-recovery 第 4 轮 =====
+--- IME 关键字段
+mCurTokenDisplayId=4
+mShowRequested=true
+mInputShown=true
+--- 本轮 PaseoDual 日志
+截图 -> thor-results/P1.6-F1/F1-2-recovery-r4-{top,bottom}.png
+===== F1-2-recovery 第 5 轮 =====
+--- IME 关键字段
+mCurTokenDisplayId=0
+mShowRequested=false
+mInputShown=false
+--- 本轮 PaseoDual 日志
+截图 -> thor-results/P1.6-F1/F1-2-recovery-r5-{top,bottom}.png

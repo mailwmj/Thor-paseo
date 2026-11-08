@@ -1,0 +1,2 @@
+11-08 13:19:53.190 I/PaseoDual(19266): key BUTTON_A action=down window=bottom device=Virtual repeat=0 synthetic=false
+11-08 13:19:53.192 I/PaseoDual(19266): key BUTTON_A action=up window=bottom device=Virtual repeat=0 synthetic=false
