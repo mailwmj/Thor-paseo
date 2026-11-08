@@ -101,8 +101,7 @@ export function resolveThorCleanGestureEnabled(input: {
 
 /**
  * Resolves whether the workspace screen header should be shown.
- * Reuses the focus-mode layout branch: in dual-screen mode, the header is hidden so only tabs
- * and workspace content occupy the top screen.
+ * In dual-screen mode, the header is hidden so only tabs and workspace content occupy the top screen.
  */
 export function resolveThorCleanShowScreenHeader(input: {
   isDualActive: boolean;
@@ -124,10 +123,10 @@ export function resolveThorCleanExplorerIsOpen(input: {
 }
 
 /**
- * Resolves whether the focus-mode exit button should be shown.
- * Thor dual-screen mode reuses the focus-mode layout branch without displaying the exit button.
- * If user explicitly entered focus mode before dual screen, the exit button is hidden during dual screen
- * and restored when dual screen exits.
+ * Resolves the focusModeEnabled prop passed to SplitContainer and WorkspaceDesktopTabsRow.
+ * In dual-screen mode, always returns false so SplitContainer runs the standard wide-screen branch
+ * and WorkspaceDesktopTabsRow suppresses the "Exit focus mode" button.
+ * In single-screen mode, user's focusModeEnabled preference is preserved.
  */
 export function resolveThorCleanFocusModeEnabled(input: {
   isDualActive: boolean;

@@ -8,6 +8,13 @@ vi.mock("@react-native-async-storage/async-storage", () => ({
   },
 }));
 
+vi.mock("expo-router", () => ({
+  router: {
+    push: vi.fn(),
+    replace: vi.fn(),
+  },
+}));
+
 import { useDualScreenStore } from "@/dual-screen/dual-screen-store";
 import { usePanelStore } from "@/stores/panel-store";
 import {
@@ -21,6 +28,11 @@ import {
   showExplorerSidebar,
   toggleExplorerSidebar,
 } from "@/workspace-tabs/explorer-sidebar";
+import {
+  autoOpenWorkspacePullRequest,
+  openWorkspacePullRequest,
+} from "@/workspace-tabs/open-supporting-view";
+import { createPluginNavigation } from "@/plugins/navigation";
 import {
   __setThorDualActiveForTest,
   getIsThorDualActive,
@@ -492,6 +504,78 @@ describe("P2-04 Explorer sidebar choke points block layout store mutation during
       workspaceKey: WORKSPACE_KEY,
     });
     expect(isExplorerSidebarOpen({ isCompact: false, workspaceKey: WORKSPACE_KEY })).toBe(false);
+  });
+
+  it("blocks openWorkspacePullRequest from writing to explorer store when dual active, and restores in single screen", () => {
+    // 1. Dual screen active
+    __setThorDualActiveForTest(true);
+    const dualResult = openWorkspacePullRequest({
+      workspaceKey: WORKSPACE_KEY,
+      isCompact: false,
+      destination: "explorer",
+    });
+    expect(dualResult).toBeNull();
+    expect(
+      useWorkspaceLayoutStore.getState().explorerSidebarPaneIdByWorkspace[WORKSPACE_KEY],
+    ).toBeUndefined();
+    expect(isExplorerSidebarOpen({ isCompact: false, workspaceKey: WORKSPACE_KEY })).toBe(false);
+
+    // 2. Single screen active
+    __setThorDualActiveForTest(false);
+    const singleResult = openWorkspacePullRequest({
+      workspaceKey: WORKSPACE_KEY,
+      isCompact: false,
+      destination: "explorer",
+    });
+    expect(singleResult).toBeTruthy();
+    expect(
+      useWorkspaceLayoutStore.getState().explorerSidebarPaneIdByWorkspace[WORKSPACE_KEY],
+    ).toBeTruthy();
+    expect(isExplorerSidebarOpen({ isCompact: false, workspaceKey: WORKSPACE_KEY })).toBe(true);
+  });
+
+  it("blocks autoOpenWorkspacePullRequest from writing to explorer store when dual active, and restores in single screen", () => {
+    // 1. Dual screen active
+    __setThorDualActiveForTest(true);
+    const dualResult = autoOpenWorkspacePullRequest({
+      workspaceKey: WORKSPACE_KEY,
+      destination: "explorer",
+    });
+    expect(dualResult).toBeNull();
+    expect(
+      useWorkspaceLayoutStore.getState().pullRequestTabAutoOpenedByWorkspace[WORKSPACE_KEY],
+    ).toBeUndefined();
+
+    // 2. Single screen active
+    __setThorDualActiveForTest(false);
+    const singleResult = autoOpenWorkspacePullRequest({
+      workspaceKey: WORKSPACE_KEY,
+      destination: "explorer",
+    });
+    expect(singleResult).toBeTruthy();
+    expect(
+      useWorkspaceLayoutStore.getState().pullRequestTabAutoOpenedByWorkspace[WORKSPACE_KEY],
+    ).toBe(true);
+  });
+
+  it("blocks createPluginNavigation from opening explorer sidebar when dual active, and restores in single screen", () => {
+    const nav = createPluginNavigation({ serverId: "server-1", workspaceId: "ws-clean-test" });
+
+    // 1. Dual screen active
+    __setThorDualActiveForTest(true);
+    nav.openWorkspacePanel("test-plugin", "test-panel", "explorer");
+    expect(
+      useWorkspaceLayoutStore.getState().explorerSidebarPaneIdByWorkspace[WORKSPACE_KEY],
+    ).toBeUndefined();
+    expect(isExplorerSidebarOpen({ isCompact: false, workspaceKey: WORKSPACE_KEY })).toBe(false);
+
+    // 2. Single screen active
+    __setThorDualActiveForTest(false);
+    nav.openWorkspacePanel("test-plugin", "test-panel", "explorer");
+    expect(
+      useWorkspaceLayoutStore.getState().explorerSidebarPaneIdByWorkspace[WORKSPACE_KEY],
+    ).toBeTruthy();
+    expect(isExplorerSidebarOpen({ isCompact: false, workspaceKey: WORKSPACE_KEY })).toBe(true);
   });
 });
 

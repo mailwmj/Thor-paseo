@@ -19,6 +19,8 @@ import {
   openPreferredWorkspaceTarget,
   openWorkspaceTargetAtLocation,
 } from "@/workspace-tabs/open-beside";
+// THOR(top-clean): In dual-screen mode, opening PR or auto-opening PR tabs on the upper screen is disabled.
+import { getIsThorDualActive, shouldPreventSidebarToggle } from "@/dual-top-clean";
 
 interface WorkspaceViewInput {
   isCompact: boolean;
@@ -67,6 +69,10 @@ export function openComposerChanges(input: OpenWorkspaceChangesInput): string | 
 
 /** Opens the workspace pull request at its semantic destination. */
 export function openWorkspacePullRequest(input: OpenWorkspacePullRequestInput): string | null {
+  // THOR(top-clean): In dual-screen mode, do not open PR or write to explorer sidebar store.
+  if (shouldPreventSidebarToggle(getIsThorDualActive())) {
+    return null;
+  }
   if (!input.workspaceKey) return null;
   let tabId: string | null;
   if (supportingViewsBelongInExplorer(input) || input.destination === "explorer") {
@@ -94,6 +100,10 @@ export function autoOpenWorkspacePullRequest(input: {
   workspaceKey: string | null;
   destination: PullRequestOpenLocation;
 }): string | null {
+  // THOR(top-clean): In dual-screen mode, do not auto-open PR tab in explorer sidebar.
+  if (shouldPreventSidebarToggle(getIsThorDualActive())) {
+    return null;
+  }
   if (!input.workspaceKey) return null;
   const workspaceKey = input.workspaceKey;
   const store = useWorkspaceLayoutStore.getState();
