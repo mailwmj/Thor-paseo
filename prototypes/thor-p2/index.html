@@ -138,8 +138,9 @@
       justify-content: flex-end;
     }
 
-    .screen-console-container.keyboard-up .default-screen-body,
-    .screen-console-container.keyboard-up .tools-panel-overlay {
+    .screen-console-container.keyboard-up .console-tabbar,
+    .screen-console-container.keyboard-up .console-content-area,
+    .screen-console-container.keyboard-up #approval-overlay {
       display: none !important;
     }
 
@@ -500,15 +501,16 @@
     }
 
     /* ==========================================================================
-       下屏 v4 默认屏：简洁，专注"输入"和"重要提醒"
+       下屏 v5 首页标签：简洁，专注"输入"和"重要提醒"
        ========================================================================== */
-    .default-screen-body {
+    .home-tab-wrapper {
       flex: 1;
       display: flex;
       flex-direction: column;
-      padding: 24px 32px;
+      padding: 24px 32px 16px 32px;
       overflow-y: auto;
       gap: 16px;
+      min-height: 0;
     }
 
     /* 1. 提醒条 (最多 3 条，无提醒时完全留空) */
@@ -800,73 +802,93 @@
     }
 
     /* ==========================================================================
-       工具面板 (覆盖下屏上半部分，按 Y 或点击 ⋯ 打开)
+       下屏 v5：常驻顶部标签栏 (首页、工作区、文件、新建 agent、Git)
        ========================================================================== */
-    .tools-panel-overlay {
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 180px; /* 留出底部输入区 */
-      background: var(--surface-0);
-      z-index: 80;
-      display: flex;
-      flex-direction: column;
-      border-bottom: 2px solid var(--border-accent);
-      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.8);
-    }
-
-    .tools-panel-header {
-      height: 64px;
+    .console-tabbar {
+      height: 44px;
       background: var(--surface-1);
       border-bottom: 1px solid var(--border);
       display: flex;
       align-items: center;
-      padding: 0 20px;
-      gap: 12px;
+      padding: 0 16px;
+      gap: 6px;
       flex-shrink: 0;
+      position: relative;
+      z-index: 10;
     }
 
-    .tools-tab-btn {
-      padding: 10px 22px;
-      border-radius: 9999px;
+    .console-tab-btn {
       background: transparent;
-      border: 1px solid transparent;
-      color: var(--foreground-muted);
-      font-size: 17px;
-      font-weight: 600;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      transition: all 0.12s;
-    }
-
-    .tools-tab-btn.active {
-      background: var(--surface-2);
-      border-color: var(--border-accent);
-      color: var(--foreground);
-    }
-
-    .tools-close-btn {
-      margin-left: auto;
-      padding: 8px 16px;
-      border-radius: 9999px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
+      border: none;
       color: var(--foreground-muted);
       font-size: 14px;
+      font-weight: 500;
+      font-family: var(--font-sans);
+      padding: 6px 14px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
       cursor: pointer;
+      transition: all 0.15s ease;
+      position: relative;
     }
 
-    .tools-close-btn:hover {
+    .console-tab-btn:hover {
       color: var(--foreground);
-      background: var(--surface-3);
+      background: rgba(255, 255, 255, 0.04);
     }
 
-    .tools-panel-content {
+    .console-tab-btn.active {
+      color: #ffffff;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .console-tab-btn.active::after {
+      content: '';
+      position: absolute;
+      bottom: -1px;
+      left: 14px;
+      right: 14px;
+      height: 2px;
+      background: var(--accent-bright);
+      border-radius: 2px;
+    }
+
+    .tab-badge {
+      background: #db932e;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      height: 16px;
+      min-width: 16px;
+      padding: 0 4px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+    }
+
+    .console-content-area {
       flex: 1;
       overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      min-height: 0;
+    }
+
+    .tool-content-scrollable {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 0;
+    }
       padding: 16px 24px;
     }
 
@@ -1221,36 +1243,28 @@
              ===================================================================== -->
         <div class="screen-console-container" id="console-screen">
 
-          <!-- 1. 下屏默认屏主体 (无事时留空，有事时顶部出现提醒条) -->
-          <div class="default-screen-body" id="default-screen-body">
-            <!-- 提醒条 (最多 3 条，无事时完全留空) -->
-            <div class="alerts-container" id="alerts-container"></div>
-
-            <!-- 目标行 (发往哪个 agent 与其状态) -->
-            <div class="target-status-line" id="target-status-line"></div>
+          <!-- 1. 下屏顶部常驻标签栏 (首页、工作区、文件、新建 agent、Git) -->
+          <div class="console-tabbar" id="console-tabbar">
+            <button class="console-tab-btn focus-item active" data-tab="home" onclick="window.protoApp.selectConsoleTab('home')">
+              <span>首页</span>
+              <span class="tab-badge" id="tab-home-badge" style="display:none;">3</span>
+            </button>
+            <button class="console-tab-btn focus-item" data-tab="workspaces" onclick="window.protoApp.selectConsoleTab('workspaces')">
+              工作区
+            </button>
+            <button class="console-tab-btn focus-item" data-tab="files" onclick="window.protoApp.selectConsoleTab('files')">
+              文件
+            </button>
+            <button class="console-tab-btn focus-item" data-tab="new_agent" onclick="window.protoApp.selectConsoleTab('new_agent')">
+              新建 agent
+            </button>
+            <button class="console-tab-btn focus-item" data-tab="git" onclick="window.protoApp.selectConsoleTab('git')">
+              Git
+            </button>
           </div>
 
-          <!-- 2. 工具面板 (工作区/文件/新建/Git，按 Y 或点击 ⋯ 打开) -->
-          <div class="tools-panel-overlay" id="tools-panel-overlay" style="display:none;">
-            <div class="tools-panel-header">
-              <button class="tools-tab-btn focus-item active" data-tool="workspaces" onclick="window.protoApp.selectToolTab('workspaces')">
-                工作区
-              </button>
-              <button class="tools-tab-btn focus-item" data-tool="files" onclick="window.protoApp.selectToolTab('files')">
-                文件
-              </button>
-              <button class="tools-tab-btn focus-item" data-tool="new_agent" onclick="window.protoApp.selectToolTab('new_agent')">
-                新建 agent
-              </button>
-              <button class="tools-tab-btn focus-item" data-tool="git" onclick="window.protoApp.selectToolTab('git')">
-                Git
-              </button>
-              <button class="tools-close-btn focus-item" onclick="window.protoApp.toggleToolsPanel(false)">
-                ✕ 关闭 (B / Y)
-              </button>
-            </div>
-            <div class="tools-panel-content" id="tools-panel-content"></div>
-          </div>
+          <!-- 2. 下屏内容区 -->
+          <div class="console-content-area" id="console-content-area"></div>
 
           <!-- 3. 下屏输入区 (更高更大，第一行输入+说话+发送，第二行辅助键) -->
           <div class="console-persistent-dock" id="console-persistent-dock">
@@ -1319,26 +1333,27 @@
       <table class="legend-table">
         <tbody>
           <tr><td><span class="kbd-badge">Q / E</span></td><td>L1 / R1：上屏切标签</td></tr>
-          <tr><td><span class="kbd-badge">1 / 3</span></td><td>L2 / R2：切换工作区</td></tr>
-          <tr><td><span class="kbd-badge">↑ ↓ ← →</span></td><td>十字键：下屏移动选择</td></tr>
-          <tr><td><span class="kbd-badge">Enter</span></td><td>A 键：确认 / 允许</td></tr>
-          <tr><td><span class="kbd-badge">Esc</span></td><td>B 键：关闭工具 / 收键盘 / 拒绝；长按>0.6s退直通</td></tr>
-          <tr><td><span class="kbd-badge">X</span></td><td>单按聚焦输入框 / 长按(>0.4s)说话</td></tr>
-          <tr><td><span class="kbd-badge">Y</span></td><td>打开或关闭工具面板</td></tr>
+          <tr><td><span class="kbd-badge">1 / 3</span></td><td>L2 / R2：切换项目工作区</td></tr>
+          <tr><td><span class="kbd-badge">← →</span></td><td>十字键：下屏常驻标签栏切换（首页/工作区/文件/新建/Git）</td></tr>
+          <tr><td><span class="kbd-badge">↑ ↓</span></td><td>十字键：在标签栏与内容区/输入区之间移动</td></tr>
+          <tr><td><span class="kbd-badge">Enter</span></td><td>A 键：确认 / 进入 / 允许</td></tr>
+          <tr><td><span class="kbd-badge">Esc / B</span></td><td>B 键：返回首页 / 收起键盘 / 拒绝审批；长按>0.6s强制退出直通</td></tr>
+          <tr><td><span class="kbd-badge">Y</span></td><td>Y 键：回到首页</td></tr>
+          <tr><td><span class="kbd-badge">X</span></td><td>X 键：单按聚焦输入框 / 长按(>0.4s)说话</td></tr>
+          <tr><td><span class="kbd-badge">S</span></td><td>Start：新建 Agent</td></tr>
           <tr><td><span class="kbd-badge">G</span></td><td>L3：终端直通模式开关</td></tr>
           <tr><td><span class="kbd-badge">Tab</span></td><td>Select：回到上一标签 (MRU)</td></tr>
-          <tr><td><span class="kbd-badge">S</span></td><td>Start：新建 Agent</td></tr>
-          <tr><td><span class="kbd-badge">N</span></td><td>模拟清空 / 生成提醒条</td></tr>
-          <tr><td><span class="kbd-badge">P</span></td><td>模拟收到审批请求 (抢占)</td></tr>
+          <tr><td><span class="kbd-badge">N</span></td><td>模拟切换提醒演示</td></tr>
+          <tr><td><span class="kbd-badge">P</span></td><td>模拟审批抢占</td></tr>
         </tbody>
       </table>
 
       <div style="display:flex; gap:6px; margin-top:8px; padding-top:8px; border-top:1px solid var(--border);">
         <button class="focus-item btn-dock-action btn-voice" style="height:32px; padding:0 8px; font-size:12px; border-radius:6px; flex:1;" onclick="window.protoApp.toggleAlertsDemo()">
-          切换提醒 (N)
+          切换提醒演示
         </button>
-        <button class="focus-item btn-dock-action btn-voice" style="height:32px; padding:0 8px; font-size:12px; border-radius:6px; flex:1;" onclick="window.protoApp.toggleToolsPanel()">
-          工具面板 (Y)
+        <button class="focus-item btn-dock-action btn-voice" style="height:32px; padding:0 8px; font-size:12px; border-radius:6px; flex:1;" onclick="window.protoApp.selectConsoleTab('git')">
+          切换至 Git 演示
         </button>
       </div>
     </div>
@@ -1488,15 +1503,15 @@
       activeTabId: 'tab-ag-1',
       lastTabId: 'tab-term',
       hasAlerts: true, // 控制是否展示提醒条 (N 键切换)
-      isToolsPanelOpen: false, // 工具面板是否打开 (Y 键切换)
-      activeToolTab: 'workspaces', // 'workspaces' | 'files' | 'new_agent' | 'git'
+      activeConsoleTab: 'home', // 'home' | 'workspaces' | 'files' | 'new_agent' | 'git'
       isKeyboardVisible: false,
       isModelPickerOpen: false,
       isPassThrough: false,
       termModifiers: { ctrl: false, alt: false, shift: false },
       isRecording: false,
       isLegendOpen: false,
-      focusedIndex: 0
+      focusZone: 'tabbar', // 'tabbar' | 'content' | 'dock'
+      focusedItemIndex: 0
     };
 
     let xKeyTimer = null;
@@ -1653,11 +1668,11 @@
     // 渲染下屏
     // =========================================================================
     function renderConsole() {
-      // 1. 渲染默认屏主体 (提醒条 + 目标行)
-      renderDefaultScreenBody();
+      // 1. 顶部 Tab 栏高亮与角标更新
+      updateConsoleTabbar();
 
-      // 2. 渲染工具面板 (如果打开)
-      renderToolsPanel();
+      // 2. 渲染当前选中的 Tab 内容
+      renderConsoleContent();
 
       // 3. 渲染常驻输入区
       renderPersistentDock();
@@ -1665,87 +1680,95 @@
       // 4. 检查审批抢占
       checkApprovalPreemption();
 
+      // 5. 焦点管理
       refreshFocusables();
     }
 
-    // 默认屏主体
-    function renderDefaultScreenBody() {
-      const alertsEl = document.getElementById('alerts-container');
-      const targetEl = document.getElementById('target-status-line');
-      if (!alertsEl || !targetEl) return;
+    // 顶部常驻标签栏状态更新
+    function updateConsoleTabbar() {
+      const tabbar = document.getElementById('console-tabbar');
+      if (!tabbar) return;
 
-      // 1. 提醒条 (跨所有工作区需要处理的 agent，最多 3 条，无事时完全留空)
-      if (state.hasAlerts) {
-        const attentionAgents = MOCK_DATA.agents.filter(a => ['waiting_approval', 'failed', 'completed_unread'].includes(a.state));
-        const displayAlerts = attentionAgents.slice(0, 3);
-        const remainingCount = attentionAgents.length - displayAlerts.length;
-
-        let alertsHtml = '';
-        displayAlerts.forEach(ag => {
-          const dotClass = { waiting_approval: 'waiting', failed: 'failed', completed_unread: 'unread' }[ag.state] || 'unread';
-          alertsHtml += `
-            <div class="alert-card-row focus-item" onclick="window.protoApp.handleAlertClick('${ag.id}')">
-              <div class="status-dot ${dotClass}"></div>
-              <div class="alert-agent-name">${escapeHtml(ag.name)}</div>
-              <div class="alert-summary">${escapeHtml(ag.lastUpdate)}</div>
-              <div class="alert-chevron">›</div>
-            </div>
-          `;
-        });
-
-        if (remainingCount > 0) {
-          alertsHtml += `<div class="alerts-more-badge">+${remainingCount} 更多待办提醒</div>`;
-        }
-
-        alertsEl.style.display = 'flex';
-        alertsEl.innerHTML = alertsHtml;
-      } else {
-        alertsEl.style.display = 'none';
-        alertsEl.innerHTML = '';
-      }
-
-      // 2. 目标行 (发给哪个 agent 及其状态)
-      const tab = getActiveTab();
-      const currentAgent = getActiveAgent();
-      let stateColor = 'var(--foreground-muted)';
-      if (currentAgent.state === 'running') stateColor = 'var(--status-running)';
-      else if (currentAgent.state === 'waiting_approval') stateColor = 'var(--status-warning)';
-      else if (currentAgent.state === 'failed') stateColor = 'var(--status-danger)';
-
-      let targetLabel = '';
-      if (tab.type === 'terminal') {
-        targetLabel = `<span>发往 <strong>Thor Terminal (bash)</strong></span> · <span class="target-state-pill" style="color:var(--status-success);">交互就绪</span>`;
-      } else if (tab.type === 'agent') {
-        targetLabel = `<span>发往 <strong>${escapeHtml(currentAgent.name)}</strong></span> · <span class="target-state-pill" style="color:${stateColor};">${escapeHtml(currentAgent.stateDuration)}</span>`;
-      } else {
-        const recent = getRecentAgent();
-        targetLabel = `<span>发往 <strong>${escapeHtml(recent.name)}</strong></span> (当前预览 ${escapeHtml(tab.title)}) · <span class="target-state-pill" style="color:var(--status-success);">就绪</span>`;
-      }
-
-      targetEl.innerHTML = targetLabel;
-    }
-
-    // 工具面板 (Y 或 ⋯ 打开)
-    function renderToolsPanel() {
-      const panel = document.getElementById('tools-panel-overlay');
-      const content = document.getElementById('tools-panel-content');
-      if (!panel || !content) return;
-
-      if (!state.isToolsPanelOpen) {
-        panel.style.display = 'none';
-        return;
-      }
-
-      panel.style.display = 'flex';
-
-      // 顶部 Tab 高亮
-      panel.querySelectorAll('.tools-tab-btn').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.tool === state.activeToolTab);
+      tabbar.querySelectorAll('.console-tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === state.activeConsoleTab);
       });
 
-      // 内容渲染
-      if (state.activeToolTab === 'workspaces') {
-        let html = `<div>`;
+      // 首页提醒角标
+      const badge = document.getElementById('tab-home-badge');
+      if (badge) {
+        if (state.hasAlerts) {
+          const attentionAgents = MOCK_DATA.agents.filter(a => ['waiting_approval', 'failed', 'completed_unread'].includes(a.state));
+          if (attentionAgents.length > 0) {
+            badge.textContent = attentionAgents.length;
+            badge.style.display = 'inline-flex';
+          } else {
+            badge.style.display = 'none';
+          }
+        } else {
+          badge.style.display = 'none';
+        }
+      }
+    }
+
+    // 下屏内容区动态渲染
+    function renderConsoleContent() {
+      const container = document.getElementById('console-content-area');
+      if (!container) return;
+
+      if (state.activeConsoleTab === 'home') {
+        const tab = getActiveTab();
+        const currentAgent = getActiveAgent();
+        let stateColor = 'var(--foreground-muted)';
+        if (currentAgent.state === 'running') stateColor = 'var(--status-running)';
+        else if (currentAgent.state === 'waiting_approval') stateColor = 'var(--status-warning)';
+        else if (currentAgent.state === 'failed') stateColor = 'var(--status-danger)';
+
+        let targetLabel = '';
+        if (tab.type === 'terminal') {
+          targetLabel = `<span>发往 <strong>Thor Terminal (bash)</strong></span> · <span class="target-state-pill" style="color:var(--status-success);">交互就绪</span>`;
+        } else if (tab.type === 'agent') {
+          targetLabel = `<span>发往 <strong>${escapeHtml(currentAgent.name)}</strong></span> · <span class="target-state-pill" style="color:${stateColor};">${escapeHtml(currentAgent.stateDuration)}</span>`;
+        } else {
+          const recent = getRecentAgent();
+          targetLabel = `<span>发往 <strong>${escapeHtml(recent.name)}</strong></span> (当前预览 ${escapeHtml(tab.title)}) · <span class="target-state-pill" style="color:var(--status-success);">就绪</span>`;
+        }
+
+        let alertsHtml = '';
+        if (state.hasAlerts) {
+          const attentionAgents = MOCK_DATA.agents.filter(a => ['waiting_approval', 'failed', 'completed_unread'].includes(a.state));
+          const displayAlerts = attentionAgents.slice(0, 3);
+          const remainingCount = attentionAgents.length - displayAlerts.length;
+
+          displayAlerts.forEach(ag => {
+            const dotClass = { waiting_approval: 'waiting', failed: 'failed', completed_unread: 'unread' }[ag.state] || 'unread';
+            alertsHtml += `
+              <div class="alert-card-row focus-item" onclick="window.protoApp.handleAlertClick('${ag.id}')">
+                <div class="status-dot ${dotClass}"></div>
+                <div class="alert-agent-name">${escapeHtml(ag.name)}</div>
+                <div class="alert-summary">${escapeHtml(ag.lastUpdate)}</div>
+                <div class="alert-chevron">›</div>
+              </div>
+            `;
+          });
+
+          if (remainingCount > 0) {
+            alertsHtml += `<div class="alerts-more-badge">+${remainingCount} 更多待办提醒</div>`;
+          }
+        }
+
+        container.innerHTML = `
+          <div class="home-tab-wrapper">
+            <div class="alerts-container" id="alerts-container" style="${state.hasAlerts ? 'display:flex;' : 'display:none;'}">
+              ${alertsHtml}
+            </div>
+            <div style="flex:1;"></div>
+            <div class="target-status-line" id="target-status-line">
+              ${targetLabel}
+            </div>
+          </div>
+        `;
+      } else if (state.activeConsoleTab === 'workspaces') {
+        let html = `<div class="tool-content-scrollable"><div>`;
         MOCK_DATA.workspaces.forEach(ws => {
           const wsAgents = MOCK_DATA.agents.filter(a => a.wsId === ws.id);
           html += `<div class="workspace-section-header"><span>${ws.name}</span><span>${wsAgents.length}</span></div>`;
@@ -1768,10 +1791,10 @@
             `;
           });
         });
-        html += `</div>`;
-        content.innerHTML = html;
-      } else if (state.activeToolTab === 'files') {
-        let html = `<div class="file-tree-list">`;
+        html += `</div></div>`;
+        container.innerHTML = html;
+      } else if (state.activeConsoleTab === 'files') {
+        let html = `<div class="tool-content-scrollable"><div class="file-tree-list">`;
         MOCK_DATA.files.forEach(f => {
           const icon = f.type === 'md' ? '📄' : (f.type === 'browser' ? '🌐' : (f.type === 'html' ? '🌐' : '📄'));
           html += `
@@ -1782,41 +1805,45 @@
             </div>
           `;
         });
-        html += `</div>`;
-        content.innerHTML = html;
-      } else if (state.activeToolTab === 'new_agent') {
-        content.innerHTML = `
-          <div class="new-agent-form">
-            <span style="font-weight:600; color:var(--foreground-muted);">选择模型</span>
-            <div style="display:flex; gap:10px;">
-              <button class="picker-chip selected">Claude 3.7 Sonnet</button>
-              <button class="picker-chip">GPT-6.1 Terra</button>
-              <button class="picker-chip">Gemini 2.5 Flash</button>
+        html += `</div></div>`;
+        container.innerHTML = html;
+      } else if (state.activeConsoleTab === 'new_agent') {
+        container.innerHTML = `
+          <div class="tool-content-scrollable">
+            <div class="new-agent-form">
+              <span style="font-weight:600; color:var(--foreground-muted);">选择模型</span>
+              <div style="display:flex; gap:10px;">
+                <button class="picker-chip selected">Claude 3.7 Sonnet</button>
+                <button class="picker-chip">GPT-6.1 Terra</button>
+                <button class="picker-chip">Gemini 2.5 Flash</button>
+              </div>
+              <span style="font-weight:600; color:var(--foreground-muted); margin-top:8px;">第一条指令</span>
+              <input id="new-agent-input" class="dock-input-textarea" placeholder="回复" style="height:60px;" />
+              <button class="btn-dock-action btn-send" style="height:44px; align-self:flex-start; margin-top:10px; border-radius:10px;" onclick="window.protoApp.createNewAgent()">
+                启动 Agent
+              </button>
             </div>
-            <span style="font-weight:600; color:var(--foreground-muted); margin-top:8px;">第一条指令</span>
-            <input id="new-agent-input" class="dock-input-textarea" placeholder="回复" style="height:60px;" />
-            <button class="btn-dock-action btn-send" style="height:44px; align-self:flex-start; margin-top:10px; border-radius:10px;" onclick="window.protoApp.createNewAgent()">
-              创建并启动
-            </button>
           </div>
         `;
-      } else if (state.activeToolTab === 'git') {
-        content.innerHTML = `
-          <div class="git-files-box">
-            <div style="display:flex; justify-content:space-between; font-weight:700;">
-              <span>改动文件 (3)</span><span class="badge-tag">branch: thor-p2</span>
-            </div>
-            <div style="background:var(--surface-1); border:1px solid var(--border); border-radius:12px; padding:16px;">
-              <div class="git-file-row"><span class="git-status-m">M</span><span>Surface.kt</span></div>
-              <div class="git-file-row"><span class="git-status-m">M</span><span>layout.tsx</span></div>
-              <div class="git-file-row"><span class="git-status-a">A</span><span>thor-p2.html</span></div>
-            </div>
-            <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:16px; font-family:var(--font-mono); font-size:15px; color:var(--accent-bright);">
-              feat(dual-screen): implement clean default screen with alert strip and tool panel
-            </div>
-            <div style="display:flex; gap:12px;">
-              <button class="btn-dock-action btn-send focus-item" style="height:48px; flex:1; border-radius:12px;" onclick="window.protoApp.executeGitPush()">提交并推送</button>
-              <button class="btn-dock-action btn-voice focus-item" style="height:48px; flex:0.6; border-radius:12px;" onclick="window.protoApp.executeGitPull()">拉取 (Pull)</button>
+      } else if (state.activeConsoleTab === 'git') {
+        container.innerHTML = `
+          <div class="tool-content-scrollable">
+            <div class="git-files-box">
+              <div style="display:flex; justify-content:space-between; font-weight:700;">
+                <span>改动文件 (3)</span><span class="badge-tag">branch: thor-p2</span>
+              </div>
+              <div style="background:var(--surface-1); border:1px solid var(--border); border-radius:12px; padding:16px;">
+                <div class="git-file-row"><span class="git-status-m">M</span><span>Surface.kt</span></div>
+                <div class="git-file-row"><span class="git-status-m">M</span><span>layout.tsx</span></div>
+                <div class="git-file-row"><span class="git-status-a">A</span><span>thor-p2.html</span></div>
+              </div>
+              <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:16px; font-family:var(--font-mono); font-size:15px; color:var(--accent-bright);">
+                feat(dual-screen): implement clean default screen with permanent tab bar
+              </div>
+              <div style="display:flex; gap:12px;">
+                <button class="btn-dock-action btn-send focus-item" style="height:48px; flex:1; border-radius:12px;" onclick="window.protoApp.executeGitPush()">提交并推送</button>
+                <button class="btn-dock-action btn-voice focus-item" style="height:48px; flex:0.6; border-radius:12px;" onclick="window.protoApp.executeGitPull()">拉取 (Pull)</button>
+              </div>
             </div>
           </div>
         `;
@@ -1867,7 +1894,7 @@
           </div>
         `;
       } else {
-        // 普通模式：附件 +、模型思考档位、权限模式、改动统计胶囊 +91 -115、⋯ 更多工具
+        // 普通模式：附件 +、模型思考档位、权限模式、改动统计胶囊 +91 -115
         if (tab.type === 'agent') {
           if (inputField) inputField.placeholder = '回复';
         } else {
@@ -1877,18 +1904,15 @@
 
         row2.innerHTML = `
           <div class="dock-row-2">
-            <button class="dock-pill-btn focus-item" title="添加附件" onclick="window.protoApp.openToolsWithTab('files')">+</button>
+            <button class="dock-pill-btn focus-item" title="文件" onclick="window.protoApp.selectConsoleTab('files')">+</button>
             <button class="dock-pill-btn focus-item" onclick="window.protoApp.openModelPicker()">
               <span>⚡</span><span>${agent.model} ${agent.thinking}</span><span style="font-size:10px;">▾</span>
             </button>
             <button class="dock-pill-btn focus-item" onclick="window.protoApp.togglePermission()">
               <span>🔒</span><span>${agent.permission}</span>
             </button>
-            <button class="dock-pill-btn diff-pill focus-item" onclick="window.protoApp.openToolsWithTab('git')">
+            <button class="dock-pill-btn diff-pill focus-item" title="Git 改动" onclick="window.protoApp.selectConsoleTab('git')">
               <span class="diff-add">+91</span><span class="diff-del">-115</span>
-            </button>
-            <button class="dock-pill-btn btn-tools-trigger focus-item" title="工具面板 (Y)" onclick="window.protoApp.toggleToolsPanel()">
-              ⋯
             </button>
           </div>
         `;
@@ -1901,7 +1925,7 @@
       const boxContainer = document.getElementById('approval-box-container');
       if (!overlay || !boxContainer) return;
 
-      if (state.isToolsPanelOpen || state.isKeyboardVisible) {
+      if (state.isKeyboardVisible) {
         overlay.style.display = 'none';
         return;
       }
@@ -1982,25 +2006,128 @@
       `;
     }
 
-    // 焦点管理
+    // 焦点管理与分区导航
+    const CONSOLE_TABS = ['home', 'workspaces', 'files', 'new_agent', 'git'];
+
     function refreshFocusables() {
-      const items = Array.from(document.querySelectorAll('.screen-console-container .focus-item:not([disabled])'));
-      if (items.length === 0) return;
-      if (state.focusedIndex >= items.length) state.focusedIndex = 0;
-      items.forEach((el, idx) => el.classList.toggle('is-focused', idx === state.focusedIndex));
+      document.querySelectorAll('.is-focused').forEach(el => el.classList.remove('is-focused'));
+
+      if (state.focusZone === 'tabbar') {
+        const btn = document.querySelector(`.console-tab-btn[data-tab="${state.activeConsoleTab}"]`);
+        if (btn) btn.classList.add('is-focused');
+        return;
+      }
+
+      if (state.focusZone === 'content') {
+        const contentItems = Array.from(document.querySelectorAll('#console-content-area .focus-item:not([disabled])'));
+        if (contentItems.length > 0) {
+          if (state.focusedItemIndex >= contentItems.length) state.focusedItemIndex = 0;
+          contentItems[state.focusedItemIndex].classList.add('is-focused');
+        } else {
+          state.focusZone = 'tabbar';
+          refreshFocusables();
+        }
+        return;
+      }
+
+      if (state.focusZone === 'dock') {
+        const dockItems = Array.from(document.querySelectorAll('#console-persistent-dock .focus-item:not([disabled])'));
+        if (dockItems.length > 0) {
+          if (state.focusedItemIndex >= dockItems.length) state.focusedItemIndex = 0;
+          dockItems[state.focusedItemIndex].classList.add('is-focused');
+        }
+        return;
+      }
     }
 
-    function moveFocus(dir) {
-      const items = Array.from(document.querySelectorAll('.screen-console-container .focus-item:not([disabled])'));
-      if (items.length === 0) return;
-      if (dir === 'down' || dir === 'right') state.focusedIndex = (state.focusedIndex + 1) % items.length;
-      else state.focusedIndex = (state.focusedIndex - 1 + items.length) % items.length;
-      refreshFocusables();
+    function handleArrowNav(dir) {
+      if (state.focusZone === 'tabbar') {
+        if (dir === 'left') {
+          const idx = CONSOLE_TABS.indexOf(state.activeConsoleTab);
+          const nextIdx = (idx - 1 + CONSOLE_TABS.length) % CONSOLE_TABS.length;
+          window.protoApp.selectConsoleTab(CONSOLE_TABS[nextIdx]);
+          return;
+        } else if (dir === 'right') {
+          const idx = CONSOLE_TABS.indexOf(state.activeConsoleTab);
+          const nextIdx = (idx + 1) % CONSOLE_TABS.length;
+          window.protoApp.selectConsoleTab(CONSOLE_TABS[nextIdx]);
+          return;
+        } else if (dir === 'down') {
+          const contentItems = Array.from(document.querySelectorAll('#console-content-area .focus-item:not([disabled])'));
+          if (contentItems.length > 0) {
+            state.focusZone = 'content';
+            state.focusedItemIndex = 0;
+          } else {
+            state.focusZone = 'dock';
+            state.focusedItemIndex = 0;
+          }
+          refreshFocusables();
+          return;
+        }
+      } else if (state.focusZone === 'content') {
+        const contentItems = Array.from(document.querySelectorAll('#console-content-area .focus-item:not([disabled])'));
+        if (dir === 'up') {
+          if (state.focusedItemIndex > 0) {
+            state.focusedItemIndex--;
+          } else {
+            state.focusZone = 'tabbar';
+          }
+          refreshFocusables();
+          return;
+        } else if (dir === 'down') {
+          if (state.focusedItemIndex < contentItems.length - 1) {
+            state.focusedItemIndex++;
+          } else {
+            state.focusZone = 'dock';
+            state.focusedItemIndex = 0;
+          }
+          refreshFocusables();
+          return;
+        } else if (dir === 'left') {
+          state.focusedItemIndex = Math.max(0, state.focusedItemIndex - 1);
+          refreshFocusables();
+          return;
+        } else if (dir === 'right') {
+          state.focusedItemIndex = Math.min(contentItems.length - 1, state.focusedItemIndex + 1);
+          refreshFocusables();
+          return;
+        }
+      } else if (state.focusZone === 'dock') {
+        const dockItems = Array.from(document.querySelectorAll('#console-persistent-dock .focus-item:not([disabled])'));
+        if (dir === 'up') {
+          const contentItems = Array.from(document.querySelectorAll('#console-content-area .focus-item:not([disabled])'));
+          if (contentItems.length > 0) {
+            state.focusZone = 'content';
+            state.focusedItemIndex = contentItems.length - 1;
+          } else {
+            state.focusZone = 'tabbar';
+          }
+          refreshFocusables();
+          return;
+        } else if (dir === 'left') {
+          state.focusedItemIndex = Math.max(0, state.focusedItemIndex - 1);
+          refreshFocusables();
+          return;
+        } else if (dir === 'right') {
+          state.focusedItemIndex = Math.min(dockItems.length - 1, state.focusedItemIndex + 1);
+          refreshFocusables();
+          return;
+        }
+      }
     }
 
     function triggerFocus() {
-      const items = Array.from(document.querySelectorAll('.screen-console-container .focus-item:not([disabled])'));
-      if (items[state.focusedIndex]) items[state.focusedIndex].click();
+      let target = null;
+      if (state.focusZone === 'tabbar') {
+        target = document.querySelector(`.console-tab-btn[data-tab="${state.activeConsoleTab}"]`);
+      } else if (state.focusZone === 'content') {
+        const items = Array.from(document.querySelectorAll('#console-content-area .focus-item:not([disabled])'));
+        target = items[state.focusedItemIndex];
+      } else if (state.focusZone === 'dock') {
+        const items = Array.from(document.querySelectorAll('#console-persistent-dock .focus-item:not([disabled])'));
+        target = items[state.focusedItemIndex];
+      }
+      if (target && typeof target.click === 'function') target.click();
     }
 
     function updateViewportScale() {
@@ -2081,19 +2208,20 @@
         }
 
         switch (e.key) {
-          case 'ArrowUp': e.preventDefault(); moveFocus('up'); break;
-          case 'ArrowDown': e.preventDefault(); moveFocus('down'); break;
-          case 'ArrowLeft': e.preventDefault(); moveFocus('left'); break;
-          case 'ArrowRight': e.preventDefault(); moveFocus('right'); break;
+          case 'ArrowUp': e.preventDefault(); handleArrowNav('up'); break;
+          case 'ArrowDown': e.preventDefault(); handleArrowNav('down'); break;
+          case 'ArrowLeft': e.preventDefault(); handleArrowNav('left'); break;
+          case 'ArrowRight': e.preventDefault(); handleArrowNav('right'); break;
           case 'Enter': e.preventDefault(); triggerFocus(); break;
           case 'Backspace': e.preventDefault(); window.protoApp.handleBack(); break;
+          case 'b': case 'B': e.preventDefault(); window.protoApp.handleBack(); break; // B 回到首页 / 取消
           case 'q': case 'Q': e.preventDefault(); window.protoApp.cycleTab(-1); break; // L1
           case 'e': case 'E': e.preventDefault(); window.protoApp.cycleTab(1); break;  // R1
           case '1': e.preventDefault(); window.protoApp.cycleWorkspace(-1); break;     // L2
           case '3': e.preventDefault(); window.protoApp.cycleWorkspace(1); break;      // R2
           case 'Tab': e.preventDefault(); window.protoApp.handleSelectSwap(); break;   // Select
-          case 's': case 'S': e.preventDefault(); window.protoApp.openToolsWithTab('new_agent'); break; // Start
-          case 'y': case 'Y': e.preventDefault(); window.protoApp.toggleToolsPanel(); break; // Y 打开/关闭工具面板
+          case 's': case 'S': e.preventDefault(); window.protoApp.selectConsoleTab('new_agent'); break; // Start
+          case 'y': case 'Y': e.preventDefault(); window.protoApp.selectConsoleTab('home'); break; // Y 回到首页
           case 'g': case 'G': e.preventDefault(); window.protoApp.togglePassThrough(); break; // L3
           case 'n': case 'N': e.preventDefault(); window.protoApp.toggleAlertsDemo(); break; // N 切换提醒条演示
           case 'p': case 'P': e.preventDefault(); window.protoApp.simulateApprovalPreemption(); break;
@@ -2196,7 +2324,7 @@
           state.tabs.splice(state.tabs.length - 1, 0, existing);
         }
         this.switchTab(existing.id);
-        if (state.isToolsPanelOpen) this.toggleToolsPanel(false);
+        this.selectConsoleTab('home');
       },
 
       openFileTab(name, type, path) {
@@ -2207,28 +2335,27 @@
           state.tabs.push(existing);
         }
         this.switchTab(existing.id);
-        if (state.isToolsPanelOpen) this.toggleToolsPanel(false);
+        this.selectConsoleTab('home');
       },
 
-      // 工具面板
-      toggleToolsPanel(forceState) {
-        if (typeof forceState === 'boolean') {
-          state.isToolsPanelOpen = forceState;
-        } else {
-          state.isToolsPanelOpen = !state.isToolsPanelOpen;
-        }
+      // 下屏常驻标签切换
+      selectConsoleTab(tab) {
+        state.activeConsoleTab = tab;
+        state.focusZone = 'tabbar';
         renderConsole();
       },
 
+      // 兼容接口
       openToolsWithTab(toolTab) {
-        state.activeToolTab = toolTab;
-        state.isToolsPanelOpen = true;
-        renderConsole();
+        this.selectConsoleTab(toolTab);
       },
 
       selectToolTab(toolTab) {
-        state.activeToolTab = toolTab;
-        renderConsole();
+        this.selectConsoleTab(toolTab);
+      },
+
+      toggleToolsPanel() {
+        this.selectConsoleTab('home');
       },
 
       // N 键切换提醒条显示状态演示
@@ -2427,11 +2554,11 @@
       },
 
       executeGitPush() {
-        this.toggleToolsPanel(false);
+        this.selectConsoleTab('home');
       },
 
       executeGitPull() {
-        this.toggleToolsPanel(false);
+        this.selectConsoleTab('home');
       },
 
       createNewAgent() {
@@ -2446,7 +2573,7 @@
         };
         MOCK_DATA.agents.unshift(newAg);
         this.openAgentTab(newId);
-        this.toggleToolsPanel(false);
+        this.selectConsoleTab('home');
       },
 
       handleBack() {
@@ -2465,15 +2592,15 @@
           return;
         }
 
-        // 第二段：关闭工具面板
-        if (state.isToolsPanelOpen) {
-          this.toggleToolsPanel(false);
-          return;
-        }
-
         // 拒绝审批
         if (document.getElementById('approval-overlay').style.display === 'flex') {
           this.resolveApproval(false);
+          return;
+        }
+
+        // 第二段：回到首页
+        if (state.activeConsoleTab !== 'home') {
+          this.selectConsoleTab('home');
           return;
         }
       },
