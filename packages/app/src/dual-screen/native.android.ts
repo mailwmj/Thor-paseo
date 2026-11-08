@@ -1,5 +1,5 @@
 import { requireNativeModule } from "expo-modules-core";
-import type { BottomSurfaceState, DisplayInfo, GamepadKeyEvent } from "./native";
+import type { BottomImeInset, BottomSurfaceState, DisplayInfo, GamepadKeyEvent } from "./native";
 
 interface PaseoDualDisplayNativeModule {
   enable(): void;
@@ -13,6 +13,12 @@ interface PaseoDualDisplayNativeModule {
     event: "onBottomSurfaceState",
     handler: (state: BottomSurfaceState) => void,
   ): { remove(): void };
+  addListener(
+    event: "onBottomImeInset",
+    handler: (inset: BottomImeInset) => void,
+  ): {
+    remove(): void;
+  };
 }
 
 const module = requireNativeModule<PaseoDualDisplayNativeModule>("PaseoDualDisplay");
@@ -41,5 +47,10 @@ export function subscribeBottomSurfaceState(
   handler: (state: BottomSurfaceState) => void,
 ): () => void {
   const subscription = module.addListener("onBottomSurfaceState", handler);
+  return () => subscription.remove();
+}
+
+export function subscribeBottomImeInset(handler: (inset: BottomImeInset) => void): () => void {
+  const subscription = module.addListener("onBottomImeInset", handler);
   return () => subscription.remove();
 }

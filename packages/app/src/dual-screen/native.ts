@@ -31,6 +31,12 @@ export interface BottomSurfaceState {
   displayId: number | null;
 }
 
+export interface BottomImeInset {
+  /** Height of the visible IME in the bottom window's own pixel space. */
+  bottomPx: number;
+  densityDpi: number;
+}
+
 export function enableDualDisplay(): void {}
 
 export function getDisplays(): DisplayInfo[] {
@@ -48,5 +54,9 @@ export function subscribeGamepadKey(_handler: (event: GamepadKeyEvent) => void):
 export function subscribeBottomSurfaceState(
   _handler: (state: BottomSurfaceState) => void,
 ): () => void {
+  return () => {};
+}
+
+export function subscribeBottomImeInset(_handler: (inset: BottomImeInset) => void): () => void {
   return () => {};
 }

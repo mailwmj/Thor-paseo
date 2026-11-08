@@ -1,7 +1,6 @@
-import { Component, useEffect, type ErrorInfo, type ReactNode } from "react";
+import { useEffect } from "react";
 import { Dimensions, useWindowDimensions } from "react-native";
 import { useBottomSheetModalInternal } from "@gorhom/bottom-sheet";
-import { usePortal } from "@gorhom/portal";
 import { useAnimatedReaction, runOnJS } from "react-native-reanimated";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { useKeyboardShift } from "@/keyboard/shift";
@@ -24,48 +23,6 @@ export function SheetQueueIsolationProbe() {
     );
   }, [internal]);
   return null;
-}
-
-interface ProbeBoundaryState {
-  message: string | null;
-}
-
-/** Turns a throwing probe into one log line instead of a red screen. */
-class ProbeBoundary extends Component<{ children: ReactNode }, ProbeBoundaryState> {
-  state: ProbeBoundaryState = { message: null };
-
-  static getDerivedStateFromError(error: unknown): ProbeBoundaryState {
-    return { message: error instanceof Error ? error.message : String(error) };
-  }
-
-  componentDidCatch(error: unknown, _info: ErrorInfo): void {
-    labLog(
-      "O1",
-      `下屏 root 无 PortalProvider：${error instanceof Error ? error.message : String(error)}`,
-    );
-  }
-
-  render(): ReactNode {
-    if (this.state.message !== null) return null;
-    return this.props.children;
-  }
-}
-
-function PortalContextProbe(): null {
-  usePortal();
-  useEffect(() => {
-    labLog("O1", "下屏 root 里存在 PortalProvider（与上屏共享）");
-  }, []);
-  return null;
-}
-
-/** Rendered outside the providers: proves the bottom root has no portal dispatcher of its own. */
-export function PortalIsolationProbe() {
-  return (
-    <ProbeBoundary>
-      <PortalContextProbe />
-    </ProbeBoundary>
-  );
 }
 
 /**

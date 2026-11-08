@@ -29,7 +29,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
 
   override fun definition() = ModuleDefinition {
     Name("PaseoDualDisplay")
-    Events("onDisplaysChanged", "onGamepadKey", "onBottomSurfaceState")
+    Events("onDisplaysChanged", "onGamepadKey", "onBottomSurfaceState", "onBottomImeInset")
     // JS module methods run on the JS thread; every window and view touch has to happen on main.
     Function("enable") { onMain { enable() } }
     Function("getDisplays") { displays().map { it.toJsMap() } }
@@ -172,6 +172,12 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
             "reason" to stateReason,
             "displayId" to displayId,
           ),
+        )
+      },
+      publishImeInset = { bottomPx, densityDpi ->
+        sendEvent(
+          "onBottomImeInset",
+          mapOf("bottomPx" to bottomPx, "densityDpi" to densityDpi),
         )
       },
       onWindowCreated = { window -> keyRouter.observe(window, GamepadKeyRouter.SCREEN_BOTTOM) },

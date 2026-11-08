@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { Button } from "@/components/ui/button";
@@ -9,14 +9,18 @@ import {
 } from "@/components/ui/floating-panel-portal";
 import { EditingTextInput, type EditingTextInputHandle } from "@/components/ui/text-input";
 import { useThorPocStore } from "../poc-store";
-import { DockCase, ModalCase, PickerCase, PortalCase, SheetCase, runAlertCase } from "./cases";
-import { BOTTOM_PORTAL_HOST, OverlayLabProviders } from "./providers";
 import {
-  KeyboardShiftProbe,
-  MetricsProbe,
-  PortalIsolationProbe,
-  SheetQueueIsolationProbe,
-} from "./probes";
+  BottomConfirmCase,
+  DockCase,
+  ModalCase,
+  PickerCase,
+  PortalCase,
+  SheetCase,
+  runAlertCase,
+} from "./cases";
+import { BOTTOM_PORTAL_HOST, OverlayLabProviders } from "./providers";
+import { KeyboardShiftProbe, MetricsProbe, SheetQueueIsolationProbe } from "./probes";
+import { startBottomImeBridge } from "./ime-bridge";
 import { describeRect, labLog, useOverlayLabStore } from "./store";
 
 export interface OverlayLabProps {
@@ -35,7 +39,6 @@ export function OverlayLab(props: OverlayLabProps) {
   return (
     <>
       <SheetQueueIsolationProbe />
-      <PortalIsolationProbe />
       <OverlayLabProviders>
         <OverlayLabBody {...props} />
       </OverlayLabProviders>
@@ -44,11 +47,13 @@ export function OverlayLab(props: OverlayLabProps) {
 }
 
 function OverlayLabBody({ displayId, widthPx, heightPx, densityDpi }: OverlayLabProps) {
+  useEffect(() => startBottomImeBridge(), []);
   const [portalVisible, setPortalVisible] = useState(false);
   const [sheetVisible, setSheetVisible] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [dockVisible, setDockVisible] = useState(false);
   const [defaultHostMounted, setDefaultHostMounted] = useState(false);
+  const [confirmVisible, setConfirmVisible] = useState(false);
 
   const togglePortal = useCallback(() => setPortalVisible((value) => !value), []);
   const toggleDefaultHost = useCallback(() => setDefaultHostMounted((value) => !value), []);
@@ -60,11 +65,20 @@ function OverlayLabBody({ displayId, widthPx, heightPx, densityDpi }: OverlayLab
   const closeDock = useCallback(() => setDockVisible(false), []);
   const measure = useCallback(() => void measureHosts(), []);
   const openAlert = useCallback(() => void runAlertCase(), []);
+  const openConfirm = useCallback(() => setConfirmVisible(true), []);
+  const cancelConfirm = useCallback(() => {
+    setConfirmVisible(false);
+    labLog("O4", "下屏确认框：取消");
+  }, []);
+  const acceptConfirm = useCallback(() => {
+    setConfirmVisible(false);
+    labLog("O4", "下屏确认框：确定");
+  }, []);
 
   if (dockVisible) return <DockCase onDismiss={closeDock} />;
 
   return (
-    <View style={styles.root}>
+    <View style={styles.root} onLayout={logSurfaceLayout}>
       <View style={styles.header}>
         <Text style={styles.title}>
           {`P2-01 浮层实验 display ${displayId ?? "?"} ${widthPx ?? "?"}x${heightPx ?? "?"}px @${densityDpi ?? "?"}`}
@@ -80,6 +94,7 @@ function OverlayLabBody({ displayId, widthPx, heightPx, densityDpi }: OverlayLab
         onOpenSheet={openSheet}
         onOpenModal={openModal}
         onOpenAlert={openAlert}
+        onOpenConfirm={openConfirm}
         onOpenDock={openDock}
       />
       <LogPanel />
@@ -87,6 +102,11 @@ function OverlayLabBody({ displayId, widthPx, heightPx, densityDpi }: OverlayLab
       <PortalCase visible={portalVisible} />
       <SheetCase visible={sheetVisible} onClose={closeSheet} />
       <ModalCase visible={modalVisible} onClose={closeModal} />
+      <BottomConfirmCase
+        visible={confirmVisible}
+        onCancel={cancelConfirm}
+        onConfirm={acceptConfirm}
+      />
       {defaultHostMounted ? (
         <FloatingPanelPortalHost name={DEFAULT_FLOATING_PANEL_PORTAL_HOST} />
       ) : null}
@@ -103,6 +123,7 @@ interface LabButtonsProps {
   onOpenSheet: () => void;
   onOpenModal: () => void;
   onOpenAlert: () => void;
+  onOpenConfirm: () => void;
   onOpenDock: () => void;
 }
 
@@ -115,6 +136,7 @@ function LabButtons({
   onOpenSheet,
   onOpenModal,
   onOpenAlert,
+  onOpenConfirm,
   onOpenDock,
 }: LabButtonsProps) {
   return (
@@ -140,7 +162,10 @@ function LabButtons({
         O3 打开 Modal
       </Button>
       <Button variant="secondary" size="sm" onPress={onOpenAlert} testID="thor-lab-o4-alert">
-        O4 打开 Alert
+        O4 原生 Alert
+      </Button>
+      <Button variant="secondary" size="sm" onPress={onOpenConfirm} testID="thor-lab-o4-confirm">
+        O4 下屏确认
       </Button>
       <PickerCase />
       <Button variant="secondary" size="sm" onPress={onOpenDock} testID="thor-lab-o6-dock">
@@ -196,6 +221,19 @@ function InputRow() {
       </Text>
     </View>
   );
+}
+
+/**
+ * O6 桥的输入：这块屏自己的窗口高度。打字时窗口被 IME 挤矮多少，就是这块屏该移动多少。
+ * 这个值来自本屏的 onLayout，与键盘库读到的窗口无关。
+ */
+let lastSurfaceHeight = -1;
+
+function logSurfaceLayout(event: { nativeEvent: { layout: { height: number } } }): void {
+  const height = Math.round(event.nativeEvent.layout.height);
+  if (height === lastSurfaceHeight) return;
+  lastSurfaceHeight = height;
+  labLog("O6", `本屏 onLayout 高度=${height}dp`);
 }
 
 function logInputFocus(): void {

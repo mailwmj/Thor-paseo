@@ -14,6 +14,8 @@ import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.facebook.react.ReactApplication
 import com.facebook.react.interfaces.fabric.ReactSurface
 
@@ -24,6 +26,7 @@ import com.facebook.react.interfaces.fabric.ReactSurface
 internal class BottomScreenHost(
   private val activity: Activity,
   private val publishState: (mounted: Boolean, reason: String, displayId: Int?) -> Unit,
+  private val publishImeInset: (bottomPx: Int, densityDpi: Int) -> Unit = { _, _ -> },
   private val onWindowCreated: (android.view.Window) -> Unit = {},
   private val onWindowDestroyed: (android.view.Window) -> Unit = {},
 ) {
@@ -32,6 +35,7 @@ internal class BottomScreenHost(
   private var nextInstanceId = 1
   private var liveInstances = 0
   private var clearKeyboardInline: (() -> Unit)? = null
+  private var clearImeInsets: (() -> Unit)? = null
 
   fun mount(display: BottomDisplayInfo): Boolean {
     if (presentation != null) return false
@@ -54,6 +58,7 @@ internal class BottomScreenHost(
       ),
     )
     clearKeyboardInline = keepKeyboardInline(host)
+    clearImeInsets = publishImeInsets(host)
     presentation = host
     surface = created
     liveInstances += 1
@@ -85,6 +90,8 @@ internal class BottomScreenHost(
     host.window?.let(onWindowDestroyed)
     clearKeyboardInline?.invoke()
     clearKeyboardInline = null
+    clearImeInsets?.invoke()
+    clearImeInsets = null
     if (host.isShowing) host.dismiss()
     liveInstances -= 1
     Log.i(LOG_TAG, "surface unmounted reason=$reason live=$liveInstances")
@@ -208,6 +215,39 @@ internal class BottomScreenHost(
     if (field.imeOptions == options) return
     field.imeOptions = options
     Log.i(LOG_TAG, "ime no-extract applied field=${field.javaClass.simpleName}")
+  }
+
+  /**
+   * Publishes this window's IME inset.
+   *
+   * `react-native-keyboard-controller` attaches its inset callback to the activity's content view,
+   * so the keyboard a JS provider measures is the activity window's, not this one's. The bottom
+   * screen has its own window and its own IME, so the measurement has to come from here.
+   */
+  private fun publishImeInsets(presentation: BottomPresentation): () -> Unit {
+    val content = presentation.window?.decorView?.findViewById<ViewGroup>(android.R.id.content)
+      ?: return {}
+    val densityDpi = presentation.resources.displayMetrics.densityDpi
+    var lastBottom = -1
+    // A zero-sized probe view instead of a listener on the decor view: replacing the window's own
+    // insets listener would stop insets reaching the RN surface, and the public platform API does
+    // not hand back the listener it replaced.
+    val probe = View(presentation.context)
+    probe.setOnApplyWindowInsetsListener { view, insets ->
+      val bottom = WindowInsetsCompat.toWindowInsetsCompat(insets, view)
+        .getInsets(WindowInsetsCompat.Type.ime()).bottom
+      if (bottom != lastBottom) {
+        lastBottom = bottom
+        Log.i(LOG_TAG, "ime inset bottom=$bottom densityDpi=$densityDpi")
+        publishImeInset(bottom, densityDpi)
+      }
+      insets
+    }
+    content.addView(probe, ViewGroup.LayoutParams(0, 0))
+    probe.requestApplyInsets()
+    return {
+      content.removeView(probe)
+    }
   }
 
   private fun initialProps(display: BottomDisplayInfo): Bundle = Bundle().apply {
