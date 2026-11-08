@@ -10,7 +10,9 @@
 [CmdletBinding()]
 param(
   # 不清 Metro 缓存。默认清掉：EXPO_PUBLIC_THOR_DUAL 是在 Metro 转换时内联的，缓存会让旧值生效。
-  [switch] $KeepMetroCache
+  [switch] $KeepMetroCache,
+  # 不设 EXPO_PUBLIC_THOR_DUAL，编一个与上游一致的对照 APK（V1 用）。
+  [switch] $NoDual
 )
 
 $ErrorActionPreference = "Stop"
@@ -21,7 +23,11 @@ $started = Get-Date
 Set-Location $ThorRepoRoot
 
 $env:APP_VARIANT = "development"
-$env:EXPO_PUBLIC_THOR_DUAL = "1"
+if ($NoDual) {
+  Remove-Item Env:EXPO_PUBLIC_THOR_DUAL -ErrorAction SilentlyContinue
+} else {
+  $env:EXPO_PUBLIC_THOR_DUAL = "1"
+}
 $env:NODE_OPTIONS = "--max-old-space-size=8192"
 $env:CI = "1"
 # 这台电脑资源充足，不限核也不限并发，只限制单个 JVM 的堆，避免一次编译吃光内存。
