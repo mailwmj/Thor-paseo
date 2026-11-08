@@ -43,8 +43,19 @@ export interface ProviderSubagentRow {
 
 export type SubagentRow = PaseoSubagentRow | ProviderSubagentRow;
 
-type SessionStoreSnapshot = ReturnType<typeof useSessionStore.getState>;
-type ProviderSubagentStoreSnapshot = ReturnType<typeof useProviderSubagentStore.getState>;
+/**
+ * The slice the subagent selectors read. The live stores satisfy these structurally, and a
+ * caller that only has the maps (the bottom-screen workspaces model) can build one without
+ * holding the whole store state.
+ */
+export interface SubagentSessionsState {
+  sessions: Record<string, { agents: Map<string, Agent> }>;
+}
+
+export interface ProviderSubagentSelectState {
+  descriptors: Map<string, ProviderSubagentDescriptorPayload>;
+  hiddenFromTrack: ReadonlySet<string>;
+}
 
 interface SelectSubagentsParams {
   serverId: string;
@@ -74,7 +85,7 @@ function toSubagentRow(agent: Agent): SubagentRow {
 }
 
 export function selectSubagentsForParent(
-  state: SessionStoreSnapshot,
+  state: SubagentSessionsState,
   params: SelectSubagentsParams,
   pendingArchiveIds: ReadonlySet<string>,
 ): SubagentRow[] {
@@ -108,7 +119,7 @@ export function selectSubagentsForParent(
 export function createSubagentsForParentSelector(
   params: SelectSubagentsParams,
   pendingArchiveIds: ReadonlySet<string>,
-): (state: SessionStoreSnapshot) => SubagentRow[] {
+): (state: SubagentSessionsState) => SubagentRow[] {
   let previousAgents: Array<[string, Map<string, Agent>]> = [];
   let previousRows: SubagentRow[] | null = null;
 
@@ -137,7 +148,7 @@ export function createSubagentsForParentSelector(
 }
 
 export function selectProviderSubagentsForParent(
-  state: ProviderSubagentStoreSnapshot,
+  state: ProviderSubagentSelectState,
   params: SelectSubagentsParams,
   supported: boolean,
   nestingSupported = false,
