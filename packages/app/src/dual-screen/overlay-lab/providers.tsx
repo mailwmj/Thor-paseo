@@ -62,6 +62,12 @@ function OverlayProviders({ children }: { children: ReactNode }) {
   return (
     <ToastProvider>
       <PortalProvider>
+        {/* THOR(per-window-sheet-stack): 双屏模式下每个 RN root 一个 gorhom modal 栈。
+            Gorhom 把 modal 渲染进 provider 所在的 React 树，跨 root 共用一个栈在物理上做不到
+            （sheet 只能画在上屏窗口里）；栈内"sheet 叠 sheet"的语义在每个窗口内部仍然成立。
+            裁决与约束见 thor-results/P2-01/MATRIX.md 的 O2 一节：只在双屏模式下生效，只多挂这一层
+            provider，所有 sheet 仍走 IsolatedBottomSheetModal / SheetHostScope，不跨窗口 present，
+            单屏行为与上游一致。 */}
         <BottomSheetModalProvider>
           <FloatingPanelPortalHostNameProvider hostName={BOTTOM_PORTAL_HOST}>
             {children}

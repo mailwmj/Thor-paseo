@@ -8,7 +8,7 @@
 | #             | 结果                             | 一句话原因                                                                                          | 证据                                                                                       |
 | ------------- | -------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | O1 Portal     | 直接复用（两个小前提）           | 下屏自带 PortalProvider + 独立 host 名后，Portal 画在下屏且触摸可达；用默认 host 名会和上屏互相覆盖 | `final/02`、`final/03`、`diagnostic/portal-isolation-log.png`                              |
-| O2 Sheet      | 需要桥接 + 需要裁决              | 跨 root 继承不了上屏的 modal 栈（context 为 null），只能每窗口一个栈；compact 判定还读的是上屏断点  | `final/01`、`final/04`、`final/windows-sheet.txt`、`final/08`                              |
+| O2 Sheet      | 需要桥接（已裁决：每窗口一个栈） | 跨 root 继承不了上屏的 modal 栈（context 为 null），只能每窗口一个栈；compact 判定还读的是上屏断点  | `final/01`、`final/04`、`final/windows-sheet.txt`、`final/08`                              |
 | O3 RN Modal   | 不可行（下屏禁用）               | 从下屏打开时窗口出现在 display 0（上屏），下屏不显示；Modal 开着点下屏还会崩                        | `final/05-o3-modal-top.png`、`final/windows-modal.txt`、`attempts/crash-find-field-at.txt` |
 | O4 Alert      | 不可行（下屏禁用），已给桥接原型 | `Alert.alert` 同样开到上屏；用下屏自己的 sheet 做确认框即可替代                                     | `final/06`、`final/07`、`final/08`、`final/windows-alert.txt`                              |
 | O5 系统选择器 | 只能接受它在上屏；返回后要补焦点 | 选择器是系统 Activity/Dialog，开在 display 0；返回后 IME 客户端已回上屏，键盘不自动恢复             | `final/12`、`final/13`、`final/o5-picker-windows.txt`、`final/o5-after-back-ime.txt`       |
@@ -31,8 +31,13 @@
 
 - 原因：Gorhom 的 modal 栈存在 React context 里，下屏 root 读到 `null`（`final/01-lab-bottom.png`：`02 gorhom modal 队列 context: null`）。下屏自带 `BottomSheetModalProvider` 后正常：sheet 画在 display 4 的窗口内，paseo 窗口仍只有两个（`final/windows-sheet.txt`），可触摸、可关闭（`final/04-o2-sheet-bottom.png`）。
 - 独立缺陷：`useIsCompactFormFactor()` 两屏读同一个 UnistylesRuntime（833dp），sheet 打开时日志 `02 sheet 打开时 compact=false`，实际走的是桌面/原生对话框分支，不是 composer 在手机上用的 compact sheet（形态见 `final/04`）。
-- 建议：双屏模式允许"每窗口一个栈"，由 Thor 的 overlay owner 保证同一时刻只有一个可交互窗口、A/B 只交给该栈；compact 由 surface 尺寸决定。
-- 上游改动：**需要裁决**——`packages/app/src/components/ui/isolated-bottom-sheet-modal/`（栈的注入方式）、`components/adaptive-modal-sheet.tsx` + `constants/layout.ts`（surface 尺寸入口）。
+- **裁决（总设计师已批准，双屏模式的例外）**："每个窗口一个栈"。理由：gorhom 把 modal 渲染进 provider 所在的 React 树，就算能把上屏的 context 转到下屏，sheet 也只能画在上屏窗口里，跨 root 共用一个栈在物理上做不到；上游要求一个栈是为了"sheet 里再开的 sheet 叠上去、关掉后露出下面那个"，这个语义在每个窗口内部仍然成立。
+- 后续卡必须遵守的约束：
+  1. 只在双屏模式下生效。下屏 root 只多挂一个 `BottomSheetModalProvider`，所有 sheet 仍走 `IsolatedBottomSheetModal` / `SheetHostScope`；不复制、不改写上游组件，不做第三种弹层引擎。单屏行为与上游完全一致。
+  2. 下屏触发的 sheet 只进下屏的栈，上屏触发的只进上屏的栈，永远不跨窗口 present。
+  3. 手柄 A/B/Back 按"下屏栈优先，其次上屏栈"交给有 sheet 打开的那个窗口的最上层 sheet（实现在 P2-07 与 P2-13）。
+  4. 挂下屏 provider 的位置加注释 `// THOR(per-window-sheet-stack): …` 写明原因并链到这条结论。
+- compact 判定仍需要 surface 尺寸入口（与 O7 同一个改动）：`components/adaptive-modal-sheet.tsx` + `constants/layout.ts`。
 
 ### O3 RN Modal
 
@@ -88,7 +93,7 @@
 - **O6 的上屏 timeline 视口与终端行列数**：本次上屏没连 daemon，只有欢迎页。替代证据是上屏截图逐像素不变 + 上屏窗口未被 IME 改变；真正的 timeline/终端需要在接上 daemon 后复测（P2-10 会再遇到）。
 - **O5 的实际使用体验**（选择器在上屏、要抬头看、返回后要点一下）：需要真人用一次判断可接受性。
 - **手柄 A/B 对浮层的作用**：本卡用 `input keyevent KEYCODE_BUTTON_A/B` 注入，日志证明键到达下屏窗口（`key BUTTON_A action=down window=bottom`），**B 不会关掉 sheet、不会退出应用**；但没有浮层响应该按键（符合预期，P2-13/P2-14 才接）。真实手柄留 P2-13 验收。
-- **O2 的"每窗口一个栈"**：等总设计师裁决后才能写进 P2-04/P2-07 的实现方案。
+- **O2 的"每窗口一个栈"**：总设计师已批准（约束见第 1 节 O2），不再是待定项。
 
 ## 5. 本卡产出的桥接原型（都在 `packages/app/src/dual-screen/` 下，P2-02 会删）
 
