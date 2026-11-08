@@ -1,0 +1,33 @@
+
+ RUN  v4.1.7 /home/mir/.paseo/worktrees/2jhxgt4u/p2-03-cross-root/packages/app
+
+ ❯ |unit| src/keyboard/keyboard-action-dispatcher-context.test.tsx (2 tests | 1 failed) 17ms
+     × dispatches from a second root to a handler registered through the first root 14ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| src/keyboard/keyboard-action-dispatcher-context.test.tsx > keyboard dispatcher provider > dispatches from a second root to a handler registered through the first root
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/keyboard/keyboard-action-dispatcher-context.test.tsx:39:101
+     37|       },
+     38|     });
+     39|     expect(lower.dispatch({ id: "workspace.tab.navigate-relative", sco…
+       |                                                                                                     ^
+     40|     expect(actions).toEqual(["workspace.tab.navigate-relative"]);
+     41|     detach();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (2)
+   Start at  17:09:44
+   Duration  360ms (transform 63ms, setup 53ms, import 68ms, tests 17ms, environment 1ms)
+
