@@ -6,14 +6,21 @@ type KeyboardActionDispatcher = ReturnType<typeof createKeyboardActionDispatcher
 
 const KeyboardActionDispatcherContext = createContext<KeyboardActionDispatcher | null>(null);
 
-export function KeyboardActionDispatcherProvider({ children }: { children: ReactNode }) {
+// THOR(cross-root-shared): Both roots can provide one dispatcher; ordinary roots keep local ownership.
+export function KeyboardActionDispatcherProvider({
+  children,
+  dispatcher,
+}: {
+  children: ReactNode;
+  dispatcher?: KeyboardActionDispatcher;
+}) {
   const dispatcherRef = useRef<KeyboardActionDispatcher | null>(null);
   if (!dispatcherRef.current) {
-    dispatcherRef.current = createKeyboardActionDispatcher();
+    dispatcherRef.current = dispatcher ?? createKeyboardActionDispatcher();
   }
 
   return (
-    <KeyboardActionDispatcherContext.Provider value={dispatcherRef.current}>
+    <KeyboardActionDispatcherContext.Provider value={dispatcher ?? dispatcherRef.current}>
       {children}
     </KeyboardActionDispatcherContext.Provider>
   );

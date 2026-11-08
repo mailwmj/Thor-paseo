@@ -11,12 +11,19 @@ import { createCommandCenterRegistry, type CommandCenterRegistry } from "./regis
 
 const CommandCenterRegistryContext = createContext<CommandCenterRegistry | null>(null);
 
-export function CommandCenterProvider({ children }: { children: ReactNode }) {
+// THOR(cross-root-shared): An injected registry preserves command identity across RN roots.
+export function CommandCenterProvider({
+  children,
+  registry,
+}: {
+  children: ReactNode;
+  registry?: CommandCenterRegistry;
+}) {
   const registryRef = useRef<CommandCenterRegistry | null>(null);
-  if (!registryRef.current) registryRef.current = createCommandCenterRegistry();
+  if (!registryRef.current) registryRef.current = registry ?? createCommandCenterRegistry();
 
   return (
-    <CommandCenterRegistryContext.Provider value={registryRef.current}>
+    <CommandCenterRegistryContext.Provider value={registry ?? registryRef.current}>
       {children}
     </CommandCenterRegistryContext.Provider>
   );

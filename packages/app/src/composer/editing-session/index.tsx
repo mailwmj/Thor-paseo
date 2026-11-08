@@ -153,9 +153,20 @@ export function useComposerEditingEnvironmentBridge() {
 }
 
 /** App-container ownership survives replacement of both the gesture shell and tab layout. */
-export function ComposerEditingSessionsProvider({ children }: { children: ReactNode }) {
-  const [sessions] = useState(() => new ComposerEditingSessions());
-  return <SessionsContext.Provider value={sessions}>{children}</SessionsContext.Provider>;
+// THOR(cross-root-shared): The shared collection outlives either root's provider mount.
+export function ComposerEditingSessionsProvider({
+  children,
+  sessions,
+}: {
+  children: ReactNode;
+  sessions?: ComposerEditingSessions;
+}) {
+  const [localSessions] = useState(() => sessions ?? new ComposerEditingSessions());
+  return (
+    <SessionsContext.Provider value={sessions ?? localSessions}>
+      {children}
+    </SessionsContext.Provider>
+  );
 }
 export function WorkspaceComposerEditingSessionsProvider({
   workspaceKey,
@@ -163,11 +174,15 @@ export function WorkspaceComposerEditingSessionsProvider({
   children,
 }: {
   workspaceKey: string;
-  tabIds: readonly string[];
+  // THOR(cross-root-shared): Only the upper workspace owner supplies its complete tab set.
+  // Lower-root consumers omit tabIds so they never prune another tab's session.
+  tabIds?: readonly string[];
   children: ReactNode;
 }) {
   const sessions = useContext(SessionsContext);
-  useEffect(() => sessions?.retain(workspaceKey, tabIds), [sessions, workspaceKey, tabIds]);
+  useEffect(() => {
+    if (tabIds) sessions?.retain(workspaceKey, tabIds);
+  }, [sessions, workspaceKey, tabIds]);
   return <WorkspaceContext.Provider value={workspaceKey}>{children}</WorkspaceContext.Provider>;
 }
 export function ComposerEditingScope({
