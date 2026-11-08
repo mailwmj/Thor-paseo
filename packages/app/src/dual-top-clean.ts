@@ -1,0 +1,111 @@
+import { THOR_DUAL_ENABLED } from "./dual-build-flag";
+import type { LeftSidebarPresentation } from "@/stores/panel-store";
+
+/**
+ * Hook returning whether Thor dual-screen mode is currently active.
+ *
+ * An ordinary build has `EXPO_PUBLIC_THOR_DUAL` inlined as false, so the dynamic require
+ * never executes and nothing in `src/dual-screen/` is evaluated.
+ */
+const useDualActiveImpl: () => boolean = THOR_DUAL_ENABLED
+  ? // oxlint-disable-next-line import/no-commonjs -- Conditional require enforces build-time tree shaking.
+    (require("./dual-screen/dual-screen-store") as typeof import("./dual-screen/dual-screen-store"))
+      .useDualActive
+  : () => false;
+
+export function useIsThorDualActive(): boolean {
+  return useDualActiveImpl();
+}
+
+/**
+ * Resolves left sidebar presentation with Thor top-screen clean override.
+ * In dual-screen mode, the left sidebar is always hidden on the top screen.
+ * In single-screen mode (or when dual-screen is inactive), standard presentation is preserved.
+ */
+export function resolveThorCleanSidebarPresentation(input: {
+  isDualActive: boolean;
+  standardPresentation: LeftSidebarPresentation;
+}): LeftSidebarPresentation {
+  if (input.isDualActive) {
+    return "hidden";
+  }
+  return input.standardPresentation;
+}
+
+/**
+ * Resolves whether the desktop sidebar component should be mounted.
+ * In dual-screen mode, desktop sidebar mounting is disabled.
+ */
+export function resolveThorCleanSidebarMount(input: {
+  isDualActive: boolean;
+  mounted: boolean;
+}): boolean {
+  return input.isDualActive ? false : input.mounted;
+}
+
+/**
+ * Resolves whether sidebar controls (such as window chrome toggle buttons) are enabled.
+ * In dual-screen mode, sidebar controls on the top screen are disabled.
+ */
+export function resolveThorCleanSidebarControlsEnabled(input: {
+  isDualActive: boolean;
+  controlsEnabled: boolean;
+}): boolean {
+  return input.isDualActive ? false : input.controlsEnabled;
+}
+
+/**
+ * Resolves whether swipe/edge gestures that open the explorer or sidebar are enabled.
+ * In dual-screen mode, gestures on the top screen are disabled.
+ */
+export function resolveThorCleanGestureEnabled(input: {
+  isDualActive: boolean;
+  gestureEnabled: boolean;
+}): boolean {
+  return input.isDualActive ? false : input.gestureEnabled;
+}
+
+/**
+ * Resolves whether the workspace screen header should be shown.
+ * Reuses the focus-mode layout branch: in dual-screen mode, the header is hidden so only tabs
+ * and workspace content occupy the top screen.
+ */
+export function resolveThorCleanShowScreenHeader(input: {
+  isDualActive: boolean;
+  standardShowHeader: boolean;
+}): boolean {
+  return input.isDualActive ? false : input.standardShowHeader;
+}
+
+/**
+ * Resolves whether the Explorer dock/frame is open.
+ * In dual-screen mode, ExplorerFrame is closed (`isOpen === false`), preserving underlying tabs.
+ * In single-screen mode, standard open state is preserved.
+ */
+export function resolveThorCleanExplorerIsOpen(input: {
+  isDualActive: boolean;
+  standardIsOpen: boolean;
+}): boolean {
+  return input.isDualActive ? false : input.standardIsOpen;
+}
+
+/**
+ * Resolves whether the focus-mode exit button should be shown.
+ * Thor dual-screen mode reuses the focus-mode layout branch without displaying the exit button.
+ * If user explicitly entered focus mode before dual screen, the exit button is hidden during dual screen
+ * and restored when dual screen exits.
+ */
+export function resolveThorCleanFocusModeEnabled(input: {
+  isDualActive: boolean;
+  focusModeEnabled: boolean;
+}): boolean {
+  return input.isDualActive ? false : input.focusModeEnabled;
+}
+
+/**
+ * Returns true if sidebar toggles (left or right) should be blocked.
+ * In dual-screen mode, opening or toggling sidebars from the top screen is disabled.
+ */
+export function shouldPreventSidebarToggle(isDualActive: boolean): boolean {
+  return isDualActive;
+}
