@@ -1,6 +1,10 @@
 /**
- * Contract for the Thor dual-screen PoC native module. The Android implementation lives in
+ * Contract for the Thor dual-display native module. The Android implementation lives in
  * `native.android.ts`; every other platform gets the no-op version below.
+ *
+ * The JS state layer consumes only these values: the module reports facts (a surface is mounted, the
+ * bottom display is on, the activity is in the foreground) and JS never infers them from layout or
+ * from `Dimensions`.
  */
 
 export type DisplayRole = "top" | "bottom" | "other";
@@ -25,22 +29,63 @@ export interface GamepadKeyEvent {
   synthetic: boolean;
 }
 
-export interface BottomSurfaceState {
-  state: "mounted" | "unmounted";
-  reason: string;
+/**
+ * Everything that decides whether dual-screen mode is on, as reported by native.
+ *
+ * `generation` is the surface epoch: it increases whenever the bottom surface is mounted, remounted
+ * or unmounted, so payloads that were produced by a window that no longer exists can be told apart
+ * from the current one.
+ */
+export interface DualState {
+  surfaceMounted: boolean;
+  displayOn: boolean;
+  foreground: boolean;
   displayId: number | null;
+  generation: number;
+  reason: string;
 }
 
+/** Size of the bottom surface, measured native-side at mount and at every remount. */
+export interface BottomSurfaceMetrics {
+  generation: number;
+  widthPx: number;
+  heightPx: number;
+  densityDpi: number;
+}
+
+/** Height of the visible IME in the bottom window's own pixel space. Zero when it is closed. */
 export interface BottomImeInset {
-  /** Height of the visible IME in the bottom window's own pixel space. */
+  generation: number;
   bottomPx: number;
   densityDpi: number;
 }
+
+/** Cold-start and reconnect snapshot: what JS needs to start from the real state, not from zero. */
+export interface DualSnapshot {
+  dual: DualState;
+  metrics: BottomSurfaceMetrics | null;
+  ime: BottomImeInset;
+}
+
+export const IDLE_DUAL_STATE: DualState = {
+  surfaceMounted: false,
+  displayOn: false,
+  foreground: false,
+  displayId: null,
+  generation: 0,
+  reason: "init",
+};
+
+export const ZERO_IME_INSET: BottomImeInset = { generation: 0, bottomPx: 0, densityDpi: 0 };
 
 export function enableDualDisplay(): void {}
 
 export function getDisplays(): DisplayInfo[] {
   return [];
+}
+
+export function getDualSnapshot(): DualSnapshot {
+  return { dual: IDLE_DUAL_STATE, metrics: null, ime: ZERO_IME_INSET };
 }
 
 export function subscribeDisplays(_handler: (displays: DisplayInfo[]) => void): () => void {
@@ -51,8 +96,12 @@ export function subscribeGamepadKey(_handler: (event: GamepadKeyEvent) => void):
   return () => {};
 }
 
-export function subscribeBottomSurfaceState(
-  _handler: (state: BottomSurfaceState) => void,
+export function subscribeDualState(_handler: (state: DualState) => void): () => void {
+  return () => {};
+}
+
+export function subscribeBottomSurfaceMetrics(
+  _handler: (metrics: BottomSurfaceMetrics) => void,
 ): () => void {
   return () => {};
 }

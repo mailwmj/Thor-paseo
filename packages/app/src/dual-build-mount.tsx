@@ -10,7 +10,7 @@ import { THOR_DUAL_ENABLED } from "./dual-build-flag";
  */
 const DualScreenHost: ComponentType | null = THOR_DUAL_ENABLED
   ? // oxlint-disable-next-line import/no-commonjs -- The conditional require is the isolation itself.
-    (require("./dual-screen/poc-host") as typeof import("./dual-screen/poc-host")).ThorPocHost
+    (require("./dual-screen/top-host") as typeof import("./dual-screen/top-host")).ThorDualHost
   : null;
 
 export function ThorDualMount() {
