@@ -1,0 +1,269 @@
+/**
+ * @vitest-environment jsdom
+ */
+import React, { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { within } from "@testing-library/dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
+import type { PendingPermission } from "@/types/shared";
+import type { PermissionRequestController } from "@/agent-stream/permission-request-controller";
+import { PermissionRequestCard } from "@/agent-stream/permission-request-card";
+import {
+  QuestionFormCard,
+  clearQuestionFormDraft,
+  getQuestionFormDraft,
+} from "@/components/question-form-card";
+import { ApprovalTakeoverCard } from "./approval-takeover-card";
+import type { ApprovalQueueItem } from "./approval-takeover-model";
+
+vi.stubGlobal("React", React);
+vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({
+    t: (key: string, fallback?: string) =>
+      ({
+        "agentStream.permission.required": "Permission Required",
+        "agentStream.permission.question": "How do you want to proceed?",
+        "agentStream.permission.deny": "Deny",
+        "agentStream.permission.accept": "Accept",
+        "agentStream.permission.implement": "Implement",
+        "agentStream.permission.plan": "Plan",
+        "agentStream.permission.proposedPlan": "Proposed plan",
+        "message.question.responseFailed": "Could not send your response. Try again.",
+        "message.question.submit": "Submit",
+        "message.question.dismiss": "Dismiss",
+      })[key] ??
+      fallback ??
+      key,
+  }),
+}));
+
+vi.mock("@/components/markdown/renderer", () => ({
+  MarkdownRenderer: ({ text }: { text: string }) => <span>{text}</span>,
+}));
+
+const TOOL_PERMISSION: PendingPermission = {
+  key: "perm-tool-1",
+  agentId: "agent-1",
+  request: {
+    id: "req-1",
+    provider: "claude",
+    kind: "tool",
+    name: "bash",
+    title: "Run command",
+    description: "Run adb shell",
+    actions: [
+      { id: "deny", label: "Deny", behavior: "deny" },
+      { id: "allow", label: "Allow", behavior: "allow" },
+    ],
+  },
+};
+
+const QUESTION_PERMISSION: PendingPermission = {
+  key: "perm-question-1",
+  agentId: "agent-1",
+  request: {
+    id: "req-q1",
+    provider: "claude",
+    name: "AskUserQuestion",
+    kind: "question",
+    input: {
+      questions: [
+        {
+          question: "Which component?",
+          header: "Component",
+          options: [{ label: "Console" }, { label: "Explorer" }, { label: "Composer" }],
+          multiSelect: false,
+        },
+      ],
+    },
+  },
+};
+
+function createController(
+  overrides: Partial<PermissionRequestController> = {},
+): PermissionRequestController {
+  return {
+    isResponding: false,
+    isError: false,
+    errorMessage: null,
+    responseError: null,
+    respondingActionId: null,
+    respond: vi.fn(),
+    respondToAction: vi.fn(),
+    ...overrides,
+  };
+}
+
+function createNeverResolvingClient(): DaemonClient {
+  return {
+    respondToPermissionAndWait: vi.fn(() => new Promise(() => {})),
+  } as unknown as DaemonClient;
+}
+
+function createItem(permission: PendingPermission): ApprovalQueueItem {
+  return {
+    key: permission.key,
+    serverId: "srv-1",
+    agentId: permission.agentId,
+    workspaceId: "ws-1",
+    permission,
+    projectName: "ThorProject",
+    agentName: "Fixer",
+    title: "ThorProject · Fixer",
+  };
+}
+
+describe("approval takeover cards", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  let queryClient: QueryClient;
+
+  beforeEach(() => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    queryClient.clear();
+  });
+
+  function render(node: React.ReactNode, withQuery = false) {
+    act(() =>
+      root.render(
+        withQuery ? <QueryClientProvider client={queryClient}>{node}</QueryClientProvider> : node,
+      ),
+    );
+  }
+
+  it("shows the upper card read-only, with no submittable action", () => {
+    render(<PermissionRequestCard permission={TOOL_PERMISSION} readOnly />);
+
+    expect(container.querySelector('[data-testid="permission-request-readonly"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="permission-request-deny"]')).toBeNull();
+    expect(container.querySelector('[data-testid="permission-request-action-allow"]')).toBeNull();
+  });
+
+  it("keeps exactly one submittable card when both screens render the same request", () => {
+    const controller = createController();
+    render(
+      <>
+        <div data-testid="upper-screen">
+          <PermissionRequestCard permission={TOOL_PERMISSION} readOnly />
+        </div>
+        <div data-testid="lower-screen">
+          <ApprovalTakeoverCard
+            item={createItem(TOOL_PERMISSION)}
+            controller={controller}
+            position={1}
+            total={2}
+          />
+        </div>
+      </>,
+    );
+
+    expect(
+      container.querySelectorAll('[data-testid="permission-request-action-allow"]'),
+    ).toHaveLength(1);
+    expect(container.querySelector('[data-testid="approval-takeover-header"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="approval-takeover-title"]')?.textContent).toBe(
+      "ThorProject · Fixer",
+    );
+    expect(
+      container.querySelector('[data-testid="approval-takeover-queue-badge"]')?.textContent,
+    ).toBe("1/2");
+  });
+
+  it("passes the provider's action to the single controller", () => {
+    const controller = createController();
+    render(
+      <ApprovalTakeoverCard
+        item={createItem(TOOL_PERMISSION)}
+        controller={controller}
+        position={1}
+        total={1}
+      />,
+    );
+
+    const allow = container.querySelector(
+      '[data-testid="permission-request-action-allow"]',
+    ) as HTMLElement;
+    act(() => allow.click());
+    expect(controller.respondToAction).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "allow", behavior: "allow" }),
+    );
+  });
+
+  it("keeps single-screen behavior: the card owns its actions and submits them", async () => {
+    const client = createNeverResolvingClient();
+    render(<PermissionRequestCard permission={TOOL_PERMISSION} client={client} />, true);
+
+    const allow = container.querySelector(
+      '[data-testid="permission-request-action-allow"]',
+    ) as HTMLElement;
+    expect(allow).not.toBeNull();
+    expect(container.querySelector('[data-testid="permission-request-readonly"]')).toBeNull();
+
+    act(() => allow.click());
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(client.respondToPermissionAndWait).toHaveBeenCalledTimes(1);
+  });
+
+  it("preserves question answers when the takeover container switches requests", () => {
+    clearQuestionFormDraft(QUESTION_PERMISSION.key);
+    render(
+      <QuestionFormCard
+        permission={QUESTION_PERMISSION}
+        onRespond={vi.fn()}
+        isResponding={false}
+        responseError={null}
+      />,
+    );
+
+    const view = within(container);
+    act(() => view.getByRole("radio", { name: "Explorer" }).click());
+    expect(getQuestionFormDraft(QUESTION_PERMISSION.key)?.selections[0]?.has(1)).toBe(true);
+
+    act(() => root.render(<div>another tab</div>));
+    render(
+      <QuestionFormCard
+        permission={QUESTION_PERMISSION}
+        onRespond={vi.fn()}
+        isResponding={false}
+        responseError={null}
+      />,
+    );
+
+    const restored = within(container).getByRole("radio", { name: "Explorer" });
+    expect(restored.getAttribute("aria-checked")).toBe("true");
+    clearQuestionFormDraft(QUESTION_PERMISSION.key);
+  });
+
+  it("does not change question answers from the read-only upper card", () => {
+    clearQuestionFormDraft(QUESTION_PERMISSION.key);
+    render(
+      <QuestionFormCard
+        permission={QUESTION_PERMISSION}
+        onRespond={vi.fn()}
+        isResponding={false}
+        responseError={null}
+        readOnly
+      />,
+    );
+
+    const view = within(container);
+    act(() => view.getByRole("radio", { name: "Console" }).click());
+    expect(getQuestionFormDraft(QUESTION_PERMISSION.key)?.selections).toEqual({});
+    expect(container.querySelector('[data-testid="question-form-readonly"]')).not.toBeNull();
+    clearQuestionFormDraft(QUESTION_PERMISSION.key);
+  });
+});

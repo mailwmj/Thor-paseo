@@ -1,0 +1,215 @@
+/**
+ * @vitest-environment jsdom
+ */
+import React, { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
+import type { PendingPermission } from "@/types/shared";
+import {
+  usePermissionRequestController,
+  type PermissionRequestController,
+} from "@/agent-stream/permission-request-controller";
+
+vi.stubGlobal("React", React);
+vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+
+const { clearQuestionFormDraftMock } = vi.hoisted(() => ({
+  clearQuestionFormDraftMock: vi.fn(),
+}));
+
+vi.mock("@/components/question-form-card-draft-cache", () => ({
+  clearQuestionFormDraft: clearQuestionFormDraftMock,
+}));
+
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({
+    t: (key: string) =>
+      ({
+        "common.errors.daemonClientUnavailable": "Daemon client unavailable",
+        "message.question.responseFailed": "Could not send your response. Try again.",
+      })[key] ?? key,
+  }),
+}));
+
+const PERMISSION: PendingPermission = {
+  key: "perm-1",
+  agentId: "agent-1",
+  request: {
+    id: "req-1",
+    provider: "claude",
+    kind: "tool",
+    name: "bash",
+    title: "Run command",
+    actions: [
+      { id: "deny", label: "Deny", behavior: "deny" },
+      { id: "allow", label: "Allow", behavior: "allow" },
+    ],
+  },
+};
+
+async function flushAsyncWork(): Promise<void> {
+  for (let index = 0; index < 6; index += 1) {
+    await Promise.resolve();
+  }
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  for (let index = 0; index < 6; index += 1) {
+    await Promise.resolve();
+  }
+}
+
+function createClient(response: () => Promise<unknown>): DaemonClient {
+  return {
+    respondToPermissionAndWait: vi.fn(response),
+  } as unknown as DaemonClient;
+}
+
+function createHarness(client: DaemonClient | null) {
+  let latest: PermissionRequestController | null = null;
+  function Probe() {
+    latest = usePermissionRequestController({ permission: PERMISSION, client });
+    return null;
+  }
+  return {
+    Probe,
+    get controller() {
+      if (!latest) throw new Error("controller not mounted");
+      return latest;
+    },
+  };
+}
+
+describe("usePermissionRequestController", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  let queryClient: QueryClient;
+
+  beforeEach(() => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    clearQuestionFormDraftMock.mockReset();
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    queryClient.clear();
+  });
+
+  function mount(Probe: () => null) {
+    act(() =>
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <Probe />
+        </QueryClientProvider>,
+      ),
+    );
+  }
+
+  it("submits once when the same request is clicked twice before React Query commits", async () => {
+    let resolveResponse: (value: unknown) => void = () => {};
+    const pending = new Promise((resolve) => {
+      resolveResponse = resolve;
+    });
+    const client = createClient(() => pending);
+    const harness = createHarness(client);
+    mount(harness.Probe);
+
+    act(() => {
+      harness.controller.respond({ behavior: "allow" });
+      harness.controller.respond({ behavior: "allow" });
+    });
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(client.respondToPermissionAndWait).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      resolveResponse({ status: "ok" });
+      await pending;
+    });
+    expect(clearQuestionFormDraftMock).toHaveBeenCalledWith("perm-1");
+  });
+
+  it("keeps the request retryable after a failed response", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const client = {
+      respondToPermissionAndWait: vi
+        .fn()
+        .mockRejectedValueOnce(new Error("offline"))
+        .mockResolvedValueOnce({ status: "ok" }),
+    } as unknown as DaemonClient;
+    const harness = createHarness(client);
+    mount(harness.Probe);
+
+    await act(async () => {
+      harness.controller.respond({ behavior: "allow" });
+      await flushAsyncWork();
+    });
+    expect(client.respondToPermissionAndWait).toHaveBeenCalledTimes(1);
+    expect(clearQuestionFormDraftMock).not.toHaveBeenCalled();
+
+    await act(async () => {
+      harness.controller.respond({ behavior: "allow" });
+      await flushAsyncWork();
+    });
+    expect(client.respondToPermissionAndWait).toHaveBeenCalledTimes(2);
+    expect(clearQuestionFormDraftMock).toHaveBeenCalledWith("perm-1");
+    errorSpy.mockRestore();
+  });
+
+  it("submits the provider's own action id instead of hardcoding allow or deny", async () => {
+    const client = createClient(() => new Promise(() => {}));
+    const harness = createHarness(client);
+    mount(harness.Probe);
+
+    act(() => {
+      harness.controller.respondToAction({
+        id: "allow-once",
+        label: "Allow once",
+        behavior: "allow",
+      });
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(client.respondToPermissionAndWait).toHaveBeenCalledWith(
+      "agent-1",
+      "req-1",
+      { behavior: "allow", selectedActionId: "allow-once" },
+      15000,
+    );
+    expect(harness.controller.respondingActionId).toBe("allow-once");
+  });
+
+  it("reports a localized question error when the response fails", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const client = createClient(() => Promise.reject(new Error("offline")));
+    const harness = createHarness(client);
+    mount(harness.Probe);
+
+    await act(async () => {
+      harness.controller.respond({ behavior: "deny" });
+      await flushAsyncWork();
+    });
+    expect(harness.controller.isError).toBe(true);
+    expect(harness.controller.responseError).toBe("Could not send your response. Try again.");
+    errorSpy.mockRestore();
+  });
+
+  it("does nothing when the daemon client is unavailable", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const harness = createHarness(null);
+    mount(harness.Probe);
+    await act(async () => {
+      harness.controller.respond({ behavior: "allow" });
+      await flushAsyncWork();
+    });
+    expect(harness.controller.isError).toBe(true);
+    expect(harness.controller.errorMessage).toBe("Daemon client unavailable");
+    errorSpy.mockRestore();
+  });
+});

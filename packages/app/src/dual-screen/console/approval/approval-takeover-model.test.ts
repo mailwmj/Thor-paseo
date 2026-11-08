@@ -1,0 +1,356 @@
+import { describe, expect, it } from "vitest";
+import type { Agent, WorkspaceDescriptor } from "@/stores/session-store";
+import type { ActiveWorkspaceSelection } from "@/stores/last-workspace-selection";
+import type { WorkspaceTabTarget } from "@/workspace-tabs/model";
+import type { PendingPermission } from "@/types/shared";
+import {
+  collectApprovalQueueItems,
+  createApprovalTakeoverState,
+  syncApprovalTakeover,
+  type ApprovalQueueItem,
+  type ApprovalTakeoverState,
+  type ApprovalTakeoverSyncInput,
+} from "./approval-takeover-model";
+
+function createPermission(
+  key: string,
+  agentId: string,
+  kind: "tool" | "question" = "tool",
+): PendingPermission {
+  return {
+    key,
+    agentId,
+    request:
+      kind === "question"
+        ? {
+            id: `req-${key}`,
+            provider: "claude",
+            name: "AskUserQuestion",
+            kind: "question",
+            input: {
+              questions: [
+                { question: "Pick one", header: "Pick", options: [{ label: "A" }, { label: "B" }] },
+              ],
+            },
+          }
+        : {
+            id: `req-${key}`,
+            provider: "claude",
+            kind: "tool",
+            name: "bash",
+            title: "Run command",
+            description: "Run adb shell",
+            actions: [
+              { id: "deny", label: "Deny", behavior: "deny" },
+              { id: "allow", label: "Allow", behavior: "allow" },
+            ],
+          },
+  };
+}
+
+function createItem(key: string, agentId: string, workspaceId = "ws-1"): ApprovalQueueItem {
+  const permission = createPermission(key, agentId);
+  return {
+    key,
+    serverId: "srv-1",
+    agentId,
+    workspaceId,
+    permission,
+    projectName: "ThorProject",
+    agentName: `Agent ${agentId}`,
+    title: `ThorProject · Agent ${agentId}`,
+  };
+}
+
+function createAgent(overrides: Partial<Agent>): Agent {
+  return {
+    serverId: "srv-1",
+    id: "agent-1",
+    provider: "claude",
+    status: "idle",
+    turn: { phase: "idle", cancellationRequestId: null },
+    createdAt: new Date("2026-11-08T00:00:00Z"),
+    updatedAt: new Date("2026-11-08T10:00:00Z"),
+    lastUserMessageAt: null,
+    lastActivityAt: new Date("2026-11-08T10:00:00Z"),
+    capabilities: {
+      supportsStreaming: true,
+      supportsSessionPersistence: true,
+      supportsDynamicModes: false,
+      supportsMcpServers: false,
+      supportsReasoningStream: false,
+      supportsToolInvocations: false,
+    },
+    currentModeId: null,
+    availableModes: [],
+    pendingPermissions: [],
+    persistence: null,
+    model: null,
+    title: "Test Agent",
+    cwd: "/workspace",
+    labels: {},
+    parentAgentId: null,
+    ...overrides,
+  };
+}
+
+function createWorkspace(overrides: Partial<WorkspaceDescriptor>): WorkspaceDescriptor {
+  return {
+    id: "ws-1",
+    projectId: "proj-1",
+    projectDisplayName: "ThorProject",
+    projectRootPath: "/workspace",
+    workspaceDirectory: "/workspace",
+    projectKind: "git",
+    workspaceKind: "worktree",
+    name: "main",
+    status: "done",
+    statusEnteredAt: null,
+    archivingAt: null,
+    diffStat: null,
+    scripts: [],
+    createdAt: null,
+    lastUserMessageAt: null,
+    ...overrides,
+  };
+}
+
+const TOP_SELECTION: ActiveWorkspaceSelection = { serverId: "srv-1", workspaceId: "ws-1" };
+const TOP_SELECTION_B: ActiveWorkspaceSelection = { serverId: "srv-1", workspaceId: "ws-2" };
+const INITIAL_TARGET: WorkspaceTabTarget = { kind: "agent", agentId: "agent-initial" };
+const INITIAL_TAB_ID = "tab-initial";
+
+function sync(
+  state: ApprovalTakeoverState,
+  items: Map<string, ApprovalQueueItem>,
+  overrides: Partial<ApprovalTakeoverSyncInput> = {},
+) {
+  return syncApprovalTakeover(state, {
+    items,
+    bottomTab: "home",
+    topSelection: TOP_SELECTION,
+    topTarget: INITIAL_TARGET,
+    topTabId: INITIAL_TAB_ID,
+    ...overrides,
+  });
+}
+
+function onAgent(agentId: string, workspaceId = "ws-1") {
+  return {
+    topSelection: { serverId: "srv-1", workspaceId } as ActiveWorkspaceSelection,
+    topTarget: { kind: "agent", agentId } as WorkspaceTabTarget,
+    topTabId: `tab-${agentId}`,
+  };
+}
+
+describe("collectApprovalQueueItems", () => {
+  it("reads only pending permissions and skips archived or background agents", () => {
+    const permissions = new Map<string, PendingPermission>([
+      ["perm-a", createPermission("perm-a", "agent-a")],
+      ["perm-b", createPermission("perm-b", "agent-b")],
+      ["perm-c", createPermission("perm-c", "agent-c")],
+    ]);
+    const agents = new Map<string, Agent>([
+      ["agent-a", createAgent({ id: "agent-a", title: "Fixer", workspaceId: "ws-1" })],
+      ["agent-b", createAgent({ id: "agent-b", title: "Archived", archivedAt: new Date() })],
+    ]);
+    const workspaces = new Map<string, WorkspaceDescriptor>([
+      ["ws-1", createWorkspace({ id: "ws-1", projectDisplayName: "ThorProject" })],
+    ]);
+
+    const items = collectApprovalQueueItems({
+      pendingPermissionsByServer: { "srv-1": permissions },
+      agentsByServer: { "srv-1": agents },
+      agentDetailsByServer: {
+        "srv-1": new Map([["agent-c", createAgent({ id: "agent-c", background: true })]]),
+      },
+      workspacesByServer: { "srv-1": workspaces },
+      fallbackAgentTitle: "New session",
+    });
+
+    expect([...items.keys()]).toEqual(["perm-a"]);
+    expect(items.get("perm-a")).toMatchObject({
+      serverId: "srv-1",
+      agentId: "agent-a",
+      workspaceId: "ws-1",
+      projectName: "ThorProject",
+      agentName: "Fixer",
+      title: "ThorProject · Fixer",
+    });
+  });
+
+  it("keeps the arrival order of the pending-permission map", () => {
+    const permissions = new Map<string, PendingPermission>([
+      ["perm-b", createPermission("perm-b", "agent-b")],
+      ["perm-a", createPermission("perm-a", "agent-a")],
+    ]);
+    const items = collectApprovalQueueItems({
+      pendingPermissionsByServer: { "srv-1": permissions },
+      agentsByServer: { "srv-1": new Map() },
+      workspacesByServer: { "srv-1": new Map() },
+      fallbackAgentTitle: "New session",
+    });
+    expect([...items.keys()]).toEqual(["perm-b", "perm-a"]);
+    expect(items.get("perm-b")?.title).toBe("New session");
+  });
+});
+
+describe("syncApprovalTakeover", () => {
+  it("does not displace the current request while later requests arrive", () => {
+    const itemA = createItem("perm-A", "agent-A");
+    const itemB = createItem("perm-B", "agent-B");
+    let state = createApprovalTakeoverState();
+
+    const entered = sync(state, new Map([["perm-A", itemA]]));
+    state = entered.state;
+    expect(entered.effects.navigateToAgent).toEqual({
+      serverId: "srv-1",
+      agentId: "agent-A",
+      workspaceId: "ws-1",
+    });
+    expect(state.currentKey).toBe("perm-A");
+
+    const second = sync(
+      state,
+      new Map([
+        ["perm-A", itemA],
+        ["perm-B", itemB],
+      ]),
+      onAgent("agent-A"),
+    );
+    state = second.state;
+    expect(second.effects.navigateToAgent).toBeUndefined();
+    expect(state.currentKey).toBe("perm-A");
+    expect(state.queue).toEqual(["perm-A", "perm-B"]);
+
+    // A resolves; the next request in arrival order takes over.
+    const advanced = sync(state, new Map([["perm-B", itemB]]), onAgent("agent-A"));
+    state = advanced.state;
+    expect(advanced.effects.navigateToAgent).toEqual({
+      serverId: "srv-1",
+      agentId: "agent-B",
+      workspaceId: "ws-1",
+    });
+    expect(state.currentKey).toBe("perm-B");
+    expect(state.queue).toEqual(["perm-B"]);
+  });
+
+  it("restores the previous bottom tab and upper tab after the last request", () => {
+    const item = createItem("perm-1", "agent-target");
+    let state = createApprovalTakeoverState();
+
+    const entered = sync(state, new Map([["perm-1", item]]), { bottomTab: "files" });
+    state = entered.state;
+    expect(entered.effects.navigateToAgent?.agentId).toBe("agent-target");
+
+    const landed = sync(state, new Map([["perm-1", item]]), {
+      bottomTab: "files",
+      ...onAgent("agent-target"),
+    });
+    state = landed.state;
+    expect(landed.effects.navigateToAgent).toBeUndefined();
+
+    const finished = sync(state, new Map(), {
+      bottomTab: "files",
+      ...onAgent("agent-target"),
+    });
+    expect(finished.effects.restoreBottomTab).toBe("files");
+    expect(finished.effects.restoreTop).toEqual({
+      selection: TOP_SELECTION,
+      target: INITIAL_TARGET,
+      tabId: INITIAL_TAB_ID,
+    });
+    expect(finished.state.currentKey).toBeNull();
+    expect(finished.state.baseline).toBeNull();
+  });
+
+  it("does not restore the bottom tab after the user switches it during preemption", () => {
+    const item = createItem("perm-1", "agent-target");
+    const entered = sync(createApprovalTakeoverState(), new Map([["perm-1", item]]));
+    const switched = sync(entered.state, new Map([["perm-1", item]]), {
+      bottomTab: "git",
+      ...onAgent("agent-target"),
+    });
+    const finished = sync(switched.state, new Map(), {
+      bottomTab: "git",
+      ...onAgent("agent-target"),
+    });
+
+    expect(finished.effects.restoreBottomTab).toBeUndefined();
+    expect(finished.effects.restoreTop).toEqual({
+      selection: TOP_SELECTION,
+      target: INITIAL_TARGET,
+      tabId: INITIAL_TAB_ID,
+    });
+  });
+
+  it("does not restore the upper tab after the user moves it during preemption", () => {
+    const item = createItem("perm-1", "agent-target");
+    const entered = sync(createApprovalTakeoverState(), new Map([["perm-1", item]]));
+    const landed = sync(entered.state, new Map([["perm-1", item]]), onAgent("agent-target"));
+    const moved = sync(landed.state, new Map([["perm-1", item]]), onAgent("agent-other"));
+    const finished = sync(moved.state, new Map(), { ...onAgent("agent-other") });
+
+    expect(finished.effects.restoreTop).toBeUndefined();
+    expect(finished.effects.restoreBottomTab).toBe("home");
+  });
+
+  it("does not yank the upper screen to the next request after the user moved it", () => {
+    const itemA = createItem("perm-A", "agent-A");
+    const itemB = createItem("perm-B", "agent-B");
+    const entered = sync(createApprovalTakeoverState(), new Map([["perm-A", itemA]]));
+    const landed = sync(entered.state, new Map([["perm-A", itemA]]), onAgent("agent-A"));
+    const moved = sync(landed.state, new Map([["perm-A", itemA]]), onAgent("agent-other"));
+
+    const advanced = sync(
+      moved.state,
+      new Map([
+        ["perm-A", itemA],
+        ["perm-B", itemB],
+      ]),
+      onAgent("agent-other"),
+    );
+    expect(advanced.effects.navigateToAgent).toBeUndefined();
+
+    const next = sync(advanced.state, new Map([["perm-B", itemB]]), onAgent("agent-other"));
+    expect(next.effects.navigateToAgent).toBeUndefined();
+    expect(next.state.currentKey).toBe("perm-B");
+  });
+
+  it("advances when the current request is resolved elsewhere", () => {
+    const itemA = createItem("perm-A", "agent-A");
+    const itemB = createItem("perm-B", "agent-B");
+    const entered = sync(
+      createApprovalTakeoverState(),
+      new Map([
+        ["perm-A", itemA],
+        ["perm-B", itemB],
+      ]),
+    );
+    expect(entered.state.currentKey).toBe("perm-A");
+
+    const advanced = sync(entered.state, new Map([["perm-B", itemB]]), onAgent("agent-A"));
+    expect(advanced.state.currentKey).toBe("perm-B");
+    expect(advanced.state.queue).toEqual(["perm-B"]);
+    expect(advanced.effects.navigateToAgent?.agentId).toBe("agent-B");
+  });
+
+  it("restores across a workspace change", () => {
+    const item = createItem("perm-1", "agent-target", "ws-2");
+    const entered = sync(createApprovalTakeoverState(), new Map([["perm-1", item]]));
+    expect(entered.effects.navigateToAgent?.workspaceId).toBe("ws-2");
+    const landed = sync(entered.state, new Map([["perm-1", item]]), {
+      ...onAgent("agent-target", "ws-2"),
+      topSelection: TOP_SELECTION_B,
+    });
+    const finished = sync(landed.state, new Map(), {
+      ...onAgent("agent-target", "ws-2"),
+      topSelection: TOP_SELECTION_B,
+    });
+    expect(finished.effects.restoreTop).toEqual({
+      selection: TOP_SELECTION,
+      target: INITIAL_TARGET,
+      tabId: INITIAL_TAB_ID,
+    });
+  });
+});
