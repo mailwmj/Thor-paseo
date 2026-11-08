@@ -75,6 +75,7 @@
 
 ## 决策记录
 
+- 2026-11-08（P2-01 O2）：双屏模式下允许**每个窗口一个 gorhom modal 栈**，作为对上游"全应用一个栈"（`docs/floating-panels.md`）的例外。原因：gorhom 把 modal 渲染进 provider 所在的 React 树，跨 RN root 共用一个栈时，sheet 只能画在上屏。上游要的"sheet 里打开的 sheet 叠在上面"在每个窗口内部仍然成立。条件：下屏 root 只多挂一个 `BottomSheetModalProvider`，sheet 仍走 `IsolatedBottomSheetModal`；sheet 不跨窗口 present；手柄 A、B、Back 先交给下屏栈，其次上屏栈（P2-07、P2-13 实现）；代码处标 `THOR(per-window-sheet-stack)`；单屏时与上游一致。
 - 2026-11-08（用户同意）：应用退到后台时，下屏跟随 Activity 隐藏，把下屏还给系统；回到前台时恢复，当前标签和草稿不丢。后台保持连接由前台服务（P2-17）负责，不靠下屏窗口。见 `specs/P2-02-dual-state-fallback.md` 的 L6。
 - 2026-11-07：改造上游 Android 端，不重写。理由：业务层（session-store / runtime / timeline）与 UI 解耦可复用；重写需移植约 440 种消息和 Noise 加密中继。
 - 2026-11-07：上屏 = 舞台，下屏 = 控制台；"更改/文件"的内容显示在上屏，下屏只做导航。
