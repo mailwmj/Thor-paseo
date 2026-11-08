@@ -141,7 +141,7 @@ import { useAppSettings } from "@/hooks/use-settings";
 import { RenderProfile } from "@/utils/render-profiler";
 import { AfterPaintPublication } from "@/composer/after-paint-publication";
 import { isWeb, isNative } from "@/constants/platform";
-import { restoreBottomSurfaceInputFocus } from "@/dual-screen/overlays/picker-focus";
+import { runWithPickerFocus } from "@/dual-screen/overlays/picker-focus";
 import type { ForgeSearchItem } from "@getpaseo/protocol/messages";
 import type {
   AttachmentMetadata,
@@ -1780,12 +1780,14 @@ function ComposerContentImpl({
   );
 
   const handlePickImage = useCallback(async () => {
-    const newImages = await pickAndPersistImages({
-      pickImages,
-      persister: composerImageAttachmentPersister,
-    });
-    // THOR(bottom-overlays): system pickers open on the top display; focus comes back here (O5).
-    restoreBottomSurfaceInputFocus({ isBottomSurface, messageInputRef });
+    // THOR(bottom-overlays): a chosen image, a cancelled picker and a failed persist all come back
+    // from a system picker, so all three put focus back here (O5).
+    const newImages = await runWithPickerFocus({ isBottomSurface, messageInputRef }, () =>
+      pickAndPersistImages({
+        pickImages,
+        persister: composerImageAttachmentPersister,
+      }),
+    );
     if (newImages.length === 0) return;
     addImages(newImages);
   }, [addImages, isBottomSurface, pickImages]);
@@ -1865,9 +1867,9 @@ function ComposerContentImpl({
       return;
     }
     try {
-      const files = await pickFiles();
-      // THOR(bottom-overlays): the document picker is a top-display activity; restore this input.
-      restoreBottomSurfaceInputFocus({ isBottomSurface, messageInputRef });
+      // THOR(bottom-overlays): the document picker is a top-display activity; focus comes back
+      // here whether it returns files, is cancelled or throws.
+      const files = await runWithPickerFocus({ isBottomSurface, messageInputRef }, pickFiles);
       if (!files) return;
       await uploadSelectedFiles(files);
     } catch (error) {
