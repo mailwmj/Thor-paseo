@@ -6,7 +6,7 @@
 #
 # 和上游 scripts/build-apk.mjs 的两点差别（那里固定 --no-daemon --max-workers=2）：
 #   1. Gradle daemon 常驻，开 --parallel 和 build cache；
-#   2. 只有 Metro 缓存被清掉（也就是 EXPO_PUBLIC_THOR_POC 换了值，或 -Full）时才删
+#   2. 只有 Metro 缓存被清掉（也就是 EXPO_PUBLIC_THOR_DUAL 换了值，或 -Full）时才删
 #      generated/assets，其余情况交给 Gradle 的输入跟踪决定要不要重新打 JS bundle。
 #
 # 用法（PowerShell，仓库内任意目录）：
@@ -29,7 +29,7 @@ Set-Location $ThorRepoRoot
 $appVariant = "development"
 $applicationId = "sh.paseo.debug"
 $env:APP_VARIANT = $appVariant
-$env:EXPO_PUBLIC_THOR_POC = "1"
+$env:EXPO_PUBLIC_THOR_DUAL = "1"
 # 和上游 build-apk.mjs 一致：watchdog 标记会进 expo 配置和 Metro 的 cacheVersion。
 $env:PASEO_WATCHDOG_BUILD = "1"
 $env:PASEO_DIAGNOSTIC_BUILD_TIME = (Get-Date).ToUniversalTime().ToString("o")
@@ -49,12 +49,12 @@ $depsFresh =
   (-not $Full) -and $nativeReady -and $null -ne $stamp -and
   ($stamp.inputsHash -eq $inputsHash) -and ($stamp.variant -eq $appVariant)
 
-# EXPO_PUBLIC_THOR_POC 变了就必须清 Metro 缓存，否则编出来的包还带旧的内联值。
-$pocChanged = ($null -eq $stamp) -or ($stamp.thorPoc -ne $env:EXPO_PUBLIC_THOR_POC)
+# EXPO_PUBLIC_THOR_DUAL 变了就必须清 Metro 缓存，否则编出来的包还带旧的内联值。
+$dualChanged = ($null -eq $stamp) -or ($stamp.thorDual -ne $env:EXPO_PUBLIC_THOR_DUAL)
 $metroCacheCleared = $false
 
 if ($depsFresh) {
-  if ($pocChanged) {
+  if ($dualChanged) {
     Clear-ThorMetroCache
     $metroCacheCleared = $true
   }
@@ -97,7 +97,7 @@ Write-ThorStamp -Path $stampPath -Stamp ([pscustomobject]@{
     version    = 1
     inputsHash = $inputsHash
     variant    = $appVariant
-    thorPoc    = $env:EXPO_PUBLIC_THOR_POC
+    thorDual   = $env:EXPO_PUBLIC_THOR_DUAL
     updatedAt  = (Get-Date).ToString("o")
     lastBuild  = "fast"
   })

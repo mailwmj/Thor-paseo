@@ -1,5 +1,5 @@
 ﻿# 完整编译 release 版 Thor PoC APK：APP_VARIANT=development（包名 sh.paseo.debug，和商店版并存）
-# 且 EXPO_PUBLIC_THOR_POC=1。用于最终验收和发布，每次都跑完 build:app-deps、expo prebuild 和
+# 且 EXPO_PUBLIC_THOR_DUAL=1。用于最终验收和发布，每次都跑完 build:app-deps、expo prebuild 和
 # Gradle（走上游 scripts/build-apk.mjs，那一步固定带 --no-daemon --max-workers=2，是慢但基准的路径）。
 #
 # 日常增量迭代用 build-fast.ps1；改 JS 热更新用 dev-loop.ps1。
@@ -9,7 +9,7 @@
 
 [CmdletBinding()]
 param(
-  # 不清 Metro 缓存。默认清掉：EXPO_PUBLIC_THOR_POC 是在 Metro 转换时内联的，缓存会让旧值生效。
+  # 不清 Metro 缓存。默认清掉：EXPO_PUBLIC_THOR_DUAL 是在 Metro 转换时内联的，缓存会让旧值生效。
   [switch] $KeepMetroCache
 )
 
@@ -21,7 +21,7 @@ $started = Get-Date
 Set-Location $ThorRepoRoot
 
 $env:APP_VARIANT = "development"
-$env:EXPO_PUBLIC_THOR_POC = "1"
+$env:EXPO_PUBLIC_THOR_DUAL = "1"
 $env:NODE_OPTIONS = "--max-old-space-size=8192"
 $env:CI = "1"
 # 这台电脑资源充足，不限核也不限并发，只限制单个 JVM 的堆，避免一次编译吃光内存。
@@ -48,7 +48,7 @@ Write-ThorStamp -Path (Join-Path $PSScriptRoot ".state\build-stamp.json") -Stamp
     version    = 1
     inputsHash = (Get-ThorNativeInputsHash -RepoRoot $ThorRepoRoot)
     variant    = $env:APP_VARIANT
-    thorPoc    = $env:EXPO_PUBLIC_THOR_POC
+    thorDual   = $env:EXPO_PUBLIC_THOR_DUAL
     updatedAt  = (Get-Date).ToString("o")
     lastBuild  = "poc"
   })

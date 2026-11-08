@@ -33,10 +33,14 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     // JS module methods run on the JS thread; every window and view touch has to happen on main.
     Function("enable") { onMain { enable() } }
     Function("getDisplays") { displays().map { it.toJsMap() } }
-    OnCreate { registerActivityCallbacks() }
+    // Nothing is registered on creation: the build switch lives in JS, so the activity callbacks,
+    // the display listener and the window key wrappers start only when JS calls enable(). That is
+    // what keeps an ordinary build free of PaseoDual logging and of key interception.
     OnDestroy {
-      disable()
-      unregisterActivityCallbacks()
+      onMain {
+        disable()
+        unregisterActivityCallbacks()
+      }
     }
   }
 
@@ -111,6 +115,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
       return
     }
     enabled = true
+    registerActivityCallbacks()
     manager.registerDisplayListener(this, mainHandler)
     publishDisplays("enabled")
     sync("enabled")

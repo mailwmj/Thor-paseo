@@ -30,7 +30,7 @@ $applicationId = "sh.paseo.debug"
 $appScheme = "paseo"
 
 $env:APP_VARIANT = $appVariant
-$env:EXPO_PUBLIC_THOR_POC = "1"
+$env:EXPO_PUBLIC_THOR_DUAL = "1"
 # Metro 是长时间前台进程，不要设 CI=1（那会关掉它的交互界面）。
 Remove-Item Env:CI -ErrorAction SilentlyContinue
 $env:NODE_OPTIONS = "--max-old-space-size=8192"
@@ -57,7 +57,7 @@ if (-not $SkipBuild) {
         version    = 1
         inputsHash = $inputsHash
         variant    = $appVariant
-        thorPoc    = $env:EXPO_PUBLIC_THOR_POC
+        thorDual   = $env:EXPO_PUBLIC_THOR_DUAL
         updatedAt  = (Get-Date).ToString("o")
         lastBuild  = "dev-loop"
       })
@@ -101,7 +101,7 @@ $launcher = Start-Job -ScriptBlock {
 } -ArgumentList $adbPath, $Port, $devClientUrl, $mainActivity
 
 Write-Host ""
-Write-Host "==> 启动 Metro（端口 ${Port}，EXPO_PUBLIC_THOR_POC=1）。端口就绪后会自动打开设备上的 dev client。"
+Write-Host "==> 启动 Metro（端口 ${Port}，EXPO_PUBLIC_THOR_DUAL=1）。端口就绪后会自动打开设备上的 dev client。"
 Write-Host "    改 JS 保存即可热更新；Ctrl+C 结束 Metro。"
 try {
   Invoke-ThorStep -Name "expo start --dev-client" -Command "npx.cmd" `

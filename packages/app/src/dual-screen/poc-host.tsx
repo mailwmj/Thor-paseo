@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { PocBadge } from "./poc-badge";
 import { getDisplays, subscribeDisplays, subscribeGamepadKey } from "./native";
-import { THOR_POC_ENABLED } from "./poc";
+import { THOR_DUAL_ENABLED } from "../dual-build-flag";
 import { useThorPocStore } from "./poc-store";
 
 /**
@@ -10,7 +10,7 @@ import { useThorPocStore } from "./poc-store";
  */
 export function ThorPocHost() {
   useEffect(() => {
-    if (!THOR_POC_ENABLED) return;
+    if (!THOR_DUAL_ENABLED) return;
     const store = useThorPocStore.getState();
     // The native side reports displays once on enable, which happens before React mounts.
     store.setDisplays(getDisplays());
@@ -22,6 +22,6 @@ export function ThorPocHost() {
     };
   }, []);
 
-  if (!THOR_POC_ENABLED) return null;
+  if (!THOR_DUAL_ENABLED) return null;
   return <PocBadge />;
 }
