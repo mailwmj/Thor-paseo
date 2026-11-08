@@ -146,7 +146,8 @@ describe("approval takeover cards", () => {
   it("shows the upper card read-only, with no submittable action", () => {
     render(<PermissionRequestCard permission={TOOL_PERMISSION} readOnly />);
 
-    expect(container.querySelector('[data-testid="permission-request-readonly"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="permission-request-readonly"]')).toBeNull();
+    expect(container.textContent).not.toContain("Permission Required");
     expect(container.querySelector('[data-testid="permission-request-deny"]')).toBeNull();
     expect(container.querySelector('[data-testid="permission-request-action-allow"]')).toBeNull();
   });
@@ -292,7 +293,8 @@ describe("approval takeover cards", () => {
     expect(getQuestionFormDraft(JSON.stringify(["", QUESTION_PERMISSION.key]))?.selections).toEqual(
       {},
     );
-    expect(container.querySelector('[data-testid="question-form-readonly"]')).not.toBeNull();
+    expect(container.textContent).not.toContain("Permission Required");
+    expect(container.querySelector('[data-testid="question-form-primary-action"]')).toBeNull();
     clearQuestionFormDraft(JSON.stringify(["", QUESTION_PERMISSION.key]));
   });
   it("shares a question draft across two mounted screens and transfers editing", () => {

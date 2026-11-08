@@ -730,11 +730,7 @@ export function QuestionFormCard({
 
       {responseError ? <Alert variant="error" description={responseError} size="sm" /> : null}
 
-      {readOnly ? (
-        <View style={styles.readOnlyContainer} testID="question-form-readonly">
-          <Text style={styles.readOnlyText}>{t("agentStream.permission.required")}</Text>
-        </View>
-      ) : (
+      {!readOnly && (
         <View style={actionsContainerStyle}>
           <Pressable
             style={dismissButtonStyle}
@@ -900,14 +896,5 @@ const styles = StyleSheet.create((theme) => ({
   },
   actionText: {
     fontSize: theme.fontSize.base,
-  },
-  readOnlyContainer: {
-    paddingVertical: theme.spacing[2],
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  readOnlyText: {
-    fontSize: theme.fontSize.sm,
-    color: theme.colors.foregroundMuted,
   },
 }));

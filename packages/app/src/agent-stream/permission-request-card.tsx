@@ -229,74 +229,70 @@ function PermissionRequestCardBody({
     [isMobile, layout],
   );
 
-  const footer = useMemo(
-    () =>
-      readOnly ? (
-        <View style={permissionStyles.readOnlyContainer} testID="permission-request-readonly">
-          <Text style={permissionStyles.readOnlyText}>{t("agentStream.permission.required")}</Text>
-          {controller.isError ? (
-            <Alert
-              variant="error"
-              title={controller.errorMessage || t("message.question.responseFailed")}
-              testID="permission-response-error"
-            />
-          ) : null}
+  const footer = useMemo(() => {
+    if (readOnly && !controller.isError) return null;
+    if (readOnly)
+      return (
+        <Alert
+          variant="error"
+          title={controller.errorMessage || t("message.question.responseFailed")}
+          testID="permission-response-error"
+        />
+      );
+    return (
+      <>
+        <Text testID="permission-request-question" style={permissionStyles.question}>
+          {t("agentStream.permission.question")}
+        </Text>
+
+        {controller.isError ? (
+          <Alert
+            variant="error"
+            title={controller.errorMessage || t("message.question.responseFailed")}
+            testID="permission-response-error"
+          />
+        ) : null}
+
+        <View style={optionsContainerStyle}>
+          {resolvedActions.map((action) => {
+            const isPrimary = action.variant === "primary";
+            const isRespondingAction = respondingActionId === action.id;
+            const Icon = action.behavior === "allow" ? ThemedCheckIcon : ThemedXIcon;
+            let testID: string;
+            if (action.behavior === "deny") testID = "permission-request-deny";
+            else if (action.id === "accept" || action.id === "implement")
+              testID = "permission-request-accept";
+            else testID = `permission-request-action-${action.id}`;
+
+            return (
+              <PermissionActionButton
+                key={action.id}
+                action={action}
+                isRespondingAction={isRespondingAction}
+                isResponding={isResponding}
+                isPrimary={isPrimary}
+                takeoverLayout={layout === "takeover"}
+                Icon={Icon}
+                testID={testID}
+                onPress={controller.respondToAction}
+              />
+            );
+          })}
         </View>
-      ) : (
-        <>
-          <Text testID="permission-request-question" style={permissionStyles.question}>
-            {t("agentStream.permission.question")}
-          </Text>
-
-          {controller.isError ? (
-            <Alert
-              variant="error"
-              title={controller.errorMessage || t("message.question.responseFailed")}
-              testID="permission-response-error"
-            />
-          ) : null}
-
-          <View style={optionsContainerStyle}>
-            {resolvedActions.map((action) => {
-              const isPrimary = action.variant === "primary";
-              const isRespondingAction = respondingActionId === action.id;
-              const Icon = action.behavior === "allow" ? ThemedCheckIcon : ThemedXIcon;
-              let testID: string;
-              if (action.behavior === "deny") testID = "permission-request-deny";
-              else if (action.id === "accept" || action.id === "implement")
-                testID = "permission-request-accept";
-              else testID = `permission-request-action-${action.id}`;
-
-              return (
-                <PermissionActionButton
-                  key={action.id}
-                  action={action}
-                  isRespondingAction={isRespondingAction}
-                  isResponding={isResponding}
-                  isPrimary={isPrimary}
-                  takeoverLayout={layout === "takeover"}
-                  Icon={Icon}
-                  testID={testID}
-                  onPress={controller.respondToAction}
-                />
-              );
-            })}
-          </View>
-        </>
-      ),
-    [
-      readOnly,
-      t,
-      controller.errorMessage,
-      controller.isError,
-      controller.respondToAction,
-      optionsContainerStyle,
-      resolvedActions,
-      respondingActionId,
-      isResponding,
-      layout,
-    ],
-  );
+      </>
+    );
+  }, [
+    readOnly,
+    t,
+    controller.errorMessage,
+    controller.isError,
+    controller.respondToAction,
+    optionsContainerStyle,
+    resolvedActions,
+    respondingActionId,
+    isResponding,
+    layout,
+  ]);
 
   if (request.kind === "question") {
     return (
@@ -425,14 +421,5 @@ const permissionStyles = StyleSheet.create((theme) => ({
   },
   optionTextPrimary: {
     color: theme.colors.foreground,
-  },
-  readOnlyContainer: {
-    paddingVertical: theme.spacing[2],
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  readOnlyText: {
-    fontSize: theme.fontSize.sm,
-    color: theme.colors.foregroundMuted,
   },
 }));
