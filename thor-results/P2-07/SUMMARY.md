@@ -1,6 +1,6 @@
 # P2-07 输入区的弹层在下屏
 
-代码基线是合并 `origin/main`（`29ed6fd55`）后的 P2-06 分支；下面的文件:行号按最终提交 `07b1aa332` 核对。没有改 `src/dual-screen/composer/`（P2-06 目标派生、发送归属、单一编辑器），没有改 `packages/app/modules/`、`dual-screen-store.ts`、`src/dual-screen/shared/`，没有改全局断点，也没有调用 `setLayoutMode`。
+代码基线是合并 `origin/main`（`29ed6fd55`）后的 P2-06 分支；下面的文件:行号按代码提交 `07b1aa332` 核对（之后的提交只新增本报告）。没有改 `src/dual-screen/composer/`（P2-06 目标派生、发送归属、单一编辑器），没有改 `packages/app/modules/`、`dual-screen-store.ts`、`src/dual-screen/shared/`，没有改全局断点，也没有调用 `setLayoutMode`。
 
 ## 第二行控件的弹层和处理方式
 
