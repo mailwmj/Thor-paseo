@@ -1,5 +1,15 @@
-import { useSessionStore, type Agent, type SessionState } from "@/stores/session-store";
-import { deriveSidebarStateBucket, type SidebarStateBucket } from "@/utils/sidebar-agent-state";
+import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
+import { useShallow } from "zustand/shallow";
+import { useSessionStore, type Agent, type WorkspaceDescriptor } from "@/stores/session-store";
+import {
+  STATUS_BUCKET_ORDER,
+  deriveSidebarStateBucket,
+  type SidebarStateBucket,
+} from "@/utils/sidebar-agent-state";
+import { getStatusBucketLabel } from "@/hooks/sidebar-status-view-model";
+import { projectNameForWorkspace } from "@/hooks/sidebar-workspaces-view-model";
 
 export type ConsoleReminderBucket = "needs_input" | "failed" | "attention";
 
@@ -23,40 +33,45 @@ export interface ConsoleRemindersResult {
   remainingCount: number;
 }
 
-const BUCKET_ORDER_RANK: Record<ConsoleReminderBucket, number> = {
-  needs_input: 0,
-  failed: 1,
-  attention: 2,
-};
+export interface ConsoleRemindersBySliceInput {
+  agents: Record<string, Map<string, Agent> | undefined>;
+  workspaces: Record<string, Map<string, WorkspaceDescriptor> | undefined>;
+}
+
+export interface ConsoleRemindersServerEntry {
+  agents?: Map<string, Agent>;
+  workspaces?: Map<string, WorkspaceDescriptor>;
+}
+
+export type ConsoleRemindersInput =
+  | ConsoleRemindersBySliceInput
+  | Record<string, ConsoleRemindersServerEntry | undefined>;
 
 function isReminderBucket(bucket: SidebarStateBucket): bucket is ConsoleReminderBucket {
   return bucket === "needs_input" || bucket === "failed" || bucket === "attention";
 }
 
-function resolveAgentSummary(
-  agent: Agent,
-  bucket: ConsoleReminderBucket,
-  t?: (key: string) => string,
-): string {
+function resolveAgentSummary(agent: Agent, bucket: ConsoleReminderBucket, t: TFunction): string {
   if (bucket === "needs_input") {
     const firstPerm = agent.pendingPermissions?.[0];
     return (
       firstPerm?.title ||
       firstPerm?.description ||
       firstPerm?.name ||
-      (t ? t("sidebar.statusBucket.needsInput") : "Needs input")
+      getStatusBucketLabel("needs_input", t)
     );
   }
   if (bucket === "failed") {
-    return agent.lastError || (t ? t("sidebar.statusBucket.failed") : "Failed");
+    return agent.lastError?.trim() || getStatusBucketLabel("failed", t);
   }
-  return t ? t("sidebar.statusBucket.readyToReview") : "Ready to review";
+  return getStatusBucketLabel("attention", t);
 }
 
 function createConsoleReminder(
-  session: SessionState,
+  serverId: string,
+  workspaces: Map<string, WorkspaceDescriptor> | undefined,
   agent: Agent,
-  t?: (key: string) => string,
+  t: TFunction,
 ): ConsoleReminder | null {
   if (agent.archivedAt || agent.background) return null;
 
@@ -70,17 +85,16 @@ function createConsoleReminder(
 
   if (!isReminderBucket(bucket)) return null;
 
-  const workspace = agent.workspaceId ? session.workspaces?.get(agent.workspaceId) : undefined;
-  const projectName =
-    workspace?.projectCustomName || workspace?.projectDisplayName || workspace?.name || "";
-  const agentName = agent.title || agent.id.slice(0, 8);
+  const workspace = agent.workspaceId ? workspaces?.get(agent.workspaceId) : undefined;
+  const projectName = workspace ? projectNameForWorkspace(workspace) : "";
+  const agentName = agent.title?.trim() || t("agentList.fallbackTitle");
   const title = projectName ? `${projectName} · ${agentName}` : agentName;
   const summary = resolveAgentSummary(agent, bucket, t);
   const timestamp = agent.attentionTimestamp ?? agent.lastActivityAt ?? agent.updatedAt ?? null;
 
   return {
-    id: `${agent.serverId}:${agent.id}`,
-    serverId: agent.serverId,
+    id: `${serverId}:${agent.id}`,
+    serverId,
     agentId: agent.id,
     workspaceId: agent.workspaceId,
     bucket,
@@ -93,7 +107,7 @@ function createConsoleReminder(
 }
 
 function compareConsoleReminders(a: ConsoleReminder, b: ConsoleReminder): number {
-  const rankDiff = BUCKET_ORDER_RANK[a.bucket] - BUCKET_ORDER_RANK[b.bucket];
+  const rankDiff = STATUS_BUCKET_ORDER.indexOf(a.bucket) - STATUS_BUCKET_ORDER.indexOf(b.bucket);
   if (rankDiff !== 0) return rankDiff;
 
   const timeA = a.timestamp?.getTime() ?? 0;
@@ -103,17 +117,51 @@ function compareConsoleReminders(a: ConsoleReminder, b: ConsoleReminder): number
   return a.title.localeCompare(b.title);
 }
 
+function isBySliceInput(input: ConsoleRemindersInput): input is ConsoleRemindersBySliceInput {
+  return (
+    typeof input === "object" &&
+    input !== null &&
+    "agents" in input &&
+    "workspaces" in input &&
+    Boolean((input as ConsoleRemindersBySliceInput).agents) &&
+    Boolean((input as ConsoleRemindersBySliceInput).workspaces)
+  );
+}
+
+function normalizeRemindersInput(input: ConsoleRemindersInput): {
+  serverId: string;
+  agents?: Map<string, Agent>;
+  workspaces?: Map<string, WorkspaceDescriptor>;
+}[] {
+  if (isBySliceInput(input)) {
+    const serverIds = new Set([...Object.keys(input.agents), ...Object.keys(input.workspaces)]);
+    return Array.from(serverIds).map((serverId) => ({
+      serverId,
+      agents: input.agents[serverId],
+      workspaces: input.workspaces[serverId],
+    }));
+  }
+
+  const sessions = input as Record<string, ConsoleRemindersServerEntry | undefined>;
+  return Object.entries(sessions).map(([serverId, entry]) => ({
+    serverId,
+    agents: entry?.agents,
+    workspaces: entry?.workspaces,
+  }));
+}
+
 export function selectConsoleReminders(
-  sessions: Record<string, SessionState | undefined>,
-  t?: (key: string) => string,
+  input: ConsoleRemindersInput,
+  t: TFunction,
 ): ConsoleRemindersResult {
   const reminders: ConsoleReminder[] = [];
+  const servers = normalizeRemindersInput(input);
 
-  for (const session of Object.values(sessions)) {
-    if (!session?.agents) continue;
+  for (const server of servers) {
+    if (!server.agents) continue;
 
-    for (const agent of session.agents.values()) {
-      const reminder = createConsoleReminder(session, agent, t);
+    for (const agent of server.agents.values()) {
+      const reminder = createConsoleReminder(server.serverId, server.workspaces, agent, t);
       if (reminder) {
         reminders.push(reminder);
       }
@@ -133,7 +181,31 @@ export function selectConsoleReminders(
   };
 }
 
-export function useConsoleReminders(t?: (key: string) => string): ConsoleRemindersResult {
-  const sessions = useSessionStore((state) => state.sessions);
-  return selectConsoleReminders(sessions, t);
+export function useConsoleReminders(): ConsoleRemindersResult {
+  const { t } = useTranslation();
+
+  const serverAgents = useSessionStore(
+    useShallow((state) => {
+      const result: Record<string, Map<string, Agent> | undefined> = {};
+      for (const [serverId, session] of Object.entries(state.sessions)) {
+        result[serverId] = session.agents;
+      }
+      return result;
+    }),
+  );
+
+  const serverWorkspaces = useSessionStore(
+    useShallow((state) => {
+      const result: Record<string, Map<string, WorkspaceDescriptor> | undefined> = {};
+      for (const [serverId, session] of Object.entries(state.sessions)) {
+        result[serverId] = session.workspaces;
+      }
+      return result;
+    }),
+  );
+
+  return useMemo(
+    () => selectConsoleReminders({ agents: serverAgents, workspaces: serverWorkspaces }, t),
+    [serverAgents, serverWorkspaces, t],
+  );
 }

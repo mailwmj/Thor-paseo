@@ -6,21 +6,20 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { dualLog } from "../dual-screen-connection";
 import { useBottomImeInset, useBottomSurfaceMetrics } from "../dual-screen-store";
 import { ConsoleTabBar } from "./console-tabbar";
-import { useConsoleTabStore, type ConsoleTabId } from "./console-tab-store";
+import { useConsoleTabStore } from "./console-tab-store";
 import { HomeReminderRow } from "./home-reminder-row";
 import { useConsoleReminders } from "./reminders-model";
 
-interface ConsoleShellProps {
-  forcedActiveTab?: ConsoleTabId;
-}
+/**
+ * Reserved height for the persistent composer dock introduced in P2-06.
+ */
+const RESERVED_INPUT_AREA_MIN_HEIGHT = 110;
 
-export function ConsoleShell({ forcedActiveTab }: ConsoleShellProps = {}) {
+export function ConsoleShell() {
   const surface = useBottomSurfaceMetrics();
   const imeDp = useBottomImeInset();
 
-  const storeActiveTab = useConsoleTabStore((state) => state.activeTab);
-  const activeTab = forcedActiveTab ?? storeActiveTab;
-
+  const activeTab = useConsoleTabStore((state) => state.activeTab);
   const remindersResult = useConsoleReminders();
 
   useEffect(() => {
@@ -106,7 +105,7 @@ const styles = StyleSheet.create((theme) => ({
     flex: 1,
   },
   reservedInputArea: {
-    minHeight: 110,
+    minHeight: RESERVED_INPUT_AREA_MIN_HEIGHT,
     backgroundColor: theme.colors.surface1,
     borderTopWidth: 1,
     borderColor: theme.colors.border,

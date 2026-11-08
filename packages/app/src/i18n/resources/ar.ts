@@ -25,6 +25,15 @@ export const ar: TranslationResources = {
     position: "{{current}} من {{total}}",
     total: "{{total}} تطابقات",
   },
+  console: {
+    tabs: {
+      home: "الرئيسية",
+      workspaces: "مساحات العمل",
+      files: "الملفات",
+      newAgent: "وكيل جديد",
+      git: "Git",
+    },
+  },
   common: {
     bottomSheetBackdrop: "خلفية اللوحة السفلية",
     back: "خلف",

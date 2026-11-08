@@ -26,6 +26,15 @@ export const es: TranslationResources = {
     position: "{{current}} de {{total}}",
     total: "{{total}} coincidencias",
   },
+  console: {
+    tabs: {
+      home: "Inicio",
+      workspaces: "Espacios de trabajo",
+      files: "Archivos",
+      newAgent: "Nuevo agente",
+      git: "Git",
+    },
+  },
   common: {
     bottomSheetBackdrop: "Fondo del panel inferior",
     back: "Atrás",

@@ -16,6 +16,7 @@ export interface SegmentedControlOption<T extends string> {
   value: T;
   label: string;
   icon?: SegmentedControlIconRenderer;
+  badge?: ReactNode;
   disabled?: boolean;
   testID?: string;
 }
@@ -158,6 +159,7 @@ function SegmentItem<T extends string>({
           {option.label}
         </Text>
       )}
+      {option.badge ? <View style={styles.badgeSlot}>{option.badge}</View> : null}
     </Pressable>
   );
 }
@@ -204,6 +206,10 @@ const styles = StyleSheet.create((theme) => {
       opacity: theme.opacity[50],
     },
     iconContainer: {
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    badgeSlot: {
       alignItems: "center",
       justifyContent: "center",
     },

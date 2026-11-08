@@ -1,6 +1,22 @@
 import { describe, expect, it } from "vitest";
-import type { Agent, SessionState, WorkspaceDescriptor } from "@/stores/session-store";
+import type { TFunction } from "i18next";
+import {
+  useSessionStore,
+  type Agent,
+  type SessionState,
+  type WorkspaceDescriptor,
+} from "@/stores/session-store";
 import { selectConsoleReminders } from "./reminders-model";
+
+const mockT = ((key: string) => {
+  const table: Record<string, string> = {
+    "agentList.fallbackTitle": "新会话",
+    "sidebar.statusBucket.needsInput": "需要输入",
+    "sidebar.statusBucket.failed": "失败",
+    "sidebar.statusBucket.readyToReview": "待查看",
+  };
+  return table[key] ?? key;
+}) as unknown as TFunction;
 
 function createMockAgent(overrides: Partial<Agent>): Agent {
   return {
@@ -160,7 +176,7 @@ describe("selectConsoleReminders", () => {
       [ws],
     );
 
-    const result = selectConsoleReminders({ "srv-1": session });
+    const result = selectConsoleReminders({ "srv-1": session }, mockT);
     expect(result.totalCount).toBe(3);
     const agentIds = result.reminders.map((r) => r.agentId);
     expect(agentIds).toContain("ag-input");
@@ -208,10 +224,72 @@ describe("selectConsoleReminders", () => {
     });
 
     const session = createMockSession("srv-1", [agentAttn, agentFailed, agentInput], [ws]);
-    const result = selectConsoleReminders({ "srv-1": session });
+    const result = selectConsoleReminders({ "srv-1": session }, mockT);
 
     expect(result.reminders.map((r) => r.bucket)).toEqual(["needs_input", "failed", "attention"]);
     expect(result.reminders.map((r) => r.agentId)).toEqual(["ag-input", "ag-failed", "ag-attn"]);
+  });
+
+  it("sorts by timestamp descending within the same bucket", () => {
+    const olderFailed = createMockAgent({
+      id: "ag-failed-older",
+      title: "Older Failure",
+      workspaceId: "ws-1",
+      status: "error",
+      requiresAttention: true,
+      attentionReason: "error",
+      attentionTimestamp: new Date("2026-11-08T10:00:00Z"),
+    });
+
+    const newerFailed = createMockAgent({
+      id: "ag-failed-newer",
+      title: "Newer Failure",
+      workspaceId: "ws-1",
+      status: "error",
+      requiresAttention: true,
+      attentionReason: "error",
+      attentionTimestamp: new Date("2026-11-08T12:00:00Z"),
+    });
+
+    const session = createMockSession("srv-1", [olderFailed, newerFailed], [ws]);
+    const result = selectConsoleReminders({ "srv-1": session }, mockT);
+
+    expect(result.reminders.map((r) => r.agentId)).toEqual(["ag-failed-newer", "ag-failed-older"]);
+  });
+
+  it("aggregates reminders across multiple connected hosts/servers", () => {
+    const ws1 = createMockWorkspace({ id: "ws-1", projectDisplayName: "Repo1" });
+    const ws2 = createMockWorkspace({ id: "ws-2", projectDisplayName: "Repo2" });
+
+    const agentSrv1 = createMockAgent({
+      serverId: "srv-1",
+      id: "ag-srv1",
+      workspaceId: "ws-1",
+      status: "error",
+      requiresAttention: true,
+      attentionReason: "error",
+    });
+
+    const agentSrv2 = createMockAgent({
+      serverId: "srv-2",
+      id: "ag-srv2",
+      workspaceId: "ws-2",
+      status: "running",
+      pendingPermissions: [
+        { id: "p1", name: "bash", kind: "tool", title: "Run cmd", provider: "claude" },
+      ],
+    });
+
+    const session1 = createMockSession("srv-1", [agentSrv1], [ws1]);
+    const session2 = createMockSession("srv-2", [agentSrv2], [ws2]);
+
+    const result = selectConsoleReminders({ "srv-1": session1, "srv-2": session2 }, mockT);
+    expect(result.totalCount).toBe(2);
+    // needs_input on srv2 comes first, then failed on srv1
+    expect(result.reminders[0]?.serverId).toBe("srv-2");
+    expect(result.reminders[0]?.agentId).toBe("ag-srv2");
+    expect(result.reminders[1]?.serverId).toBe("srv-1");
+    expect(result.reminders[1]?.agentId).toBe("ag-srv1");
   });
 
   it("limits displayReminders to max 3 and sets remainingCount for +N", () => {
@@ -231,15 +309,15 @@ describe("selectConsoleReminders", () => {
     }
 
     const session = createMockSession("srv-1", agents, [ws]);
-    const result = selectConsoleReminders({ "srv-1": session });
+    const result = selectConsoleReminders({ "srv-1": session }, mockT);
 
     expect(result.totalCount).toBe(5);
     expect(result.displayReminders.length).toBe(3);
     expect(result.remainingCount).toBe(2);
   });
 
-  it("formats 'Project · Agent' title and summary line", () => {
-    const agent = createMockAgent({
+  it("formats 'Project · Agent' title and uses fallbackTitle for untitled agent", () => {
+    const agentWithTitle = createMockAgent({
       id: "ag-1",
       title: "Worker 1",
       workspaceId: "ws-1",
@@ -255,11 +333,83 @@ describe("selectConsoleReminders", () => {
       ],
     });
 
-    const session = createMockSession("srv-1", [agent], [ws]);
-    const result = selectConsoleReminders({ "srv-1": session });
+    const agentWithoutTitle = createMockAgent({
+      id: "ag-untitled-12345678",
+      title: null,
+      workspaceId: "ws-1",
+      status: "error",
+      requiresAttention: true,
+      attentionReason: "error",
+    });
+
+    const session = createMockSession("srv-1", [agentWithTitle, agentWithoutTitle], [ws]);
+    const result = selectConsoleReminders({ "srv-1": session }, mockT);
 
     expect(result.reminders[0]?.title).toBe("PaseoCore · Worker 1");
     expect(result.reminders[0]?.summary).toBe("Run deployment script");
+
+    // Untitled agent must use fallbackTitle ("新会话"), not UUID slice
+    expect(result.reminders[1]?.agentName).toBe("新会话");
+    expect(result.reminders[1]?.title).toBe("PaseoCore · 新会话");
+    expect(result.reminders[1]?.title).not.toContain("ag-untit");
+  });
+
+  it("matches sidebar project name precedence (customName ?? displayName ?? fallback)", () => {
+    const wsCustom = createMockWorkspace({
+      id: "ws-custom",
+      projectId: "/home/user/code/custom-repo",
+      projectCustomName: "MyCustomAlias",
+      projectDisplayName: "OriginalDisplay",
+    });
+
+    const wsDisplayOnly = createMockWorkspace({
+      id: "ws-display",
+      projectId: "/home/user/code/display-repo",
+      projectCustomName: null,
+      projectDisplayName: "DisplayRepo",
+    });
+
+    const wsFallback = createMockWorkspace({
+      id: "ws-fallback",
+      projectId: "/home/user/code/my-project",
+      projectCustomName: null,
+      projectDisplayName: undefined as unknown as string,
+    });
+
+    const agent1 = createMockAgent({
+      id: "ag-1",
+      workspaceId: "ws-custom",
+      status: "error",
+      requiresAttention: true,
+      attentionReason: "error",
+    });
+    const agent2 = createMockAgent({
+      id: "ag-2",
+      workspaceId: "ws-display",
+      status: "error",
+      requiresAttention: true,
+      attentionReason: "error",
+    });
+    const agent3 = createMockAgent({
+      id: "ag-3",
+      workspaceId: "ws-fallback",
+      status: "error",
+      requiresAttention: true,
+      attentionReason: "error",
+    });
+
+    const session = createMockSession(
+      "srv-1",
+      [agent1, agent2, agent3],
+      [wsCustom, wsDisplayOnly, wsFallback],
+    );
+
+    const result = selectConsoleReminders({ "srv-1": session }, mockT);
+    const projectNames = result.reminders.map((r) => r.projectName);
+
+    expect(projectNames).toContain("MyCustomAlias");
+    expect(projectNames).toContain("DisplayRepo");
+    expect(projectNames).toContain("my-project");
   });
 
   it("disappears from reminders when state changes (e.g. permission answered, attention read)", () => {
@@ -279,7 +429,7 @@ describe("selectConsoleReminders", () => {
     });
 
     const sessionActive = createMockSession("srv-1", [agent], [ws]);
-    expect(selectConsoleReminders({ "srv-1": sessionActive }).totalCount).toBe(1);
+    expect(selectConsoleReminders({ "srv-1": sessionActive }, mockT).totalCount).toBe(1);
 
     // Permission answered -> pendingPermissions cleared and attentionReason null
     const agentResolved = createMockAgent({
@@ -292,7 +442,7 @@ describe("selectConsoleReminders", () => {
     });
 
     const sessionResolved = createMockSession("srv-1", [agentResolved], [ws]);
-    expect(selectConsoleReminders({ "srv-1": sessionResolved }).totalCount).toBe(0);
+    expect(selectConsoleReminders({ "srv-1": sessionResolved }, mockT).totalCount).toBe(0);
   });
 
   it("ignores archived and background agents", () => {
@@ -315,14 +465,50 @@ describe("selectConsoleReminders", () => {
     });
 
     const session = createMockSession("srv-1", [archivedAgent, backgroundAgent], [ws]);
-    const result = selectConsoleReminders({ "srv-1": session });
+    const result = selectConsoleReminders({ "srv-1": session }, mockT);
     expect(result.totalCount).toBe(0);
   });
 
   it("handles empty session state gracefully", () => {
-    const result = selectConsoleReminders({});
+    const result = selectConsoleReminders({}, mockT);
     expect(result.totalCount).toBe(0);
     expect(result.displayReminders).toEqual([]);
     expect(result.remainingCount).toBe(0);
+  });
+
+  it("performance: streaming chunk updates to session do NOT change agents or workspaces identity", () => {
+    const agent = createMockAgent({
+      id: "ag-1",
+      workspaceId: "ws-1",
+      status: "error",
+      requiresAttention: true,
+      attentionReason: "error",
+    });
+
+    const session = createMockSession("srv-1", [agent], [ws]);
+    useSessionStore.setState({
+      sessions: {
+        "srv-1": session,
+      },
+    });
+
+    const initialSession = useSessionStore.getState().sessions["srv-1"]!;
+    const initialAgents = initialSession.agents;
+    const initialWorkspaces = initialSession.workspaces;
+
+    // Simulate streaming chunks arriving via setAgentStreamTail
+    useSessionStore.getState().setAgentStreamTail("srv-1", (prev) => {
+      const next = new Map(prev);
+      next.set("ag-1", []);
+      return next;
+    });
+
+    const updatedSession = useSessionStore.getState().sessions["srv-1"]!;
+
+    // The session object changed identity because of agentStreamTail...
+    expect(updatedSession).not.toBe(initialSession);
+    // ...BUT agents and workspaces references remained strictly identical
+    expect(updatedSession.agents).toBe(initialAgents);
+    expect(updatedSession.workspaces).toBe(initialWorkspaces);
   });
 });

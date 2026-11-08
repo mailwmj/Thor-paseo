@@ -26,6 +26,15 @@ export const ru: TranslationResources = {
     position: "{{current}} из {{total}}",
     total: "Совпадений: {{total}}",
   },
+  console: {
+    tabs: {
+      home: "Главная",
+      workspaces: "Рабочие пространства",
+      files: "Файлы",
+      newAgent: "Новый агент",
+      git: "Git",
+    },
+  },
   common: {
     bottomSheetBackdrop: "Фон нижней панели",
     back: "Назад",

@@ -25,6 +25,15 @@ export const ko: TranslationResources = {
     position: "{{current}} / {{total}}",
     total: "일치 항목 {{total}}개",
   },
+  console: {
+    tabs: {
+      home: "홈",
+      workspaces: "워크스페이스",
+      files: "파일",
+      newAgent: "새 에이전트",
+      git: "Git",
+    },
+  },
   common: {
     bottomSheetBackdrop: "하단 시트 배경",
     back: "뒤로",

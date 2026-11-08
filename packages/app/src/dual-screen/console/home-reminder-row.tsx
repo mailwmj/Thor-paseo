@@ -45,7 +45,7 @@ export function HomeReminderRow({ reminder, onPress }: HomeReminderRowProps) {
         </Text>
       </View>
       <View style={styles.trailingSlot}>
-        <ChevronRight size={16} color={styles.chevron.color} />
+        <ChevronRight size={styles.chevron.width} color={styles.chevron.color} />
       </View>
     </PressHighlight>
   );
@@ -105,7 +105,7 @@ const styles = StyleSheet.create((theme) => ({
     flex: 1,
     minWidth: 0,
     justifyContent: "center",
-    gap: 2,
+    gap: theme.spacing[0.5],
   },
   titleText: {
     fontSize: theme.fontSize.base,
@@ -123,6 +123,7 @@ const styles = StyleSheet.create((theme) => ({
     justifyContent: "center",
   },
   chevron: {
-    color: theme.colors.foregroundExtraMuted,
+    width: theme.iconSize.sm,
+    color: theme.colors.foregroundMuted,
   },
 }));

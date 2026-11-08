@@ -26,6 +26,15 @@ export const ptBR: TranslationResources = {
     position: "{{current}} de {{total}}",
     total: "{{total}} correspondências",
   },
+  console: {
+    tabs: {
+      home: "Início",
+      workspaces: "Espaços de trabalho",
+      files: "Arquivos",
+      newAgent: "Novo agente",
+      git: "Git",
+    },
+  },
   common: {
     bottomSheetBackdrop: "Fundo do painel inferior",
     back: "Voltar",

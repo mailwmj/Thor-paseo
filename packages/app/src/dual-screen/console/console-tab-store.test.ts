@@ -27,12 +27,17 @@ describe("useConsoleTabStore", () => {
     expect(useConsoleTabStore.getState().activeTab).toBe("home");
   });
 
-  it("persists active tab across unmount simulation", () => {
+  it("notifies subscribers when activeTab changes", () => {
+    const observed: string[] = [];
+    const unsubscribe = useConsoleTabStore.subscribe((state) => {
+      observed.push(state.activeTab);
+    });
+
+    useConsoleTabStore.getState().setActiveTab("workspaces");
     useConsoleTabStore.getState().setActiveTab("git");
 
-    // Simulating component unmount/remount by reading store state directly
-    const preservedTab = useConsoleTabStore.getState().activeTab;
-    expect(preservedTab).toBe("git");
+    expect(observed).toEqual(["workspaces", "git"]);
+    unsubscribe();
   });
 
   it("resets to 'home' on reset()", () => {

@@ -25,6 +25,15 @@ export const zhCN: TranslationResources = {
     position: "{{current}} / {{total}}",
     total: "{{total}} 个匹配项",
   },
+  console: {
+    tabs: {
+      home: "首页",
+      workspaces: "工作区",
+      files: "文件",
+      newAgent: "新建 agent",
+      git: "Git",
+    },
+  },
   common: {
     bottomSheetBackdrop: "底部面板背景",
     back: "返回",

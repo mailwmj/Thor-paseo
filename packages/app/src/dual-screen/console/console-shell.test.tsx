@@ -10,6 +10,23 @@ vi.mock("@/utils/navigate-to-agent", () => ({
   navigateToAgent: (args: unknown) => navigateToAgentMock(args),
 }));
 
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({
+    t: (key: string) =>
+      ({
+        "console.tabs.home": "首页",
+        "console.tabs.workspaces": "工作区",
+        "console.tabs.files": "文件",
+        "console.tabs.newAgent": "新建 agent",
+        "console.tabs.git": "Git",
+        "agentList.fallbackTitle": "新会话",
+        "sidebar.statusBucket.needsInput": "需要输入",
+        "sidebar.statusBucket.failed": "失败",
+        "sidebar.statusBucket.readyToReview": "待查看",
+      })[key] ?? key,
+  }),
+}));
+
 vi.stubGlobal("React", React);
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
@@ -185,17 +202,19 @@ describe("ConsoleTabBar", () => {
     expect(container?.textContent).toContain("Git");
   });
 
-  it("shows badge on 首页 when alertCount > 0, hides when 0", () => {
+  it("shows StatusBadge on 首页 when alertCount > 0, hides when 0", () => {
     act(() => {
       root?.render(<ConsoleTabBar alertCount={3} />);
     });
-    expect(container?.querySelector('[data-testid="tab-home-badge"]')).not.toBeNull();
-    expect(container?.querySelector('[data-testid="tab-home-badge"]')?.textContent).toBe("3");
+    const homeTab = container?.querySelector('[data-testid="console-tab-home"]');
+    expect(homeTab).not.toBeNull();
+    expect(homeTab?.textContent).toContain("3");
 
     act(() => {
       root?.render(<ConsoleTabBar alertCount={0} />);
     });
-    expect(container?.querySelector('[data-testid="tab-home-badge"]')).toBeNull();
+    const updatedHomeTab = container?.querySelector('[data-testid="console-tab-home"]');
+    expect(updatedHomeTab?.textContent).toBe("首页");
   });
 
   it("switches active tab on click", () => {
@@ -286,7 +305,7 @@ describe("ConsoleShell", () => {
     container = null;
   });
 
-  it("renders reminders list, limits to 3 and shows +N badge", () => {
+  it("defaults to home tab and renders reminders list up to 3 with +N badge", () => {
     const ws = createMockWorkspace({ id: "ws-1", projectDisplayName: "PaseoCore" });
     const agents: Agent[] = [];
     for (let i = 1; i <= 4; i++) {
@@ -305,7 +324,7 @@ describe("ConsoleShell", () => {
     setSessionStoreState(agents, [ws]);
 
     act(() => {
-      root?.render(<ConsoleShell forcedActiveTab="home" />);
+      root?.render(<ConsoleShell />);
     });
 
     expect(container?.textContent).toContain("PaseoCore · Agent 1");
@@ -323,7 +342,7 @@ describe("ConsoleShell", () => {
     setSessionStoreState([], []);
 
     act(() => {
-      root?.render(<ConsoleShell forcedActiveTab="home" />);
+      root?.render(<ConsoleShell />);
     });
 
     expect(container?.querySelector('[data-testid="home-empty-container"]')).not.toBeNull();
@@ -333,26 +352,98 @@ describe("ConsoleShell", () => {
     expect(container?.textContent).not.toContain("空");
   });
 
-  it("renders empty view without '开发中' copy on non-home tabs", () => {
+  it("switches ConsoleShell content when clicking tab buttons in the tab bar", () => {
     setSessionStoreState([], []);
 
+    act(() => {
+      root?.render(<ConsoleShell />);
+    });
+
+    // Defaults to home
+    expect(container?.querySelector('[data-testid="console-home-content"]')).not.toBeNull();
+
+    // Click 'workspaces' tab
+    const workspacesTab = container?.querySelector('[data-testid="console-tab-workspaces"]');
+    expect(workspacesTab).not.toBeNull();
+    act(() => {
+      workspacesTab?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+
+    // Content switched to workspaces
+    expect(container?.querySelector('[data-testid="console-home-content"]')).toBeNull();
+    const workspacesContent = container?.querySelector(
+      '[data-testid="console-tab-content-workspaces"]',
+    );
+    expect(workspacesContent).not.toBeNull();
+    expect(workspacesContent?.textContent).toBe("");
+  });
+
+  it("renders completely empty content without '开发中' copy on all non-home tabs", () => {
+    setSessionStoreState([], []);
+
+    act(() => {
+      root?.render(<ConsoleShell />);
+    });
+
     for (const tab of ["workspaces", "files", "new_agent", "git"] as const) {
+      const tabButton = container?.querySelector(`[data-testid="console-tab-${tab}"]`);
+      expect(tabButton).not.toBeNull();
       act(() => {
-        root?.render(<ConsoleShell forcedActiveTab={tab} />);
+        tabButton?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
       });
 
-      expect(container?.querySelector(`[data-testid="console-tab-content-${tab}"]`)).not.toBeNull();
-      expect(container?.textContent).not.toContain("开发中");
-      expect(container?.textContent).not.toContain("under development");
-      expect(container?.textContent).not.toContain("coming soon");
+      const tabContent = container?.querySelector(`[data-testid="console-tab-content-${tab}"]`);
+      expect(tabContent).not.toBeNull();
+      // Must be completely empty: textContent must be strictly empty string
+      expect(tabContent?.textContent).toBe("");
     }
+  });
+
+  it("persists active tab across ConsoleShell unmount and remount", () => {
+    setSessionStoreState([], []);
+
+    // First mount
+    act(() => {
+      root?.render(<ConsoleShell />);
+    });
+
+    // Switch to Git tab
+    const gitTab = container?.querySelector('[data-testid="console-tab-git"]');
+    act(() => {
+      gitTab?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(container?.querySelector('[data-testid="console-tab-content-git"]')).not.toBeNull();
+
+    // Unmount
+    act(() => {
+      root?.unmount();
+    });
+    container?.remove();
+
+    // Remount in a new container/root (simulating screen surface close & reopen)
+    const newContainer = document.createElement("div");
+    document.body.appendChild(newContainer);
+    const newRoot = createRoot(newContainer);
+
+    act(() => {
+      newRoot.render(<ConsoleShell />);
+    });
+
+    // Verify it remounts with 'git' tab still active
+    expect(newContainer.querySelector('[data-testid="console-tab-content-git"]')).not.toBeNull();
+    expect(newContainer.querySelector('[data-testid="console-home-content"]')).toBeNull();
+
+    act(() => {
+      newRoot.unmount();
+    });
+    newContainer.remove();
   });
 
   it("reserves fixed empty input area at bottom without placeholder text", () => {
     setSessionStoreState([], []);
 
     act(() => {
-      root?.render(<ConsoleShell forcedActiveTab="home" />);
+      root?.render(<ConsoleShell />);
     });
 
     const reservedArea = container?.querySelector('[data-testid="console-reserved-input-area"]');
