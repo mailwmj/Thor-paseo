@@ -28,9 +28,9 @@
 
 - 基于 fork 改造：`main` = upstream/main + Thor 提交。`upstream` = getpaseo/paseo。
 - Thor 代码隔离在 `packages/app/modules/paseo-dual-display/`（原生）和 `packages/app/src/dual-screen/`（TS）。
-  对上游文件只做薄挂接，便于 rebase。
+  对上游文件只做薄挂接，便于合并上游。例外：上游文件要**静态 import** 的薄接入辅助文件（`src/dual-build-flag.ts`、`src/dual-top-clean.ts` 之类）放在 `src/` 根目录，它们在开关关闭时不能求值 `src/dual-screen/`（只用条件 `require`）。
 - 遵守上游 `AGENTS.md` / `CLAUDE.md` / `docs/` 中的约定。
-- 未经用户同意不得 `git push`。
+- 不推送到 upstream（push 已禁用）；功能分支和 `thor` 推送到 origin（私有仓库）按分支约定进行。
 
 ## 真机测试流程（Thor 在用户家里，开发机在公司）
 
