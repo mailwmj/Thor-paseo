@@ -43,4 +43,14 @@ class RequiresRemountTest {
     assertFalse(requiresRemount(current = second, next = second.copy()))
     assertEquals(1080, second.widthPx)
   }
+
+  @Test
+  fun `a density-only change is a settled-reading case, not an immediate remount`() {
+    // Right after the bottom display turns on it reports 320dpi and then 369dpi; remounting on the
+    // first reading rebuilt the surface on every lid cycle.
+    assertTrue(isDensityOnlyChange(thor, thor.copy(densityDpi = 320)))
+    assertFalse(isDensityOnlyChange(thor, thor.copy()))
+    assertFalse(isDensityOnlyChange(thor, thor.copy(widthPx = 1000)))
+    assertFalse(isDensityOnlyChange(thor, thor.copy(displayId = 5)))
+  }
 }

@@ -28,6 +28,8 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   private var resolvedMainActivityClassName: String? = null
   private var mainActivityResolved = false
   private var host: BottomScreenHost? = null
+  /** Deferred geometry re-read after a display turns on; see scheduleSettleCheck(). */
+  private var pendingSettleCheck: Runnable? = null
   /**
    * Surface epoch. It increases on every mount, remount and release, so JS can tell a payload that
    * describes the window in front of the user from one a window that no longer exists produced.
@@ -176,6 +178,11 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
 
   private var callbacksRegistered = false
 
+  private companion object {
+    /** How long a just-turned-on display needs before its density is trustworthy on this device. */
+    const val SETTLE_DELAY_MS = 600L
+  }
+
   private fun registerActivityCallbacks() {
     if (callbacksRegistered) return
     val application = appContext.reactContext?.applicationContext as? Application ?: return
@@ -219,6 +226,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     // Unregistering from the same place that registered is what makes "module destroyed" leave no
     // lifecycle callback behind, whichever thread the module happens to be destroyed on.
     unregisterActivityCallbacks()
+    clearSettleCheck()
     keyRouter.releaseAll()
     host?.releaseAll("module-destroyed")
     host = null
@@ -240,14 +248,30 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     // enable() runs after the activity resumed, so the lifecycle listener has already fired and
     // the window has to be wrapped here too. observe() is idempotent.
     keyRouter.observe(activity.window, GamepadKeyRouter.SCREEN_TOP)
-    val bottom = presentationDisplays().firstOrNull {
-      it.first.role == ROLE_BOTTOM && it.first.state == "on"
+    val bottomDisplay = presentationDisplays().firstOrNull { it.first.role == ROLE_BOTTOM }
+    if (bottomDisplay == null) {
+      // The display itself is gone; its window has nothing to attach to any more.
+      host?.unmount("bottom-removed reason=$reason")
+      return
     }
+    val bottom = bottomDisplay.takeIf { it.first.state == "on" }
     if (bottom == null) {
-      host?.unmount("bottom-off reason=$reason")
+      // Off but still present: hide it and keep the surface. Unmounting here rebuilt the whole
+      // bottom tree on every lid cycle, because the display reports ON a moment after the activity
+      // starts (thor-results/P2-02/final/v3-round1-lid-opened.txt).
+      host?.suspend("bottom-off reason=$reason")
       return
     }
     val (info, display) = bottom
+    val next = SurfaceTarget(info.displayId, info.widthPx, info.heightPx, info.densityDpi)
+    val mounted = host?.mountedTarget()
+    if (mounted != null && requiresRemount(mounted, next) && isDensityOnlyChange(mounted, next)) {
+      // The density a display reports right after it turns on is not the final one; decide on the
+      // settled reading instead of rebuilding the surface twice.
+      scheduleSettleCheck(reason)
+      return
+    }
+    clearSettleCheck()
     hostFor(activity).mount(
       BottomDisplayInfo(
         display = display,
@@ -258,6 +282,27 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
       ),
       reason,
     )
+  }
+
+  /**
+   * One deferred re-read of the display geometry. Cancelled by the next sync and by teardown, so a
+   * pending check cannot act on a window that is already gone (L4).
+   */
+  private fun scheduleSettleCheck(reason: String) {
+    clearSettleCheck()
+    val check = Runnable {
+      pendingSettleCheck = null
+      Log.i(LOG_TAG, "settle check after=$reason")
+      sync("settle-$reason")
+      publishDualState("settle-$reason")
+    }
+    pendingSettleCheck = check
+    mainHandler.postDelayed(check, SETTLE_DELAY_MS)
+  }
+
+  private fun clearSettleCheck() {
+    pendingSettleCheck?.let(mainHandler::removeCallbacks)
+    pendingSettleCheck = null
   }
 
   private fun hostFor(activity: Activity): BottomScreenHost {

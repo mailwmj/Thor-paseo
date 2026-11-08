@@ -51,6 +51,9 @@ internal class BottomScreenHost(
   /** True while a surface is mounted, whether or not its window is currently visible. */
   val isMounted: Boolean get() = presentation != null
 
+  /** What the mounted surface was built for, or null when nothing is mounted. */
+  fun mountedTarget(): SurfaceTarget? = mountedInfo?.target()
+
   fun mount(display: BottomDisplayInfo, reason: String): Boolean {
     mountedInfo?.let { mounted ->
       // Reusing a surface that shows another display, size or density is what leaves the console
@@ -395,6 +398,20 @@ internal data class SurfaceTarget(
  * Anything else means the console is laid out for the wrong screen, so the surface is rebuilt.
  */
 internal fun requiresRemount(current: SurfaceTarget?, next: SurfaceTarget): Boolean = current != next
+
+/**
+ * True when only the density moved.
+ *
+ * A display that has just been turned on reports a stale density for a few hundred milliseconds
+ * (the Thor's bottom screen: 320dpi, then 369dpi — thor-results/P2-02/final/v3-round1-lid-opened.txt),
+ * and remounting on that reading rebuilds the surface right after every lid cycle. This case waits
+ * for the settled report instead.
+ */
+internal fun isDensityOnlyChange(current: SurfaceTarget, next: SurfaceTarget): Boolean =
+  current.displayId == next.displayId &&
+    current.widthPx == next.widthPx &&
+    current.heightPx == next.heightPx &&
+    current.densityDpi != next.densityDpi
 
 /** Size of the bottom surface in device pixels, published together with the surface epoch. */
 internal data class BottomSurfaceMetrics(
