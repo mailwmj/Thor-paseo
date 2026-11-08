@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { WorkspaceLayout } from "@/stores/workspace-layout-store";
 import type { WorkspaceTab } from "@/workspace-tabs/model";
-import { resolveBottomComposerTarget } from "./target";
+import { resolveBottomComposerTarget } from "@/workspace-tabs/bottom-composer-target";
 
 function layout(focusedTab: WorkspaceTab): WorkspaceLayout {
   return {
@@ -68,7 +68,7 @@ it("uses the binding on a file, and never borrows another visible agent", () => 
 });
 
 it("binds a new preview once while preserving its other state", async () => {
-  const { bindPreviewToFocusedAgent } = await import("./target");
+  const { bindPreviewToFocusedAgent } = await import("@/workspace-tabs/bottom-composer-target");
   const before = layout(tab({ kind: "agent", agentId: "a" }));
   expect(bindPreviewToFocusedAgent(before, { kind: "file", path: "a" }, { position: 4 })).toEqual({
     __thorBottomComposer: { agentId: "a", value: { position: 4 } },
@@ -79,7 +79,7 @@ it("binds a new preview once while preserving its other state", async () => {
 });
 
 it("keeps the original binding when a file panel replaces its state", async () => {
-  const { preservePreviewBinding } = await import("./target");
+  const { preservePreviewBinding } = await import("@/workspace-tabs/bottom-composer-target");
   const preview = tab(
     { kind: "file", path: "a" },
     { __thorBottomComposer: { agentId: "a", value: { position: 1 } } },
@@ -138,7 +138,7 @@ it("records the focused agent when opening a file and keeps it on reveal", async
 }, 30000);
 
 it("keeps agent commands from replacing a focused preview", async () => {
-  const { findComposerAgentTab } = await import("./target");
+  const { findComposerAgentTab } = await import("@/workspace-tabs/bottom-composer-target");
   const agent = tab({ kind: "agent", agentId: "a" });
   const preview = {
     ...tab({ kind: "file", path: "a" }, { __thorBottomComposer: { agentId: "a" } }),
@@ -162,7 +162,7 @@ it("keeps agent commands from replacing a focused preview", async () => {
 
 it("preserves arbitrary file state while exposing the original value to its panel", async () => {
   const { bindPreviewToFocusedAgent, preservePreviewBinding, unwrapPreviewState } =
-    await import("./target");
+    await import("@/workspace-tabs/bottom-composer-target");
   const before = layout(tab({ kind: "agent", agentId: "a" }));
   const previewTarget = { kind: "file", path: "a" } as const;
   const initial = bindPreviewToFocusedAgent(before, previewTarget, ["cursor", 4]);

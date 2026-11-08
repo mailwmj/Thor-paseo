@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createTopComposerActions } from "./top-actions";
+import { createTopComposerActions } from "@/composer/top-surface-actions";
 
 describe("upper composer actions", () => {
   it("routes a lower send to the matching upper conversation and protects the new owner", () => {

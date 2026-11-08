@@ -33,13 +33,13 @@ import { ConsoleShell } from "@/dual-screen/console";
 import { useBottomSurfaceMetrics, useDualActive } from "@/dual-screen/dual-screen-store";
 import { useVisibleWorkspace } from "@/dual-screen/shared/visible-workspace";
 import { sendFeedback, useSendFeedback } from "./feedback";
-import { topComposerActions } from "./top-actions";
+import { topComposerActions } from "@/composer/top-surface-actions";
 import { BottomKeyboardShiftProvider } from "./keyboard-shift";
 import {
   findComposerAgentTab,
   resolveBottomComposerTarget,
   type BottomComposerTarget,
-} from "./target";
+} from "@/workspace-tabs/bottom-composer-target";
 
 const noop = () => {};
 const emptyText: ComposerTextSource = { getSnapshot: () => "", subscribe: () => noop };

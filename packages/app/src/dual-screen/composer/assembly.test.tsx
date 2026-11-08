@@ -143,12 +143,59 @@ describe("bottom composer assembly", () => {
       });
       expect(node.textContent).toContain("console");
       expect(node.querySelector('textarea, input, [contenteditable="true"]')).not.toBeNull();
+      expect(node.querySelector('[placeholder="回复 Assembly"]')).not.toBeNull();
     } finally {
       await act(async () => root.unmount());
       release();
       useDualScreenStore.getState().reset();
     }
   }, 30000);
+  it("mounts the original composer read-only for a terminal target", async () => {
+    const serverId = "terminal-host";
+    const workspaceId = "terminal-workspace";
+    useSessionStore.setState({ sessions: {} });
+    const release = visibleWorkspaceStore.publish({
+      selection: { serverId, workspaceId },
+      ready: true,
+    });
+    useWorkspaceLayoutStore.getState().openTab({
+      workspaceKey: `${serverId}:${workspaceId}`,
+      target: { kind: "terminal", terminalId: "terminal" },
+      intent: "reveal",
+    });
+    useDualScreenStore.getState().applySnapshot({
+      sequence: 1,
+      reason: "test",
+      dual: {
+        surfaceMounted: true,
+        surfaceVisible: true,
+        displayOn: true,
+        foreground: true,
+        displayId: 2,
+        generation: 1,
+        reason: "test",
+      },
+      metrics: { generation: 1, widthPx: 1240, heightPx: 1800, densityDpi: 369 },
+      ime: { generation: 1, bottomPx: 0, densityDpi: 369 },
+    });
+    const node = document.createElement("div");
+    const root = createRoot(node);
+    try {
+      await act(async () => {
+        root.render(
+          <BottomScreenProviders>
+            <BottomComposerScreen />
+          </BottomScreenProviders>,
+        );
+      });
+      expect(node.querySelector('[data-testid="bottom-composer-disabled"]')).not.toBeNull();
+      expect(node.querySelector('textarea, input, [contenteditable="true"]')).toBeNull();
+    } finally {
+      await act(async () => root.unmount());
+      release();
+      useDualScreenStore.getState().reset();
+    }
+  });
   it("removes the upper editor in dual mode and restores it in single-screen mode", async () => {
     const node = document.createElement("div");
     const root = createRoot(node);
