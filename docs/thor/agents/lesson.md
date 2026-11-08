@@ -6,6 +6,7 @@
 
 | 日期 | 模型 / 会话 | 现象 | 以后怎么用 |
 |---|---|---|---|
+| 11-08 | DeepSeek Flash max（P2-01，家里） | 能力矩阵质量高：每项都有 dumpsys 的 displayId、截图和日志；O1 做了 host Map 覆盖的对照实验；O6 用逐像素 diff 证明上屏不受影响；照卡在 O2 停下等裁决；没有改设备设置；主动报告了范围外的崩溃（findFieldAt），没有顺手去修。缺点：把两个 Kotlin 文件提交成了 CRLF 行尾；直接调用 oxlint/oxfmt，没走 npm 脚本 | 适合做诊断和裁决卡。家里的任务卡要写明"提交前检查行尾"和"lint/format 走 npm 脚本" |
 | 11-08 | agy（原型 v6） | 任务卡要求每张截图配一句画面描述后，8 张截图的描述全部和画面一致。但它仍然偏离了已定的设计：新建 agent 标签里重复放了模型和思考档位选择、两个启动按钮；加了说明文字；提交后改动统计没有归零 | 保留"每张截图配一句描述"的要求；总设计师看截图时要逐条对照设计稿的条款，不只核对图和描述是否一致 |
 | 11-08 | Codex Sol（扮演用户走查） | 角色扮演到位，并真正操作原型（puppeteer-core，111 张截图）；把"原型 bug"和"设计问题"分开；找到了我们没想到的关键主题：收件对象不明确（草稿、网页、项目身份） | 设计定稿前用这种走查；给它一个具体的用户画像加上旅程，不给它我们的讨论记录 |
 | 11-08 | DeepSeek Flash high（T-fastloop） | 脚本纳入版本管理；改 Kotlin 后增量编译约 50 秒，Metro 热更新不到 1 秒，下屏也能热更新；查清了 plugin-examples 被改动的真正原因；主动报告自己的误操作（删了生成目录）并修好 | 适合做工具和基础设施类任务；推理档位用 high 就够了 |
@@ -35,6 +36,8 @@
 
 | 日期 | 现象 | 对策 |
 |---|---|---|
+| 11-08 | 家里（Windows）的工作树会把 Kotlin 文件写成 CRLF 并原样提交，diff 显示整个文件被重写（P2-01：实际约 40 行，显示 500 多行） | 家里仓库设 `git config core.autocrlf input`；合并前用 `git show <分支>:<文件> \| grep -c $'\r$'` 检查 |
+| 11-08 | Thor 上 `adb shell` 每条命令要 3–6 分钟（`adb devices` 正常，`kill-server` 无效），重启 Thor 后恢复 | 遇到时不要深挖，直接请用户重启 Thor |
 | 11-08 | 新开的家里会话 PATH 里没有 adb 和 mise；上一个 agent 用的是仓库里未跟踪的 `artifacts/dev.ps1` 包装脚本 | 家里任务卡的【背景】里要写明 adb 的调用方式；以后考虑把这个包装脚本整理成受跟踪的文件 |
 | 11-08 | 远程 agent 发起的权限请求或提问，`respond_to_permission` 处理不了（报 Unknown agent，它只能处理本机的） | 改用 `send_agent_prompt`（steer）回答，或者请用户在 App 里答 |
 | 11-08 | 下屏 Presentation 原地去掉 `FLAG_NOT_FOCUSABLE` 后，输入法不认它（WM 报 `isInputMethodClientFocus: display ID mismatch`），pi 只能重建一个可获得焦点的下屏窗口，并在输入期间把上屏设成不可获得焦点 | 第 2 阶段之前要重新评估输入方案（见 PLAN 的待裁决事项） |
