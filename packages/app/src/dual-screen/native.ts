@@ -30,18 +30,11 @@ export interface BottomSurfaceState {
   displayId: number | null;
 }
 
-export interface FocusState {
-  topFocusedDisplayId: number | null;
-  bottomFocusable: boolean;
-}
-
 export function enableDualDisplay(): void {}
 
 export function getDisplays(): DisplayInfo[] {
   return [];
 }
-
-export function setBottomFocusable(_focusable: boolean): void {}
 
 export function subscribeDisplays(_handler: (displays: DisplayInfo[]) => void): () => void {
   return () => {};
@@ -54,9 +47,5 @@ export function subscribeGamepadKey(_handler: (event: GamepadKeyEvent) => void):
 export function subscribeBottomSurfaceState(
   _handler: (state: BottomSurfaceState) => void,
 ): () => void {
-  return () => {};
-}
-
-export function subscribeFocus(_handler: (state: FocusState) => void): () => void {
   return () => {};
 }

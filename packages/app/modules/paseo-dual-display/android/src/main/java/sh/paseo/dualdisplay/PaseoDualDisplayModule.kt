@@ -3,7 +3,6 @@ package sh.paseo.dualdisplay
 import android.app.Activity
 import android.app.Application
 import android.content.Context
-import android.content.Intent
 import android.hardware.display.DisplayManager
 import android.os.Bundle
 import android.os.Handler
@@ -11,10 +10,10 @@ import android.os.Looper
 import android.util.Log
 import android.view.Display
 import android.view.InputDevice
-import android.view.inputmethod.InputMethodManager
 import android.view.KeyEvent
 import android.view.Surface
 import android.view.WindowManager
+import androidx.activity.ComponentActivity
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.lang.ref.WeakReference
@@ -25,15 +24,14 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   private val mainHandler = Handler(Looper.getMainLooper())
   private var activityRef: WeakReference<Activity>? = null
   private var host: BottomScreenHost? = null
-  private val keyRouter = GamepadKeyRouter(::publishKey)
+  private val keyRouter = GamepadKeyRouter(::publishKey, ::dispatchBackToTop)
 
   override fun definition() = ModuleDefinition {
     Name("PaseoDualDisplay")
-    Events("onDisplaysChanged", "onGamepadKey", "onBottomSurfaceState", "onFocusChanged")
+    Events("onDisplaysChanged", "onGamepadKey", "onBottomSurfaceState")
     // JS module methods run on the JS thread; every window and view touch has to happen on main.
     Function("enable") { onMain { enable() } }
     Function("getDisplays") { displays().map { it.toJsMap() } }
-    Function("setBottomFocusable") { focusable: Boolean -> onMain { setBottomFocusable(focusable) } }
     OnCreate { registerActivityCallbacks() }
     OnDestroy {
       disable()
@@ -57,7 +55,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   private val activityCallbacks = object : Application.ActivityLifecycleCallbacks {
     override fun onActivityResumed(activity: Activity) = onMain {
       activityRef = WeakReference(activity)
-      keyRouter.observe(activity.window, "top")
+      keyRouter.observe(activity.window, GamepadKeyRouter.SCREEN_TOP)
       Log.i(LOG_TAG, "activity resumed ${activity.javaClass.simpleName} ${focusSnapshot()}")
       sync("activity-resumed")
     }
@@ -129,7 +127,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     if (activity.isFinishing || activity.isDestroyed) return
     // enable() runs after the activity resumed, so the lifecycle listener has already fired and
     // the window has to be wrapped here too. observe() is idempotent.
-    keyRouter.observe(activity.window, "top")
+    keyRouter.observe(activity.window, GamepadKeyRouter.SCREEN_TOP)
     val bottom = presentationDisplays().firstOrNull {
       it.first.role == ROLE_BOTTOM && it.first.state == "on"
     }
@@ -165,7 +163,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
           ),
         )
       },
-      onWindowCreated = { window -> keyRouter.observe(window, "bottom") },
+      onWindowCreated = { window -> keyRouter.observe(window, GamepadKeyRouter.SCREEN_BOTTOM) },
       onWindowDestroyed = { window -> keyRouter.release(window) },
     )
     host = created
@@ -173,77 +171,16 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   }
 
   /**
-   * Makes the bottom window focusable only while its input is being edited, so the IME opens on the
-   * bottom screen. Outside that window the presentation stays NOT_FOCUSABLE and hardware keys keep
-   * reaching the top activity, as DraStic/Azahar/melonDS do on this device.
+   * The bottom window is focusable from creation, so BACK reaches this window instead of the
+   * activity. Handing it to the activity's dispatcher keeps one back behaviour on both screens.
    */
-  private fun setBottomFocusable(focusable: Boolean) {
-    val active = host ?: run {
-      Log.i(LOG_TAG, "focus ignored bottomFocusable=$focusable reason=no-bottom-window")
+  private fun dispatchBackToTop() {
+    val activity = currentActivity() as? ComponentActivity ?: run {
+      Log.i(LOG_TAG, "back ignored reason=no-component-activity")
       return
     }
-    if (active.bottomWindow == null) {
-      Log.i(LOG_TAG, "focus ignored bottomFocusable=$focusable reason=no-bottom-window")
-      return
-    }
-    val activityWindow = currentActivity()?.window
-    if (focusable) {
-      // The IME only accepts a client on the display that currently owns input focus. The activity
-      // window holds that slot, so it steps aside for the duration of typing.
-      activityWindow?.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
-      // Window focus cannot be moved in place on this device: clearing NOT_FOCUSABLE relayouts the
-      // presentation but the IME still refuses because the client display is not the top focused
-      // display. Recreating the window focusable is what makes the IME accept it.
-      active.remount(focusable = true, reason = "input-mode")
-      mainHandler.postDelayed({ active.bottomWindow?.let { showBottomIme(it) } }, 400)
-    } else {
-      active.remount(focusable = false, reason = "input-done")
-      activityWindow?.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
-      restoreTopFocus()
-    }
-    Log.i(LOG_TAG, "focus bottomFocusable=$focusable ${focusSnapshot()}")
-    sendEvent(
-      "onFocusChanged",
-      mapOf("topFocusedDisplayId" to null, "bottomFocusable" to focusable),
-    )
-  }
-
-  private fun showBottomIme(window: android.view.Window) {
-    val decor = window.decorView
-    val target = decor.findFocus() ?: decor
-    // Gboard falls back to its fullscreen extract editor in landscape. `disableFullscreenUI` only
-    // sets IME_FLAG_NO_FULLSCREEN, so the no-extract flag is added here.
-    if (target is android.widget.EditText) {
-      target.imeOptions = target.imeOptions or android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI
-    }
-    val manager = decor.context.getSystemService(InputMethodManager::class.java)
-    manager?.restartInput(target)
-    val shown = manager?.showSoftInput(target, InputMethodManager.SHOW_IMPLICIT) == true
-    Log.i(
-      LOG_TAG,
-      "focus bottomIme shown=$shown windowFocused=${decor.hasWindowFocus()} field=${target.javaClass.simpleName}",
-    )
-  }
-
-  private fun restoreTopFocus() {
-    val activity = currentActivity() ?: return
-    activity.window?.decorView?.requestFocus()
-    mainHandler.postDelayed(
-      {
-        if (activity.isFinishing || activity.isDestroyed) return@postDelayed
-        val focused = activity.window?.decorView?.hasWindowFocus() == true
-        Log.i(LOG_TAG, "focus restore attempt=requestFocus ok=$focused ${focusSnapshot()}")
-        if (!focused) reorderToFront(activity, "after-requestFocus")
-      },
-      300,
-    )
-  }
-
-  private fun reorderToFront(activity: Activity, reason: String) {
-    val intent = activity.intent ?: return
-    intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
-    activity.startActivity(intent)
-    Log.i(LOG_TAG, "focus restore attempt=reorderToFront reason=$reason")
+    Log.i(LOG_TAG, "back forwarded from bottom ${focusSnapshot()}")
+    activity.onBackPressedDispatcher.onBackPressed()
   }
 
   private fun focusSnapshot(): String =

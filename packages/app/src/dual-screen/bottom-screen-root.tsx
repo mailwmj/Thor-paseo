@@ -5,7 +5,6 @@ import { StyleSheet } from "react-native-unistyles";
 import { DiffStat } from "@/components/diff-stat";
 import { Button } from "@/components/ui/button";
 import { EditingTextInput, type EditingTextInputHandle } from "@/components/ui/text-input";
-import { setBottomFocusable } from "./native";
 import { useThorPocStore } from "./poc-store";
 
 /**
@@ -27,30 +26,11 @@ export function BottomScreenRoot({ displayId, widthPx, heightPx, densityDpi }: B
   const keyLog = useThorPocStore((state) => state.keyLog);
   const setLastSent = useThorPocStore((state) => state.setLastSent);
   const inputRef = useRef<EditingTextInputHandle>(null);
-  // The presentation is NOT_FOCUSABLE by default, so the window has to become focusable before the
-  // field can take focus and ask the IME to open on this screen.
-  const beginEditing = useCallback(() => {
-    // The window stays NOT_FOCUSABLE until now, so the flag change has to reach the window manager
-    // before the field can take focus. Retry across a few frames instead of asking the user to tap
-    // twice.
-    const attemptFocus = (attempt: number) => {
-      setBottomFocusable(true);
-      requestAnimationFrame(() => {
-        inputRef.current?.focus();
-        if (!inputRef.current?.isFocused() && attempt < 10) {
-          setTimeout(() => attemptFocus(attempt + 1), 120);
-        }
-      });
-    };
-    attemptFocus(0);
-  }, []);
-  const endEditing = useCallback(() => setBottomFocusable(false), []);
   const send = useCallback(() => {
     const value = inputRef.current?.getText().trim() ?? "";
     if (value.length > 0) setLastSent(value);
     inputRef.current?.reset();
     inputRef.current?.blur();
-    setBottomFocusable(false);
   }, [setLastSent]);
   const onLayout = useCallback((event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
@@ -83,8 +63,6 @@ export function BottomScreenRoot({ displayId, widthPx, heightPx, densityDpi }: B
         <EditingTextInput
           ref={inputRef}
           style={styles.input}
-          onPressIn={beginEditing}
-          onBlur={endEditing}
           onSubmitEditing={send}
           disableFullscreenUI
           placeholder="底部输入"

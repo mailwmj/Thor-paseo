@@ -10,10 +10,22 @@ class GamepadKeysTest {
   private val noGamepadButtons: (Int) -> Boolean = { false }
   private val gamepadButtons: (Int) -> Boolean = { it == KeyEvent.KEYCODE_BUTTON_A }
 
+  private fun routed(
+    keyCode: Int,
+    source: Int,
+    deviceId: Int,
+    isGamepadButton: (Int) -> Boolean = noGamepadButtons,
+  ): Boolean = GamepadKeys.isGamepadKey(
+    keyCode = keyCode,
+    source = source,
+    deviceId = deviceId,
+    isGamepadButton = isGamepadButton,
+  )
+
   @Test
   fun `gamepad buttons are routed even without a gamepad source`() {
     assertTrue(
-      GamepadKeys.isGamepadKey(
+      routed(
         keyCode = KeyEvent.KEYCODE_BUTTON_A,
         source = InputDevice.SOURCE_KEYBOARD,
         deviceId = 5,
@@ -23,50 +35,72 @@ class GamepadKeysTest {
   }
 
   @Test
-  fun `gamepad source is routed for any key`() {
-    assertTrue(
-      GamepadKeys.isGamepadKey(
-        keyCode = KeyEvent.KEYCODE_ENTER,
-        source = InputDevice.SOURCE_JOYSTICK,
-        deviceId = 5,
-        isGamepadButton = noGamepadButtons,
-      ),
+  fun `a joystick source is routed for non-text keys`() {
+    assertTrue(routed(KeyEvent.KEYCODE_BUTTON_L1, InputDevice.SOURCE_JOYSTICK, 5))
+  }
+
+  @Test
+  fun `a combined gamepad and joystick source is routed`() {
+    val source = InputDevice.SOURCE_GAMEPAD or InputDevice.SOURCE_JOYSTICK
+
+    assertTrue(routed(KeyEvent.KEYCODE_BUTTON_L1, source, 5))
+  }
+
+  @Test
+  fun `enter from a gamepad reaches the text field`() {
+    assertFalse(routed(KeyEvent.KEYCODE_ENTER, InputDevice.SOURCE_JOYSTICK, 5))
+  }
+
+  @Test
+  fun `text keys from a gamepad are not routed`() {
+    val textKeys = listOf(
+      KeyEvent.KEYCODE_A,
+      KeyEvent.KEYCODE_Z,
+      KeyEvent.KEYCODE_0,
+      KeyEvent.KEYCODE_9,
+      KeyEvent.KEYCODE_DEL,
+      KeyEvent.KEYCODE_FORWARD_DEL,
+      KeyEvent.KEYCODE_SPACE,
+      KeyEvent.KEYCODE_NUMPAD_ENTER,
     )
+
+    for (keyCode in textKeys) {
+      assertFalse("keyCode $keyCode", routed(keyCode, InputDevice.SOURCE_GAMEPAD, 5))
+    }
+  }
+
+  @Test
+  fun `back from a gamepad is not routed`() {
+    assertFalse(routed(KeyEvent.KEYCODE_BACK, InputDevice.SOURCE_GAMEPAD, 5))
+  }
+
+  @Test
+  fun `adb injected back is not routed`() {
+    assertFalse(routed(KeyEvent.KEYCODE_BACK, InputDevice.SOURCE_KEYBOARD, -1))
   }
 
   @Test
   fun `adb injected dpad is routed`() {
-    assertTrue(
-      GamepadKeys.isGamepadKey(
-        keyCode = KeyEvent.KEYCODE_DPAD_DOWN,
-        source = InputDevice.SOURCE_KEYBOARD,
-        deviceId = -1,
-        isGamepadButton = noGamepadButtons,
-      ),
-    )
+    assertTrue(routed(KeyEvent.KEYCODE_DPAD_DOWN, InputDevice.SOURCE_KEYBOARD, -1))
+  }
+
+  @Test
+  fun `dpad from a gamepad source is routed`() {
+    assertTrue(routed(KeyEvent.KEYCODE_DPAD_UP, InputDevice.SOURCE_GAMEPAD, 5))
   }
 
   @Test
   fun `a real keyboard keeps its arrow keys`() {
-    assertFalse(
-      GamepadKeys.isGamepadKey(
-        keyCode = KeyEvent.KEYCODE_DPAD_DOWN,
-        source = InputDevice.SOURCE_KEYBOARD,
-        deviceId = 3,
-        isGamepadButton = noGamepadButtons,
-      ),
-    )
+    assertFalse(routed(KeyEvent.KEYCODE_DPAD_DOWN, InputDevice.SOURCE_KEYBOARD, 3))
+  }
+
+  @Test
+  fun `a standalone dpad source is not a gamepad`() {
+    assertFalse(routed(KeyEvent.KEYCODE_DPAD_RIGHT, InputDevice.SOURCE_DPAD, 3))
   }
 
   @Test
   fun `adb injected letters are not routed`() {
-    assertFalse(
-      GamepadKeys.isGamepadKey(
-        keyCode = KeyEvent.KEYCODE_A,
-        source = InputDevice.SOURCE_KEYBOARD,
-        deviceId = -1,
-        isGamepadButton = noGamepadButtons,
-      ),
-    )
+    assertFalse(routed(KeyEvent.KEYCODE_A, InputDevice.SOURCE_KEYBOARD, -1))
   }
 }
