@@ -1,7 +1,7 @@
 # P2-20：下屏控制台外壳和首页提醒
 
 > 作者：总设计师。状态：定稿（2026-11-08），等 P2-02 合进 `thor` 后开工。
-> 依据：`docs/thor/design/P2-UX.md`（定稿）第 3 节"下屏默认屏""下屏标签栏"和第 3a 节 D3、D6、10；原型 `prototypes/thor-p2/thor-p2.html`（v6.3，下屏首页的样子以它为准）；`docs/thor/design/P2-reuse-map.md` 第 2.1、2.2、4.3 节；`thor-results/P2-03/SUMMARY.md` 最后一节（下屏怎样接共享实例）。
+> 依据：`docs/thor/design/P2-UX.md`（定稿）第 3 节"下屏默认屏""下屏标签栏"和第 3a 节 D3、D6、10；原型 `prototypes/thor-p2/thor-p2.html`（v6.3，只作为布局和交互的依据；外观按 Paseo 的设计规范，见 P2-UX 开头）；`docs/thor/design/P2-reuse-map.md` 第 2.1、2.2、4.3 节；`thor-results/P2-03/SUMMARY.md` 最后一节（下屏怎样接共享实例）。
 > 级别：轻量。只改 JS，公司做；真机验证攒到关口 A 前，由家里统一做。
 
 ## 目标
