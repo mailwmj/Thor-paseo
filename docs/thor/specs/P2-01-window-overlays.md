@@ -13,16 +13,16 @@
 
 在下屏 root 里加一个**临时的"浮层实验页"**（受 `EXPO_PUBLIC_THOR_POC` 控制，放在 `packages/app/src/dual-screen/` 下，P2-02 会把它删掉），里面的每个按钮都触发一个**真实的** Paseo 组件或调用。下面每一项都要实测，结果填进能力矩阵。
 
-| # | 测试对象 | 用哪个真实组件或调用（具体路径见复用地图） |
-|---|---|---|
-| O1 | Portal 浮层 | `components/ui/floating-panel-portal.tsx`，下屏用**独立的 host 名**和自己的 PortalProvider；同时验证复用地图 3.2 提到的模块级 `portalHostElements` Map：两个 root 都注册后，会不会互相覆盖 |
-| O2 | Bottom Sheet | `components/ui/isolated-bottom-sheet-modal`，选一个真实的 sheet，比如 composer 的模型选择器 sheet；测两种装配：(a) 沿用上屏同一个 modal 队列，在下屏放 SheetHostScope 或 host；(b) 每个窗口各一个栈 |
-| O3 | RN Modal | `components/ui/modal.tsx`：打开后出现在哪块屏 |
-| O4 | Alert | `utils/confirm-dialog.ts`（原生端用 `Alert.alert`）：出现在哪块屏 |
-| O5 | 系统选择器 | composer 附件菜单里的"添加文件"和"添加图片"（DocumentPicker、ImagePicker）：选择器出现在哪块屏，返回后焦点在哪 |
-| O6 | 键盘测量 | 在下屏 root 挂 KeyboardShiftProvider，以及使用它的真实组件（优先用 ComposerDock）：下屏键盘弹出时，下屏的 shift 值对不对；**上屏**的对话 timeline 视口和终端的行列数**不能变** |
-| O7 | 断点和尺寸 | 下屏 root 里 `useIsCompactFormFactor()`、`Dimensions.get("window")`、`useWindowDimensions()` 分别返回什么，与下屏实际的 538×468dp 是否一致；上屏是否保持原样 |
-| O8 | 拼音组词浮层（原 F1b 的 R6） | 先在下屏用 `am start --display <下屏 id>` 打开系统设置的搜索框，用拼音输入，截图看浮层位置；再在我们的下屏输入框里用拼音输入，截图对比。系统设置也在最左边：记为 Gboard 或系统的问题。系统设置正常：查我们的输入框报告给输入法的光标位置（CursorAnchorInfo / `requestCursorUpdates`） |
+| #   | 测试对象                     | 用哪个真实组件或调用（具体路径见复用地图）                                                                                                                                                                                                                                            |
+| --- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| O1  | Portal 浮层                  | `components/ui/floating-panel-portal.tsx`，下屏用**独立的 host 名**和自己的 PortalProvider；同时验证复用地图 3.2 提到的模块级 `portalHostElements` Map：两个 root 都注册后，会不会互相覆盖                                                                                            |
+| O2  | Bottom Sheet                 | `components/ui/isolated-bottom-sheet-modal`，选一个真实的 sheet，比如 composer 的模型选择器 sheet；测两种装配：(a) 沿用上屏同一个 modal 队列，在下屏放 SheetHostScope 或 host；(b) 每个窗口各一个栈                                                                                   |
+| O3  | RN Modal                     | `components/ui/modal.tsx`：打开后出现在哪块屏                                                                                                                                                                                                                                         |
+| O4  | Alert                        | `utils/confirm-dialog.ts`（原生端用 `Alert.alert`）：出现在哪块屏                                                                                                                                                                                                                     |
+| O5  | 系统选择器                   | composer 附件菜单里的"添加文件"和"添加图片"（DocumentPicker、ImagePicker）：选择器出现在哪块屏，返回后焦点在哪                                                                                                                                                                        |
+| O6  | 键盘测量                     | 在下屏 root 挂 KeyboardShiftProvider，以及使用它的真实组件（优先用 ComposerDock）：下屏键盘弹出时，下屏的 shift 值对不对；**上屏**的对话 timeline 视口和终端的行列数**不能变**                                                                                                        |
+| O7  | 断点和尺寸                   | 下屏 root 里 `useIsCompactFormFactor()`、`Dimensions.get("window")`、`useWindowDimensions()` 分别返回什么，与下屏实际的 538×468dp 是否一致；上屏是否保持原样                                                                                                                          |
+| O8  | 拼音组词浮层（原 F1b 的 R6） | 先在下屏用 `am start --display <下屏 id>` 打开系统设置的搜索框，用拼音输入，截图看浮层位置；再在我们的下屏输入框里用拼音输入，截图对比。系统设置也在最左边：记为 Gboard 或系统的问题。系统设置正常：查我们的输入框报告给输入法的光标位置（CursorAnchorInfo / `requestCursorUpdates`） |
 
 每一项都要记录：**出现在哪块屏**（截图加上 `dumpsys window windows` 中对应窗口的 displayId）、**能不能触摸操作**、**输入法弹在哪**（有输入框时）、**手柄的 A 和 B 键**是否作用于它、**关闭之后焦点回到哪**。
 

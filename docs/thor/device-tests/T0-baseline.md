@@ -20,6 +20,7 @@ adb shell getprop ro.build.version.release   >> A-fingerprint.txt
 adb shell getprop ro.build.version.sdk       >> A-fingerprint.txt
 adb shell getprop | grep -i -E 'ayn|thor|odin|display|lcd' > A-props-filtered.txt
 ```
+
 【人工】在系统设置"关于"里抄下固件版本号和机型（Lite/Base/Pro/Max），写进 SUMMARY。
 
 ## B. 显示器（上下屏都亮着）
@@ -29,18 +30,24 @@ adb shell dumpsys display                      > B1-dumpsys-display.txt
 adb shell dumpsys SurfaceFlinger --display-id  > B1-sf-display-ids.txt
 adb shell dumpsys window displays              > B1-window-displays.txt
 ```
+
 【agent】从 B1 里找出所有逻辑 displayId（`mDisplayId=`），对每个 id 执行：
+
 ```bash
 adb shell wm size -d <id>; adb shell wm density -d <id>
 ```
+
 存为 `B2-wm-<id>.txt`。
 【agent】对 `B1-sf-display-ids.txt` 里的每个物理 display id 截图：
+
 ```bash
 adb shell screencap -d <physicalId> -p /sdcard/t0-<physicalId>.png && adb pull /sdcard/t0-<physicalId>.png
 ```
+
 【人工】看截图，确认哪个 id 是上屏、哪个是下屏。
 
 **状态切换**（每做一步，都重新导出一次 `dumpsys display` 和 `dumpsys window displays`，文件名加后缀）：
+
 1. 【人工】用 AYN 的快捷开关**关闭下屏** → 后缀 `-bottom-off`
 2. 【人工】**重新打开下屏** → 后缀 `-bottom-on`
 3. 【人工】**合盖 10 秒再打开**（合盖前开始抓日志）→ 后缀 `-lid-reopen`
@@ -48,7 +55,7 @@ adb shell screencap -d <physicalId> -p /sdcard/t0-<physicalId>.png && adb pull /
    adb logcat -b events -b main -b system -c && adb logcat -b events -b main -b system > B3-lid-logcat.txt
    # 合盖、再打开后，按 Ctrl-C 停止
    ```
-重点记录：下屏关闭时，这个 display 是被**移除**了，还是只是**状态变成 OFF**？重新打开后 displayId 有没有变？
+   重点记录：下屏关闭时，这个 display 是被**移除**了，还是只是**状态变成 OFF**？重新打开后 displayId 有没有变？
 
 ## C. 输入设备与按键映射
 
@@ -56,12 +63,15 @@ adb shell screencap -d <physicalId> -p /sdcard/t0-<physicalId>.png && adb pull /
 adb shell getevent -lp     > C1-getevent-devices.txt
 adb shell dumpsys input    > C1-dumpsys-input.txt
 ```
+
 【agent】从 `C1-dumpsys-input.txt` 里找出所有 `KeyLayoutFile:` 和 `KeyCharacterMapFile:` 路径，用 `adb pull` 拉到 `C1-kl/` 目录。
 
 **按键顺序录制**：
+
 ```bash
 adb shell getevent -lt > C2-keys-raw.txt     # 开始录制，按完后 Ctrl-C
 ```
+
 【人工】按以下顺序逐个按键，**每个键按下后停 2 秒**：
 十字键 上 下 左 右 → A → B → X → Y → L1 → R1 → L2 → R2 → L3 → R3 → Start → Select → 返回键 → AYN 菜单键 → 音量+ → 音量-（**不要按 Home 键和电源键**）。
 然后：左摇杆转一圈 → 右摇杆转一圈 → L2 慢慢按到底再松开 → R2 同样操作。
@@ -69,21 +79,26 @@ adb shell getevent -lt > C2-keys-raw.txt     # 开始录制，按完后 Ctrl-C
 如果系统设置里有**手柄布局模式**（Xbox / Nintendo 等）或**扳机模式**（Analog / Digital / Both），每切一种就重录一次 A/B/X/Y、L2、R2，文件名注明模式。
 
 **触摸屏归属**：
+
 ```bash
 adb shell getevent -lt > C3-touch-raw.txt
 ```
+
 【人工】先点上屏中央 3 下，停 3 秒，再点下屏中央 3 下。
 【agent】说明上下屏分别对应哪个 `/dev/input/eventN`、哪个设备名，以及 `C1-dumpsys-input.txt` 里每个触摸设备关联的是哪个 display。
 
 ## D. 焦点与多显示器启动
 
 【agent】用 B 里确认的下屏逻辑 displayId 执行：
+
 ```bash
 adb shell am start --display <bottomId> -a android.settings.SETTINGS
 ```
+
 记录能不能在下屏打开（输出存 `D1-launch-bottom.txt`，【人工】确认设置界面实际出现在哪块屏）。
 
 然后上屏和下屏各开一个应用（比如上屏是浏览器，下屏是设置），做两种操作：
+
 1. 【人工】点一下上屏的应用 → 【agent】执行
    `adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp|mTopFocusedDisplayId"`，结果存 `D2-focus-after-top.txt`
 2. 【人工】点一下下屏的应用 → 同样执行，结果存 `D2-focus-after-bottom.txt`
@@ -98,6 +113,7 @@ adb shell settings list system  > E2-settings-system.txt
 adb shell settings list secure  > E2-settings-secure.txt
 adb shell settings list global  > E2-settings-global.txt
 ```
+
 （先按"准备"里的要求脱敏，再看 E2 里有没有和 AYN、屏幕、键盘相关的 key，摘出来写进 SUMMARY。）
 
 1. 【人工】在**上屏**应用里点一个输入框 → 键盘出现在哪块屏？打的字进了哪个输入框？
@@ -145,19 +161,19 @@ adb shell settings list global  > E2-settings-global.txt
 
 目录 `thor-results/T0/`：包括上面所有原始文件，以及一份 `SUMMARY.md`，必须回答下面全部问题（不知道就写"未测"和原因）：
 
-| # | 问题 | 结果 |
-|---|---|---|
-| 1 | 固件版本、机型、Android build fingerprint | |
-| 2 | 上屏和下屏的逻辑 displayId、物理 id、分辨率、density、名称 | |
-| 3 | 关闭下屏时，display 是被移除还是变成 OFF？重新打开后 id 变没变？合盖呢？ | |
-| 4 | 每个实体键对应的 Linux 键码和 Android keycode（查 .kl 文件）；摇杆和扳机对应的轴 | |
-| 5 | 有哪些键在 getevent 里录不到（被系统拦截了）？ | |
-| 6 | 上下屏触摸分别对应哪个输入设备、关联哪个 display | |
-| 7 | 点上屏或下屏之后，焦点怎么变？十字键的输入跟着哪块屏走？ | |
-| 8 | 普通应用能不能用 `am start --display` 开到下屏？ | |
-| 9 | 在上屏或下屏点输入框时，键盘分别出现在哪？有没有"键盘固定到下屏"的设置，对应哪个 settings key？ | |
-| 10 | 原版 Paseo 用下来最痛的三个问题 | |
-| 11 | 每个参考模拟器：下屏是 Presentation 还是 Activity？窗口类型和 flags（有没有 NOT_FOCUSABLE）？触摸下屏后实体键还有效吗？按 B 会不会关掉下屏？键盘弹在哪？ | |
-| 12 | 参考模拟器里，屏幕布局相关设置的交互方式（附截图） | |
+| #   | 问题                                                                                                                                                     | 结果 |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| 1   | 固件版本、机型、Android build fingerprint                                                                                                                |      |
+| 2   | 上屏和下屏的逻辑 displayId、物理 id、分辨率、density、名称                                                                                               |      |
+| 3   | 关闭下屏时，display 是被移除还是变成 OFF？重新打开后 id 变没变？合盖呢？                                                                                 |      |
+| 4   | 每个实体键对应的 Linux 键码和 Android keycode（查 .kl 文件）；摇杆和扳机对应的轴                                                                         |      |
+| 5   | 有哪些键在 getevent 里录不到（被系统拦截了）？                                                                                                           |      |
+| 6   | 上下屏触摸分别对应哪个输入设备、关联哪个 display                                                                                                         |      |
+| 7   | 点上屏或下屏之后，焦点怎么变？十字键的输入跟着哪块屏走？                                                                                                 |      |
+| 8   | 普通应用能不能用 `am start --display` 开到下屏？                                                                                                         |      |
+| 9   | 在上屏或下屏点输入框时，键盘分别出现在哪？有没有"键盘固定到下屏"的设置，对应哪个 settings key？                                                          |      |
+| 10  | 原版 Paseo 用下来最痛的三个问题                                                                                                                          |      |
+| 11  | 每个参考模拟器：下屏是 Presentation 还是 Activity？窗口类型和 flags（有没有 NOT_FOCUSABLE）？触摸下屏后实体键还有效吗？按 B 会不会关掉下屏？键盘弹在哪？ |      |
+| 12  | 参考模拟器里，屏幕布局相关设置的交互方式（附截图）                                                                                                       |      |
 
 交回方式：提交到仓库并 push，或者打包成 zip 发给用户，由用户转交给总设计师。

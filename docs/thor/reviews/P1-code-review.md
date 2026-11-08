@@ -225,52 +225,52 @@ const { BottomScreenRoot } = require("./src/dual-screen/bottom-screen-root") as 
 
 ## 原生与 JS 逐项核对
 
-| 检查项 | 静态结论 |
-|---|---|
-| DisplayListener 注册/注销 | enable 有幂等，register 使用 mainHandler，disable 有对应 unregister。关闭开关时 Activity 监听仍运行，见 B1。 |
-| Presentation show/dismiss | 正常 mount/release 成对；OnDismissListener 用实例身份检查，release 先清空引用，避免递归清理。输入退出清理不完整，见 B3。 |
-| Surface start/stop/detach | 每次 createSurface 新建实例，正常 release 调用 stop、detach，未重复 attachView。异步完成未观察，见 S3。 |
-| Activity 回调 | 有注册/注销方法，但不受 enable 控制、不筛选宿主、不跟踪 pause，见 B1/I3。unregister 再从 appContext 取 Application，context 已丢失时是否还能注销不确定；宜保存注册时的 Application 身份，随生命周期统一释放。 |
-| window.callback 幂等与委托 | observe 用 identity set，hardware-keyboard 用 Window map；单一窗口正常 resume 不增加层数。RoutedWindowCallback 的 `Window.Callback by previous` 和未命中时委托正确。嵌套卸载有缺口，见 I4。 |
-| 主线程 | enable、setBottomFocusable、display/Activity 回调通过 onMain；getDisplays 在 JS 线程只枚举/读取显示参数，没有操作 View。OnDestroy 例外见 I2。 |
-| 强引用 | activityRef 是弱引用；host 持 Activity 是显示窗口期间的必要所有权。observed Window 集合和 application 回调均为长期所有权，I3/I4 描述其释放缺口。延迟任务短时持有 Activity/host，需取消，见 I5。 |
-| 下屏选择 | assignRoles 选 category 内首个非 DEFAULT_DISPLAY，无硬编码 4；其他显示器记 other；ON/OFF/unknown 映射正确。已有实例的目标更新见 I6。 |
-| 单实例限制 | 单个 host 用 presentation 非空避免重复 mount，hostFor 换宿主时先 release。未观察异步任务，现有计数也不是全进程证据，见 S2/S3。 |
-| 按键 | down/up 和 FLAG_SOFT_KEYBOARD 的前置过滤存在；真实 SOURCE_KEYBOARD 的方向键放行，负 deviceId 注入例外有注释。BACK、文字键、SOURCE_DPAD 的边界见 I1。 |
-| 输入与焦点 | disableFullscreenUI 存在；另加 NO_EXTRACT_UI。实际通过重建窗口和暂时禁用上屏焦点实现，未遵循计划的原窗口 flags 切换，见 B2/B3/I5。 |
-| 开关与平台文件 | `.android.ts` + 基础 `.ts` 空实现符合计划；Android 类型导入为 type-only，没有运行时自循环。关闭开关不注册第二 Surface，但模块树和原生行为没有完全隔离，见 B1。 |
-| effect/订阅 | ThorPocHost effect 返回两个 unsubscribe；native 订阅包装都提供 remove。输入重试和原生 Handler 任务没有同等清理，见 B2/I5。 |
-| 下屏 Provider | 仅 GestureHandlerRootView；复用全局 Unistyles 配置和 DiffStat。没有 Router，没有 HostRuntimeBootstrapProvider，未重复建立 daemon 运行时。Portal 未验证，见 I7。 |
-| 类型 | 新增 TS 没有显式 any、ts-ignore 或 ts-expect-error；入口有一次宽泛 as 断言，见 S1。Kotlin 的 Map<String, Any> 是异构事件 payload，并非 TS any 规避。 |
-| Kotlin 测试 | 两个测试文件均已静态阅读、未执行。角色/虚拟 DPAD/真实键盘用例有价值；ENTER 测试固化了错误行为。DisplayTopologyTest 主要测试 bottomDisplay 辅助函数，而生产 sync 自己筛选，不能替代宿主生命周期验证。 |
+| 检查项                     | 静态结论                                                                                                                                                                                                      |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| DisplayListener 注册/注销  | enable 有幂等，register 使用 mainHandler，disable 有对应 unregister。关闭开关时 Activity 监听仍运行，见 B1。                                                                                                  |
+| Presentation show/dismiss  | 正常 mount/release 成对；OnDismissListener 用实例身份检查，release 先清空引用，避免递归清理。输入退出清理不完整，见 B3。                                                                                      |
+| Surface start/stop/detach  | 每次 createSurface 新建实例，正常 release 调用 stop、detach，未重复 attachView。异步完成未观察，见 S3。                                                                                                       |
+| Activity 回调              | 有注册/注销方法，但不受 enable 控制、不筛选宿主、不跟踪 pause，见 B1/I3。unregister 再从 appContext 取 Application，context 已丢失时是否还能注销不确定；宜保存注册时的 Application 身份，随生命周期统一释放。 |
+| window.callback 幂等与委托 | observe 用 identity set，hardware-keyboard 用 Window map；单一窗口正常 resume 不增加层数。RoutedWindowCallback 的 `Window.Callback by previous` 和未命中时委托正确。嵌套卸载有缺口，见 I4。                   |
+| 主线程                     | enable、setBottomFocusable、display/Activity 回调通过 onMain；getDisplays 在 JS 线程只枚举/读取显示参数，没有操作 View。OnDestroy 例外见 I2。                                                                 |
+| 强引用                     | activityRef 是弱引用；host 持 Activity 是显示窗口期间的必要所有权。observed Window 集合和 application 回调均为长期所有权，I3/I4 描述其释放缺口。延迟任务短时持有 Activity/host，需取消，见 I5。               |
+| 下屏选择                   | assignRoles 选 category 内首个非 DEFAULT_DISPLAY，无硬编码 4；其他显示器记 other；ON/OFF/unknown 映射正确。已有实例的目标更新见 I6。                                                                          |
+| 单实例限制                 | 单个 host 用 presentation 非空避免重复 mount，hostFor 换宿主时先 release。未观察异步任务，现有计数也不是全进程证据，见 S2/S3。                                                                                |
+| 按键                       | down/up 和 FLAG_SOFT_KEYBOARD 的前置过滤存在；真实 SOURCE_KEYBOARD 的方向键放行，负 deviceId 注入例外有注释。BACK、文字键、SOURCE_DPAD 的边界见 I1。                                                          |
+| 输入与焦点                 | disableFullscreenUI 存在；另加 NO_EXTRACT_UI。实际通过重建窗口和暂时禁用上屏焦点实现，未遵循计划的原窗口 flags 切换，见 B2/B3/I5。                                                                            |
+| 开关与平台文件             | `.android.ts` + 基础 `.ts` 空实现符合计划；Android 类型导入为 type-only，没有运行时自循环。关闭开关不注册第二 Surface，但模块树和原生行为没有完全隔离，见 B1。                                                |
+| effect/订阅                | ThorPocHost effect 返回两个 unsubscribe；native 订阅包装都提供 remove。输入重试和原生 Handler 任务没有同等清理，见 B2/I5。                                                                                    |
+| 下屏 Provider              | 仅 GestureHandlerRootView；复用全局 Unistyles 配置和 DiffStat。没有 Router，没有 HostRuntimeBootstrapProvider，未重复建立 daemon 运行时。Portal 未验证，见 I7。                                               |
+| 类型                       | 新增 TS 没有显式 any、ts-ignore 或 ts-expect-error；入口有一次宽泛 as 断言，见 S1。Kotlin 的 Map<String, Any> 是异构事件 payload，并非 TS any 规避。                                                          |
+| Kotlin 测试                | 两个测试文件均已静态阅读、未执行。角色/虚拟 DPAD/真实键盘用例有价值；ENTER 测试固化了错误行为。DisplayTopologyTest 主要测试 bottomDisplay 辅助函数，而生产 sync 自己筛选，不能替代宿主生命周期验证。          |
 
 ## 对上游文件的改动是否必要、最小
 
-| 文件 | 判断 |
-|---|---|
-| `packages/app/index.ts:12–28` | 第二 root 注册与启用入口是必要挂接，位置合理；当前无条件 import 及断言不满足隔离/类型规则，按 B1/S1 缩为条件加载。保留原 RootApp 渲染顺序。 |
+| 文件                                          | 判断                                                                                                                                                                                      |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/app/index.ts:12–28`                 | 第二 root 注册与启用入口是必要挂接，位置合理；当前无条件 import 及断言不满足隔离/类型规则，按 B1/S1 缩为条件加载。保留原 RootApp 渲染顺序。                                               |
 | `packages/app/src/app/_layout.tsx:51`、`:571` | 添加一个 import 和一个宿主节点，属于最小 UI 挂接，位置沿用 AppDiagnosticHost。但节点和导入都无条件存在，宿主内部 return null 无法消除模块求值，应随 B1 调整。没有改路由所有权或恢复策略。 |
-| `scripts/build-apk.mjs:19`、`:28–44` | APP_VARIANT 覆盖是计划明确要求；Windows 的 shell/gradlew.bat 兼容也是计划明确允许的最小扩展，不应仅因超过一行就判违规。没有改 Gradle 参数、产物路径或构建步骤。 |
-| `docs/thor/BUILD.md:167` 起 | 补 development 包名、PoC 环境开关、variant 切换清理与 Windows 命令，必要。原兼容性说明同步更新合理。但其中“未设开关与上游行为一致”的保证目前被 B1 否定，修代码并补回归后才能成立。 |
+| `scripts/build-apk.mjs:19`、`:28–44`          | APP_VARIANT 覆盖是计划明确要求；Windows 的 shell/gradlew.bat 兼容也是计划明确允许的最小扩展，不应仅因超过一行就判违规。没有改 Gradle 参数、产物路径或构建步骤。                           |
+| `docs/thor/BUILD.md:167` 起                   | 补 development 包名、PoC 环境开关、variant 切换清理与 Windows 命令，必要。原兼容性说明同步更新合理。但其中“未设开关与上游行为一致”的保证目前被 B1 否定，修代码并补回归后才能成立。        |
 
 **Linux/macOS 构建行为：**当不提供 APP_VARIANT 时，仍取 production；isWindows 为 false，spawnSync 从默认 shell=false 变为显式 false，仍直接执行 `./gradlew`，命令参数与输出路径未变。这部分可静态判断一致。若已有 APP_VARIANT 环境值，旧脚本会覆盖成 production，新脚本会尊重它，**因此不能称所有环境下完全不变**；这是计划要求的有意变化。未运行脚本，不声称经过 Linux/macOS 实编回归。
 
 ## 对照 Q1–Q5 与总规则
 
-| 项目 | 审查判断与偏离 |
-|---|---|
-| Q1：同 ReactHost 稳定渲染 | `BottomScreenHost.kt:31–37` 复用 application.reactHost、传 Presentation context，方向正确。`M6/cold-start.txt:8–9` 有单次 mounted 记录。5 分钟正常对话、性能与无崩溃无法静态判 PASS。 |
-| Q2：共享状态、100ms | 双屏导入同一个模块级 Zustand store，未另建连接或复制 store。已查看 `M3/bottom-after-top2.png`，计数为 5。100ms 延迟没有带时间的配对证据，不确定。 |
-| Q3：下屏输入、焦点返回 | 原始截图显示键盘和英文输入曾成功；B2/B3/I5 表明最终代码不具备可靠的输入生命周期。`M5/windows-typing.txt:703–706` 仍显示 topFocusedDisplayId=0 和 display 0 的 IME 目标，`M5/ime-log.txt:7–14` 记录 display mismatch，不能把这些中途原始文件误当最终输入成功证据。需要最终版本同一序列的窗口/IME/按键记录。 |
-| Q4：统一按键与返回键 | 两窗口都接入同一事件入口；`M4/m4-logcat.txt:3–57` 可见 14 个注入键的 down/up；wrap-check.txt:13–15 中一次 BUTTON_A 只有一组事件。实体来源、输入模式 bottom 路由、BACK 原样放行尚未证明；I1 有确定逻辑缺口，Portal 附带项缺失。 |
-| Q5：生命周期 | OFF/移除和 destroy 有释放设计，但输入中 OFF 的标志恢复缺失，后台挂载与 Activity 所有权也有缺口；M6 重建证据不足。不能判完整 PASS。 |
-| 总规则 3/隔离目录 | diff 未改 packages/app/android，也未改 daemon、protocol 或 hardware-keyboard；新原生/TS 各自集中在指定目录，符合薄挂接方向。 |
-| 总规则 4/参照模块 | gradle、package、expo-module.config 和包名风格沿用现有模块。改用 Application callbacks 不天然错误，但当前实现欠缺现有 React Activity listener 所提供的宿主范围约束。 |
-| 总规则 5/PoC 开关 | 不满足，见 B1。 |
-| 总规则 6/自查与总规则 9/报告 | 本次按审查任务禁令不运行构建/测试。未读取 PROGRESS，不能独立确认实施者每个里程碑的检查顺序、格式化或报告内容；M7 尚未交付。 |
-| 总规则 7/日志 | 主日志使用 PaseoDual 和事件前缀；Module.kt:102、Host.kt:32、:39 使用 Log.w，和“一律 Log.i”有小偏差；主要不足是实例配对和异步含义，见 S2/S3。 |
-| 总规则 8/停止条件 | 没有读 PROGRESS 的尝试记录，不确定 M5 的多种试法及重建窗口方案是否履行停止/裁决流程，不据提交结果猜测过程违规。 |
-| 规格/计划冲突 | 独立新模块、不改 hardware-keyboard、事件名带 on 前缀、先交 p1-poc 均以较新的计划为准，不列为缺陷。规格“BACK 不退桌面”与计划“BACK 原样放行”存在行为口径冲突；按计划保留原返回行为，但必须真机记录并由总设计师澄清，不能通过吞 BACK 偷换验收。 |
+| 项目                         | 审查判断与偏离                                                                                                                                                                                                                                                                                             |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Q1：同 ReactHost 稳定渲染    | `BottomScreenHost.kt:31–37` 复用 application.reactHost、传 Presentation context，方向正确。`M6/cold-start.txt:8–9` 有单次 mounted 记录。5 分钟正常对话、性能与无崩溃无法静态判 PASS。                                                                                                                      |
+| Q2：共享状态、100ms          | 双屏导入同一个模块级 Zustand store，未另建连接或复制 store。已查看 `M3/bottom-after-top2.png`，计数为 5。100ms 延迟没有带时间的配对证据，不确定。                                                                                                                                                          |
+| Q3：下屏输入、焦点返回       | 原始截图显示键盘和英文输入曾成功；B2/B3/I5 表明最终代码不具备可靠的输入生命周期。`M5/windows-typing.txt:703–706` 仍显示 topFocusedDisplayId=0 和 display 0 的 IME 目标，`M5/ime-log.txt:7–14` 记录 display mismatch，不能把这些中途原始文件误当最终输入成功证据。需要最终版本同一序列的窗口/IME/按键记录。 |
+| Q4：统一按键与返回键         | 两窗口都接入同一事件入口；`M4/m4-logcat.txt:3–57` 可见 14 个注入键的 down/up；wrap-check.txt:13–15 中一次 BUTTON_A 只有一组事件。实体来源、输入模式 bottom 路由、BACK 原样放行尚未证明；I1 有确定逻辑缺口，Portal 附带项缺失。                                                                             |
+| Q5：生命周期                 | OFF/移除和 destroy 有释放设计，但输入中 OFF 的标志恢复缺失，后台挂载与 Activity 所有权也有缺口；M6 重建证据不足。不能判完整 PASS。                                                                                                                                                                         |
+| 总规则 3/隔离目录            | diff 未改 packages/app/android，也未改 daemon、protocol 或 hardware-keyboard；新原生/TS 各自集中在指定目录，符合薄挂接方向。                                                                                                                                                                               |
+| 总规则 4/参照模块            | gradle、package、expo-module.config 和包名风格沿用现有模块。改用 Application callbacks 不天然错误，但当前实现欠缺现有 React Activity listener 所提供的宿主范围约束。                                                                                                                                       |
+| 总规则 5/PoC 开关            | 不满足，见 B1。                                                                                                                                                                                                                                                                                            |
+| 总规则 6/自查与总规则 9/报告 | 本次按审查任务禁令不运行构建/测试。未读取 PROGRESS，不能独立确认实施者每个里程碑的检查顺序、格式化或报告内容；M7 尚未交付。                                                                                                                                                                                |
+| 总规则 7/日志                | 主日志使用 PaseoDual 和事件前缀；Module.kt:102、Host.kt:32、:39 使用 Log.w，和“一律 Log.i”有小偏差；主要不足是实例配对和异步含义，见 S2/S3。                                                                                                                                                               |
+| 总规则 8/停止条件            | 没有读 PROGRESS 的尝试记录，不确定 M5 的多种试法及重建窗口方案是否履行停止/裁决流程，不据提交结果猜测过程违规。                                                                                                                                                                                            |
+| 规格/计划冲突                | 独立新模块、不改 hardware-keyboard、事件名带 on 前缀、先交 p1-poc 均以较新的计划为准，不列为缺陷。规格“BACK 不退桌面”与计划“BACK 原样放行”存在行为口径冲突；按计划保留原返回行为，但必须真机记录并由总设计师澄清，不能通过吞 BACK 偷换验收。                                                               |
 
 ## 做得好、可以作为第 2 阶段基础的部分
 

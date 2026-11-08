@@ -4,9 +4,10 @@
 > 目标：为 [Paseo](https://github.com/getpaseo/paseo) Android 客户端适配 AYN Thor 双屏硬件提供技术依据。  
 > 范围：硬件规格、实体按键、双屏系统行为、Android 多显示器 API、开源实现、Paseo 适配约束和验证计划。**不包含产品 UX 设计方案。**
 >
-> **证据等级说明**  
-> - **已确认（官方/代码）**：Android 官方 API 文档、公开项目源码或官方设备资料能够直接支持。  
-> - **项目宣称/社区记录**：第三方项目说明、社区经验，尚未在本次调研中以真机独立复测。  
+> **证据等级说明**
+>
+> - **已确认（官方/代码）**：Android 官方 API 文档、公开项目源码或官方设备资料能够直接支持。
+> - **项目宣称/社区记录**：第三方项目说明、社区经验，尚未在本次调研中以真机独立复测。
 > - **待验证**：特定 Thor 固件、按键映射及 Paseo 当前 React Native 环境下的实际表现。
 
 ## 1. 摘要与结论
@@ -31,12 +32,12 @@
 - **接口**：USB-C、3.5 mm 耳机接口、microSD 卡槽；外部显示输出能力需以具体型号官方说明及真机验证为准。
 - **机身尺寸/重量**：约 150 × 94 × 25.6 mm、约 380 g（标称值，可能存在批次差异）。
 
-| 版本 | SoC | RAM（常见配置） | 存储（常见配置） |
-| --- | --- | --- | --- |
-| Lite | Snapdragon 865 | 8 GB | 128 GB |
-| Base | Snapdragon 8 Gen 2 | 8 GB | 128 GB |
-| Pro | Snapdragon 8 Gen 2 | 12 GB | 256 GB |
-| Max | Snapdragon 8 Gen 2 | 16 GB | 512 GB / 1 TB（依销售配置） |
+| 版本 | SoC                | RAM（常见配置） | 存储（常见配置）            |
+| ---- | ------------------ | --------------- | --------------------------- |
+| Lite | Snapdragon 865     | 8 GB            | 128 GB                      |
+| Base | Snapdragon 8 Gen 2 | 8 GB            | 128 GB                      |
+| Pro  | Snapdragon 8 Gen 2 | 12 GB           | 256 GB                      |
+| Max  | Snapdragon 8 Gen 2 | 16 GB           | 512 GB / 1 TB（依销售配置） |
 
 **规格核验提醒：** 销售页面、早期说明书与不同批次的存储制式资料可能有差别。不应把某一批次的 UFS 版本或售价写成所有设备的固定规格。
 
@@ -44,33 +45,33 @@
 
 ### 2.2 显示器参数
 
-| 属性 | 上屏（主屏） | 下屏（次屏） |
-| --- | --- | --- |
-| 对角线 | 6.0 英寸 | 3.92 英寸 |
-| 面板类型 | AMOLED | AMOLED |
-| 标称分辨率（横向显示） | 1920 × 1080 | 1240 × 1080 |
-| 宽高比 | 16:9 | 约 1.15:1 |
-| 刷新率 | 最高 120 Hz | 60 Hz |
-| 标称亮度 | 最高约 650 nits | 最高约 550 nits |
-| 触控 | 支持 | 支持 |
-| Android 逻辑角色 | 主显示器 | 辅助显示器 |
+| 属性                   | 上屏（主屏）    | 下屏（次屏）    |
+| ---------------------- | --------------- | --------------- |
+| 对角线                 | 6.0 英寸        | 3.92 英寸       |
+| 面板类型               | AMOLED          | AMOLED          |
+| 标称分辨率（横向显示） | 1920 × 1080     | 1240 × 1080     |
+| 宽高比                 | 16:9            | 约 1.15:1       |
+| 刷新率                 | 最高 120 Hz     | 60 Hz           |
+| 标称亮度               | 最高约 650 nits | 最高约 550 nits |
+| 触控                   | 支持            | 支持            |
+| Android 逻辑角色       | 主显示器        | 辅助显示器      |
 
 **实现注意：** Android API 中的 `Display` 信息可能受到显示器原生方向、旋转状态和 `density` 影响，故应用必须动态读取每块显示器的宽高、旋转、密度及 `displayId`。不能将 `1240 × 1080` 直接作为所有 API 返回的固定宽高，也不能将像素等同于 React Native 的逻辑布局点数。
 
 ### 2.3 物理输入硬件
 
-| 输入组件 | 硬件 | 常见 Android 输入类型 | 注意事项 |
-| --- | --- | --- | --- |
-| 十字方向键 | 上 / 下 / 左 / 右 | `KEYCODE_DPAD_*` | 需验证设备与映射模式 |
-| A / B / X / Y | 四颗正面操作键 | `KEYCODE_BUTTON_A/B/X/Y` | Xbox / Nintendo 等布局可能改变语义或映射 |
-| 左右摇杆 | 两组模拟摇杆 | `MotionEvent` 的轴数据 | 还包括 L3 / R3 按下 |
-| L1 / R1 | 左右肩键 | `KEYCODE_BUTTON_L1/R1` | 具体映射需实测 |
-| L2 / R2 | 左右扳机 | 模拟轴和/或数字按键 | 可能设置为 Analog / Digital / Both |
-| Start / Select | 正面辅助按键 | 游戏手柄按钮事件 | 需读实际 KeyCode |
-| Back / Return | 返回操作键 | Android Back 或自定义映射 | 受系统设置影响 |
-| Home | 系统键 | 通常系统优先处理 | 普通 App 不应假定可截获 |
-| AYN Menu | 专有功能键 | 厂商服务处理 | 默认不属于普通 App 的自由按键 |
-| Power / Volume | 电源、音量 | 系统按键事件 | 受系统保留权限限制 |
+| 输入组件       | 硬件              | 常见 Android 输入类型     | 注意事项                                 |
+| -------------- | ----------------- | ------------------------- | ---------------------------------------- |
+| 十字方向键     | 上 / 下 / 左 / 右 | `KEYCODE_DPAD_*`          | 需验证设备与映射模式                     |
+| A / B / X / Y  | 四颗正面操作键    | `KEYCODE_BUTTON_A/B/X/Y`  | Xbox / Nintendo 等布局可能改变语义或映射 |
+| 左右摇杆       | 两组模拟摇杆      | `MotionEvent` 的轴数据    | 还包括 L3 / R3 按下                      |
+| L1 / R1        | 左右肩键          | `KEYCODE_BUTTON_L1/R1`    | 具体映射需实测                           |
+| L2 / R2        | 左右扳机          | 模拟轴和/或数字按键       | 可能设置为 Analog / Digital / Both       |
+| Start / Select | 正面辅助按键      | 游戏手柄按钮事件          | 需读实际 KeyCode                         |
+| Back / Return  | 返回操作键        | Android Back 或自定义映射 | 受系统设置影响                           |
+| Home           | 系统键            | 通常系统优先处理          | 普通 App 不应假定可截获                  |
+| AYN Menu       | 专有功能键        | 厂商服务处理              | 默认不属于普通 App 的自由按键            |
+| Power / Volume | 电源、音量        | 系统按键事件              | 受系统保留权限限制                       |
 
 **Thor 系统内存在的相关配置：** 控制器布局模式、扳机 Analog / Digital / Both 模式、返回键映射、摇杆校准、Gamepad Test、部分虚拟鼠标功能。
 
@@ -80,18 +81,18 @@
 
 ### 3.1 能力边界
 
-| 能力 | 调研结论 | 证据/验证备注 |
-| --- | --- | --- |
-| 两块屏幕同时显示 | 支持 | Thor 主要硬件特性 |
-| 两块屏幕显示不同 App | 支持 | AYN 双屏任务和启动位置管理 |
-| 上下屏独立触控 | 支持 | 两块物理触控面板 |
-| 独立启停屏幕 | 支持 | AYN 系统双屏控制 |
-| 独立亮度调节 | 支持 | 设备系统控制 |
-| 指定 App 启动位置 | 支持 | `Screen Launch`：`Auto` / `Top Screen` / `Bottom Screen` |
-| 单 App 上下屏显示独立 UI | Android 原生可实现 | **需要 App 自己适配**；Thor 并不会自动拆分 App 内部页面 |
-| 上下屏任意同时拥有输入焦点 | **不能直接确认** | Android 焦点与厂商策略决定 |
-| 软件键盘固定到下屏 | 有固件功能记录 | 具体版本与输入场景需实测 |
-| Home / Back 自由交给应用 | 不保证 | 往往被系统优先处理 |
+| 能力                       | 调研结论           | 证据/验证备注                                            |
+| -------------------------- | ------------------ | -------------------------------------------------------- |
+| 两块屏幕同时显示           | 支持               | Thor 主要硬件特性                                        |
+| 两块屏幕显示不同 App       | 支持               | AYN 双屏任务和启动位置管理                               |
+| 上下屏独立触控             | 支持               | 两块物理触控面板                                         |
+| 独立启停屏幕               | 支持               | AYN 系统双屏控制                                         |
+| 独立亮度调节               | 支持               | 设备系统控制                                             |
+| 指定 App 启动位置          | 支持               | `Screen Launch`：`Auto` / `Top Screen` / `Bottom Screen` |
+| 单 App 上下屏显示独立 UI   | Android 原生可实现 | **需要 App 自己适配**；Thor 并不会自动拆分 App 内部页面  |
+| 上下屏任意同时拥有输入焦点 | **不能直接确认**   | Android 焦点与厂商策略决定                               |
+| 软件键盘固定到下屏         | 有固件功能记录     | 具体版本与输入场景需实测                                 |
+| Home / Back 自由交给应用   | 不保证             | 往往被系统优先处理                                       |
 
 ### 3.2 需要特别关注的设备机制
 
@@ -120,14 +121,14 @@
 
 ### 4.2 关键 Android API
 
-| API / 机制 | 作用 | 官方文档 |
-| --- | --- | --- |
-| `DisplayManager` | 枚举显示器，监听接入、移除、状态变更 | [Android API](https://developer.android.com/reference/android/hardware/display/DisplayManager) |
-| `Display` / `DisplayMetrics` | 屏幕 ID、尺寸、密度、旋转和能力信息 | [Android Display](https://developer.android.com/reference/android/view/Display) |
-| `Presentation` | 将独立的 View / Compose 内容作为窗口呈现在辅助显示器 | [Android API](https://developer.android.com/reference/android/app/Presentation) |
-| `ActivityOptions.setLaunchDisplayId()` | 在指定显示器启动另一个 Activity | [Android API](https://developer.android.com/reference/android/app/ActivityOptions#setLaunchDisplayId(int)) |
-| `KeyEvent` / `MotionEvent` | 处理实体游戏控制器与触控事件 | [KeyEvent](https://developer.android.com/reference/android/view/KeyEvent)、[MotionEvent](https://developer.android.com/reference/android/view/MotionEvent) |
-| Multi-display IME | 多显示器情况下软键盘显示位置和目标行为 | [AOSP 文档](https://source.android.com/docs/core/display/multi_display/ime-support) |
+| API / 机制                             | 作用                                                 | 官方文档                                                                                                                                                   |
+| -------------------------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DisplayManager`                       | 枚举显示器，监听接入、移除、状态变更                 | [Android API](https://developer.android.com/reference/android/hardware/display/DisplayManager)                                                             |
+| `Display` / `DisplayMetrics`           | 屏幕 ID、尺寸、密度、旋转和能力信息                  | [Android Display](https://developer.android.com/reference/android/view/Display)                                                                            |
+| `Presentation`                         | 将独立的 View / Compose 内容作为窗口呈现在辅助显示器 | [Android API](https://developer.android.com/reference/android/app/Presentation)                                                                            |
+| `ActivityOptions.setLaunchDisplayId()` | 在指定显示器启动另一个 Activity                      | [Android API](<https://developer.android.com/reference/android/app/ActivityOptions#setLaunchDisplayId(int)>)                                               |
+| `KeyEvent` / `MotionEvent`             | 处理实体游戏控制器与触控事件                         | [KeyEvent](https://developer.android.com/reference/android/view/KeyEvent)、[MotionEvent](https://developer.android.com/reference/android/view/MotionEvent) |
+| Multi-display IME                      | 多显示器情况下软键盘显示位置和目标行为               | [AOSP 文档](https://source.android.com/docs/core/display/multi_display/ime-support)                                                                        |
 
 ### 4.3 同一 App 的两种主流架构
 
@@ -179,31 +180,31 @@ Single APK
 
 ### 5.1 核心项目
 
-| 项目 | 技术特点 | 对 Thor/Paseo 的价值 | 成熟度及风险 |
-| --- | --- | --- | --- |
-| [react-native-external-display](https://github.com/mybigday/react-native-external-display) | 提供 `ExternalDisplay`、`useExternalDisplay()`；Android 使用 `Presentation` 思路 | 与 Paseo 的 RN 技术栈最接近，可优先做最小 PoC | README 标明 Android Modal 显示在主屏的问题；**Paseo RN 0.86/Fabric 兼容性未确认** |
-| [thor-nova](https://github.com/mnymkr/thor-nova) | Kotlin / Compose，`InteractionHostActivity` + `PresentationHostActivity`，区分逻辑显示角色 | 研究 Thor 真机显示器识别、任务恢复、焦点及双 Activity 组织 | 设备专用原型/Launcher；不是可直接嵌入 Paseo 的 RN 库 |
-| [Amethyst-Android](https://github.com/jlgrimes/Amethyst-Android) | Thor 双屏游戏/控制面板方案；公开项目记录涉及次屏 Presentation/事件转发 | 研究次屏控制界面与主内容的操作联动 | 需进一步对照实际源码、版本和真机演示验证 |
-| [tmc-android](https://github.com/samyost1/tmc-android) | Android 游戏双屏改造，利用第二屏显示状态/控制内容 | 研究原生副屏内容和输入回调的组织方式 | 领域特定实现；不是通用 SDK |
+| 项目                                                                                       | 技术特点                                                                                   | 对 Thor/Paseo 的价值                                       | 成熟度及风险                                                                      |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| [react-native-external-display](https://github.com/mybigday/react-native-external-display) | 提供 `ExternalDisplay`、`useExternalDisplay()`；Android 使用 `Presentation` 思路           | 与 Paseo 的 RN 技术栈最接近，可优先做最小 PoC              | README 标明 Android Modal 显示在主屏的问题；**Paseo RN 0.86/Fabric 兼容性未确认** |
+| [thor-nova](https://github.com/mnymkr/thor-nova)                                           | Kotlin / Compose，`InteractionHostActivity` + `PresentationHostActivity`，区分逻辑显示角色 | 研究 Thor 真机显示器识别、任务恢复、焦点及双 Activity 组织 | 设备专用原型/Launcher；不是可直接嵌入 Paseo 的 RN 库                              |
+| [Amethyst-Android](https://github.com/jlgrimes/Amethyst-Android)                           | Thor 双屏游戏/控制面板方案；公开项目记录涉及次屏 Presentation/事件转发                     | 研究次屏控制界面与主内容的操作联动                         | 需进一步对照实际源码、版本和真机演示验证                                          |
+| [tmc-android](https://github.com/samyost1/tmc-android)                                     | Android 游戏双屏改造，利用第二屏显示状态/控制内容                                          | 研究原生副屏内容和输入回调的组织方式                       | 领域特定实现；不是通用 SDK                                                        |
 
 ### 5.2 系统级与辅助项目
 
-| 项目 | 参考方向 | 注意 |
-| --- | --- | --- |
+| 项目                                                                              | 参考方向                              | 注意                                                      |
+| --------------------------------------------------------------------------------- | ------------------------------------- | --------------------------------------------------------- |
 | [thor-back-button-hero](https://github.com/denissteinhorst/thor-back-button-hero) | Thor 实体返回键、重映射与系统按键行为 | 部分路径涉及系统辅助能力，不等于普通 App 可拦截所有系统键 |
-| [Thor Display Swapper](https://github.com/DrRetroMod/ayn-thor-swap-english) | 跨屏移动、交换已有 App/Task | 可能涉及 ADB/系统权限，不宜作为应用内双屏核心方案 |
-| [Jesty Thor Fix](https://github.com/JestyLabs/Jesty-Thor-Fix) | 显示器状态、关闭次屏及恢复类问题 | 侧重特定问题排查，需确认适用固件 |
-| [ThorTools](https://github.com/castdrian/thortools) | Thor 硬件识别与诊断工具 | 可借鉴设备/系统识别思路 |
-| [Screen Switcher](https://github.com/yassergamedev/screen-swapper) | 利用更高权限将任务跨显示器移动 | 与“同一 App 双屏独立 UI”是不同的问题 |
+| [Thor Display Swapper](https://github.com/DrRetroMod/ayn-thor-swap-english)       | 跨屏移动、交换已有 App/Task           | 可能涉及 ADB/系统权限，不宜作为应用内双屏核心方案         |
+| [Jesty Thor Fix](https://github.com/JestyLabs/Jesty-Thor-Fix)                     | 显示器状态、关闭次屏及恢复类问题      | 侧重特定问题排查，需确认适用固件                          |
+| [ThorTools](https://github.com/castdrian/thortools)                               | Thor 硬件识别与诊断工具               | 可借鉴设备/系统识别思路                                   |
+| [Screen Switcher](https://github.com/yassergamedev/screen-swapper)                | 利用更高权限将任务跨显示器移动        | 与“同一 App 双屏独立 UI”是不同的问题                      |
 
 ### 5.3 `react-native-external-display` 的适用性说明
 
 其公开 README 展示的典型使用方式：
 
 ```tsx
-import React from 'react';
-import { View, Text } from 'react-native';
-import ExternalDisplay, { useExternalDisplay } from 'react-native-external-display';
+import React from "react";
+import { View, Text } from "react-native";
+import ExternalDisplay, { useExternalDisplay } from "react-native-external-display";
 
 export default function Example() {
   const screens = useExternalDisplay();
@@ -244,26 +245,26 @@ export default function Example() {
 
 ### 6.2 相关源码入口
 
-| 位置 | 作用 | 双屏适配重点 |
-| --- | --- | --- |
-| [`packages/app/app.config.js`](https://github.com/getpaseo/paseo/blob/main/packages/app/app.config.js) | Expo 原生配置 | 新增 Android 原生模块/插件与构建配置 |
-| [`packages/app/src/app/_layout.tsx`](https://github.com/getpaseo/paseo/blob/main/packages/app/src/app/_layout.tsx) | 应用全局布局和 Providers | 第二个显示窗口的运行上下文 |
-| [`packages/app/src/screens/workspace/workspace-screen.tsx`](https://github.com/getpaseo/paseo/blob/main/packages/app/src/screens/workspace/workspace-screen.tsx) | 工作区主内容 | 主/次屏的渲染组织 |
-| [`packages/app/src/stores/workspace-layout-store.ts`](https://github.com/getpaseo/paseo/blob/main/packages/app/src/stores/workspace-layout-store.ts) | 工作区布局状态 | 多显示器 UI 状态协调 |
-| [`packages/app/src/panels/panel-registry.ts`](https://github.com/getpaseo/paseo/blob/main/packages/app/src/panels/panel-registry.ts) | 面板注册机制 | 哪些现有面板可复用/单独渲染 |
-| [`packages/app/src/panels/panel-manifest.ts`](https://github.com/getpaseo/paseo/blob/main/packages/app/src/panels/panel-manifest.ts) | 面板 Host 能力声明 | 当前仅涵盖 `main/explorer/sheet`，未定义原生次屏 Host |
-| [`packages/app/src/composer/index.tsx`](https://github.com/getpaseo/paseo/blob/main/packages/app/src/composer/index.tsx) | 输入器 | 软键盘、输入焦点的跨屏处理 |
-| [`packages/app/modules/paseo-hardware-keyboard`](https://github.com/getpaseo/paseo/tree/main/packages/app/modules/paseo-hardware-keyboard) | 原生硬件键盘处理 | 扩展读取 Thor 游戏手柄事件 |
+| 位置                                                                                                                                                             | 作用                     | 双屏适配重点                                          |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | ----------------------------------------------------- |
+| [`packages/app/app.config.js`](https://github.com/getpaseo/paseo/blob/main/packages/app/app.config.js)                                                           | Expo 原生配置            | 新增 Android 原生模块/插件与构建配置                  |
+| [`packages/app/src/app/_layout.tsx`](https://github.com/getpaseo/paseo/blob/main/packages/app/src/app/_layout.tsx)                                               | 应用全局布局和 Providers | 第二个显示窗口的运行上下文                            |
+| [`packages/app/src/screens/workspace/workspace-screen.tsx`](https://github.com/getpaseo/paseo/blob/main/packages/app/src/screens/workspace/workspace-screen.tsx) | 工作区主内容             | 主/次屏的渲染组织                                     |
+| [`packages/app/src/stores/workspace-layout-store.ts`](https://github.com/getpaseo/paseo/blob/main/packages/app/src/stores/workspace-layout-store.ts)             | 工作区布局状态           | 多显示器 UI 状态协调                                  |
+| [`packages/app/src/panels/panel-registry.ts`](https://github.com/getpaseo/paseo/blob/main/packages/app/src/panels/panel-registry.ts)                             | 面板注册机制             | 哪些现有面板可复用/单独渲染                           |
+| [`packages/app/src/panels/panel-manifest.ts`](https://github.com/getpaseo/paseo/blob/main/packages/app/src/panels/panel-manifest.ts)                             | 面板 Host 能力声明       | 当前仅涵盖 `main/explorer/sheet`，未定义原生次屏 Host |
+| [`packages/app/src/composer/index.tsx`](https://github.com/getpaseo/paseo/blob/main/packages/app/src/composer/index.tsx)                                         | 输入器                   | 软键盘、输入焦点的跨屏处理                            |
+| [`packages/app/modules/paseo-hardware-keyboard`](https://github.com/getpaseo/paseo/tree/main/packages/app/modules/paseo-hardware-keyboard)                       | 原生硬件键盘处理         | 扩展读取 Thor 游戏手柄事件                            |
 
 **重要区别：** Paseo 桌面端的分栏布局能力不等于 Android 多显示器能力。现有 `supportsDesktopPaneSplits()` 根据 `isWeb` 判断，其 UI 分栏不能直接视为可在两个物理显示器上运行。
 
 ### 6.3 三条实现路线的初步技术比较
 
-| 路线 | 主屏 | 次屏 | 优点 | 风险 | 建议 |
-| --- | --- | --- | --- | --- | --- |
-| A. `Presentation` + Kotlin/Compose | 既有 Paseo RN UI | 原生控制界面 | RN 兼容风险较小、生命周期可控 | 次屏需要维护原生 UI 和事件桥 | **可控备选** |
-| B. `Presentation` + React Native | 既有 Paseo RN UI | RN View/独立渲染树 | 可复用 UI 与 TS 业务代码 | Fabric、Modal、输入、Portal 等兼容性风险 | **优先验证** |
-| C. 两个 Activity | 独立 Activity | 独立 Activity | 两窗口职责清晰 | 双 RN Host、任务栈与焦点复杂 | 作为后续方案参考 |
+| 路线                               | 主屏             | 次屏               | 优点                          | 风险                                     | 建议             |
+| ---------------------------------- | ---------------- | ------------------ | ----------------------------- | ---------------------------------------- | ---------------- |
+| A. `Presentation` + Kotlin/Compose | 既有 Paseo RN UI | 原生控制界面       | RN 兼容风险较小、生命周期可控 | 次屏需要维护原生 UI 和事件桥             | **可控备选**     |
+| B. `Presentation` + React Native   | 既有 Paseo RN UI | RN View/独立渲染树 | 可复用 UI 与 TS 业务代码      | Fabric、Modal、输入、Portal 等兼容性风险 | **优先验证**     |
+| C. 两个 Activity                   | 独立 Activity    | 独立 Activity      | 两窗口职责清晰                | 双 RN Host、任务栈与焦点复杂             | 作为后续方案参考 |
 
 这只是**技术验证顺序**，不是最终产品或工程决策。
 
@@ -271,21 +272,21 @@ export default function Example() {
 
 建议先制作一个不接 Paseo 业务的双屏诊断 APK，在同一台 Thor 上记录下列结果：
 
-| 验证项 | 操作 | 合格标准 |
-| --- | --- | --- |
-| 显示器枚举 | 记录 `DisplayManager` 所有显示器 | 能区分主屏、内置下屏与外接显示器 |
-| 独立渲染 | 上屏 UI A，下屏 UI B | 同时显示且不镜像 |
-| 双向状态 | 两屏分别发送事件 | 任意一屏操作都能使另一屏更新 |
-| 触摸坐标 | 点击四角/边缘测试 | 不偏移、不串屏 |
-| 尺寸/密度 | 输出 Display metrics | 两屏布局正确，旋转后仍正确 |
-| 输入法 | 上下屏分别聚焦输入框 | 软键盘显示位置和输入目标可预测 |
-| 物理按键 | 测试全部方向键、ABXY、L/R、系统键 | 输出真实 KeyEvent / MotionEvent 映射 |
-| 焦点切换 | 不断点击上下屏 | 按键能按设计进入目标窗口 |
-| Modal/Sheet | 在上下屏弹出弹窗 | 不跳错屏、不失焦 |
-| 显示器生命周期 | 关下屏、开下屏、合盖/开盖 | UI 能清理并重建，无黑屏和崩溃 |
-| 多显示器热插拔 | USB-C 外接显示器（如果可用） | 不误把外接显示器当内置下屏 |
-| RN 新架构 | 在 Paseo 的 RN/Expo 版本中测试 | 不崩溃，状态/触控/输入可靠 |
-| 性能 | 双屏同时滚动与更新 | 无明显掉帧、异常 CPU/内存增长 |
+| 验证项         | 操作                              | 合格标准                             |
+| -------------- | --------------------------------- | ------------------------------------ |
+| 显示器枚举     | 记录 `DisplayManager` 所有显示器  | 能区分主屏、内置下屏与外接显示器     |
+| 独立渲染       | 上屏 UI A，下屏 UI B              | 同时显示且不镜像                     |
+| 双向状态       | 两屏分别发送事件                  | 任意一屏操作都能使另一屏更新         |
+| 触摸坐标       | 点击四角/边缘测试                 | 不偏移、不串屏                       |
+| 尺寸/密度      | 输出 Display metrics              | 两屏布局正确，旋转后仍正确           |
+| 输入法         | 上下屏分别聚焦输入框              | 软键盘显示位置和输入目标可预测       |
+| 物理按键       | 测试全部方向键、ABXY、L/R、系统键 | 输出真实 KeyEvent / MotionEvent 映射 |
+| 焦点切换       | 不断点击上下屏                    | 按键能按设计进入目标窗口             |
+| Modal/Sheet    | 在上下屏弹出弹窗                  | 不跳错屏、不失焦                     |
+| 显示器生命周期 | 关下屏、开下屏、合盖/开盖         | UI 能清理并重建，无黑屏和崩溃        |
+| 多显示器热插拔 | USB-C 外接显示器（如果可用）      | 不误把外接显示器当内置下屏           |
+| RN 新架构      | 在 Paseo 的 RN/Expo 版本中测试    | 不崩溃，状态/触控/输入可靠           |
+| 性能           | 双屏同时滚动与更新                | 无明显掉帧、异常 CPU/内存增长        |
 
 PoC 测试记录中还应该包括：**Thor 版本、设备固件构建号、Android Build Fingerprint、应用版本、React Native/Expo 版本、实际 Display ID 和运行日志**。
 
@@ -306,7 +307,7 @@ PoC 测试记录中还应该包括：**Thor 版本、设备固件构建号、And
 - [AYN Thor 官方产品页](https://www.ayntec.com/products/ayn-thor)
 - [Android DisplayManager API](https://developer.android.com/reference/android/hardware/display/DisplayManager)
 - [Android Presentation API](https://developer.android.com/reference/android/app/Presentation)
-- [Android ActivityOptions.setLaunchDisplayId](https://developer.android.com/reference/android/app/ActivityOptions#setLaunchDisplayId(int))
+- [Android ActivityOptions.setLaunchDisplayId](<https://developer.android.com/reference/android/app/ActivityOptions#setLaunchDisplayId(int)>)
 - [Android Display API](https://developer.android.com/reference/android/view/Display)
 - [AOSP 多显示器 IME 文档](https://source.android.com/docs/core/display/multi_display/ime-support)
 
