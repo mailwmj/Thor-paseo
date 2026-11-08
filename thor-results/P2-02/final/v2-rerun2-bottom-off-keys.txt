@@ -1,0 +1,6 @@
+=== V2 回归 + 单屏按键（APK f98c4edc… / 提交 8346d2926）===
+settings system dual_screen_display_mode: 1
+11-08 23:16:57.676 I/PaseoDual( 9493): state reason=activity-stopped mounted=true visible=false displayOn=false foreground=false generation=1 sequence=16
+11-08 23:16:57.678 I/ReactNativeJS( 9493): PaseoDual: state reason=activity-stopped seq=16 active=false mounted=true visible=false displayOn=false foreground=false displayId=4 epoch=1 surface=537.7x468.3dp ime=0.0dp
+（没有 key BUTTON_B 行 = 关下屏后按键不再经过我们的 wrapper）
+PRESENTATION 窗口数: 1

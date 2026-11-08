@@ -1,9 +1,12 @@
 # P2-02 验收结果：正式双屏状态和单屏回退
 
-**复审后的最终 APK（双屏版）：sha256 `37b14467a54b4331f08adb18f345bf97fb8b800602fef675b9dcdb4ec0cc8a57`**，
-由提交 **`e74852d58`** 用 `scripts/thor/build-poc.ps1` 编出（8 分 10 秒）。对照 APK（开关关闭）：
-**sha256 `ea8698b9f8bf4448dedaeb436c0689695f502ff818f504e89af1279efb61abfd`**，同一提交用
-`build-poc.ps1 -NoDual` 编出。
+**第二次复审后的最终 APK（双屏版）：sha256 `f98c4edc8b13bf1777aa33d1993c8fff20990ffabfd6c7b88b24b4d84a00270e`**，
+由提交 **`8346d2926`** 用 `scripts/thor/build-poc.ps1` 编出（6 分 30 秒）。对照 APK（开关关闭）：
+**sha256 `2c931dcbac569802e5f0004af4e53445c6bb265190cd3ac9f8368cff98d0bf51`**，同一提交用
+`build-poc.ps1 -NoDual` 编出（第一次编出来的包沿用上一轮的 JS 产物、内联值还是 1，
+V1 因此假失败；`build-poc.ps1 -NoDual` 现在会先删掉上一次的 JS 产物，见"第二轮复审修复"）。
+
+前两轮的记录保留在下面，数字分别指 `b3a794c1…`/`67833a408` 与 `37b14467…`/`e74852d58`。
 
 下面是复审（`docs/thor/reviews/P2-02-review.md`）之前的记录，数字指当时的 APK
 （`b3a794c1…` / 提交 `67833a408`；对照 `684b5a9c…`）。复审修的 5 处见文末"复审修复与回归"。
@@ -195,3 +198,35 @@ $ npm run format:check:files -- <改过的文件> → 通过
   `bottom metrics hook 537.7x468.3dp`（`final/v7-rerun.txt`）。
 
 仍然是弱项：V8 的 composer 部分（需要已连接的 daemon＋工作区）没有复测。
+
+## 第二轮复审修复与回归（提交 `8346d2926`）
+
+| #                             | 改动                                                                                                                                      | 验证                                                                                                                                                                                                                 |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 阻断：跨字段共用序号          | 原生每次变化只发**一份完整快照** `onDualSnapshot`（dual/尺寸/IME/generation/序号），JS 只保留序号最大的那份，删掉三种增量事件与逐字段合并 | `dual-screen-store.test.ts` 的"keeps the whole newer state"与"ignores a snapshot that is not newer"；`dual-screen-connection.test.ts` 的"does not let a snapshot published before an event overwrite that event"     |
+| 重要：换窗后 gate 指向旧窗口  | `KeyRoutingGate` 记住实际装了 wrapper 的 `Window`；换窗先释放旧窗口再装新窗口                                                             | `KeyRoutingGateTest` 的"a replaced activity releases the old window before wrapping the new one"（旧实例尚未 stop）                                                                                                  |
+| 重要：旧 IME 回调污染原生缓存 | 新增 `ImeInsetCache`，generation 不等于当前窗口的回调在原生边界就丢弃，快照不再被污染                                                     | `BottomPanelStateTest` 的"an IME reading from a window that is gone never enters the cache"                                                                                                                          |
+| 重要：suspend 期间仍算双屏    | 新增 `surfaceVisible` 事实（mounted 且未 suspend），`isDualActive` 与按键路由都以它为准                                                   | store 的 `computeDualActive` 用例（`surfaceVisible:false` → false）；`KeyRoutingGateTest` 的 `shouldRouteKeys(surfaceVisible=false)` 用例；真机 V3 里开盖瞬间 `visible=false → active=false`，恢复后才 `active=true` |
+| 建议：launcher class 缺失     | `resolveHostClass(launcher, remembered, candidate, remember)`：只有 resume 能钉住宿主类型，start 不会                                     | `HostClassTest` 的"a start does not pin the host class, only a resume does"                                                                                                                                          |
+| 顺带：V1 构包陷阱             | `build-poc.ps1 -NoDual` 先删掉上一次的 JS 产物（Gradle 的 bundle 任务不认 `EXPO_PUBLIC_*`）                                               | 见下面 V1 一行                                                                                                                                                                                                       |
+
+回归（同一批物理操作由用户完成）：
+
+- **V1**（对照 APK `2c931dcb…`）：冷启动、点下屏坐标、按 B、HOME、回到应用后，PRESENTATION 窗口 0、
+  `PaseoDual` 0 行、`PaseoBottomScreen` 0 次（`final/v1-rerun3-nodual.txt`）。
+  第一次用 `-NoDual` 编出的包装上后仍有 19 行 `PaseoDual`、1 个下屏窗口，查明是沿用了上一轮的
+  JS 产物；已修脚本并重编，这一轮的失败记录不作为验收证据。
+- **V2**：关下屏 → `settings system dual_screen_display_mode=1`、快照 `visible=false` `active=false`、
+  Surface 保留、窗口 1 个；重开 → `surface resumed`、`key routing dual=true`、`active=true`
+  （`final/v2-rerun2-bottom-off-keys.txt`、`final/v2v3-rerun2.txt`）。
+- **单屏按键**：关下屏后 `input -d 0 keyevent KEYCODE_BUTTON_B` 日志 0 行；双屏有效时同键记录
+  `key BUTTON_B action=down window=top`。
+- **V3**：合盖 → `surface suspended`、`key routing dual=false window=none`、`active=false`；
+  开盖瞬间 `visible=false` 仍 `active=false`，display 回来后 `surface resumed`、`key routing dual=true`、
+  `active=true`，generation 始终 1、窗口 1 个（`final/v3-rerun2-lid-cycle.txt`）。
+- **V7**：最终代码 + 临时输入框（`8520bdde…`，已丢弃）：0.0dp → 261.5dp → 0.0dp，
+  快照 `ime=261.5dp`，`bottom metrics hook 537.7x468.3dp`（`final/v7-rerun2.txt`）。
+
+测试：Kotlin 57 项（`SettledDensityTest` 5、`KeyRoutingGateTest` 4、`HostClassTest` 4、`ObservedWindowsTest` 4、
+`BottomPanelStateTest` 3、`RoutedKeyGateTest` 3、`CurrentHostTest` 3、`RequiresRemountTest` 6、其余原有 21 项）、
+JS 16 项全部通过；typecheck、lint、format、行尾检查通过。
