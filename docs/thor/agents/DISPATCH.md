@@ -29,7 +29,7 @@
 | 调研 | agy 或 Sol | | agy 的调研**必须**经 Haiku 核查后才能采用 |
 | 代码审查 | Terra（公司，只读，`codex/gpt-6.1-terra`） | Sol（公司） | 用户 11-08 指定；不能和实现者是同一个会话；不给它看实现者的自评 |
 
-家里需要 adb 或编译的 Codex 任务用 `full-access` 模式（auto-review 的沙箱会挡住 PowerShell 脚本和 PATH）。
+**所有 Codex agent 一律使用 `full-access` 模式**（用户 11-08 决定；auto-review 的沙箱会挡住 PowerShell 脚本、PATH 和 `git fetch`）。没有沙箱以后，边界全靠任务卡来守：公司电脑上的"禁止编译"、Home-PC 的隐私条款，每张卡都必须写明。
 
 远程的 agent 不能用 `update_agent` 换模型，要换就新建一个。
 
