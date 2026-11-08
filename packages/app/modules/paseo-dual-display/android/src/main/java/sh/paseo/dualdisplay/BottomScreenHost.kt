@@ -31,8 +31,10 @@ internal class BottomScreenHost(
   private val publishSurfaceMetrics: (metrics: BottomSurfaceMetrics) -> Unit = {},
   private val publishImeInset: (generation: Int, bottomPx: Int, densityDpi: Int) -> Unit =
     { _, _, _ -> },
-  private val onWindowCreated: (android.view.Window) -> Unit = {},
-  private val onWindowDestroyed: (android.view.Window) -> Unit = {},
+  /** Called when this window should start routing keys: mount and resume. */
+  private val onWindowShown: (android.view.Window) -> Unit = {},
+  /** Called when it must stop: suspend and release. */
+  private val onWindowHidden: (android.view.Window) -> Unit = {},
 ) {
   private var presentation: BottomPresentation? = null
   private var surface: ReactSurface? = null
@@ -100,7 +102,7 @@ internal class BottomScreenHost(
       }
     }
     host.show()
-    host.window?.let(onWindowCreated)
+    host.window?.let(onWindowShown)
     created.start()
     Log.i(
       LOG_TAG,
@@ -132,6 +134,8 @@ internal class BottomScreenHost(
     val host = presentation ?: return
     if (suspended) return
     suspended = true
+    // A hidden window must not keep routing keys either.
+    host.window?.let(onWindowHidden)
     host.hide()
     Log.i(LOG_TAG, "surface suspended reason=$reason generation=$generation live=$liveInstances")
   }
@@ -141,6 +145,7 @@ internal class BottomScreenHost(
     if (!suspended) return
     suspended = false
     host.show()
+    host.window?.let(onWindowShown)
     Log.i(LOG_TAG, "surface resumed reason=$reason generation=$generation")
   }
 
@@ -160,7 +165,7 @@ internal class BottomScreenHost(
     // Stop before detach: the surface must unmount its shadow tree while the view still exists.
     created?.stop()
     created?.detach()
-    host.window?.let(onWindowDestroyed)
+    host.window?.let(onWindowHidden)
     // Dismissed unconditionally: `Presentation.isShowing()` already reports false for a window that
     // was hidden by `suspend()`, while the window itself is still attached. Gating on it left a
     // second presentation window behind after every stop/display-off cycle (thor-results/P2-02).
@@ -337,6 +342,10 @@ internal class BottomScreenHost(
     val content = presentation.window?.decorView?.findViewById<ViewGroup>(android.R.id.content)
       ?: return {}
     val densityDpi = presentation.resources.displayMetrics.densityDpi
+    // Captured now, not read from the mutable field in the callback: a late callback from this
+    // probe must report the epoch it was created for, or JS cannot tell it is stale (P2-02 review,
+    // important 5).
+    val probeGeneration = generation
     var lastBottom = -1
     // A zero-sized probe view instead of a listener on the decor view: replacing the window's own
     // insets listener would stop insets reaching the RN surface, and the public platform API does
@@ -348,7 +357,7 @@ internal class BottomScreenHost(
       if (bottom != lastBottom) {
         lastBottom = bottom
         Log.i(LOG_TAG, "ime inset generation=$generation bottom=$bottom densityDpi=$densityDpi")
-        publishImeInset(generation, bottom, densityDpi)
+        publishImeInset(probeGeneration, bottom, densityDpi)
       }
       insets
     }
@@ -413,8 +422,26 @@ internal fun isDensityOnlyChange(current: SurfaceTarget, next: SurfaceTarget): B
     current.heightPx == next.heightPx &&
     current.densityDpi != next.densityDpi
 
+/**
+ * Whether a density-only mismatch should wait for the settled re-read or be acted on now.
+ *
+ * `pendingSettle` is the reading that started the wait. Seeing the same reading again means it is
+ * not a transient: the display really has that density, so the surface is rebuilt instead of
+ * rescheduling forever (P2-02 review, blocker).
+ */
+internal fun shouldWaitForSettledDensity(
+  current: SurfaceTarget?,
+  next: SurfaceTarget,
+  pendingSettle: SurfaceTarget?,
+): Boolean {
+  if (current == null || !requiresRemount(current, next)) return false
+  if (!isDensityOnlyChange(current, next)) return false
+  return pendingSettle != next
+}
+
 /** Size of the bottom surface in device pixels, published together with the surface epoch. */
 internal data class BottomSurfaceMetrics(
+  val sequence: Long = 0,
   val generation: Int,
   val widthPx: Int,
   val heightPx: Int,

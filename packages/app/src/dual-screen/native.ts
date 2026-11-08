@@ -30,13 +30,22 @@ export interface GamepadKeyEvent {
 }
 
 /**
+ * Ordering key shared by events and the snapshot: every payload native publishes gets the next value
+ * of one monotonic counter, and JS applies a payload only when its sequence is newer than the last
+ * one applied. Without it a snapshot taken across the subscription gap could overwrite an event.
+ */
+export interface Sequenced {
+  sequence: number;
+}
+
+/**
  * Everything that decides whether dual-screen mode is on, as reported by native.
  *
  * `generation` is the surface epoch: it increases whenever the bottom surface is mounted, remounted
  * or unmounted, so payloads that were produced by a window that no longer exists can be told apart
  * from the current one.
  */
-export interface DualState {
+export interface DualState extends Sequenced {
   surfaceMounted: boolean;
   /**
    * The bottom screen is really visible: its display reports on *and* the vendor panel switch is not
@@ -52,7 +61,7 @@ export interface DualState {
 }
 
 /** Size of the bottom surface, measured native-side at mount and at every remount. */
-export interface BottomSurfaceMetrics {
+export interface BottomSurfaceMetrics extends Sequenced {
   generation: number;
   widthPx: number;
   heightPx: number;
@@ -60,20 +69,21 @@ export interface BottomSurfaceMetrics {
 }
 
 /** Height of the visible IME in the bottom window's own pixel space. Zero when it is closed. */
-export interface BottomImeInset {
+export interface BottomImeInset extends Sequenced {
   generation: number;
   bottomPx: number;
   densityDpi: number;
 }
 
 /** Cold-start and reconnect snapshot: what JS needs to start from the real state, not from zero. */
-export interface DualSnapshot {
+export interface DualSnapshot extends Sequenced {
   dual: DualState;
   metrics: BottomSurfaceMetrics | null;
   ime: BottomImeInset;
 }
 
 export const IDLE_DUAL_STATE: DualState = {
+  sequence: 0,
   surfaceMounted: false,
   displayOn: false,
   foreground: false,
@@ -82,7 +92,12 @@ export const IDLE_DUAL_STATE: DualState = {
   reason: "init",
 };
 
-export const ZERO_IME_INSET: BottomImeInset = { generation: 0, bottomPx: 0, densityDpi: 0 };
+export const ZERO_IME_INSET: BottomImeInset = {
+  sequence: 0,
+  generation: 0,
+  bottomPx: 0,
+  densityDpi: 0,
+};
 
 export function enableDualDisplay(): void {}
 
@@ -91,7 +106,7 @@ export function getDisplays(): DisplayInfo[] {
 }
 
 export function getDualSnapshot(): DualSnapshot {
-  return { dual: IDLE_DUAL_STATE, metrics: null, ime: ZERO_IME_INSET };
+  return { sequence: 0, dual: IDLE_DUAL_STATE, metrics: null, ime: ZERO_IME_INSET };
 }
 
 export function subscribeDisplays(_handler: (displays: DisplayInfo[]) => void): () => void {

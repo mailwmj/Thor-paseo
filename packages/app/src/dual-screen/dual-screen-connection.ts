@@ -22,14 +22,9 @@ export function dualLog(message: string): void {
  * changed. Returns the unsubscribe function.
  */
 export function connectDualScreenState(): () => void {
-  const snapshot = getDualSnapshot();
-  useDualScreenStore.getState().applySnapshot(snapshot);
-  dualLog(
-    `state snapshot active=${computeDualActive(snapshot.dual)} mounted=${snapshot.dual.surfaceMounted} ` +
-      `displayOn=${snapshot.dual.displayOn} foreground=${snapshot.dual.foreground} ` +
-      `displayId=${snapshot.dual.displayId} epoch=${snapshot.dual.generation}`,
-  );
-
+  // Subscribe first, then take the snapshot. The other order loses anything that changes while
+  // `getDualSnapshot()` is in flight: the surface can mount between the read and the subscription,
+  // and the store would sit on the stale value until the next unrelated event.
   const unsubscribeDual = subscribeDualState((state) => {
     useDualScreenStore.getState().applyDualState(state);
     dualLog(
@@ -55,6 +50,16 @@ export function connectDualScreenState(): () => void {
       `ime epoch=${inset.generation} bottom=${inset.bottomPx}px = ${ime.bottomDp.toFixed(1)}dp`,
     );
   });
+
+  // The snapshot only fills in what no event has reported yet: `applySnapshot` compares per-field
+  // generations, so a snapshot taken before a newer event cannot overwrite that event's value.
+  const snapshot = getDualSnapshot();
+  useDualScreenStore.getState().applySnapshot(snapshot);
+  dualLog(
+    `state snapshot active=${computeDualActive(snapshot.dual)} mounted=${snapshot.dual.surfaceMounted} ` +
+      `displayOn=${snapshot.dual.displayOn} foreground=${snapshot.dual.foreground} ` +
+      `displayId=${snapshot.dual.displayId} epoch=${snapshot.dual.generation}`,
+  );
 
   return () => {
     unsubscribeDual();

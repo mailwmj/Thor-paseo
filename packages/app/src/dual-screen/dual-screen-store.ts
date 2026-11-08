@@ -50,6 +50,11 @@ interface DualScreenState {
   surface: BottomSurface | null;
   ime: BottomIme;
   /**
+   * Highest payload sequence already applied. Native numbers every event and the snapshot from one
+   * counter, so "newer" is a comparison rather than an assumption about delivery order.
+   */
+  sequence: number;
+  /**
    * Highest surface epoch already applied. Native bumps it whenever the bottom surface is mounted,
    * remounted or unmounted, so a payload that carries an older epoch came from a window that no
    * longer exists and must be dropped instead of resurrecting a dead value.
@@ -84,23 +89,36 @@ export const useDualScreenStore = create<DualScreenState>((set) => ({
   dual: IDLE_DUAL_STATE,
   surface: null,
   ime: IDLE_IME,
+  sequence: 0,
   epoch: 0,
 
+  /**
+   * Seeds the store from the native snapshot. It is read after the subscriptions are installed, so
+   * an event may already have been applied: the snapshot only wins when its sequence is newer.
+   */
   applySnapshot: (snapshot) =>
     set((state) => {
-      if (snapshot.dual.generation < state.epoch) return state;
+      if (snapshot.sequence <= state.sequence) return state;
       return {
         dual: snapshot.dual,
         surface: snapshot.metrics ? surfaceFrom(snapshot.metrics) : null,
         ime: imeFrom(snapshot.ime),
-        epoch: snapshot.dual.generation,
+        sequence: snapshot.sequence,
+        epoch: Math.max(
+          state.epoch,
+          snapshot.dual.generation,
+          snapshot.metrics?.generation ?? 0,
+          snapshot.ime.generation,
+        ),
       };
     }),
 
   applyDualState: (dual) =>
     set((state) => {
+      if (dual.sequence <= state.sequence) return state;
       if (dual.generation < state.epoch) return state;
       return {
+        sequence: dual.sequence,
         dual,
         epoch: dual.generation,
         // An unmounted surface owns no window, so its IME and size describe nothing. The matching
@@ -113,17 +131,23 @@ export const useDualScreenStore = create<DualScreenState>((set) => ({
 
   applySurfaceMetrics: (metrics) =>
     set((state) => {
+      if (metrics.sequence <= state.sequence) return state;
       if (metrics.generation < state.epoch) return state;
-      return { surface: surfaceFrom(metrics), epoch: metrics.generation };
+      return {
+        surface: surfaceFrom(metrics),
+        sequence: metrics.sequence,
+        epoch: metrics.generation,
+      };
     }),
 
   applyImeInset: (inset) =>
     set((state) => {
+      if (inset.sequence <= state.sequence) return state;
       if (inset.generation < state.epoch) return state;
-      return { ime: imeFrom(inset), epoch: inset.generation };
+      return { ime: imeFrom(inset), sequence: inset.sequence, epoch: inset.generation };
     }),
 
-  reset: () => set({ dual: IDLE_DUAL_STATE, surface: null, ime: IDLE_IME, epoch: 0 }),
+  reset: () => set({ dual: IDLE_DUAL_STATE, surface: null, ime: IDLE_IME, sequence: 0, epoch: 0 }),
 }));
 
 /** True only in dual-screen mode. Read this instead of assembling a condition. */

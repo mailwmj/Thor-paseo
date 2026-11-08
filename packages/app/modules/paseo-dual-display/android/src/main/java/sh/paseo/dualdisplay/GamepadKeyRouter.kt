@@ -56,6 +56,27 @@ internal class GamepadKeyRouter(
 }
 
 /**
+ * Keeps the top window's wrapper installed exactly while the second screen is in use.
+ *
+ * Installing and releasing are a pair, and repeating either is a no-op: this is called on every
+ * state change, and a release must never be skipped just because the previous state was already
+ * "off". See P2-02 review, important 4.
+ */
+internal class KeyRoutingGate(
+  private val observe: () -> Unit,
+  private val release: () -> Unit,
+) {
+  var isRouting: Boolean = false
+    private set
+
+  fun update(enabled: Boolean) {
+    if (enabled == isRouting) return
+    isRouting = enabled
+    if (enabled) observe() else release()
+  }
+}
+
+/**
  * The keys one wrapped window is allowed to consume.
  *
  * The decision lives here rather than inline in the callback so it can be tested without a real

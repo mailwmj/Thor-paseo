@@ -44,6 +44,7 @@ export function getDisplays(): DisplayInfo[] {
 export function getDualSnapshot(): DualSnapshot {
   const snapshot = module.getState();
   return {
+    sequence: snapshot.sequence ?? 0,
     dual: snapshot.dual ?? IDLE_DUAL_STATE,
     metrics: snapshot.metrics ?? null,
     ime: snapshot.ime ?? ZERO_IME_INSET,

@@ -32,7 +32,25 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   private var host: BottomScreenHost? = null
   /** Deferred geometry re-read after a display turns on; see scheduleSettleCheck(). */
   private var pendingSettleCheck: Runnable? = null
+  /** The reading a settle check is waiting to see confirmed; see shouldWaitForSettledDensity(). */
+  private var pendingSettleTarget: SurfaceTarget? = null
   private var bottomPanelObserved = false
+  /** The resolver used at registration, so teardown unregisters from the same one. */
+  private var bottomPanelResolver: android.content.ContentResolver? = null
+  /** Set from the first resume when the launcher intent cannot name the main activity. */
+  private var fallbackHostClassName: String? = null
+  /**
+   * Payload counter shared by every event and the snapshot. JS applies a payload only when its
+   * sequence is newer, so events and the snapshot cannot be reordered by their delivery.
+   */
+  private var sequence = 0L
+  /**
+   * Immutable snapshot, replaced on main and read from the JS thread. Reading the live fields from
+   * JS would mix two moments of the lifecycle and has no visibility guarantee (P2-02 review,
+   * important 3).
+   */
+  @Volatile
+  private var publishedSnapshot: Map<String, Any?> = emptyMap()
   /**
    * Surface epoch. It increases on every mount, remount and release, so JS can tell a payload that
    * describes the window in front of the user from one a window that no longer exists produced.
@@ -44,7 +62,20 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   private var imeDensityDpi = 0
   /** Epoch the current IME value belongs to; a snapshot has to report it, not a newer one. */
   private var imeGeneration = 0
+  /** Sequence of the last IME payload, so the snapshot carries the same ordering key. */
+  private var imeSequence = 0L
   private val keyRouter = GamepadKeyRouter(::publishKey, ::dispatchBackToTop)
+  /**
+   * Installs the top window's key wrapper only while the second screen is actually in use. A
+   * single-screen app must behave like upstream, and an installed wrapper consumes gamepad keys
+   * (P2-02 review, important 4).
+   */
+  private val topKeyRouting = KeyRoutingGate(
+    observe = {
+      activityRef?.get()?.let { keyRouter.observe(it.window, GamepadKeyRouter.SCREEN_TOP) }
+    },
+    release = { activityRef?.get()?.let { keyRouter.release(it.window) } },
+  )
   /**
    * The bottom panel switch is a setting, not a display state on this device, so it has to be
    * observed like one. Read-only: nothing here writes settings.
@@ -65,8 +96,9 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     // JS module methods run on the JS thread; every window and view touch has to happen on main.
     Function("enable") { onMain { enable() } }
     Function("getDisplays") { displays().map { it.toJsMap() } }
-    // Cold start and reconnect read the current facts instead of starting from zero.
-    Function("getState") { snapshot() }
+    // Cold start and reconnect read the current facts instead of starting from zero. The value is an
+    // immutable map published on main, so this call on the JS thread never touches live state.
+    Function("getState") { publishedSnapshot }
     // Nothing is registered on creation: the build switch lives in JS, so the activity callbacks,
     // the display listener and the window key wrappers start only when JS calls enable(). That is
     // what keeps an ordinary build free of PaseoDual logging and of key interception.
@@ -96,7 +128,6 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
       // enable() and the first resume can arrive before onActivityStarted is reported to us, and a
       // pause/resume pair (a dialog, another activity) never left the foreground at all.
       foreground = true
-      keyRouter.observe(activity.window, GamepadKeyRouter.SCREEN_TOP)
       Log.i(
         LOG_TAG,
         "activity resumed ${activity.javaClass.simpleName} observed=${keyRouter.observedCount} " +
@@ -121,6 +152,9 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
         "activity destroyed ${activity.javaClass.simpleName} current=true observed=${keyRouter.observedCount}",
       )
       foreground = false
+      // The wrapper belongs to this activity's window; releasing it also drops the gate, so a later
+      // resume installs it again rather than leaving a dead one in place.
+      topKeyRouting.update(false)
       host?.releaseAll("activity-destroyed")
       host = null
       surfaceMetrics = null
@@ -131,9 +165,15 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
 
     override fun onActivityStarted(activity: Activity) = onMain {
-      if (!isMainActivity(activity)) return@onMain
+      // Only the activity this module is currently hosting. A replaced instance still reports
+      // start/stop, and acting on those calls would hide or resurrect the wrong host's window
+      // (P2-02 review, important 2).
+      if (!isHostActivity(activity)) {
+        Log.i(LOG_TAG, "activity started ${activity.javaClass.simpleName} host=false")
+        return@onMain
+      }
       foreground = true
-      Log.i(LOG_TAG, "activity started ${activity.javaClass.simpleName}")
+      Log.i(LOG_TAG, "activity started ${activity.javaClass.simpleName} host=true")
       // sync() resumes a surface hidden on stop, or mounts one the display changes made necessary
       // while the app was in the background.
       sync("activity-started")
@@ -147,10 +187,14 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
      * the surface itself stays alive, so the console keeps its state (user decision 11-08, L6).
      */
     override fun onActivityStopped(activity: Activity) = onMain {
-      if (!isMainActivity(activity)) return@onMain
+      if (!isHostActivity(activity)) {
+        Log.i(LOG_TAG, "activity stopped ${activity.javaClass.simpleName} host=false")
+        return@onMain
+      }
       foreground = false
-      Log.i(LOG_TAG, "activity stopped ${activity.javaClass.simpleName}")
+      Log.i(LOG_TAG, "activity stopped ${activity.javaClass.simpleName} host=true")
       host?.suspend("activity-stopped")
+      updateKeyRouting()
       publishDualState("activity-stopped")
     }
 
@@ -163,22 +207,32 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
    * and keep a reference to them after they finish.
    */
   private fun isMainActivity(activity: Activity): Boolean {
-    val main = mainActivityClassName()
-    if (main == null) return true
-    return activity.javaClass.name == main
+    val launcher = launcherActivityClassName()
+    val host = resolveHostClass(launcher, fallbackHostClassName ?: activity.javaClass.name)
+    if (launcher == null && fallbackHostClassName == null) {
+      // The launcher intent could not name the main activity: the first activity that resumes
+      // becomes this module's host for its lifetime. Observing every activity instead would wrap
+      // picker and permission windows too (P2-02 review, suggestion).
+      fallbackHostClassName = host
+      Log.w(LOG_TAG, "main activity unresolved, first resumed host=$host")
+    }
+    return activity.javaClass.name == host
   }
 
-  private fun mainActivityClassName(): String? {
+  /** This module's current host: the main activity, and the specific instance it follows. */
+  private fun isHostActivity(activity: Activity): Boolean {
+    if (!isMainActivity(activity)) return false
+    return isCurrentHost(activity, activityRef?.get(), appContext.currentActivity)
+  }
+
+  private fun launcherActivityClassName(): String? {
     if (mainActivityResolved) return resolvedMainActivityClassName
+    val context = appContext.reactContext ?: return null
     mainActivityResolved = true
-    val context = appContext.reactContext ?: run {
-      mainActivityResolved = false
-      return null
-    }
     val name =
       context.packageManager.getLaunchIntentForPackage(context.packageName)?.component?.className
     if (name == null) {
-      Log.w(LOG_TAG, "main activity unresolved: every activity is observed")
+      Log.w(LOG_TAG, "main activity unresolved: launcher intent has no component")
     } else {
       Log.i(LOG_TAG, "main activity resolved name=$name")
     }
@@ -252,14 +306,35 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
 
   /** Mounts or unmounts the bottom surface so it matches the current displays and activity. */
   private fun sync(reason: String) {
+    syncSurface(reason)
+    // The wrapper follows the resulting state, not the reason that triggered this pass: every early
+    // return above still has to leave single-screen input untouched.
+    updateKeyRouting()
+  }
+
+  /**
+   * Routes the top window's keys only while the second screen is in use, and releases the wrapper
+   * when it is not. A released wrapper passes keys through, so a single-screen app keeps upstream
+   * behaviour (P2-02 review, important 4).
+   */
+  private fun updateKeyRouting() {
+    val route = shouldRouteKeys(
+      surfaceMounted = host?.isMounted == true,
+      bottomDisplayOn = bottomDisplayOn(),
+      foreground = foreground,
+    )
+    if (topKeyRouting.isRouting != route) {
+      Log.i(LOG_TAG, "key routing dual=$route reason=state observed=${keyRouter.observedCount}")
+    }
+    topKeyRouting.update(route)
+  }
+
+  private fun syncSurface(reason: String) {
     // A stopped app keeps its mounted surface hidden (L6); the next start resumes or rebuilds it.
     if (!enabled || !foreground) return
     val activity = currentActivity() ?: return
     if (activity.isFinishing || activity.isDestroyed) return
     if (!isMainActivity(activity)) return
-    // enable() runs after the activity resumed, so the lifecycle listener has already fired and
-    // the window has to be wrapped here too. observe() is idempotent.
-    keyRouter.observe(activity.window, GamepadKeyRouter.SCREEN_TOP)
     val bottomDisplay = presentationDisplays().firstOrNull { it.first.role == ROLE_BOTTOM }
     if (bottomDisplay == null) {
       // The display itself is gone; its window has nothing to attach to any more.
@@ -279,12 +354,15 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     val (info, display) = bottom
     val next = SurfaceTarget(info.displayId, info.widthPx, info.heightPx, info.densityDpi)
     val mounted = host?.mountedTarget()
-    if (mounted != null && requiresRemount(mounted, next) && isDensityOnlyChange(mounted, next)) {
+    if (shouldWaitForSettledDensity(mounted, next, pendingSettleTarget)) {
       // The density a display reports right after it turns on is not the final one; decide on the
-      // settled reading instead of rebuilding the surface twice.
+      // settled reading instead of rebuilding the surface twice. The reading that started the wait
+      // is remembered so the re-check can tell "still the same, so it is real" from "vibrating".
+      pendingSettleTarget = next
       scheduleSettleCheck(reason)
       return
     }
+    pendingSettleTarget = null
     clearSettleCheck()
     hostFor(activity).mount(
       BottomDisplayInfo(
@@ -306,7 +384,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     clearSettleCheck()
     val check = Runnable {
       pendingSettleCheck = null
-      Log.i(LOG_TAG, "settle check after=$reason")
+      Log.i(LOG_TAG, "settle check after=$reason pending=$pendingSettleTarget")
       sync("settle-$reason")
       publishDualState("settle-$reason")
     }
@@ -331,10 +409,12 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
       },
       nextGeneration = { ++surfaceEpoch },
       publishSurfaceMetrics = { metrics ->
-        surfaceMetrics = metrics
+        val sequenced = metrics.copy(sequence = nextSequence())
+        surfaceMetrics = sequenced
         sendEvent(
           "onBottomSurfaceMetrics",
           mapOf(
+            "sequence" to sequenced.sequence,
             "generation" to metrics.generation,
             "widthPx" to metrics.widthPx,
             "heightPx" to metrics.heightPx,
@@ -346,17 +426,19 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
         imeBottomPx = bottomPx
         imeDensityDpi = densityDpi
         imeGeneration = generation
+        imeSequence = nextSequence()
         sendEvent(
           "onBottomImeInset",
           mapOf(
+            "sequence" to imeSequence,
             "generation" to generation,
             "bottomPx" to bottomPx,
             "densityDpi" to densityDpi,
           ),
         )
       },
-      onWindowCreated = { window -> keyRouter.observe(window, GamepadKeyRouter.SCREEN_BOTTOM) },
-      onWindowDestroyed = { window -> keyRouter.release(window) },
+      onWindowShown = { window -> keyRouter.observe(window, GamepadKeyRouter.SCREEN_BOTTOM) },
+      onWindowHidden = { window -> keyRouter.release(window) },
     )
     host = created
     return created
@@ -445,6 +527,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     sendEvent(
       "onDualState",
       mapOf(
+        "sequence" to nextSequence(),
         "surfaceMounted" to mounted,
         "displayOn" to displayOn,
         "foreground" to foreground,
@@ -453,32 +536,53 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
         "reason" to reason,
       ),
     )
+    publishSnapshot()
   }
 
-  /** The current facts plus the bottom surface's size and IME height, for a cold start or reconnect. */
-  private fun snapshot(): Map<String, Any?> = mapOf(
-    "dual" to mapOf(
-      "surfaceMounted" to (host?.isMounted == true),
-      "displayOn" to bottomDisplayOn(),
-      "foreground" to foreground,
-      "displayId" to bottomDisplayId(),
-      "generation" to surfaceEpoch,
-      "reason" to "snapshot",
-    ),
-    "metrics" to surfaceMetrics?.let { metrics ->
-      mapOf(
-        "generation" to metrics.generation,
-        "widthPx" to metrics.widthPx,
-        "heightPx" to metrics.heightPx,
-        "densityDpi" to metrics.densityDpi,
-      )
-    },
-    "ime" to mapOf(
-      "generation" to imeGeneration,
-      "bottomPx" to imeBottomPx,
-      "densityDpi" to imeDensityDpi,
-    ),
-  )
+  /** One counter for events and the snapshot, so JS can compare any two of them. */
+  private fun nextSequence(): Long = ++sequence
+
+  /**
+   * Rebuilds the immutable snapshot from the live fields. Always called on main, always replaced as
+   * a whole, so the JS thread reads one consistent moment.
+   */
+  private fun publishSnapshot() {
+    val dualSequence = nextSequence()
+    publishedSnapshot = mapOf(
+      "sequence" to dualSequence,
+      "dual" to mapOf(
+        "sequence" to dualSequence,
+        "surfaceMounted" to (host?.isMounted == true),
+        "displayOn" to bottomDisplayOn(),
+        "foreground" to foreground,
+        "displayId" to bottomDisplayId(),
+        "generation" to surfaceEpoch,
+        "reason" to "snapshot",
+      ),
+      "metrics" to surfaceMetrics?.let { metrics ->
+        mapOf(
+          "sequence" to metrics.sequence,
+          "generation" to metrics.generation,
+          "widthPx" to metrics.widthPx,
+          "heightPx" to metrics.heightPx,
+          "densityDpi" to metrics.densityDpi,
+        )
+      },
+      "ime" to mapOf(
+        "sequence" to imeSequence,
+        "generation" to imeGeneration,
+        "bottomPx" to imeBottomPx,
+        "densityDpi" to imeDensityDpi,
+      ),
+    )
+  }
+
+  private fun bottomDisplayOn(): Boolean {
+    val displayOn = presentationDisplays().any { (info, _) ->
+      info.role == ROLE_BOTTOM && info.state == "on"
+    }
+    return isBottomVisible(displayOn, isBottomPanelClosedNow())
+  }
 
   private fun registerBottomPanelObserver() {
     if (bottomPanelObserved) return
@@ -488,28 +592,25 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
       false,
       bottomPanelObserver,
     )
+    // Keep the resolver used here: appContext.reactContext can be gone by teardown, and the
+    // observer would then never be unregistered.
+    bottomPanelResolver = resolver
     bottomPanelObserved = true
     Log.i(LOG_TAG, "bottom panel observer registered closed=${isBottomPanelClosedNow()}")
   }
 
   private fun unregisterBottomPanelObserver() {
     if (!bottomPanelObserved) return
-    appContext.reactContext?.contentResolver?.unregisterContentObserver(bottomPanelObserver)
+    bottomPanelResolver?.unregisterContentObserver(bottomPanelObserver)
+    bottomPanelResolver = null
     bottomPanelObserved = false
   }
 
+  /** Main thread only: the setting is read here and folded into every dual-state payload. */
   private fun isBottomPanelClosedNow(): Boolean {
-    val resolver = appContext.reactContext?.contentResolver ?: return false
+    val resolver = bottomPanelResolver ?: appContext.reactContext?.contentResolver ?: return false
     val mode = Settings.System.getInt(resolver, BOTTOM_PANEL_MODE_KEY, 0)
     return isBottomPanelClosed(mode)
-  }
-
-  /** True when a bottom display exists, its display is on, and the vendor panel switch is not off. */
-  private fun bottomDisplayOn(): Boolean {
-    val displayOn = presentationDisplays().any { (info, _) ->
-      info.role == ROLE_BOTTOM && info.state == "on"
-    }
-    return isBottomVisible(displayOn, isBottomPanelClosedNow())
   }
   private fun bottomDisplayId(): Int? =
     presentationDisplays().firstOrNull { (info, _) -> info.role == ROLE_BOTTOM }?.first?.displayId

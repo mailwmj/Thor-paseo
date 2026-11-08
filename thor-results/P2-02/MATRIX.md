@@ -11,17 +11,17 @@ V6、V7 需要下屏能打开 RN Modal / 弹出键盘，控制台外壳是空的
 
 ## 结论
 
-| #   | 结果                                                        | 证据                                                           |
-| --- | ----------------------------------------------------------- | -------------------------------------------------------------- |
-| V1  | **通过**                                                    | `final/v1-final-nodual.txt`、`final/v1-top-switch-off.png`     |
-| V2  | **通过**（3 轮，用户操作关/开下屏）                         | `final/v2-bottom-panel-rounds.txt`                             |
-| V3  | **通过**（3 轮合盖/开盖，Surface 未重建）                   | `final/v3-three-rounds.txt`、`final/v3-round1-*.txt`           |
-| V4  | **通过**                                                    | `final/v4-final-apk-cold-start.txt`、`final/v4-cold-start.txt` |
-| V5  | **通过**（10 次 HOME，observed 恒为 2）                     | `final/v5-observed-windows.txt`                                |
-| V6  | **通过**（10 次点击不崩，真实原因已定位）                   | `attempts/l7-cause.md`、`attempts/l7-diagnosis-crash.txt`      |
-| V7  | **通过**（538×468dp；键盘 261.5dp；收起 0.0dp；重挂不残留） | `final/v7-ime-final-code.txt`、`final/v7-ime-epoch-reset.txt`  |
-| V8  | **通过（范围受限，见下）**                                  | `final/v8-top-keyboard-dual-on.png`                            |
-| V9  | **通过**                                                    | 本文"检查"一节                                                 |
+| #   | 结果                                                        | 证据                                                             |
+| --- | ----------------------------------------------------------- | ---------------------------------------------------------------- |
+| V1  | **通过**                                                    | `final/v1-final-nodual.txt`、`final/v1-top-switch-off.png`       |
+| V2  | **通过**（3 轮，用户操作关/开下屏）                         | `final/v2-bottom-panel-rounds.txt`                               |
+| V3  | **通过**（3 轮合盖/开盖，Surface 未重建）                   | `final/v3-three-rounds.txt`、`final/v3-round1-*.txt`             |
+| V4  | **通过**                                                    | `final/v4-final-apk-cold-start.txt`、`final/v4-cold-start.txt`   |
+| V5  | **通过**（10 次 HOME，observed 恒为 2）                     | `final/v5-observed-windows.txt`                                  |
+| V6  | **通过**（10 次点击不崩，真实原因已定位）                   | `attempts/l7-cause.md`、`attempts/l7-diagnosis-crash.txt`        |
+| V7  | **通过**（538×468dp；键盘 261.5dp；收起 0.0dp；重挂不残留） | `final/v7-ime-final-code.txt`、`attempts/v7-ime-epoch-reset.txt` |
+| V8  | **通过（范围受限，见下）**                                  | `final/v8-top-keyboard-dual-on.png`                              |
+| V9  | **通过**                                                    | 本文"检查"一节                                                   |
 
 ## V1 开关关闭
 
@@ -113,7 +113,7 @@ foreground=true displayId=4 epoch=1`（`final/v4-final-apk-cold-start.txt`）。
 `final/v7-ime-final-code.txt`（最终代码 + 临时输入框）：下屏 hook 报 `537.7x468.3dp @369dpi`
 （`final/bottom-shell.png` 是空外壳本身），键盘弹出 `ime inset generation=1 bottom=603 densityDpi=369`
 → `ime epoch=1 bottom=603px = 261.5dp`、hook `261.5dp`；收键盘 `bottom=0` → `0.0dp`。
-`final/v7-ime-epoch-reset.txt`：卸载时用新代际发布归零（`epoch=2 bottom=0px`），重挂后 `epoch=3
+`attempts/v7-ime-epoch-reset.txt`：卸载时用新代际发布归零（`epoch=2 bottom=0px`），重挂后 `epoch=3
 bottom=0px`、hook `0.0dp`，没有旧代际的值复现。dp 换算保留小数（1240px@369dpi = 537.7dp，不是 538）。
 
 ## V8 单屏回退时上屏的键盘

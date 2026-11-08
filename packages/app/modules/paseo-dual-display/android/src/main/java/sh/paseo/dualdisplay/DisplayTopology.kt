@@ -73,3 +73,34 @@ internal fun isBottomPanelClosed(mode: Int): Boolean = mode != 0
 /** The bottom screen only counts as visible when its display is on and the panel is not switched off. */
 internal fun isBottomVisible(displayStateOn: Boolean, panelClosed: Boolean): Boolean =
   displayStateOn && !panelClosed
+
+/**
+ * Whether a lifecycle callback comes from the instance this module follows.
+ *
+ * An activity that has been replaced by a new instance still delivers `onStart`/`onStop`. Treating
+ * those as the host's would hide the new instance's bottom screen (or resurrect the old one's).
+ * `tracked` is the instance the module remembers from its last resume; `current` is the platform's
+ * own idea of the current activity, used only before the first resume is seen.
+ */
+internal fun isCurrentHost(candidate: Any?, tracked: Any?, current: Any?): Boolean {
+  if (candidate == null) return false
+  if (tracked != null) return tracked === candidate
+  return current === candidate
+}
+
+/**
+ * Whether gamepad keys should be routed to JS at all.
+ *
+ * Only while the second screen is really usable. With the switch on but no visible bottom screen the
+ * app must behave like upstream, so the wrapper is not installed and keys keep their own handling
+ * (P2-02 review, important 4).
+ */
+internal fun shouldRouteKeys(
+  surfaceMounted: Boolean,
+  bottomDisplayOn: Boolean,
+  foreground: Boolean,
+): Boolean = surfaceMounted && bottomDisplayOn && foreground
+
+/** Which activity class owns the top screen: the launcher class, else the first one resumed. */
+internal fun resolveHostClass(launcherClass: String?, firstResumedClass: String?): String? =
+  launcherClass ?: firstResumedClass
