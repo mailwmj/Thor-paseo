@@ -6,7 +6,9 @@ import android.content.Context
 import android.hardware.display.DisplayManager
 import android.os.Bundle
 import android.os.Handler
+import android.database.ContentObserver
 import android.os.Looper
+import android.provider.Settings
 import android.util.Log
 import android.view.Display
 import android.view.InputDevice
@@ -30,6 +32,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   private var host: BottomScreenHost? = null
   /** Deferred geometry re-read after a display turns on; see scheduleSettleCheck(). */
   private var pendingSettleCheck: Runnable? = null
+  private var bottomPanelObserved = false
   /**
    * Surface epoch. It increases on every mount, remount and release, so JS can tell a payload that
    * describes the window in front of the user from one a window that no longer exists produced.
@@ -42,6 +45,13 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   /** Epoch the current IME value belongs to; a snapshot has to report it, not a newer one. */
   private var imeGeneration = 0
   private val keyRouter = GamepadKeyRouter(::publishKey, ::dispatchBackToTop)
+  /**
+   * The bottom panel switch is a setting, not a display state on this device, so it has to be
+   * observed like one. Read-only: nothing here writes settings.
+   */
+  private val bottomPanelObserver = object : ContentObserver(mainHandler) {
+    override fun onChange(selfChange: Boolean) = onMain { displayChanged("bottom-panel") }
+  }
 
   override fun definition() = ModuleDefinition {
     Name("PaseoDualDisplay")
@@ -212,6 +222,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     }
     enabled = true
     registerActivityCallbacks()
+    registerBottomPanelObserver()
     manager.registerDisplayListener(this, mainHandler)
     publishDisplays("enabled")
     sync("enabled")
@@ -223,6 +234,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     enabled = false
     foreground = false
     displayManager?.unregisterDisplayListener(this)
+    unregisterBottomPanelObserver()
     // Unregistering from the same place that registered is what makes "module destroyed" leave no
     // lifecycle callback behind, whichever thread the module happens to be destroyed on.
     unregisterActivityCallbacks()
@@ -254,7 +266,9 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
       host?.unmount("bottom-removed reason=$reason")
       return
     }
-    val bottom = bottomDisplay.takeIf { it.first.state == "on" }
+    val bottom = bottomDisplay.takeIf {
+      it.first.state == "on" && !isBottomPanelClosedNow()
+    }
     if (bottom == null) {
       // Off but still present: hide it and keep the surface. Unmounting here rebuilt the whole
       // bottom tree on every lid cycle, because the display reports ON a moment after the activity
@@ -466,8 +480,36 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     ),
   )
 
-  private fun bottomDisplayOn(): Boolean = presentationDisplays().any { (info, _) ->
-    info.role == ROLE_BOTTOM && info.state == "on"
+  private fun registerBottomPanelObserver() {
+    if (bottomPanelObserved) return
+    val resolver = appContext.reactContext?.contentResolver ?: return
+    resolver.registerContentObserver(
+      Settings.System.getUriFor(BOTTOM_PANEL_MODE_KEY),
+      false,
+      bottomPanelObserver,
+    )
+    bottomPanelObserved = true
+    Log.i(LOG_TAG, "bottom panel observer registered closed=${isBottomPanelClosedNow()}")
+  }
+
+  private fun unregisterBottomPanelObserver() {
+    if (!bottomPanelObserved) return
+    appContext.reactContext?.contentResolver?.unregisterContentObserver(bottomPanelObserver)
+    bottomPanelObserved = false
+  }
+
+  private fun isBottomPanelClosedNow(): Boolean {
+    val resolver = appContext.reactContext?.contentResolver ?: return false
+    val mode = Settings.System.getInt(resolver, BOTTOM_PANEL_MODE_KEY, 0)
+    return isBottomPanelClosed(mode)
+  }
+
+  /** True when a bottom display exists, its display is on, and the vendor panel switch is not off. */
+  private fun bottomDisplayOn(): Boolean {
+    val displayOn = presentationDisplays().any { (info, _) ->
+      info.role == ROLE_BOTTOM && info.state == "on"
+    }
+    return isBottomVisible(displayOn, isBottomPanelClosedNow())
   }
   private fun bottomDisplayId(): Int? =
     presentationDisplays().firstOrNull { (info, _) -> info.role == ROLE_BOTTOM }?.first?.displayId

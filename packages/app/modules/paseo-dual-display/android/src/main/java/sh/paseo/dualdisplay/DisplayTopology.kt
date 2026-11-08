@@ -57,3 +57,19 @@ internal fun displayState(state: Int): String = when (state) {
 /** The single bottom screen we mount into. Unknown/extraneous presentation displays never win. */
 internal fun bottomDisplay(displays: List<DisplayInfo>): DisplayInfo? =
   displays.firstOrNull { it.role == ROLE_BOTTOM && it.state == "on" }
+
+/**
+ * Thor's own value for "the bottom panel is switched off", from `Settings.System`.
+ *
+ * The vendor keeps `Display.State` ON while the panel is dark, so the display state alone cannot
+ * answer "is the bottom screen visible" (thor-results/P2-02/final/v2-signal-settings-diff.txt).
+ * Reading this setting is the only observable signal; nothing here writes settings.
+ */
+internal const val BOTTOM_PANEL_MODE_KEY = "dual_screen_display_mode"
+
+/** 1 means the panel is off; 0 or unset means it is on. */
+internal fun isBottomPanelClosed(mode: Int): Boolean = mode != 0
+
+/** The bottom screen only counts as visible when its display is on and the panel is not switched off. */
+internal fun isBottomVisible(displayStateOn: Boolean, panelClosed: Boolean): Boolean =
+  displayStateOn && !panelClosed

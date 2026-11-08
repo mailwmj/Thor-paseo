@@ -38,6 +38,12 @@ export interface GamepadKeyEvent {
  */
 export interface DualState {
   surfaceMounted: boolean;
+  /**
+   * The bottom screen is really visible: its display reports on *and* the vendor panel switch is not
+   * off. Keeping `Display.State` ON while the panel is dark is a Thor quirk, so native folds the
+   * panel setting in here instead of exposing two facts that can disagree
+   * (`thor-results/P2-02/final/v2-signal-settings-diff.txt`).
+   */
   displayOn: boolean;
   foreground: boolean;
   displayId: number | null;
