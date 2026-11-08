@@ -118,6 +118,7 @@ Windows 上的环境准备、编译和调试都走这几个受版本管理的脚
 说明：
 
 - (b) 有个前置条件：紧接在 `build-poc.ps1`（走 `--no-daemon`）之后跑第一次 `build-fast.ps1` 要 159.6 秒，因为原生库的 CMake 需要重新配置；daemon 热起来之后才是 39.7 秒。所以稳定的值是 39.7 秒，第一次会慢约两分钟。
+- 后续复测 (b) 在 30～90 秒之间波动，差异来自这次构建里有哪些原生库需要重新链接（Gradle 报 50 个执行 vs 61 个执行）；(a) 和 (c) 没有测第二次。
 - (c) 远低于"≤ 3 分钟"的目标。(d) 低于"≤ 10 秒"的目标；截图本身就要约 0.7 秒，所以实际刷新时间 ≤ 0.8 秒，分辨率受限于截图延迟。
 - 剩余开销主要在原生库：13 个 `buildCMakeRelWithDebInfo` 任务每次构建都会执行（ninja 增量，但 configure 和重新链接仍在），加上打 APK、签名、拷贝。
 - **configuration cache 用不了**，原因已查明：加 `--configuration-cache` 后 Gradle 报 `8 problems were found storing the configuration cache`，全部是"在配置阶段启动外部进程"——`app/build.gradle`、`modules/paseo-diff-prototype/android/build.gradle` 和 `node_modules/react-native-enriched-markdown/android/build.gradle` 里 expo autolinking 用 `node -e ...` 解析路径。这些是上游和应用的构建文件，本任务不改应用代码，所以暂不启用。
@@ -138,7 +139,7 @@ git checkout -- .
 
 （实际执行时用的是 git bash，等价命令是 `git ls-files -z | xargs -0 rm -f && git checkout -- .`。）仓库的 `.git/config` 不跟着代码走，所以其他人、CI 不受影响。
 
-结果：`format:check` 的报错从 5828 个降到 **17 个**，剩下的全是 `docs/thor/**` 和 `thor-results/**` 里手写的 Markdown 表格对齐问题（未过 oxfmt），与换行符无关，没有处理。`git status` 保持干净，`.gitattributes` 没有改动。
+结果：`format:check` 的报错从 5828 个降到 **16 个**，剩下的全是 `docs/thor/**` 和 `thor-results/**` 里手写的 Markdown 表格对齐问题（未过 oxfmt），与换行符无关，没有处理。`git status` 保持干净，`.gitattributes` 没有改动。
 
 ### 踩坑与解决办法
 
