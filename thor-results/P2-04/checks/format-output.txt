@@ -5,4 +5,4 @@
 Checking formatting...
 
 All matched files use the correct format.
-Finished in 464ms on 9 files using 12 threads.
+Finished in 549ms on 9 files using 12 threads.
