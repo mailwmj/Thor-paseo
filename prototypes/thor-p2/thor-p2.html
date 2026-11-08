@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Thor-paseo 双屏交互原型 (P2-UX-v6.1)</title>
+  <title>Thor-paseo 双屏交互原型 (P2-UX-v6.3)</title>
   <style>
     /* ==========================================================================
        Paseo 深色主题设计规范 (docs/design.md, theme.ts)
@@ -346,7 +346,7 @@
       50%, 100% { opacity: 0; }
     }
 
-    /* 上屏草稿标签视图 (v6.1: 纯净身份 + 状态胶囊，无冗余多余文字) */
+    /* 上屏草稿标签视图 (v6.3: 纯净身份 + 状态胶囊，无冗余多余文字) */
     .draft-composer-stage {
       display: flex;
       flex-direction: column;
@@ -657,30 +657,117 @@
       text-overflow: ellipsis;
     }
 
-    /* 文件树 */
-    .file-tree-list {
+    /* 文件标签：独立网页服务行 + 可折叠文件树 */
+    .web-service-launcher {
+      display: flex;
+      align-items: center;
+      padding: 18px 22px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-accent);
+      border-radius: 16px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      gap: 16px;
+    }
+
+    .web-service-launcher:hover {
+      background: var(--surface-3);
+      border-color: var(--accent-bright);
+    }
+
+    .file-tree-container {
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 12px;
+      margin-top: 6px;
+    }
+
+    .file-tree-header {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--foreground-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 0 4px;
+    }
+
+    .folder-group {
+      display: flex;
+      flex-direction: column;
+      background: var(--surface-1);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    .folder-header-row {
+      display: flex;
+      align-items: center;
+      padding: 14px 18px;
+      background: var(--surface-2);
+      cursor: pointer;
+      gap: 12px;
+      font-weight: 600;
+      font-size: 16px;
+      color: var(--foreground);
+      transition: background 0.12s;
+    }
+
+    .folder-header-row:hover {
+      background: var(--surface-3);
+    }
+
+    .folder-arrow {
+      font-size: 12px;
+      color: var(--foreground-muted);
+      width: 14px;
+      display: inline-block;
+      text-align: center;
+    }
+
+    .folder-icon { font-size: 18px; }
+    .folder-name { flex: 1; font-family: var(--font-mono); font-size: 15px; }
+
+    .folder-count {
+      font-size: 12px;
+      background: var(--surface-3);
+      padding: 2px 8px;
+      border-radius: 10px;
+      color: var(--foreground-muted);
+    }
+
+    .folder-children {
+      display: flex;
+      flex-direction: column;
+      padding: 6px 0;
     }
 
     .file-row-item {
       display: flex;
       align-items: center;
-      gap: 14px;
-      padding: 16px 20px;
-      border-radius: 12px;
-      font-size: 17px;
+      gap: 12px;
+      padding: 12px 18px 12px 38px;
+      font-size: 15px;
       color: var(--foreground);
       cursor: pointer;
       transition: background 0.12s;
     }
 
     .file-row-item:hover {
-      background: var(--surface-1);
+      background: var(--surface-2);
+      color: var(--accent-bright);
     }
 
-    /* 新建 Agent 表单 (v6.1: 只选工作区和 Provider，无模型/思考行，无按钮，无多余说明) */
+    .file-icon { font-size: 16px; }
+    .file-name { font-weight: 500; }
+    .file-path {
+      margin-left: auto;
+      font-size: 13px;
+      color: var(--foreground-extra-muted);
+      font-family: var(--font-mono);
+    }
+
+    /* 新建 Agent 表单 (v6.3: 仅工作区和 Provider) */
     .new-agent-clean-form {
       display: flex;
       flex-direction: column;
@@ -786,133 +873,325 @@
       margin-top: 6px;
     }
 
-    /* 下屏底部常驻输入区 */
+    /* 下屏底部常驻输入区 (v6.3: Paseo 原版 Composer 外观) */
     .console-persistent-dock {
       background: var(--surface-1);
       border-top: 1px solid var(--border);
-      padding: 16px 28px 20px 28px;
+      padding: 10px 24px 14px 24px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
       flex-shrink: 0;
       position: relative;
       z-index: 50;
       width: 100%;
     }
 
-    .dock-row-1 {
+    /* 输入框上方左侧：改动统计胶囊 + 同行右侧发送反馈 */
+    .composer-top-meta-row {
       display: flex;
-      align-items: stretch;
-      gap: 14px;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 8px;
+      height: 32px;
       position: relative;
     }
 
-    /* 收件人胶囊 (常驻显示：项目 / Agent / 状态，无多余负责产物后缀) */
-    .dock-recipient-capsule {
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      min-width: 230px;
-      max-width: 320px;
-      height: 80px;
+    .composer-diff-pill {
+      height: 30px;
+      padding: 0 12px;
       background: var(--surface-2);
-      border: 1px solid var(--border-accent);
-      border-radius: 16px;
-      padding: 10px 16px;
-      flex-shrink: 0;
-      cursor: pointer;
-      transition: all 0.15s ease;
-      position: relative;
-    }
-
-    .dock-recipient-capsule:hover {
-      border-color: var(--accent-bright);
-      background: var(--surface-3);
-    }
-
-    .dock-capsule-project {
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--foreground-muted);
+      border: 1px solid var(--border);
+      border-radius: 15px;
       font-family: var(--font-mono);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-    }
-
-    .dock-capsule-target {
-      font-size: 16px;
+      font-size: 13px;
       font-weight: 700;
-      color: var(--foreground);
-      display: flex;
+      display: inline-flex;
       align-items: center;
-      gap: 6px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      margin-top: 2px;
+      gap: 8px;
+      cursor: pointer;
+      transition: all 0.12s;
     }
 
-    .dock-capsule-status {
-      font-size: 12px;
-      color: var(--foreground-muted);
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      margin-top: 2px;
+    .composer-diff-pill:hover {
+      background: var(--surface-3);
+      border-color: var(--border-highlight);
     }
 
-    /* 发送反馈 Toast (浮动在胶囊上方) */
+    .diff-add { color: var(--status-success); }
+    .diff-del { color: var(--status-danger); }
+
+    /* 发送反馈 Toast (同行靠在统计胶囊右侧) */
     .send-feedback-toast {
-      position: absolute;
-      top: -42px;
-      left: 10px;
       background: var(--surface-3);
       border: 1px solid var(--accent-bright);
       color: var(--accent-bright);
-      padding: 6px 16px;
-      border-radius: 20px;
-      font-size: 14px;
+      padding: 4px 14px;
+      border-radius: 15px;
+      font-size: 13px;
       font-weight: 600;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
       pointer-events: none;
       opacity: 0;
-      transform: translateY(6px);
+      transform: translateX(-4px);
       transition: all 0.25s ease;
       z-index: 60;
     }
 
     .send-feedback-toast.show {
       opacity: 1;
-      transform: translateY(0);
+      transform: translateX(0);
     }
 
-    .dock-input-textarea {
-      flex: 1;
-      height: 80px;
+    /* Paseo 原版大圆角输入框卡片 (深色底、细边框、内部上方占位文字、底部工具栏) */
+    .composer-box-card {
       background: var(--surface-2);
       border: 1px solid var(--border-accent);
-      border-radius: 16px;
-      padding: 14px 18px;
-      font-size: 18px;
-      line-height: 1.4;
-      color: var(--foreground);
-      font-family: var(--font-sans);
+      border-radius: 18px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      overflow: hidden;
+    }
+
+    .composer-box-card:focus-within {
+      border-color: var(--accent-bright);
+      box-shadow: 0 0 0 1px var(--accent-bright);
+    }
+
+    .composer-surface {
+      display: flex;
+      flex-direction: column;
+      padding: 12px 16px 2px 16px;
+    }
+
+    .composer-textarea {
+      width: 100%;
+      min-height: 48px;
+      max-height: 120px;
+      background: transparent;
+      border: none;
       outline: none;
+      color: var(--foreground);
+      font-size: 17px;
+      line-height: 1.45;
+      font-family: var(--font-sans);
       resize: none;
     }
 
-    .dock-input-textarea:focus {
+    .composer-textarea::placeholder {
+      color: var(--foreground-extra-muted);
+    }
+
+    /* 框内底部一行 */
+    .composer-toolbar-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px 8px 12px;
+      min-height: 40px;
+    }
+
+    .composer-toolbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .composer-tool-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 16px;
+      background: var(--surface-3);
+      border: 1px solid var(--border);
+      color: var(--foreground-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.12s;
+      padding: 0;
+    }
+
+    .composer-tool-btn:hover {
+      background: var(--surface-4);
+      color: var(--foreground);
+      border-color: var(--border-highlight);
+    }
+
+    .composer-model-trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: transparent;
+      border: 1px solid transparent;
+      padding: 4px 10px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+
+    .composer-model-trigger:hover {
+      background: var(--surface-3);
+      border-color: var(--border);
+    }
+
+    .composer-model-icon {
+      font-size: 14px;
+      color: #f59e0b;
+    }
+
+    .composer-model-name {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--foreground);
+    }
+
+    .composer-thinking-name {
+      font-size: 13px;
+      color: var(--foreground-muted);
+      font-weight: normal;
+    }
+
+    .composer-toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .composer-action-icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 17px;
+      background: var(--surface-3);
+      border: 1px solid var(--border);
+      color: var(--foreground-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.12s;
+      padding: 0;
+    }
+
+    .composer-action-icon-btn:hover {
+      background: var(--surface-4);
+      color: var(--foreground);
+      border-color: var(--border-highlight);
+    }
+
+    .composer-mic-btn.listening {
+      background: rgba(37, 138, 88, 0.25);
       border-color: var(--accent-bright);
+      color: var(--accent-bright);
+      box-shadow: 0 0 12px rgba(92, 246, 170, 0.5);
+      animation: pulseMic 1.2s infinite;
+      width: auto !important;
+      padding: 0 12px !important;
+      gap: 6px;
+    }
+    .listening-tag {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--accent-bright);
+    }
+
+    @keyframes pulseMic {
+      0% { box-shadow: 0 0 0 rgba(92, 246, 170, 0.4); }
+      70% { box-shadow: 0 0 16px rgba(92, 246, 170, 0.8); }
+      100% { box-shadow: 0 0 0 rgba(92, 246, 170, 0); }
+    }
+
+    /* 运行中转圈图标 (点击停止) */
+    .composer-spinner-stop {
+      width: 34px;
+      height: 34px;
+      border-radius: 17px;
+      background: var(--surface-3);
+      border: 1px solid var(--border);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
+      transition: all 0.12s;
+      padding: 0;
+    }
+
+    .composer-spinner-stop:hover {
+      background: rgba(198, 79, 67, 0.2);
+      border-color: var(--destructive);
+    }
+
+    .composer-spinner-ring {
+      width: 20px;
+      height: 20px;
+      border: 2px solid var(--foreground-muted);
+      border-top-color: var(--accent-bright);
+      border-radius: 50%;
+      animation: spinRing 0.9s linear infinite;
+    }
+
+    .composer-spinner-sq {
+      width: 8px;
+      height: 8px;
+      background: var(--foreground);
+      border-radius: 2px;
+      position: absolute;
+    }
+
+    .composer-spinner-stop:hover .composer-spinner-sq {
+      background: var(--destructive);
+    }
+
+    @keyframes spinRing {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    /* 发送圆盘按钮 (绿色圆形向上箭头) */
+    .btn-send-circle {
+      width: 34px;
+      height: 34px;
+      border-radius: 17px;
+      background: var(--accent);
+      border: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.12s;
+      padding: 0;
+    }
+
+    .btn-send-circle:hover {
+      background: #258a58;
+      transform: scale(1.05);
+    }
+
+    /* 启动按钮 (新建草稿态) */
+    .btn-start-agent {
+      height: 34px;
+      padding: 0 18px;
+      border-radius: 17px;
+      background: var(--accent);
+      border: none;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+
+    .btn-start-agent:hover {
+      background: #258a58;
     }
 
     .btn-dock-action {
-      height: 80px;
-      padding: 0 24px;
-      border-radius: 16px;
-      font-size: 17px;
+      height: 48px;
+      padding: 0 20px;
+      border-radius: 14px;
+      font-size: 15px;
       font-weight: 600;
       display: inline-flex;
       align-items: center;
@@ -921,84 +1200,10 @@
       cursor: pointer;
       border: none;
       transition: all 0.12s;
-      flex-shrink: 0;
     }
-
-    .btn-voice {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      color: var(--foreground);
-    }
-
-    .btn-voice:hover {
-      background: var(--surface-3);
-    }
-
-    .btn-voice.recording {
-      background: var(--destructive);
-      border-color: var(--destructive);
-      color: #ffffff;
-      animation: pulseMic 1.2s infinite;
-    }
-
-    @keyframes pulseMic {
-      0% { box-shadow: 0 0 0 rgba(198, 79, 67, 0.4); }
-      70% { box-shadow: 0 0 20px rgba(198, 79, 67, 0.8); }
-      100% { box-shadow: 0 0 0 rgba(198, 79, 67, 0); }
-    }
-
-    .btn-send {
-      background: var(--accent);
-      color: #ffffff;
-      min-width: 100px;
-    }
-
-    .btn-send:hover {
-      background: #258a58;
-    }
-
-    .btn-send.stop-mode {
-      background: var(--destructive);
-      color: #ffffff;
-    }
-
-    /* 第二行 (Pill 按钮高 48px，间距 >= 8dp) */
-    .dock-row-2 {
-      display: flex;
-      align-items: center;
-      gap: 16px; /* 8dp 间距 */
-    }
-
-    .dock-pill-btn {
-      height: 48px;
-      padding: 0 18px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 24px;
-      color: var(--foreground-muted);
-      font-size: 15px;
-      font-weight: 600;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      cursor: pointer;
-      transition: all 0.12s;
-    }
-
-    .dock-pill-btn:hover {
-      background: var(--surface-3);
-      color: var(--foreground);
-      border-color: var(--border-highlight);
-    }
-
-    .dock-pill-btn.diff-pill {
-      font-family: var(--font-mono);
-      font-weight: 700;
-      gap: 10px;
-    }
-
-    .diff-add { color: var(--status-success); }
-    .diff-del { color: var(--status-danger); }
+    .btn-voice { background: var(--surface-2); border: 1px solid var(--border); color: var(--foreground); }
+    .btn-send { background: var(--accent); color: #ffffff; }
+    .btn-send:hover { background: #258a58; }
 
     /* 终端特殊键栏 (2 行，每行 6 个) */
     .terminal-keys-2rows {
@@ -1140,7 +1345,7 @@
       color: var(--foreground-muted);
     }
 
-    /* 审批抢占浮层 (拥有自身独立焦点) */
+    /* 审批抢占浮层 (位于中间内容区，底部保留平时一致的输入区，无第二输入框) */
     .approval-preempt-overlay {
       position: absolute;
       top: 0;
@@ -1148,16 +1353,10 @@
       right: 0;
       bottom: 0;
       background: var(--surface-0);
-      z-index: 90;
+      z-index: 45;
       display: flex;
       flex-direction: column;
-    }
-
-    .approval-preempt-content {
-      flex: 1;
       padding: 36px;
-      display: flex;
-      flex-direction: column;
       justify-content: center;
     }
 
@@ -1194,16 +1393,6 @@
     .btn-giant.is-focused {
       outline: 4px solid var(--accent-bright);
       box-shadow: 0 0 24px var(--accent-glow);
-    }
-
-    .approval-bottom-reply-strip {
-      background: var(--surface-1);
-      border-top: 1px solid var(--border);
-      padding: 16px 28px;
-      display: flex;
-      gap: 14px;
-      align-items: center;
-      flex-shrink: 0;
     }
 
     /* 键盘升起时收起下屏其它内容，并将输入区与软键盘固定贴住最底端 */
@@ -1353,38 +1542,53 @@
           </div>
 
           <!-- 2. 下屏内容区 -->
-          <div class="console-content-area" id="console-content-area"></div>
+          <div class="console-content-area" id="console-content-area">
+            <div id="console-tab-content" style="flex:1; display:flex; flex-direction:column; min-height:0; overflow-y:auto;"></div>
+            <!-- 审批抢占浮层 (居中占用内容区，保留底部平时相同的输入区) -->
+            <div class="approval-preempt-overlay" id="approval-overlay" style="display:none;">
+              <div id="approval-box-container"></div>
+            </div>
+          </div>
 
-          <!-- 3. 下屏输入区 (第一行：收件人胶囊 + 输入框 + 说话 + 发送，第二行：辅助键) -->
+          <!-- 3. 下屏输入区 (v6.3: Paseo 原版 Composer 外观) -->
           <div class="console-persistent-dock" id="console-persistent-dock">
-            <!-- 第一行 -->
-            <div class="dock-row-1">
-              <!-- 发送反馈 Toast -->
-              <div class="send-feedback-toast" id="send-feedback-toast">发送中... → 已送达 ✓</div>
-
-              <!-- 收件人胶囊 (常驻显示：项目 / Agent / 状态) -->
-              <div class="dock-recipient-capsule focus-item" id="dock-recipient-capsule" onclick="window.protoApp.handleCapsuleClick()" title="点击切换/核对收件 Agent">
-                <div class="dock-capsule-project" id="dock-capsule-project">Thor-paseo</div>
-                <div class="dock-capsule-target" id="dock-capsule-target">→ fix-ime-overlay</div>
-                <div class="dock-capsule-status" id="dock-capsule-status">
-                  <span class="status-dot running" style="width:8px; height:8px;"></span>
-                  <span>运行中 2m 13s</span>
-                </div>
+            <!-- 顶部元信息行：改动统计胶囊 + 发送反馈同行 -->
+            <div class="composer-top-meta-row" id="composer-top-meta-row">
+              <div class="composer-diff-pill focus-item" title="Git 改动" onclick="window.protoApp.selectConsoleTab('git')">
+                <span class="diff-add" id="diff-add-count">+91</span>
+                <span class="diff-del" id="diff-del-count">-115</span>
               </div>
-
-              <!-- 输入框 (草稿按 Agent 隔离) -->
-              <textarea id="dock-input-field" class="dock-input-textarea focus-item" placeholder="回复" onfocus="window.protoApp.showKeyboard(true)" oninput="window.protoApp.onInputChanged()"></textarea>
-
-              <button id="dock-voice-btn" class="btn-dock-action btn-voice focus-item" onmousedown="window.protoApp.startVoice()" onmouseup="window.protoApp.stopVoice()" ontouchstart="window.protoApp.startVoice()" ontouchend="window.protoApp.stopVoice()">
-                🎙️ 按住说话
-              </button>
-              <button id="dock-send-btn" class="btn-dock-action btn-send focus-item" onclick="window.protoApp.sendInput()">
-                发送
-              </button>
+              <div class="send-feedback-toast" id="send-feedback-toast">发送中... → 已送达 ✓</div>
             </div>
 
-            <!-- 第二行：普通模式 (附件+、模型思考档位、权限、+91-115/0、⋯) 或 终端 2×6 特殊键 -->
-            <div id="dock-row-2-container"></div>
+            <!-- 原版大圆角输入框卡片 (深色底、细边框、内部上方占位文字、底部工具栏) -->
+            <div class="composer-box-card" id="composer-box-card">
+              <!-- 上部多行输入区域 -->
+              <div class="composer-surface">
+                <textarea id="dock-input-field" class="composer-textarea focus-item" placeholder="回复" onfocus="window.protoApp.showKeyboard(true)" oninput="window.protoApp.onInputChanged()"></textarea>
+              </div>
+
+              <!-- 框内底部一行 (普通模式显示，终端模式隐藏) -->
+              <div class="composer-toolbar-row" id="composer-toolbar-row">
+                <!-- 左侧组：+号 和 模型/思考档位 -->
+                <div class="composer-toolbar-left">
+                  <button class="composer-tool-btn composer-attach-btn focus-item" title="添加附件/文件" onclick="window.protoApp.selectConsoleTab('files')">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                  </button>
+                  <button class="composer-model-trigger focus-item" onclick="window.protoApp.openModelPicker()">
+                    <span class="composer-model-icon">⚡</span>
+                    <span class="composer-model-name" id="composer-model-name">GPT-6.1 Terra</span>
+                    <span class="composer-thinking-name" id="composer-thinking-name">Extra high</span>
+                  </button>
+                </div>
+
+                <!-- 右侧组：转圈(停止)、发送/启动、麦克风、实时波形 -->
+                <div class="composer-toolbar-right" id="composer-toolbar-right"></div>
+              </div>
+            </div>
+
+            <!-- 终端模式下的 2×6 特殊键栏 (在输入框卡片下方) -->
+            <div id="dock-terminal-keys-container" style="display:none; width:100%; margin-top:10px;"></div>
           </div>
 
           <!-- 软键盘占位块 (520px 贴在最底端) -->
@@ -1401,17 +1605,6 @@
             <div style="display:flex; justify-content:flex-end; margin-top:8px;">
               <button class="btn-dock-action btn-send" style="height:44px; min-width:auto; padding:0 20px; font-size:15px; border-radius:10px;" onclick="window.protoApp.closeModelPicker()">
                 完成
-              </button>
-            </div>
-          </div>
-
-          <!-- 审批抢占浮层 (中间审批卡片 + 底部保留窄输入行) -->
-          <div class="approval-preempt-overlay" id="approval-overlay" style="display:none;">
-            <div class="approval-preempt-content" id="approval-box-container"></div>
-            <div class="approval-bottom-reply-strip">
-              <input id="approval-reply-input" type="text" class="dock-input-textarea focus-item" placeholder="直接向 Agent 发送回复指令..." style="height:52px;" />
-              <button class="btn-dock-action btn-send focus-item" style="height:52px; min-width:auto; padding:0 24px; border-radius:12px;" onclick="window.protoApp.sendApprovalReply()">
-                回复
               </button>
             </div>
           </div>
@@ -1571,14 +1764,6 @@
           ]
         }
       ],
-      files: [
-        { name: 'P2-UX.md', path: 'docs/thor/design/P2-UX.md', type: 'md' },
-        { name: 'PLAN.md', path: 'docs/thor/PLAN.md', type: 'md' },
-        { name: '网页服务 (Tailscale: 3000)', path: 'http://thor-devbox.tailnet-892f.ts.net:3000/dashboard', type: 'browser', boundAgentId: 'ag-5' },
-        { name: 'preview-card.html', path: 'prototypes/preview-card.html', type: 'html', boundAgentId: 'ag-5' },
-        { name: 'Surface.kt', path: 'packages/app/android/Surface.kt', type: 'code', boundAgentId: 'ag-1' },
-        { name: 'key-router.ts', path: 'packages/app/src/key-router.ts', type: 'code', boundAgentId: 'ag-1' }
-      ],
       terminalLines: [
         '[paseo-server] Listening on ws://0.0.0.0:6767 (dev mode)',
         '[dual-display] Presentation surface attached to Screen-2 (1240x1080@369dpi)',
@@ -1600,10 +1785,43 @@
       ]
     };
 
+    // 可折叠文件树定义
+    const FILE_TREE = [
+      {
+        folder: 'docs/thor',
+        name: 'docs/thor',
+        files: [
+          { name: 'P2-UX.md', type: 'md', path: 'docs/thor/design/P2-UX.md', boundAgentId: 'ag-1' },
+          { name: 'PLAN.md', type: 'md', path: 'docs/thor/PLAN.md', boundAgentId: 'ag-1' }
+        ]
+      },
+      {
+        folder: 'packages/app',
+        name: 'packages/app',
+        files: [
+          { name: 'Surface.kt', type: 'code', path: 'packages/app/android/Surface.kt', boundAgentId: 'ag-1' },
+          { name: 'key-router.ts', type: 'code', path: 'packages/app/src/key-router.ts', boundAgentId: 'ag-1' }
+        ]
+      },
+      {
+        folder: 'prototypes',
+        name: 'prototypes',
+        files: [
+          { name: 'preview-card.html', type: 'html', path: 'prototypes/preview-card.html', boundAgentId: 'ag-5' },
+          { name: 'thor-p2.html', type: 'html', path: 'prototypes/thor-p2/thor-p2.html', boundAgentId: 'ag-1' }
+        ]
+      }
+    ];
+
     const state = {
       activeWsId: 'ws-thor',
       recentAgentId: 'ag-1',
       drafts: {}, // 按 agent 隔离草稿: targetKey -> string
+      expandedFolders: {
+        'docs/thor': true,
+        'packages/app': true,
+        'prototypes': false
+      },
       newAgentDraft: {
         wsId: 'ws-thor',
         provider: 'claude-code',
@@ -1637,6 +1855,7 @@
       isKeyboardVisible: false,
       isModelPickerOpen: false,
       isPassThrough: false,
+      isListening: false,
       termModifiers: { ctrl: false, alt: false, shift: false },
       isRecording: false,
       isLegendOpen: false,
@@ -1659,7 +1878,7 @@
       return state.tabs.find(t => t.id === state.activeTabId) || state.tabs[0];
     }
 
-    // 解析当前操作的收件人身份与对象 (草稿与收件人胶囊的单一真理源)
+    // 解析当前操作的收件人身份与对象 (跟随上屏当前标签，D4)
     function getRecipientInfo() {
       const tab = getActiveTab();
       if (tab.type === 'agent') {
@@ -1672,7 +1891,7 @@
           type: 'agent',
           wsName: ws.name,
           targetName: ag.name,
-          fullLabel: `→ ${ag.name}`,
+          placeholder: `回复 ${ag.name}`,
           state: ag.state,
           stateDuration: ag.stateDuration,
           isRunning: ag.isRunning,
@@ -1688,7 +1907,7 @@
           type: 'draft',
           wsName: ws.name,
           targetName: `新 agent @ ${ws.name}`,
-          fullLabel: `新 agent @ ${ws.name}`,
+          placeholder: '新 agent 的第一条指令…',
           state: 'running',
           stateDuration: '草稿就绪',
           isRunning: false,
@@ -1704,7 +1923,7 @@
           type: 'terminal',
           wsName: ws.name,
           targetName: 'Thor Terminal',
-          fullLabel: `→ bash (Thor PTY)`,
+          placeholder: '$',
           state: 'running',
           stateDuration: '交互就绪',
           isRunning: false,
@@ -1713,7 +1932,7 @@
           permission: 'Direct'
         };
       } else {
-        // 预览 / 浏览器：显式绑定负责的 agent (D2)，去掉了多余的 "(负责产物)" 后缀
+        // 预览 / 浏览器：发给打开这个标签的 agent，占位文字写"回复 <agent名>" (D2)
         const boundAgId = tab.boundAgentId || state.recentAgentId || 'ag-1';
         const ag = MOCK_DATA.agents.find(a => a.id === boundAgId) || MOCK_DATA.agents[0];
         const ws = MOCK_DATA.workspaces.find(w => w.id === ag.wsId) || MOCK_DATA.workspaces[0];
@@ -1723,7 +1942,7 @@
           type: tab.type,
           wsName: ws.name,
           targetName: ag.name,
-          fullLabel: `→ ${ag.name}`,
+          placeholder: `回复 ${ag.name}`,
           state: ag.state,
           stateDuration: ag.stateDuration,
           isRunning: ag.isRunning,
@@ -1879,7 +2098,7 @@
               <strong>核心原则：每一次输入、每一个预览、每一个操作，都绑定一个明确看得见的对象。</strong>
             </blockquote>
             <h2 style="font-size:22px; margin:20px 0 10px; color:#fff;">3a. 走查后的 10 条修订</h2>
-            <p style="color:var(--foreground-muted); margin-bottom:12px;">1. 草稿跟着 agent 走；2. 预览标签绑定负责的 agent；3. 项目身份可见；4. 收件人胶囊常驻；5. 新建 agent = 草稿标签；6. 命中区 >= 40dp；7. 发送反馈...</p>
+            <p style="color:var(--foreground-muted); margin-bottom:12px;">1. 草稿跟着 agent 走；2. 预览标签绑定负责的 agent；3. 项目身份可见；4. 输入跟随上屏当前标签（取消收件人胶囊）；5. 新建 agent = 草稿标签；6. 命中区 >= 40dp；7. 发送反馈...</p>
           </div>
         `;
       } else if (tab.type === 'browser') {
@@ -1948,7 +2167,7 @@
     }
 
     function renderConsoleContent() {
-      const container = document.getElementById('console-content-area');
+      const container = document.getElementById('console-tab-content');
       if (!container) return;
 
       if (state.activeConsoleTab === 'home') {
@@ -1989,9 +2208,15 @@
         let html = `<div class="tool-content-scrollable"><div>`;
         MOCK_DATA.workspaces.forEach(ws => {
           const wsAgents = MOCK_DATA.agents.filter(a => a.wsId === ws.id);
-          // 需要处理的（waiting_approval, failed, completed_unread）排在前面
+          // 每个项目里，等待审批排在最前（橙），其次失败（红），再次刚完成未读（绿），运行中（蓝）最后
+          const priority = {
+            waiting_approval: 0,
+            failed: 1,
+            completed_unread: 2,
+            running: 3,
+            completed: 4
+          };
           const sortedAgents = [...wsAgents].sort((a, b) => {
-            const priority = { waiting_approval: 0, failed: 1, completed_unread: 2, running: 3, completed: 4 };
             return (priority[a.state] ?? 9) - (priority[b.state] ?? 9);
           });
 
@@ -2018,14 +2243,48 @@
         html += `</div></div>`;
         container.innerHTML = html;
       } else if (state.activeConsoleTab === 'files') {
-        let html = `<div class="tool-content-scrollable"><div class="file-tree-list">`;
-        MOCK_DATA.files.forEach(f => {
-          const icon = f.type === 'md' ? '📄' : (f.type === 'browser' ? '🌐' : (f.type === 'html' ? '🌐' : '📄'));
+        // v6.3: 独立网页服务行 + 可展开折叠文件树
+        let html = `<div class="tool-content-scrollable">`;
+
+        // 1. 打开网页服务单独一行
+        html += `
+          <div class="web-service-launcher focus-item" onclick="window.protoApp.openWebService()">
+            <div style="display:flex; align-items:center; gap:14px; flex:1;">
+              <span style="font-size:24px;">🌐</span>
+              <div style="display:flex; flex-direction:column; gap:2px;">
+                <span style="font-size:17px; font-weight:700; color:var(--foreground);">打开网页服务</span>
+                <span style="font-size:13px; color:var(--foreground-muted); font-family:var(--font-mono);">http://thor-devbox.tailnet-892f.ts.net:3000/dashboard (Tailscale)</span>
+              </div>
+            </div>
+            <span class="alert-chevron">›</span>
+          </div>
+        `;
+
+        // 2. 项目文件树
+        html += `<div class="file-tree-container">`;
+        FILE_TREE.forEach(group => {
+          const isExpanded = state.expandedFolders[group.folder] !== false;
           html += `
-            <div class="file-row-item focus-item" onclick="window.protoApp.openFileTab('${f.name}', '${f.type}', '${f.path}', '${f.boundAgentId || 'ag-1'}')">
-              <span>${icon}</span>
-              <span style="font-weight:600;">${escapeHtml(f.name)}</span>
-              <span style="margin-left:auto; font-size:13px; color:var(--foreground-extra-muted); font-family:var(--font-mono);">${escapeHtml(f.path)}</span>
+            <div class="folder-group">
+              <div class="folder-header-row focus-item" onclick="window.protoApp.toggleFolder('${group.folder}')">
+                <span class="folder-arrow">${isExpanded ? '▼' : '▶'}</span>
+                <span class="folder-icon">📁</span>
+                <span class="folder-name">${escapeHtml(group.name)}</span>
+                <span class="folder-count">${group.files.length}</span>
+              </div>
+              ${isExpanded ? `
+                <div class="folder-children">
+                  ${group.files.map(f => {
+                    const icon = f.type === 'md' ? '📄' : (f.type === 'html' ? '🌐' : '📄');
+                    return `
+                      <div class="file-row-item focus-item" onclick="window.protoApp.openFileTab('${f.name}', '${f.type}', '${f.path}', '${f.boundAgentId}')">
+                        <span class="file-icon">${icon}</span>
+                        <span class="file-name">${escapeHtml(f.name)}</span>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              ` : ''}
             </div>
           `;
         });
@@ -2144,103 +2403,156 @@
       }
     }
 
-    // 渲染常驻输入区
+    // 渲染常驻输入区 (v6.3: Paseo 原版 Composer 外观，随状态智能响应)
     function renderPersistentDock() {
-      const row2 = document.getElementById('dock-row-2-container');
-      const sendBtn = document.getElementById('dock-send-btn');
+      const diffAdd = document.getElementById('diff-add-count');
+      const diffDel = document.getElementById('diff-del-count');
       const inputField = document.getElementById('dock-input-field');
+      const toolbarRow = document.getElementById('composer-toolbar-row');
+      const toolbarRight = document.getElementById('composer-toolbar-right');
+      const termKeysContainer = document.getElementById('dock-terminal-keys-container');
+      const modelNameEl = document.getElementById('composer-model-name');
+      const thinkingNameEl = document.getElementById('composer-thinking-name');
+
+      if (!inputField) return;
+
       const tab = getActiveTab();
       const rec = getRecipientInfo();
 
-      if (!row2 || !sendBtn) return;
-
-      // 1. 更新收件人胶囊
-      const capProject = document.getElementById('dock-capsule-project');
-      const capTarget = document.getElementById('dock-capsule-target');
-      const capStatus = document.getElementById('dock-capsule-status');
-
-      if (capProject && capTarget && capStatus) {
-        capProject.textContent = rec.wsName;
-        capTarget.innerHTML = `<span>${escapeHtml(rec.fullLabel)}</span>`;
-
-        let dotColor = 'running';
-        if (rec.state === 'waiting_approval') dotColor = 'waiting';
-        else if (rec.state === 'failed') dotColor = 'failed';
-        else if (rec.state === 'completed_unread') dotColor = 'unread';
-
-        capStatus.innerHTML = `
-          <span class="status-dot ${dotColor}" style="width:8px; height:8px;"></span>
-          <span>${escapeHtml(rec.stateDuration)}</span>
-        `;
+      // 1. 设置占位文字与改动统计
+      if (state.isListening) {
+        inputField.placeholder = '🎙️ 系统语音识别正在倾听，请说话…';
+      } else {
+        inputField.placeholder = rec.placeholder;
       }
 
-      // 2. 发送 / 停止 状态切换
-      if (tab.type === 'agent' && rec.isRunning) {
-        sendBtn.textContent = '停止';
-        sendBtn.className = 'btn-dock-action btn-send stop-mode focus-item';
-      } else {
-        sendBtn.textContent = (tab.type === 'draft' || state.activeConsoleTab === 'new_agent') ? '启动' : '发送';
-        sendBtn.className = 'btn-dock-action btn-send focus-item';
-      }
-
-      // 3. 第二行辅助键
-      if (tab.type === 'terminal') {
-        if (inputField) inputField.placeholder = '$';
-        const pClass = state.isPassThrough ? 'terminal-passthrough-active' : '';
-        row2.innerHTML = `
-          <div class="terminal-keys-2rows ${pClass}">
-            <div class="terminal-keys-row">
-              <button class="term-key-btn focus-item" onclick="window.protoApp.sendTermKey('Esc')">Esc</button>
-              <button class="term-key-btn focus-item" onclick="window.protoApp.sendTermKey('Tab')">Tab</button>
-              <button class="term-key-btn focus-item ${state.termModifiers.ctrl ? 'locked' : ''}" onclick="window.protoApp.toggleModifier('ctrl')">Ctrl</button>
-              <button class="term-key-btn focus-item" onclick="window.protoApp.sendTermKey('Up')">↑</button>
-              <button class="term-key-btn focus-item ${state.termModifiers.shift ? 'locked' : ''}" onclick="window.protoApp.toggleModifier('shift')">Shift</button>
-              <button class="term-key-btn focus-item" onclick="window.protoApp.toggleKeyboard()">⌨̸</button>
-            </div>
-            <div class="terminal-keys-row">
-              <button class="term-key-btn focus-item ${state.termModifiers.alt ? 'locked' : ''}" onclick="window.protoApp.toggleModifier('alt')">Alt</button>
-              <button class="term-key-btn focus-item" onclick="window.protoApp.sendTermKey('Paste')">粘贴</button>
-              <button class="term-key-btn focus-item" onclick="window.protoApp.sendTermKey('Left')">←</button>
-              <button class="term-key-btn focus-item" onclick="window.protoApp.sendTermKey('Down')">↓</button>
-              <button class="term-key-btn focus-item" onclick="window.protoApp.sendTermKey('Right')">→</button>
-              <button class="term-key-btn focus-item" onclick="window.protoApp.sendTermKey('Enter')">Enter</button>
-            </div>
-          </div>
-        `;
-      } else {
-        if (tab.type === 'agent') {
-          if (inputField) inputField.placeholder = '回复';
-        } else if (tab.type === 'draft') {
-          if (inputField) inputField.placeholder = '新 Agent 的第一条指令...';
-        } else {
-          if (inputField) inputField.placeholder = `回复 ${rec.targetName}`;
-        }
-
-        const modelLabel = (tab.type === 'draft') ? state.newAgentDraft.model : rec.model;
-        const thinkingLabel = (tab.type === 'draft') ? state.newAgentDraft.thinking : rec.thinking;
-        const permLabel = (tab.type === 'draft') ? state.newAgentDraft.permission : rec.permission;
-
-        let diffPillContent = '';
+      if (diffAdd && diffDel) {
         if (state.gitDiff && (state.gitDiff.add > 0 || state.gitDiff.del > 0)) {
-          diffPillContent = `<span class="diff-add">+${state.gitDiff.add}</span><span class="diff-del">-${state.gitDiff.del}</span>`;
+          diffAdd.textContent = `+${state.gitDiff.add}`;
+          diffDel.textContent = `-${state.gitDiff.del}`;
+          diffAdd.style.display = 'inline';
+          diffDel.style.display = 'inline';
         } else {
-          diffPillContent = `<span style="color:var(--foreground-extra-muted);">0</span>`;
+          diffAdd.textContent = '0';
+          diffDel.style.display = 'none';
         }
+      }
 
-        row2.innerHTML = `
-          <div class="dock-row-2">
-            <button class="dock-pill-btn focus-item" title="文件" onclick="window.protoApp.selectConsoleTab('files')">+</button>
-            <button class="dock-pill-btn focus-item" onclick="window.protoApp.openModelPicker()">
-              <span>⚡</span><span>${modelLabel} ${thinkingLabel}</span><span style="font-size:10px;">▾</span>
+      // 2. 终端模式判断
+      if (tab.type === 'terminal') {
+        if (toolbarRow) toolbarRow.style.display = 'none';
+        if (termKeysContainer) {
+          termKeysContainer.style.display = 'block';
+          const pClass = state.isPassThrough ? 'terminal-passthrough-active' : '';
+          termKeysContainer.innerHTML = `
+            <div class="terminal-keys-2rows ${pClass}">
+              <div class="terminal-keys-row">
+                <button class="term-key-btn focus-item" onclick="window.protoApp.sendTermKey('Esc')">Esc</button>
+                <button class="term-key-btn focus-item" onclick="window.protoApp.sendTermKey('Tab')">Tab</button>
+                <button class="term-key-btn focus-item ${state.termModifiers.ctrl ? 'locked' : ''}" onclick="window.protoApp.toggleModifier('ctrl')">Ctrl</button>
+                <button class="term-key-btn focus-item" onclick="window.protoApp.sendTermKey('Up')">↑</button>
+                <button class="term-key-btn focus-item ${state.termModifiers.shift ? 'locked' : ''}" onclick="window.protoApp.toggleModifier('shift')">Shift</button>
+                <button class="term-key-btn focus-item" onclick="window.protoApp.toggleKeyboard()">⌨̸</button>
+              </div>
+              <div class="terminal-keys-row">
+                <button class="term-key-btn focus-item ${state.termModifiers.alt ? 'locked' : ''}" onclick="window.protoApp.toggleModifier('alt')">Alt</button>
+                <button class="term-key-btn focus-item" onclick="window.protoApp.sendTermKey('Paste')">粘贴</button>
+                <button class="term-key-btn focus-item" onclick="window.protoApp.sendTermKey('Left')">←</button>
+                <button class="term-key-btn focus-item" onclick="window.protoApp.sendTermKey('Down')">↓</button>
+                <button class="term-key-btn focus-item" onclick="window.protoApp.sendTermKey('Right')">→</button>
+                <button class="term-key-btn focus-item" onclick="window.protoApp.sendTermKey('Enter')">Enter</button>
+              </div>
+            </div>
+          `;
+        }
+        return;
+      }
+
+      // 普通模式：显示框内底部工具栏，隐藏终端特殊键
+      if (termKeysContainer) termKeysContainer.style.display = 'none';
+      if (toolbarRow) toolbarRow.style.display = 'flex';
+
+      // 3. 模型与思考档位名称
+      const modelLabel = (tab.type === 'draft') ? state.newAgentDraft.model : rec.model;
+      const thinkingLabel = (tab.type === 'draft') ? state.newAgentDraft.thinking : rec.thinking;
+      if (modelNameEl) modelNameEl.textContent = modelLabel;
+      if (thinkingNameEl) thinkingNameEl.textContent = thinkingLabel;
+
+      // 4. 右侧按钮逻辑 (Paseo 原版规则)
+      const hasText = Boolean((inputField.value || '').trim());
+      const isDraftMode = (tab.type === 'draft' || state.activeConsoleTab === 'new_agent');
+
+      if (!toolbarRight) return;
+
+      if (hasText) {
+        // 输入框有文字时：右侧出现发送按钮或启动按钮
+        if (isDraftMode) {
+          toolbarRight.innerHTML = `
+            <button class="btn-start-agent focus-item" onclick="window.protoApp.sendInput()">启动</button>
+          `;
+        } else {
+          toolbarRight.innerHTML = `
+            <button class="btn-send-circle focus-item" onclick="window.protoApp.sendInput()" title="发送">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="12" y1="19" x2="12" y2="5"></line>
+                <polyline points="5 12 12 5 19 12"></polyline>
+              </svg>
             </button>
-            <button class="dock-pill-btn focus-item" onclick="window.protoApp.togglePermission()">
-              <span>🔒</span><span>${permLabel}</span>
-            </button>
-            <button class="dock-pill-btn diff-pill focus-item" title="Git 改动" onclick="window.protoApp.selectConsoleTab('git')">
-              ${diffPillContent}
-            </button>
-          </div>
+          `;
+        }
+      } else if (tab.type === 'agent' && rec.isRunning) {
+        // agent 运行时：显示转圈图标 (点击停止) + 麦克风 + 实时语音波形
+        toolbarRight.innerHTML = `
+          <button class="composer-spinner-stop focus-item" onclick="window.protoApp.stopAgent()" title="点击停止 Agent">
+            <span class="composer-spinner-ring"></span>
+            <span class="composer-spinner-sq"></span>
+          </button>
+          <button class="composer-action-icon-btn composer-mic-btn focus-item ${state.isListening ? 'listening' : ''}" onclick="window.protoApp.toggleMicListening()" title="系统语音识别">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+              <line x1="12" y1="19" x2="12" y2="23"></line>
+              <line x1="8" y1="23" x2="16" y2="23"></line>
+            </svg>
+            ${state.isListening ? '<span class="listening-tag">正在听</span>' : ''}
+          </button>
+          <button class="composer-action-icon-btn composer-wave-btn focus-item" onclick="window.protoApp.toggleVoiceWave()" title="实时语音模式">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="12" x2="3" y2="12"></line>
+              <line x1="7" y1="8" x2="7" y2="16"></line>
+              <line x1="11" y1="4" x2="11" y2="20"></line>
+              <line x1="15" y1="7" x2="15" y2="17"></line>
+              <line x1="19" y1="10" x2="19" y2="14"></line>
+            </svg>
+          </button>
         `;
+      } else {
+        // 平时无文字：草稿态显示"启动"按钮；其他态显示麦克风与实时语音波形
+        if (isDraftMode) {
+          toolbarRight.innerHTML = `
+            <button class="btn-start-agent focus-item" onclick="window.protoApp.sendInput()">启动</button>
+          `;
+        } else {
+          toolbarRight.innerHTML = `
+            <button class="composer-action-icon-btn composer-mic-btn focus-item ${state.isListening ? 'listening' : ''}" onclick="window.protoApp.toggleMicListening()" title="系统语音识别">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                <line x1="12" y1="19" x2="12" y2="23"></line>
+                <line x1="8" y1="23" x2="16" y2="23"></line>
+              </svg>
+            </button>
+            <button class="composer-action-icon-btn composer-wave-btn focus-item" onclick="window.protoApp.toggleVoiceWave()" title="实时语音模式">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="3" y1="12" x2="3" y2="12"></line>
+                <line x1="7" y1="8" x2="7" y2="16"></line>
+                <line x1="11" y1="4" x2="11" y2="20"></line>
+                <line x1="15" y1="7" x2="15" y2="17"></line>
+                <line x1="19" y1="10" x2="19" y2="14"></line>
+              </svg>
+            </button>
+          `;
+        }
       }
     }
 
@@ -2378,7 +2690,6 @@
     }
 
     function handleArrowNav(dir) {
-      // 审批抢占状态下十字键只在卡内左右选择
       const overlay = document.getElementById('approval-overlay');
       if (overlay && overlay.style.display === 'flex') {
         if (dir === 'left' || dir === 'right') {
@@ -2564,21 +2875,17 @@
         if (isTyping) {
           if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
-            if (document.activeElement.id === 'approval-reply-input') {
-              window.protoApp.sendApprovalReply();
-            } else {
-              window.protoApp.sendInput();
-            }
+            window.protoApp.sendInput();
           }
           return;
         }
 
-        // X 键长按说话与短按聚焦
+        // X 键长按语音识别与短按聚焦
         if (e.key === 'x' || e.key === 'X') {
           if (!isXKeyHeld) {
             isXKeyHeld = true;
             xKeyTimer = setTimeout(() => {
-              window.protoApp.startVoice();
+              window.protoApp.startMicListening();
             }, 400);
           }
           return;
@@ -2612,9 +2919,9 @@
             clearTimeout(xKeyTimer);
             xKeyTimer = null;
             window.protoApp.handleXShortPress();
-          }
-          if (state.isRecording) {
-            window.protoApp.stopVoice();
+          } else if (state.isListening) {
+            // 长按释放：结束语音识别
+            window.protoApp.finishMicListening();
           }
         }
 
@@ -2644,6 +2951,53 @@
     window.protoApp = {
       onInputChanged() {
         saveCurrentDraft();
+        renderPersistentDock();
+      },
+
+      stopAgent() {
+        const tab = getActiveTab();
+        if (tab.type === 'agent') {
+          const ag = MOCK_DATA.agents.find(a => a.id === tab.agentId);
+          if (ag) {
+            ag.isRunning = false;
+            ag.state = 'completed';
+            ag.stateDuration = '已停止';
+            triggerSendFeedback('已停止 Agent');
+            renderStage();
+            renderConsole();
+          }
+        }
+      },
+
+      toggleMicListening() {
+        if (state.isListening) {
+          this.finishMicListening();
+        } else {
+          this.startMicListening();
+        }
+      },
+
+      startMicListening() {
+        state.isListening = true;
+        const input = document.getElementById('dock-input-field');
+        if (input && !input.value) {
+          input.placeholder = '🎙️ 正在倾听，请说话…';
+        }
+        renderPersistentDock();
+      },
+
+      finishMicListening() {
+        state.isListening = false;
+        const input = document.getElementById('dock-input-field');
+        if (input) {
+          input.value = state.voiceSimText || '优化一下双屏响应速度';
+          saveCurrentDraft();
+        }
+        renderPersistentDock();
+      },
+
+      toggleVoiceWave() {
+        triggerSendFeedback('已开启实时语音模式 〰️');
       },
 
       switchTab(tabId) {
@@ -2652,7 +3006,7 @@
         state.lastTabId = state.activeTabId;
         state.activeTabId = tabId;
 
-        // 如果切到完成未读的 agent，自动清除未读状态 (P5)
+        // 如果切到完成未读的 agent，自动清除未读状态
         const tab = getActiveTab();
         if (tab.type === 'agent') {
           const ag = MOCK_DATA.agents.find(a => a.id === tab.agentId);
@@ -2693,7 +3047,7 @@
         }
       },
 
-      // L2 / R2 切换工作区 (同步上屏舞台与下屏控制台，P6)
+      // L2 / R2 切换工作区 (同步上屏舞台与下屏控制台)
       cycleWorkspace(dir) {
         saveCurrentDraft();
         const idx = MOCK_DATA.workspaces.findIndex(w => w.id === state.activeWsId);
@@ -2702,7 +3056,6 @@
         state.activeWsId = nextWs.id;
         state.newAgentDraft.wsId = nextWs.id;
 
-        // 查找属于该工作区的 agent 并切换上屏
         const wsAgent = MOCK_DATA.agents.find(a => a.wsId === nextWs.id);
         if (wsAgent) {
           this.openAgentTab(wsAgent.id);
@@ -2750,10 +3103,30 @@
           state.tabs.push(existing);
         }
         this.switchTab(existing.id);
-        this.selectConsoleTab('home');
       },
 
-      // 开草稿标签 (D5: 新建 agent = 草稿标签，图标 ✨ 与标题 + 新建 Agent 区分)
+      openWebService() {
+        saveCurrentDraft();
+        let existing = state.tabs.find(t => t.type === 'browser');
+        if (!existing) {
+          existing = {
+            id: 'tab-browser',
+            type: 'browser',
+            title: '浏览器',
+            icon: '🌐',
+            boundAgentId: 'ag-5'
+          };
+          state.tabs.push(existing);
+        }
+        this.switchTab(existing.id);
+      },
+
+      toggleFolder(folderName) {
+        state.expandedFolders[folderName] = !state.expandedFolders[folderName];
+        renderConsole();
+      },
+
+      // 开草稿标签 (D5: 新建 agent = 草稿标签)
       openNewAgentDraft() {
         saveCurrentDraft();
         let draftTab = state.tabs.find(t => t.type === 'draft');
@@ -2771,7 +3144,6 @@
         state.focusZone = 'tabbar';
 
         if (tab === 'new_agent') {
-          // 确保上屏打开草稿标签
           let draftTab = state.tabs.find(t => t.type === 'draft');
           if (!draftTab) {
             draftTab = { id: 'tab-draft-composer', type: 'draft', title: '+ 新建 Agent', icon: '✨' };
@@ -2795,6 +3167,10 @@
         renderConsole();
       },
 
+      triggerFeedback(text) {
+        triggerSendFeedback(text);
+      },
+
       sendInput() {
         const input = document.getElementById('dock-input-field');
         const text = (input ? input.value : '').trim();
@@ -2804,7 +3180,6 @@
         triggerSendFeedback('发送中... → 已送达 ✓');
 
         if (tab.type === 'draft' || state.activeConsoleTab === 'new_agent') {
-          // 新建并启动 Agent
           this.createNewAgent(text);
           return;
         }
@@ -2813,7 +3188,6 @@
           const agent = MOCK_DATA.agents.find(a => a.id === tab.agentId);
           if (agent) {
             agent.messages.push({ role: 'user', content: text });
-            // 如果原本是失败状态，发送回复后变为重新运行 (P5)
             if (agent.state === 'failed') {
               agent.state = 'running';
               agent.stateDuration = '重新运行中';
@@ -2855,25 +3229,6 @@
               renderConsole();
             }, 600);
           }
-        }
-      },
-
-      sendApprovalReply() {
-        const input = document.getElementById('approval-reply-input');
-        const text = (input ? input.value : '').trim();
-        if (!text) return;
-
-        const rec = getRecipientInfo();
-        const agent = MOCK_DATA.agents.find(a => a.id === rec.id);
-        if (agent) {
-          agent.messages.push({ role: 'user', content: text });
-          if (input) input.value = '';
-          if (document.activeElement) document.activeElement.blur();
-          setTimeout(() => {
-            agent.messages.push({ role: 'assistant', content: `收到补充指示：「${text}」，暂缓执行需审批指令。` });
-            renderStage();
-          }, 600);
-          renderStage();
         }
       },
 
@@ -2966,7 +3321,6 @@
           agent.stateDuration = allow ? '运行中 刚刚允许' : '已拒绝';
         }
 
-        // 处理后自动回到处理前的 Agent 与草稿 (D1, 3a-8)
         if (state.approvalReturnTabId) {
           this.switchTab(state.approvalReturnTabId);
           state.approvalReturnTabId = null;
@@ -3037,7 +3391,6 @@
         };
         MOCK_DATA.agents.unshift(newAg);
 
-        // 关闭草稿标签，切到新 agent
         const draftIdx = state.tabs.findIndex(t => t.type === 'draft');
         if (draftIdx !== -1) {
           state.tabs.splice(draftIdx, 1);
@@ -3139,15 +3492,6 @@
           }
         }
         renderConsole();
-      },
-
-      handleCapsuleClick() {
-        const rec = getRecipientInfo();
-        if (rec.type === 'agent') {
-          this.selectConsoleTab('workspaces');
-        } else {
-          this.selectConsoleTab('home');
-        }
       },
 
       setVoiceSimText(val) {
