@@ -3,155 +3,139 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Thor-paseo 双屏交互原型 (P2-UX-v0)</title>
+  <title>Thor-paseo 双屏交互原型 (P2-UX-v2)</title>
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
 
-  <!-- 设备缩放外层容器 (自适应浏览器窗口大小) -->
-  <div id="viewport-scaler">
+  <!-- 设备自适应定位外层包装 (彻底杜绝左/底侧裁切) -->
+  <div id="device-wrapper">
+    <div id="viewport-scaler">
 
-    <!-- AYN Thor 实体设备外壳仿真 -->
-    <div class="device-chassis">
+      <!-- 纯净机身外壳仿真 (去掉内部装饰性文字) -->
+      <div class="device-chassis">
 
-      <!-- 机身顶栏状态条 -->
-      <div class="device-header-strip">
-        <div style="display:flex; align-items:center;">
-          <span class="device-led"></span>
-          <span>AYN THOR · PASEO CLIENT</span>
-        </div>
-        <div style="display:flex; gap:20px; font-size:14px; font-family:var(--font-mono);">
-          <span>SURFACE: 1920×1080 (369DPI)</span>
-          <span>ODIN CONTROLLER: CONNECTED</span>
-        </div>
-      </div>
+        <!-- =====================================================================
+             上屏：舞台 (1920 × 1080)
+             ===================================================================== -->
+        <div class="screen-stage-container" id="stage-screen">
+          <!-- 舞台顶栏 -->
+          <div class="stage-topbar">
+            <div class="stage-title-wrap">
+              <span class="stage-brand">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+                </svg>
+                PASEO
+              </span>
+              <span class="badge-tag" id="stage-project-badge">Thor-paseo</span>
+              <span class="badge-tag" id="stage-agent-badge" style="color:var(--foreground);">fix-ime-overlay</span>
+            </div>
 
-      <!-- =====================================================================
-           上屏：舞台 (1920 × 1080)
-           ===================================================================== -->
-      <div class="screen-stage-container" id="stage-screen">
-        <!-- 舞台顶栏 -->
-        <div class="stage-topbar">
-          <div class="stage-title-wrap">
-            <span class="stage-brand">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
-              </svg>
-              PASEO
-            </span>
-            <span class="badge-tag" id="stage-project-badge">Thor-paseo</span>
-            <span class="badge-tag" id="stage-agent-badge" style="color:var(--foreground);">fix-ime-overlay (Claude 3.7 Sonnet)</span>
+            <!-- 舞台三大标签页 (纯文字，无 emoji，无多余按键提示) -->
+            <div class="stage-tabs">
+              <button id="tab-chat" class="stage-tab-btn active focus-item" onclick="window.protoApp.selectStageTab('chat')">
+                <span>对话</span>
+              </button>
+              <button id="tab-artifacts" class="stage-tab-btn focus-item" onclick="window.protoApp.selectStageTab('artifacts')">
+                <span>产物</span>
+              </button>
+              <button id="tab-terminal" class="stage-tab-btn focus-item" onclick="window.protoApp.selectStageTab('terminal')">
+                <span>终端</span>
+              </button>
+            </div>
           </div>
 
-          <!-- 舞台三大标签页 (对话 / 产物 / 终端) -->
-          <div class="stage-tabs">
-            <button id="tab-chat" class="stage-tab-btn active focus-item" onclick="window.protoApp.selectStageTab('chat')">
-              <span>💬 对话</span>
-            </button>
-            <button id="tab-artifacts" class="stage-tab-btn focus-item" onclick="window.protoApp.selectStageTab('artifacts')">
-              <span>📦 产物</span>
-            </button>
-            <button id="tab-terminal" class="stage-tab-btn focus-item" onclick="window.protoApp.selectStageTab('terminal')">
-              <span>💻 终端</span>
-            </button>
-            <span class="stage-shortcut-badge" title="按 Select 键互换">Select / Tab 互换</span>
-          </div>
+          <!-- 舞台主内容区 -->
+          <div class="stage-content-area" id="stage-content"></div>
         </div>
 
-        <!-- 舞台主内容区 (由 app.js 动态渲染) -->
-        <div class="stage-content-area" id="stage-content"></div>
-      </div>
+        <!-- =====================================================================
+             中间铰链缝 (Hinge，纯结构无装饰文字)
+             ===================================================================== -->
+        <div class="device-hinge"></div>
 
-      <!-- =====================================================================
-           中间铰链缝 (Hinge)
-           ===================================================================== -->
-      <div class="device-hinge">
-        <span class="hinge-label">AYN DUAL DISPLAY SYSTEM</span>
-      </div>
-
-      <!-- =====================================================================
-           下屏：控制台 (1240 × 1080 居中)
-           ===================================================================== -->
-      <div class="screen-console-container" id="console-screen">
-        <!-- 控制台顶栏 -->
-        <div class="console-topbar">
-          <div class="console-mode-title" id="console-mode-title">
-            <span>控制台</span>
+        <!-- =====================================================================
+             下屏：控制台 (1240 × 1080 居中)
+             ===================================================================== -->
+        <div class="screen-console-container" id="console-screen">
+          <!-- 控制台顶栏 -->
+          <div class="console-topbar">
+            <div class="console-mode-title" id="console-mode-title">
+              <span>控制台</span>
+            </div>
+            <div class="console-mode-badge" id="console-mode-badge">回复</div>
           </div>
-          <div class="console-mode-badge" id="console-mode-badge">回复模式</div>
+
+          <!-- 控制台主内容区 -->
+          <div class="console-main-area" id="console-content"></div>
+
+          <!-- 软键盘占位块 (约占下屏 50% 高度) -->
+          <div class="virtual-keyboard-placeholder" id="virtual-keyboard" style="display:none;"></div>
         </div>
 
-        <!-- 控制台主内容区 (由 app.js 动态渲染) -->
-        <div class="console-main-area" id="console-content"></div>
-
-        <!-- 软键盘占位块 (约占下屏 50% 高度 = 520px) -->
-        <div class="virtual-keyboard-placeholder" id="virtual-keyboard" style="display:none;"></div>
       </div>
-
-      <!-- 浮动 Toast 提示 -->
-      <div class="toast-notice" id="toast-notice" style="display:none;"></div>
-
     </div>
   </div>
 
   <!-- =======================================================================
-       外部说明面板 & 按键图例 (设备框外，可折叠悬浮)
+       外部图例面板 (设备框外，默认折叠，不遮挡设备)
        ======================================================================= -->
   <div class="controls-legend-dock" id="legend-dock">
     <div class="legend-header" onclick="window.protoApp.toggleLegend()">
       <div style="display:flex; align-items:center; gap:8px;">
-        <span style="color:var(--accent-bright); font-size:16px;">🎮</span>
-        <span>实体手柄键位图例</span>
+        <span style="color:var(--accent-bright); font-size:15px;">🎮</span>
+        <span>手柄键位图例</span>
       </div>
-      <button class="btn-pill btn-secondary" id="legend-toggle-btn" style="padding:4px 10px; font-size:12px;">▲ 收起</button>
+      <button class="legend-collapse-btn" id="legend-toggle-btn">▼ 展开</button>
     </div>
 
-    <div class="legend-content" id="legend-content">
+    <div class="legend-content" id="legend-content" style="display:none;">
       <table class="legend-table">
         <tbody>
           <tr>
             <td><span class="kbd-badge">↑ ↓ ← →</span></td>
-            <td>十字键 (在下屏移动选中焦点)</td>
+            <td>十字键：移动焦点</td>
           </tr>
           <tr>
             <td><span class="kbd-badge">Enter</span></td>
-            <td>A 键 (确认 / 允许审批)</td>
+            <td>A 键：确认 / 允许</td>
           </tr>
           <tr>
             <td><span class="kbd-badge">Esc / Backspace</span></td>
-            <td>B 键 (返回上一级 / 拒绝审批)</td>
+            <td>B 键：收起键盘(1段) / 返回(2段) / 拒绝</td>
           </tr>
           <tr>
             <td><span class="kbd-badge">X</span></td>
-            <td>X 键 (聚焦回复框 / 弹软键盘)</td>
+            <td>X 键：聚焦输入框 / 弹软键盘</td>
           </tr>
           <tr>
             <td><span class="kbd-badge">Y</span></td>
-            <td>Y 键 (快捷操作 / 提交推送)</td>
+            <td>Y 键：快捷操作 / Git 提交推送</td>
           </tr>
           <tr>
             <td><span class="kbd-badge">Q / E</span></td>
-            <td>L1 / R1 (同项目切换上/下一个 Agent)</td>
+            <td>L1 / R1：同项目切 Agent</td>
           </tr>
           <tr>
             <td><span class="kbd-badge">1 / 3</span></td>
-            <td>L2 / R2 (切换上/下一个项目)</td>
+            <td>L2 / R2：切换项目</td>
           </tr>
           <tr>
             <td><span class="kbd-badge">Tab</span></td>
-            <td>Select (互换：对话 ↔ 产物/终端)</td>
+            <td>Select：互换舞台（对话 ↔ 产物/终端）</td>
           </tr>
           <tr>
             <td><span class="kbd-badge">S</span></td>
-            <td>Start (新建 Agent)</td>
+            <td>Start：新建 Agent</td>
           </tr>
           <tr>
             <td><span class="kbd-badge">PgUp / PgDn</span></td>
-            <td>右摇杆 (平滑滚动上屏舞台)</td>
+            <td>右摇杆：平滑滚动上屏舞台</td>
           </tr>
           <tr>
             <td><span class="kbd-badge">P</span></td>
-            <td>模拟收到审批请求 (抢占控制台)</td>
+            <td>模拟收到审批请求（抢占控制台）</td>
           </tr>
         </tbody>
       </table>
@@ -159,13 +143,13 @@
       <!-- 快速演示按钮群 -->
       <div class="legend-quick-actions">
         <button class="focus-item btn-pill btn-secondary" style="padding:8px 12px; font-size:13px; justify-content:center;" onclick="window.protoApp.simulateApprovalPreemption()">
-          ⚡ 模拟收到审批请求 (P 键)
+          模拟收到审批请求 (P)
         </button>
         <button class="focus-item btn-pill btn-secondary" style="padding:8px 12px; font-size:13px; justify-content:center;" onclick="window.protoApp.handleSelectSwap()">
-          🔄 互换舞台与控制台 (Tab 键)
+          互换舞台 (Select/Tab)
         </button>
         <button class="focus-item btn-pill btn-secondary" style="padding:8px 12px; font-size:13px; justify-content:center;" onclick="window.protoApp.toggleKeyboard()">
-          ⌨️ 切换软键盘占位块 (X 键)
+          切换软键盘 (X)
         </button>
       </div>
 
@@ -182,7 +166,6 @@
     </div>
   </div>
 
-  <!-- 引入纯静态逻辑控制器 -->
   <script src="./app.js"></script>
 </body>
 </html>
