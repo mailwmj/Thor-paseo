@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import type { WorkspaceLayout } from "@/stores/workspace-layout-store";
+import type { WorkspaceTab } from "@/workspace-tabs/model";
+import { resolveBottomComposerTarget } from "./target";
+
+function layout(focusedTab: WorkspaceTab): WorkspaceLayout {
+  return {
+    root: {
+      kind: "pane",
+      pane: {
+        id: "main",
+        tabIds: [focusedTab.tabId],
+        focusedTabId: focusedTab.tabId,
+        tabs: [focusedTab],
+      },
+    },
+    focusedPaneId: "main",
+  } as WorkspaceLayout;
+}
+
+function tab(target: WorkspaceTab["target"], state?: WorkspaceTab["state"]): WorkspaceTab {
+  return { tabId: "tab-1", target, createdAt: 1, state };
+}
+
+describe("bottom composer target", () => {
+  it("uses the focused agent", () => {
+    expect(resolveBottomComposerTarget(layout(tab({ kind: "agent", agentId: "a" })))).toEqual({
+      kind: "agent",
+      tabId: "tab-1",
+      agentId: "a",
+    });
+  });
+  it("uses the focused draft", () => {
+    const target = { kind: "draft", draftId: "d" } as const;
+    expect(resolveBottomComposerTarget(layout(tab(target)))).toEqual({
+      kind: "draft",
+      tabId: "tab-1",
+      target,
+    });
+  });
+  it("uses the agent recorded on a browser preview", () => {
+    expect(
+      resolveBottomComposerTarget(
+        layout(tab({ kind: "browser", browserId: "b" }, { bottomComposerAgentId: "a" })),
+      ),
+    ).toEqual({ kind: "agent", tabId: "tab-1", agentId: "a" });
+  });
+  it("does not infer a target for an unbound preview or terminal", () => {
+    expect(
+      resolveBottomComposerTarget(layout(tab({ kind: "browser", browserId: "b" }))),
+    ).toBeNull();
+    expect(
+      resolveBottomComposerTarget(layout(tab({ kind: "terminal", terminalId: "t" }))),
+    ).toBeNull();
+    expect(resolveBottomComposerTarget(undefined)).toBeNull();
+  });
+});
