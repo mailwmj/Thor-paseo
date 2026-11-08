@@ -10,22 +10,26 @@ vi.mock("@/utils/navigate-to-agent", () => ({
   navigateToAgent: (args: unknown) => navigateToAgentMock(args),
 }));
 
-vi.mock("react-i18next", () => ({
-  useTranslation: () => ({
-    t: (key: string) =>
-      ({
-        "console.tabs.home": "首页",
-        "console.tabs.workspaces": "工作区",
-        "console.tabs.files": "文件",
-        "console.tabs.newAgent": "新建 agent",
-        "console.tabs.git": "Git",
-        "agentList.fallbackTitle": "新会话",
-        "sidebar.statusBucket.needsInput": "需要输入",
-        "sidebar.statusBucket.failed": "失败",
-        "sidebar.statusBucket.readyToReview": "待查看",
-      })[key] ?? key,
-  }),
-}));
+vi.mock("react-i18next", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("react-i18next")>();
+  return {
+    ...actual,
+    useTranslation: () => ({
+      t: (key: string) =>
+        ({
+          "console.tabs.home": "首页",
+          "console.tabs.workspaces": "工作区",
+          "console.tabs.files": "文件",
+          "console.tabs.newAgent": "新建 agent",
+          "console.tabs.git": "Git",
+          "agentList.fallbackTitle": "新会话",
+          "sidebar.statusBucket.needsInput": "需要输入",
+          "sidebar.statusBucket.failed": "失败",
+          "sidebar.statusBucket.readyToReview": "待查看",
+        })[key] ?? key,
+    }),
+  };
+});
 
 vi.stubGlobal("React", React);
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
