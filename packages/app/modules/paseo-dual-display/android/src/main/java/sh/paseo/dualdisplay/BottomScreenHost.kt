@@ -53,6 +53,12 @@ internal class BottomScreenHost(
   /** True while a surface is mounted, whether or not its window is currently visible. */
   val isMounted: Boolean get() = presentation != null
 
+  /**
+   * True while the bottom window is actually showing. A suspended window keeps its surface alive but
+   * is hidden, so this — not [isMounted] — is what "the second screen is in use" means.
+   */
+  val isVisible: Boolean get() = presentation != null && !suspended
+
   /** What the mounted surface was built for, or null when nothing is mounted. */
   fun mountedTarget(): SurfaceTarget? = mountedInfo?.target()
 
@@ -441,9 +447,46 @@ internal fun shouldWaitForSettledDensity(
 
 /** Size of the bottom surface in device pixels, published together with the surface epoch. */
 internal data class BottomSurfaceMetrics(
-  val sequence: Long = 0,
   val generation: Int,
   val widthPx: Int,
   val heightPx: Int,
   val densityDpi: Int,
-)
+) {
+  fun toJsMap(): Map<String, Any> = mapOf(
+    "generation" to generation,
+    "widthPx" to widthPx,
+    "heightPx" to heightPx,
+    "densityDpi" to densityDpi,
+  )
+}
+
+/**
+ * Last keyboard height measured in the bottom window, together with the epoch it belongs to.
+ *
+ * Readings from a window that no longer exists are rejected here, at the cache, not only in JS: a
+ * stale value would otherwise be baked into the next snapshot and resurrect a keyboard height
+ * nobody measured (P2-02 review, important 3).
+ */
+internal class ImeInsetCache {
+  var bottomPx: Int = 0
+    private set
+  var densityDpi: Int = 0
+    private set
+  var generation: Int = 0
+    private set
+
+  /** Returns false when the reading belongs to a previous window, leaving the cache untouched. */
+  fun accept(generation: Int, bottomPx: Int, densityDpi: Int, currentGeneration: Int): Boolean {
+    if (generation != currentGeneration) return false
+    this.generation = generation
+    this.bottomPx = bottomPx
+    this.densityDpi = densityDpi
+    return true
+  }
+
+  fun toJsMap(): Map<String, Any> = mapOf(
+    "generation" to generation,
+    "bottomPx" to bottomPx,
+    "densityDpi" to densityDpi,
+  )
+}

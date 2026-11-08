@@ -1,0 +1,6 @@
+=== V1 回归：开关关闭的对照 APK（APK 2c931dcb… / 提交 8346d2926）===
+进程: 11624
+PRESENTATION 窗口数: 0
+logcat 中 PaseoDual 行数: 0
+logcat 中 PaseoBottomScreen 次数: 0
+（期间做过：点下屏坐标一次、按 B、HOME、回到应用）

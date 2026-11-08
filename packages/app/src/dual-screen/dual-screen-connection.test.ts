@@ -1,36 +1,36 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { IDLE_DUAL_STATE, type BottomImeInset, type DualSnapshot, type DualState } from "./native";
+import {
+  IDLE_DUAL_STATE,
+  ZERO_IME_INSET,
+  type BottomImeInset,
+  type DualSnapshot,
+  type DualState,
+} from "./native";
 
 const order: string[] = [];
-const handlers: {
-  dual?: (state: DualState) => void;
-  ime?: (inset: BottomImeInset) => void;
-} = {};
-const snapshot: { current: DualSnapshot } = {
-  current: { ...IDLE_DUAL_STATE, sequence: 0 } as never,
+const handlers: { snapshot?: (snapshot: DualSnapshot) => void } = {};
+const initial: { current: DualSnapshot } = {
+  current: {
+    sequence: 0,
+    reason: "init",
+    dual: { ...IDLE_DUAL_STATE },
+    metrics: null,
+    ime: ZERO_IME_INSET,
+  },
 };
 
 vi.mock("./native", async () => {
   const actual = await vi.importActual<typeof import("./native")>("./native");
   return {
     ...actual,
-    subscribeDualState: (handler: (state: DualState) => void) => {
-      order.push("subscribe-dual");
-      handlers.dual = handler;
-      return () => {};
-    },
-    subscribeBottomSurfaceMetrics: () => {
-      order.push("subscribe-surface");
-      return () => {};
-    },
-    subscribeBottomImeInset: (handler: (inset: BottomImeInset) => void) => {
-      order.push("subscribe-ime");
-      handlers.ime = handler;
+    subscribeDualSnapshot: (handler: (snapshot: DualSnapshot) => void) => {
+      order.push("subscribe");
+      handlers.snapshot = handler;
       return () => {};
     },
     getDualSnapshot: () => {
       order.push("snapshot");
-      return snapshot.current;
+      return initial.current;
     },
   };
 });
@@ -40,8 +40,8 @@ const { computeDualActive, useDualScreenStore } = await import("./dual-screen-st
 
 function dual(overrides: Partial<DualState> = {}): DualState {
   return {
-    sequence: 1,
     surfaceMounted: true,
+    surfaceVisible: true,
     displayOn: true,
     foreground: true,
     displayId: 4,
@@ -51,55 +51,63 @@ function dual(overrides: Partial<DualState> = {}): DualState {
   };
 }
 
-function imeInset(overrides: Partial<BottomImeInset> = {}): BottomImeInset {
-  return { sequence: 1, generation: 1, bottomPx: 603, densityDpi: 369, ...overrides };
+function imeInset(bottomPx: number): BottomImeInset {
+  return { generation: 1, bottomPx, densityDpi: 369 };
 }
 
 describe("connectDualScreenState", () => {
   beforeEach(() => {
     order.length = 0;
-    handlers.dual = undefined;
-    handlers.ime = undefined;
-    snapshot.current = {
+    handlers.snapshot = undefined;
+    initial.current = {
       sequence: 0,
+      reason: "init",
       dual: { ...IDLE_DUAL_STATE },
       metrics: null,
-      ime: { sequence: 0, generation: 0, bottomPx: 0, densityDpi: 0 },
+      ime: ZERO_IME_INSET,
     };
     useDualScreenStore.getState().reset();
   });
 
-  it("subscribes before it reads the snapshot, so nothing that happens in between is lost", () => {
+  it("subscribes before it reads the snapshot, so a mount in between is not lost", () => {
     connectDualScreenState();
 
-    expect(order).toEqual(["subscribe-dual", "subscribe-surface", "subscribe-ime", "snapshot"]);
+    expect(order).toEqual(["subscribe", "snapshot"]);
   });
 
   it("does not let a snapshot published before an event overwrite that event", () => {
-    snapshot.current = {
+    initial.current = {
       sequence: 3,
-      dual: dual({ sequence: 3 }),
-      metrics: null,
-      ime: imeInset({ sequence: 3, bottomPx: 0 }),
+      reason: "startup",
+      dual: dual(),
+      metrics: { generation: 1, widthPx: 1240, heightPx: 1080, densityDpi: 369 },
+      ime: imeInset(0),
     };
     connectDualScreenState();
     expect(useDualScreenStore.getState().ime.bottomDp).toBe(0);
 
-    // The keyboard opened after the snapshot was taken: a late snapshot of the same epoch would
-    // reset it to 0 if sequence were ignored.
-    handlers.ime?.(imeInset({ sequence: 4, bottomPx: 603 }));
+    // The keyboard opens after the snapshot was taken.
+    handlers.snapshot?.({
+      sequence: 4,
+      reason: "ime",
+      dual: dual(),
+      metrics: { generation: 1, widthPx: 1240, heightPx: 1080, densityDpi: 369 },
+      ime: imeInset(603),
+    });
     expect(useDualScreenStore.getState().ime.bottomDp).toBeCloseTo(261.46, 2);
 
-    useDualScreenStore.getState().applySnapshot(snapshot.current);
+    // Replaying the older snapshot (the read that was in flight) must not roll it back.
+    useDualScreenStore.getState().applySnapshot(initial.current);
     expect(useDualScreenStore.getState().ime.bottomDp).toBeCloseTo(261.46, 2);
   });
 
   it("starts from the native facts on a cold start", () => {
-    snapshot.current = {
+    initial.current = {
       sequence: 5,
-      dual: dual({ sequence: 5 }),
-      metrics: { sequence: 5, generation: 1, widthPx: 1240, heightPx: 1080, densityDpi: 369 },
-      ime: imeInset({ sequence: 5, bottomPx: 0 }),
+      reason: "snapshot",
+      dual: dual(),
+      metrics: { generation: 1, widthPx: 1240, heightPx: 1080, densityDpi: 369 },
+      ime: imeInset(0),
     };
 
     connectDualScreenState();
@@ -107,5 +115,19 @@ describe("connectDualScreenState", () => {
     const state = useDualScreenStore.getState();
     expect(computeDualActive(state.dual)).toBe(true);
     expect(state.surface?.widthDp).toBeCloseTo(537.67, 2);
+  });
+
+  it("keeps single-screen behaviour after a suspended snapshot", () => {
+    connectDualScreenState();
+
+    handlers.snapshot?.({
+      sequence: 6,
+      reason: "bottom-off",
+      dual: dual({ surfaceVisible: false, generation: 2 }),
+      metrics: null,
+      ime: imeInset(0),
+    });
+
+    expect(computeDualActive(useDualScreenStore.getState().dual)).toBe(false);
   });
 });

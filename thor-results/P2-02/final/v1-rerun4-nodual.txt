@@ -1,0 +1,7 @@
+=== V1 回归：开关关闭的对照 APK（APK de87243e… / 提交 8346d2926）===
+进程: 13123
+设备上已安装包的 sha256: de87243e9bfbde0dea524290dfec935852ec12399f5b373b7704502f2917e95e
+PRESENTATION 窗口数: 0
+logcat 中 PaseoDual 行数: 0
+logcat 中 PaseoBottomScreen 次数: 0
+（期间做过：点下屏坐标一次、按 B、HOME、回到应用）
