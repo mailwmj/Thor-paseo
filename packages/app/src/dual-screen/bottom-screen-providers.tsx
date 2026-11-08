@@ -15,6 +15,8 @@ import { ICON_STROKE_WIDTH } from "@/styles/theme";
 import { KeyboardActionDispatcherProvider } from "@/keyboard/keyboard-action-dispatcher-context";
 import { CommandCenterProvider } from "@/command-center/provider";
 import { ComposerEditingSessionsProvider } from "@/composer/editing-session";
+import { SheetHostScope } from "@/components/ui/isolated-bottom-sheet-modal";
+import { BottomConfirmDialogHost } from "./overlays/bottom-confirm-dialog-host";
 import { sharedRootInstances } from "./shared/instances";
 
 /**
@@ -71,7 +73,13 @@ function OverlayProviders({ children }: { children: ReactNode }) {
             单屏行为与上游一致。 */}
         <BottomSheetModalProvider>
           <FloatingPanelPortalHostNameProvider hostName={BOTTOM_PORTAL_HOST}>
-            <BottomPortalHost>{children}</BottomPortalHost>
+            {/* THOR(per-window-sheet-stack): sheets opened here draw in this window's host and
+                stack, never the upper screen's. The host spans the whole lower surface so a sheet
+                sizes to this window; content reads the providers above this scope. */}
+            <SheetHostScope>
+              <BottomPortalHost>{children}</BottomPortalHost>
+              <BottomConfirmDialogHost />
+            </SheetHostScope>
           </FloatingPanelPortalHostNameProvider>
         </BottomSheetModalProvider>
       </PortalProvider>

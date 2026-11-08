@@ -43,6 +43,7 @@ export const fr: TranslationResources = {
       save: "Enregistrer",
       back: "Retour",
       cancel: "Annuler",
+      confirm: "Confirmer",
       close: "Fermer",
       copy: "Copier",
       copyLine: "Copier la ligne",

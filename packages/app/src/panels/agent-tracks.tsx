@@ -20,6 +20,8 @@ import { ParentAgentPill } from "@/subagents/parent";
 import { BottomSubagentsTrack, SubagentsTrack } from "@/subagents/track";
 import type { TodoEntry } from "@/types/stream";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
+// THOR(bottom-overlays): confirmations raised by the lower surface stay on the lower screen (O4).
+import { confirmBottomDialog } from "@/dual-screen/overlays/bottom-confirm-dialog";
 import { buildWorkspaceTabPersistenceKey, type WorkspaceTabTarget } from "@/workspace-tabs/model";
 import { openPreferredWorkspaceTarget } from "@/workspace-tabs/open-beside";
 import { openComposerChanges } from "@/workspace-tabs/open-supporting-view";
@@ -72,8 +74,9 @@ export const AgentTracks = memo(function AgentTracks({
   const canDetachSubagents = useSessionStore(
     (state) => state.sessions[serverId]?.serverInfo?.features?.agentDetach === true,
   );
-  const archiveSubagent = useArchiveSubagent();
-  const detachSubagent = useDetachSubagent();
+  const confirm = isBottomSurface ? confirmBottomDialog : undefined;
+  const archiveSubagent = useArchiveSubagent(confirm);
+  const detachSubagent = useDetachSubagent(confirm);
   const openSubagentTarget = useCallback(
     (target: WorkspaceTabTarget) => {
       openPreferredWorkspaceTarget({

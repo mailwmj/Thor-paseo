@@ -43,6 +43,7 @@ export const ptBR: TranslationResources = {
       save: "Salvar",
       back: "Voltar",
       cancel: "Cancelar",
+      confirm: "Confirmar",
       close: "Fechar",
       copy: "Copiar",
       copyLine: "Copiar linha",

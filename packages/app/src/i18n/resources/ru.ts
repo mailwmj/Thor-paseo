@@ -43,6 +43,7 @@ export const ru: TranslationResources = {
       save: "Сохранить",
       back: "Назад",
       cancel: "Отмена",
+      confirm: "Подтвердить",
       close: "Закрыть",
       copy: "Копировать",
       copyLine: "Копировать строку",

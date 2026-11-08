@@ -42,6 +42,7 @@ export const ko: TranslationResources = {
       save: "저장",
       back: "뒤로",
       cancel: "취소",
+      confirm: "확인",
       close: "닫기",
       copy: "복사",
       copyLine: "줄 복사",

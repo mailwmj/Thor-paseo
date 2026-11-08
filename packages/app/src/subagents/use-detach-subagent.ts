@@ -3,7 +3,7 @@ import { useCallback } from "react";
 import { useToast } from "@/contexts/toast-context";
 import { i18n } from "@/i18n/i18next";
 import { useSessionStore } from "@/stores/session-store";
-import { confirmDialog } from "@/utils/confirm-dialog";
+import { confirmDialog, type ConfirmDialogInput } from "@/utils/confirm-dialog";
 import { toErrorMessage } from "@/utils/error-messages";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
 import { requestDetachSubagent, type ResolveDetachSubagentDialogInput } from "./detach-subagent";
@@ -15,7 +15,11 @@ export type {
   ResolveDetachSubagentDialogInput,
 } from "./detach-subagent";
 
-export function useDetachSubagent(): (address: AgentAddress) => void {
+type Confirm = (input: ConfirmDialogInput) => Promise<boolean>;
+
+export function useDetachSubagent(
+  confirm: Confirm = confirmDialog,
+): (address: AgentAddress) => void {
   const toast = useToast();
 
   return useCallback(
@@ -25,7 +29,7 @@ export function useDetachSubagent(): (address: AgentAddress) => void {
         {
           getSubagent: (id): ResolveDetachSubagentDialogInput | undefined =>
             useSessionStore.getState().sessions[serverId]?.agents?.get(id),
-          confirm: confirmDialog,
+          confirm,
           detachAgent: async ({ serverId: targetServerId, agentId }) => {
             const client = useSessionStore.getState().sessions[targetServerId]?.client;
             if (!client) {
@@ -42,6 +46,6 @@ export function useDetachSubagent(): (address: AgentAddress) => void {
         },
       );
     },
-    [toast],
+    [confirm, toast],
   );
 }
