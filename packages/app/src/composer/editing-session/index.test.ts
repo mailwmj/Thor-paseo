@@ -27,6 +27,31 @@ describe("composer editing session", () => {
     session.insertCommand("/ignored");
     expect(text).toBe("draft typed since publication /review /test ");
   });
+
+  it("keeps the new editor when an older registration of the same editor detaches", () => {
+    const session = new ComposerEditingSession();
+    let text = "lower draft";
+    let focuses = 0;
+    const editor = {
+      getText: () => text,
+      replaceText: (next: string) => {
+        text = next;
+      },
+      focus: () => {
+        focuses += 1;
+      },
+    };
+    const detachOld = session.attachEditor(editor);
+    const detachNew = session.attachEditor(editor);
+    detachOld();
+    session.insertCommand("/review");
+    expect(text).toBe("lower draft /review ");
+    expect(focuses).toBe(1);
+    detachNew();
+    session.insertCommand("/ignored");
+    expect(text).toBe("lower draft /review ");
+  });
+
   it("publishes fullscreen changes once per transition", () => {
     const session = new ComposerEditingSession();
     const changes: boolean[] = [];

@@ -35,14 +35,20 @@ export class ComposerEditingSession {
     replaceText(text: string, selection: ComposerSelection): void;
     focus(): void;
   } | null = null;
+  // THOR(cross-root-shared): Every attachment owns its cleanup, including reusing one editor object.
+  private editorOwner: symbol | null = null;
   private retained: ComposerRetainedEditor | null = null;
   private listeners = new Set<() => void>();
   constructor(private readonly onChange?: () => void) {}
   getFullscreen = () => this.fullscreen;
   attachEditor(editor: NonNullable<ComposerEditingSession["editor"]>) {
+    const owner = Symbol();
     this.editor = editor;
+    this.editorOwner = owner;
     return () => {
-      if (this.editor === editor) this.editor = null;
+      if (this.editorOwner !== owner) return;
+      this.editor = null;
+      this.editorOwner = null;
     };
   }
   insertCommand(command: string) {
