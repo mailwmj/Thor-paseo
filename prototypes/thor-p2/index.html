@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Thor-paseo 双屏交互原型 (P2-UX-v3b)</title>
+  <title>Thor-paseo 双屏交互原型 (P2-UX-v4)</title>
   <style>
     /* ==========================================================================
        Paseo 深色主题设计规范 (docs/design.md, theme.ts)
@@ -134,13 +134,12 @@
       flex-shrink: 0;
     }
 
-    /* 采纳修改 1：键盘弹起时，整体底部对齐，无缝紧贴下屏底部 */
     .screen-console-container.keyboard-up {
       justify-content: flex-end;
     }
 
-    .screen-console-container.keyboard-up .console-top-entries,
-    .screen-console-container.keyboard-up .console-middle-content {
+    .screen-console-container.keyboard-up .default-screen-body,
+    .screen-console-container.keyboard-up .tools-panel-overlay {
       display: none !important;
     }
 
@@ -160,7 +159,7 @@
     }
 
     /* ==========================================================================
-       上屏：桌面版 Paseo 工作区标签栏 (带关闭按钮与横向滚动)
+       上屏：桌面版 Paseo 工作区标签栏
        ========================================================================== */
     .workspace-tabbar {
       height: 56px;
@@ -220,7 +219,6 @@
       background: var(--accent-bright);
     }
 
-    /* 采纳修改 4：标签关闭按钮 × */
     .tab-close-btn {
       width: 18px;
       height: 18px;
@@ -256,10 +254,6 @@
       font-size: 22px;
       cursor: pointer;
       flex-shrink: 0;
-    }
-
-    .tab-add-btn:hover {
-      color: var(--foreground);
     }
 
     .stage-content-area {
@@ -385,15 +379,6 @@
       margin-bottom: 14px;
     }
 
-    .approval-stage-title {
-      font-size: 20px;
-      font-weight: 600;
-      color: var(--status-warning);
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
     /* 终端舞台 */
     .terminal-stage-wrapper {
       flex: 1;
@@ -515,81 +500,40 @@
     }
 
     /* ==========================================================================
-       下屏：控制台内部布局
+       下屏 v4 默认屏：简洁，专注"输入"和"重要提醒"
        ========================================================================== */
-    .console-top-entries {
-      height: 64px;
-      background: var(--surface-1);
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      padding: 0 16px;
-      gap: 12px;
-      flex-shrink: 0;
-    }
-
-    .entry-chip-btn {
-      padding: 10px 22px;
-      border-radius: 9999px;
-      background: transparent;
-      border: 1px solid transparent;
-      color: var(--foreground-muted);
-      font-size: 17px;
-      font-weight: 600;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      transition: all 0.12s;
-    }
-
-    .entry-chip-btn:hover {
-      background: var(--surface-2);
-      color: var(--foreground);
-    }
-
-    .entry-chip-btn.active {
-      background: var(--surface-2);
-      border-color: var(--border-accent);
-      color: var(--foreground);
-    }
-
-    .console-middle-content {
+    .default-screen-body {
       flex: 1;
-      overflow-y: auto;
-      position: relative;
       display: flex;
       flex-direction: column;
+      padding: 24px 32px;
+      overflow-y: auto;
+      gap: 16px;
     }
 
-    /* 工作区列表 */
-    .workspace-section-header {
-      padding: 12px 24px 6px 24px;
-      font-size: 15px;
-      font-weight: 600;
-      color: var(--foreground-muted);
-      text-transform: uppercase;
-      letter-spacing: 1px;
+    /* 1. 提醒条 (最多 3 条，无提醒时完全留空) */
+    .alerts-container {
       display: flex;
-      justify-content: space-between;
+      flex-direction: column;
+      gap: 10px;
     }
 
-    .agent-row-item {
+    .alert-card-row {
+      height: 64px;
+      background: var(--surface-1);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 0 20px;
       display: flex;
       align-items: center;
-      padding: 14px 24px;
-      border-bottom: 1px solid var(--border);
       gap: 16px;
       cursor: pointer;
-      transition: background 0.1s;
+      transition: background 0.12s, border-color 0.12s;
     }
 
-    .agent-row-item:hover {
-      background: var(--surface-1);
-    }
-
-    .agent-row-item.active {
+    .alert-card-row:hover {
       background: var(--surface-2);
+      border-color: var(--border-accent);
     }
 
     .status-dot {
@@ -611,145 +555,108 @@
       100% { transform: scale(0.9); opacity: 0.7; }
     }
 
-    .agent-row-content {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-
-    .agent-row-title {
+    .alert-agent-name {
       font-size: 18px;
       font-weight: 600;
       color: var(--foreground);
+      white-space: nowrap;
     }
 
-    .agent-row-meta {
-      font-size: 14px;
+    .alert-summary {
+      font-size: 15px;
       color: var(--foreground-muted);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      flex: 1;
     }
 
-    /* 文件树 */
-    .file-tree-list {
-      padding: 8px 16px;
-      display: flex;
-      flex-direction: column;
+    .alert-chevron {
+      font-size: 20px;
+      color: var(--foreground-extra-muted);
     }
 
-    .file-row-item {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 14px 20px;
-      border-radius: 10px;
-      font-size: 17px;
-      color: var(--foreground);
+    .alerts-more-badge {
+      align-self: flex-start;
+      padding: 4px 12px;
+      border-radius: 9999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--foreground-muted);
       cursor: pointer;
-      transition: background 0.12s;
     }
 
-    .file-row-item:hover {
-      background: var(--surface-1);
-    }
-
-    /* Git 视图 */
-    .git-files-box {
-      padding: 24px;
-      display: flex;
-      flex-direction: column;
-      gap: 18px;
-    }
-
-    .git-file-row {
+    /* 2. 目标行 */
+    .target-status-line {
       display: flex;
       align-items: center;
-      gap: 12px;
-      font-family: var(--font-mono);
-      font-size: 16px;
+      gap: 10px;
+      font-size: 15px;
+      color: var(--foreground-muted);
+      padding: 0 4px;
+      margin-top: auto;
     }
 
-    .git-status-m { color: var(--status-warning); font-weight: 700; }
-    .git-status-a { color: var(--status-success); font-weight: 700; }
-
-    /* 新建 Agent */
-    .new-agent-form {
-      padding: 24px;
-      display: flex;
-      flex-direction: column;
-      gap: 18px;
+    .target-status-line strong {
+      color: var(--foreground);
+      font-weight: 600;
     }
 
-    /* ==========================================================================
-       下屏常驻两行输入区 (贴紧在键盘上方)
-       ========================================================================== */
+    .target-state-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      padding: 2px 10px;
+      border-radius: 9999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+
+    /* 3. 输入区 (更大更高，约两行文字) */
     .console-persistent-dock {
       background: var(--surface-1);
       border-top: 1px solid var(--border);
-      padding: 12px 24px 16px 24px;
+      padding: 16px 28px 20px 28px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 14px;
       flex-shrink: 0;
       position: relative;
       z-index: 50;
       width: 100%;
     }
 
-    /* 统计胶囊 (+91 -115) */
-    .diff-stats-strip {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-
-    .diff-pill-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 3px 12px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 9999px;
-      font-size: 13px;
-      font-family: var(--font-mono);
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .diff-add { color: var(--status-success); }
-    .diff-del { color: var(--status-danger); }
-
-    /* 输入区第一行 */
     .dock-row-1 {
       display: flex;
-      align-items: center;
-      gap: 12px;
+      align-items: stretch;
+      gap: 14px;
     }
 
-    .dock-input {
+    .dock-input-textarea {
       flex: 1;
-      height: 52px;
+      height: 80px;
       background: var(--surface-2);
       border: 1px solid var(--border-accent);
-      border-radius: 14px;
-      padding: 0 18px;
+      border-radius: 16px;
+      padding: 14px 18px;
       font-size: 18px;
+      line-height: 1.4;
       color: var(--foreground);
       font-family: var(--font-sans);
       outline: none;
+      resize: none;
     }
 
-    .dock-input:focus {
+    .dock-input-textarea:focus {
       border-color: var(--accent-bright);
     }
 
-    .btn-pill {
-      height: 52px;
-      padding: 0 24px;
-      border-radius: 9999px;
+    .btn-dock-action {
+      height: 80px;
+      padding: 0 22px;
+      border-radius: 18px;
       font-size: 17px;
       font-weight: 600;
       display: inline-flex;
@@ -759,46 +666,17 @@
       cursor: pointer;
       border: none;
       transition: all 0.12s;
-    }
-
-    .btn-primary {
-      background: var(--accent);
-      color: #ffffff;
-    }
-
-    .btn-primary:hover {
-      background: #258a58;
-    }
-
-    .btn-destructive {
-      background: var(--destructive);
-      color: #ffffff;
-    }
-
-    .btn-secondary {
-      background: var(--surface-2);
-      color: var(--foreground);
-      border: 1px solid var(--border);
-    }
-
-    .btn-secondary:hover {
-      background: var(--surface-3);
+      flex-shrink: 0;
     }
 
     .btn-voice {
-      height: 52px;
-      padding: 0 20px;
-      border-radius: 9999px;
       background: var(--surface-2);
       border: 1px solid var(--border);
       color: var(--foreground);
-      font-size: 16px;
-      font-weight: 600;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      cursor: pointer;
-      transition: all 0.15s;
+    }
+
+    .btn-voice:hover {
+      background: var(--surface-3);
     }
 
     .btn-voice.recording {
@@ -814,15 +692,30 @@
       100% { box-shadow: 0 0 0 rgba(198, 79, 67, 0); }
     }
 
-    /* 输入区第二行 */
+    .btn-send {
+      background: var(--accent);
+      color: #ffffff;
+      min-width: 100px;
+    }
+
+    .btn-send:hover {
+      background: #258a58;
+    }
+
+    .btn-send.stop-mode {
+      background: var(--destructive);
+      color: #ffffff;
+    }
+
+    /* 第二行 */
     .dock-row-2 {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
     }
 
-    .dock-small-pill {
-      height: 38px;
+    .dock-pill-btn {
+      height: 42px;
       padding: 0 16px;
       background: var(--surface-2);
       border: 1px solid var(--border);
@@ -834,11 +727,31 @@
       align-items: center;
       gap: 6px;
       cursor: pointer;
+      transition: all 0.12s;
     }
 
-    .dock-small-pill:hover {
-      color: var(--foreground);
+    .dock-pill-btn:hover {
       background: var(--surface-3);
+      color: var(--foreground);
+    }
+
+    .dock-pill-btn.diff-pill {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      gap: 8px;
+    }
+
+    .diff-add { color: var(--status-success); }
+    .diff-del { color: var(--status-danger); }
+
+    .btn-tools-trigger {
+      height: 42px;
+      width: 54px;
+      padding: 0;
+      justify-content: center;
+      font-size: 18px;
+      letter-spacing: 2px;
+      margin-left: auto;
     }
 
     /* 终端特殊键栏 (2 行，每行 6 个) */
@@ -881,17 +794,185 @@
       color: #fff;
     }
 
-    /* 终端直通模式高亮外框 */
     .terminal-passthrough-active {
       border: 2px solid #5caaf6 !important;
       box-shadow: 0 0 16px rgba(92, 170, 246, 0.3) !important;
     }
 
+    /* ==========================================================================
+       工具面板 (覆盖下屏上半部分，按 Y 或点击 ⋯ 打开)
+       ========================================================================== */
+    .tools-panel-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 180px; /* 留出底部输入区 */
+      background: var(--surface-0);
+      z-index: 80;
+      display: flex;
+      flex-direction: column;
+      border-bottom: 2px solid var(--border-accent);
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.8);
+    }
+
+    .tools-panel-header {
+      height: 64px;
+      background: var(--surface-1);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      padding: 0 20px;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .tools-tab-btn {
+      padding: 10px 22px;
+      border-radius: 9999px;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--foreground-muted);
+      font-size: 17px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.12s;
+    }
+
+    .tools-tab-btn.active {
+      background: var(--surface-2);
+      border-color: var(--border-accent);
+      color: var(--foreground);
+    }
+
+    .tools-close-btn {
+      margin-left: auto;
+      padding: 8px 16px;
+      border-radius: 9999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--foreground-muted);
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .tools-close-btn:hover {
+      color: var(--foreground);
+      background: var(--surface-3);
+    }
+
+    .tools-panel-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 24px;
+    }
+
+    /* 工作区列表 */
+    .workspace-section-header {
+      padding: 12px 16px 6px 16px;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--foreground-muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .agent-row-item {
+      display: flex;
+      align-items: center;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      gap: 16px;
+      cursor: pointer;
+      transition: background 0.1s;
+    }
+
+    .agent-row-item:hover {
+      background: var(--surface-1);
+    }
+
+    .agent-row-item.active {
+      background: var(--surface-2);
+    }
+
+    .agent-row-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .agent-row-title {
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--foreground);
+    }
+
+    .agent-row-meta {
+      font-size: 14px;
+      color: var(--foreground-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* 文件树 */
+    .file-tree-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .file-row-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 18px;
+      border-radius: 10px;
+      font-size: 17px;
+      color: var(--foreground);
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+
+    .file-row-item:hover {
+      background: var(--surface-1);
+    }
+
+    /* Git */
+    .git-files-box {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .git-file-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-family: var(--font-mono);
+      font-size: 16px;
+    }
+
+    .git-status-m { color: var(--status-warning); font-weight: 700; }
+    .git-status-a { color: var(--status-success); font-weight: 700; }
+
+    /* 新建 Agent */
+    .new-agent-form {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
     /* 浮动模型选择器 */
     .model-picker-modal {
       position: absolute;
-      bottom: 120px;
-      left: 24px;
+      bottom: 180px;
+      left: 28px;
       width: 440px;
       background: var(--surface-2);
       border: 1px solid var(--border-accent);
@@ -933,7 +1014,7 @@
       font-weight: 600;
     }
 
-    /* 采纳修改 5：审批抢占浮层 (下屏展示审批卡片，但底部保留一条窄输入行) */
+    /* 审批抢占浮层 (下屏展示审批卡片，底部保留输入行) */
     .approval-preempt-overlay {
       position: absolute;
       top: 0;
@@ -993,7 +1074,7 @@
       flex-shrink: 0;
     }
 
-    /* 软键盘占位块 (520px，严格贴在最底端) */
+    /* 软键盘占位块 (520px 贴在最底端) */
     .virtual-keyboard-placeholder {
       width: 100%;
       height: 520px;
@@ -1119,7 +1200,6 @@
 </head>
 <body>
 
-  <!-- 设备缩放定位容器 -->
   <div id="device-wrapper">
     <div id="viewport-scaler">
 
@@ -1129,10 +1209,7 @@
              上屏：Paseo 桌面版工作区 (1920 × 1080)
              ===================================================================== -->
         <div class="screen-stage-container" id="stage-screen">
-          <!-- 桌面版标签栏 (带关闭按钮与自动滚动) -->
           <div class="workspace-tabbar" id="workspace-tabbar"></div>
-
-          <!-- 标签页内容区 -->
           <div class="stage-content-area" id="stage-content"></div>
         </div>
 
@@ -1143,47 +1220,52 @@
              下屏：控制台 (1240 × 1080 居中)
              ===================================================================== -->
         <div class="screen-console-container" id="console-screen">
-          <!-- 顶部功能入口：工作区、文件、新建 agent、Git -->
-          <div class="console-top-entries" id="console-top-entries">
-            <button class="entry-chip-btn focus-item active" data-entry="workspaces" onclick="window.protoApp.selectEntry('workspaces')">
-              工作区
-            </button>
-            <button class="entry-chip-btn focus-item" data-entry="files" onclick="window.protoApp.selectEntry('files')">
-              文件
-            </button>
-            <button class="entry-chip-btn focus-item" data-entry="new_agent" onclick="window.protoApp.selectEntry('new_agent')">
-              新建 agent
-            </button>
-            <button class="entry-chip-btn focus-item" data-entry="git" onclick="window.protoApp.selectEntry('git')">
-              Git
-            </button>
+
+          <!-- 1. 下屏默认屏主体 (无事时留空，有事时顶部出现提醒条) -->
+          <div class="default-screen-body" id="default-screen-body">
+            <!-- 提醒条 (最多 3 条，无事时完全留空) -->
+            <div class="alerts-container" id="alerts-container"></div>
+
+            <!-- 目标行 (发往哪个 agent 与其状态) -->
+            <div class="target-status-line" id="target-status-line"></div>
           </div>
 
-          <!-- 中间内容区 -->
-          <div class="console-middle-content" id="console-middle-content"></div>
-
-          <!-- 底部常驻两行输入区 -->
-          <div class="console-persistent-dock" id="console-persistent-dock">
-            <!-- 改动统计胶囊 (+91 -115) -->
-            <div class="diff-stats-strip">
-              <div class="diff-pill-btn focus-item" onclick="window.protoApp.selectEntry('git')">
-                <span class="diff-add">+91</span>
-                <span class="diff-del">-115</span>
-              </div>
+          <!-- 2. 工具面板 (工作区/文件/新建/Git，按 Y 或点击 ⋯ 打开) -->
+          <div class="tools-panel-overlay" id="tools-panel-overlay" style="display:none;">
+            <div class="tools-panel-header">
+              <button class="tools-tab-btn focus-item active" data-tool="workspaces" onclick="window.protoApp.selectToolTab('workspaces')">
+                工作区
+              </button>
+              <button class="tools-tab-btn focus-item" data-tool="files" onclick="window.protoApp.selectToolTab('files')">
+                文件
+              </button>
+              <button class="tools-tab-btn focus-item" data-tool="new_agent" onclick="window.protoApp.selectToolTab('new_agent')">
+                新建 agent
+              </button>
+              <button class="tools-tab-btn focus-item" data-tool="git" onclick="window.protoApp.selectToolTab('git')">
+                Git
+              </button>
+              <button class="tools-close-btn focus-item" onclick="window.protoApp.toggleToolsPanel(false)">
+                ✕ 关闭 (B / Y)
+              </button>
             </div>
+            <div class="tools-panel-content" id="tools-panel-content"></div>
+          </div>
 
-            <!-- 第一行：输入框 + 发送/停止 + 按住说话 -->
+          <!-- 3. 下屏输入区 (更高更大，第一行输入+说话+发送，第二行辅助键) -->
+          <div class="console-persistent-dock" id="console-persistent-dock">
+            <!-- 第一行：输入框 (约两行高度) + 按住说话 + 发送/停止 -->
             <div class="dock-row-1">
-              <input id="dock-input-field" type="text" class="dock-input focus-item" placeholder="回复" onfocus="window.protoApp.showKeyboard(true)" />
-              <button id="dock-voice-btn" class="btn-voice focus-item" onmousedown="window.protoApp.startVoice()" onmouseup="window.protoApp.stopVoice()" ontouchstart="window.protoApp.startVoice()" ontouchend="window.protoApp.stopVoice()">
+              <textarea id="dock-input-field" class="dock-input-textarea focus-item" placeholder="回复" onfocus="window.protoApp.showKeyboard(true)"></textarea>
+              <button id="dock-voice-btn" class="btn-dock-action btn-voice focus-item" onmousedown="window.protoApp.startVoice()" onmouseup="window.protoApp.stopVoice()" ontouchstart="window.protoApp.startVoice()" ontouchend="window.protoApp.stopVoice()">
                 🎙️ 按住说话
               </button>
-              <button id="dock-send-btn" class="btn-pill btn-primary focus-item" onclick="window.protoApp.sendInput()">
+              <button id="dock-send-btn" class="btn-dock-action btn-send focus-item" onclick="window.protoApp.sendInput()">
                 发送
               </button>
             </div>
 
-            <!-- 第二行：普通模式 (附件+、模型思考档位、权限) 或 终端特殊键栏 (2行6列) -->
+            <!-- 第二行：普通模式 (附件+、模型思考档位、权限、+91-115、⋯) 或 终端 2×6 特殊键 -->
             <div id="dock-row-2-container"></div>
           </div>
 
@@ -1199,18 +1281,18 @@
             <div class="picker-chips-grid" id="picker-thinking-list"></div>
 
             <div style="display:flex; justify-content:flex-end; margin-top:8px;">
-              <button class="btn-pill btn-primary" style="height:38px; padding:0 18px; font-size:14px;" onclick="window.protoApp.closeModelPicker()">
+              <button class="btn-dock-action btn-send" style="height:38px; min-width:auto; padding:0 18px; font-size:14px; border-radius:8px;" onclick="window.protoApp.closeModelPicker()">
                 完成
               </button>
             </div>
           </div>
 
-          <!-- 审批抢占浮层 (中间审批卡片 + 底部保留一条输入行) -->
+          <!-- 审批抢占浮层 (中间审批卡片 + 底部保留窄输入行) -->
           <div class="approval-preempt-overlay" id="approval-overlay" style="display:none;">
             <div class="approval-preempt-content" id="approval-box-container"></div>
             <div class="approval-bottom-reply-strip">
-              <input id="approval-reply-input" type="text" class="dock-input focus-item" placeholder="直接向 Agent 发送回复指令..." style="height:48px;" />
-              <button class="btn-pill btn-primary focus-item" style="height:48px; padding:0 22px;" onclick="window.protoApp.sendApprovalReply()">
+              <input id="approval-reply-input" type="text" class="dock-input-textarea focus-item" placeholder="直接向 Agent 发送回复指令..." style="height:48px;" />
+              <button class="btn-dock-action btn-send focus-item" style="height:48px; min-width:auto; padding:0 22px; border-radius:12px;" onclick="window.protoApp.sendApprovalReply()">
                 回复
               </button>
             </div>
@@ -1240,23 +1322,23 @@
           <tr><td><span class="kbd-badge">1 / 3</span></td><td>L2 / R2：切换工作区</td></tr>
           <tr><td><span class="kbd-badge">↑ ↓ ← →</span></td><td>十字键：下屏移动选择</td></tr>
           <tr><td><span class="kbd-badge">Enter</span></td><td>A 键：确认 / 允许</td></tr>
-          <tr><td><span class="kbd-badge">Esc</span></td><td>B 键：收键盘 / 返回 / 拒绝；直通下长按>0.6s强退</td></tr>
+          <tr><td><span class="kbd-badge">Esc</span></td><td>B 键：关闭工具 / 收键盘 / 拒绝；长按>0.6s退直通</td></tr>
           <tr><td><span class="kbd-badge">X</span></td><td>单按聚焦输入框 / 长按(>0.4s)说话</td></tr>
-          <tr><td><span class="kbd-badge">Y</span></td><td>快捷操作 (停止 / Git)</td></tr>
+          <tr><td><span class="kbd-badge">Y</span></td><td>打开或关闭工具面板</td></tr>
           <tr><td><span class="kbd-badge">G</span></td><td>L3：终端直通模式开关</td></tr>
           <tr><td><span class="kbd-badge">Tab</span></td><td>Select：回到上一标签 (MRU)</td></tr>
           <tr><td><span class="kbd-badge">S</span></td><td>Start：新建 Agent</td></tr>
-          <tr><td><span class="kbd-badge">PgUp/Dn</span></td><td>右摇杆：滚动上屏当前标签</td></tr>
+          <tr><td><span class="kbd-badge">N</span></td><td>模拟清空 / 生成提醒条</td></tr>
           <tr><td><span class="kbd-badge">P</span></td><td>模拟收到审批请求 (抢占)</td></tr>
         </tbody>
       </table>
 
       <div style="display:flex; gap:6px; margin-top:8px; padding-top:8px; border-top:1px solid var(--border);">
-        <button class="focus-item btn-pill btn-secondary" style="height:32px; padding:0 10px; font-size:12px; flex:1;" onclick="window.protoApp.simulateApprovalPreemption()">
-          模拟审批 (P)
+        <button class="focus-item btn-dock-action btn-voice" style="height:32px; padding:0 8px; font-size:12px; border-radius:6px; flex:1;" onclick="window.protoApp.toggleAlertsDemo()">
+          切换提醒 (N)
         </button>
-        <button class="focus-item btn-pill btn-secondary" style="height:32px; padding:0 10px; font-size:12px; flex:1;" onclick="window.protoApp.togglePassThrough()">
-          直通模式 (G)
+        <button class="focus-item btn-dock-action btn-voice" style="height:32px; padding:0 8px; font-size:12px; border-radius:6px; flex:1;" onclick="window.protoApp.toggleToolsPanel()">
+          工具面板 (Y)
         </button>
       </div>
     </div>
@@ -1267,7 +1349,6 @@
   (function () {
     'use strict';
 
-    // 状态与数据
     const MOCK_DATA = {
       workspaces: [
         { id: 'ws-thor', name: 'Thor-paseo' },
@@ -1282,22 +1363,16 @@
           model: 'Claude 3.7 Sonnet',
           thinking: 'High',
           permission: 'Full access',
-          state: 'waiting_approval',
-          isRunning: false,
-          lastUpdate: '权限请求: bash - adb shell input keyevent 4',
+          state: 'running',
+          stateDuration: '运行中 2m 13s',
+          isRunning: true,
+          lastUpdate: '已注入输入法焦点监听器并锁定 Screen-2',
           messages: [
             { role: 'user', content: '排查 Thor 下屏返回键拦截问题，在 Presentation 模式下按 B 为什么有时会穿透到桌面？' },
-            { role: 'assistant', content: '我检查了 `Vendor_2020_Product_0111.kl` 和 Android 13 的窗口焦点。当 Presentation 带有 `NOT_FOCUSABLE` 时，Back 键默认由上屏 Activity 捕获。我需要通过 adb 注入 keyevent 4 来录制真实焦点变动。' },
+            { role: 'assistant', content: '我检查了 `Vendor_2020_Product_0111.kl` 和 Android 13 的窗口焦点。已在 Native 层注入 keyevent 拦截器，正在实时验证分发链路。' },
             { role: 'tool', name: 'bash', command: 'adb shell dumpsys window displays | grep mTopFocusedDisplayId', result: '  mTopFocusedDisplayId=4 (Screen-2 presentation)' },
-            { role: 'assistant', content: '已定位，现在需要执行物理返回键测试，需要您批准执行权限。' }
-          ],
-          pendingApproval: {
-            id: 'appr-101',
-            tool: 'bash',
-            command: 'adb shell input keyevent 4',
-            reason: '测试 Presentation 模式下 Back 键拦截与分发行为，确保不会退回系统桌面。',
-            status: 'pending'
-          }
+            { role: 'assistant', content: '已定位焦点窗口，返回键分发已锁定在 Screen-2 虚拟屏。' }
+          ]
         },
         {
           id: 'ag-2',
@@ -1307,6 +1382,7 @@
           thinking: 'Extra high',
           permission: 'Full access',
           state: 'running',
+          stateDuration: '运行中 5m 40s',
           isRunning: true,
           lastUpdate: '正在编写 DualScreenProvider 并解耦 Expo Router...',
           messages: [
@@ -1317,17 +1393,25 @@
         {
           id: 'ag-3',
           wsId: 'ws-thor',
-          name: 'dual-screen-layout',
+          name: 'adb-key-test',
           model: 'Claude 3.7 Sonnet',
-          thinking: 'Medium',
+          thinking: 'High',
           permission: 'Full access',
-          state: 'completed_unread',
+          state: 'waiting_approval',
+          stateDuration: '等待审批',
           isRunning: false,
-          lastUpdate: '双屏自适应容器与弹性切屏完成',
+          lastUpdate: '权限请求: bash - adb shell input keyevent 4',
           messages: [
-            { role: 'user', content: '实现上下屏互换和标签栏布局。' },
-            { role: 'assistant', content: '已完成！' }
-          ]
+            { role: 'user', content: '测试在双屏模式下注入按键 4 (Back) 的拦截情况。' },
+            { role: 'assistant', content: '已准备注入测试按键，需要您批准执行 bash 权限。' }
+          ],
+          pendingApproval: {
+            id: 'appr-101',
+            tool: 'bash',
+            command: 'adb shell input keyevent 4',
+            reason: '测试 Presentation 模式下 Back 键拦截与分发行为，确保不会退回系统桌面。',
+            status: 'pending'
+          }
         },
         {
           id: 'ag-4',
@@ -1337,11 +1421,28 @@
           thinking: 'High',
           permission: 'Default',
           state: 'failed',
+          stateDuration: '失败',
           isRunning: false,
           lastUpdate: '连接中继节点握手超时 (ETIMEDOUT: 10001)',
           messages: [
             { role: 'user', content: '执行中继穿透测试与证书交换。' },
             { role: 'assistant', content: '❌ 中继连接失败：请确认本机的 Noise NK 私钥已加入允许列表。' }
+          ]
+        },
+        {
+          id: 'ag-5',
+          wsId: 'ws-thor',
+          name: 'dual-screen-layout',
+          model: 'Claude 3.7 Sonnet',
+          thinking: 'Medium',
+          permission: 'Full access',
+          state: 'completed_unread',
+          stateDuration: '刚完成 (未读)',
+          isRunning: false,
+          lastUpdate: '双屏自适应容器与弹性切屏完成',
+          messages: [
+            { role: 'user', content: '实现上下屏互换和标签栏布局。' },
+            { role: 'assistant', content: '已完成！' }
           ]
         }
       ],
@@ -1376,7 +1477,7 @@
 
     const state = {
       activeWsId: 'ws-thor',
-      recentAgentId: 'ag-1', // 该工作区最近一次活跃的 Agent
+      recentAgentId: 'ag-1',
       tabs: [
         { id: 'tab-ag-1', type: 'agent', agentId: 'ag-1', title: 'fix-ime-overlay', icon: '💬' },
         { id: 'tab-ag-2', type: 'agent', agentId: 'ag-2', title: 'refactor-surface', icon: '💬' },
@@ -1386,7 +1487,9 @@
       ],
       activeTabId: 'tab-ag-1',
       lastTabId: 'tab-term',
-      activeEntry: 'workspaces',
+      hasAlerts: true, // 控制是否展示提醒条 (N 键切换)
+      isToolsPanelOpen: false, // 工具面板是否打开 (Y 键切换)
+      activeToolTab: 'workspaces', // 'workspaces' | 'files' | 'new_agent' | 'git'
       isKeyboardVisible: false,
       isModelPickerOpen: false,
       isPassThrough: false,
@@ -1432,7 +1535,6 @@
       const content = document.getElementById('stage-content');
       if (!tabbar || !content) return;
 
-      // 1. 渲染标签栏 (每个标签带关闭按钮 ×)
       let tabbarHtml = '';
       state.tabs.forEach(tab => {
         const isActive = tab.id === state.activeTabId;
@@ -1444,10 +1546,9 @@
           </button>
         `;
       });
-      tabbarHtml += `<button class="tab-add-btn focus-item" onclick="window.protoApp.selectEntry('new_agent')">+</button>`;
+      tabbarHtml += `<button class="tab-add-btn focus-item" onclick="window.protoApp.openToolsWithTab('new_agent')">+</button>`;
       tabbar.innerHTML = tabbarHtml;
 
-      // 自动横向滚动以保证当前标签居中可见
       setTimeout(() => {
         const activeTabEl = tabbar.querySelector('.workspace-tab.active');
         if (activeTabEl && typeof activeTabEl.scrollIntoView === 'function') {
@@ -1455,7 +1556,6 @@
         }
       }, 30);
 
-      // 2. 渲染当前标签页内容
       const tab = getActiveTab();
       if (tab.type === 'agent') {
         const agent = MOCK_DATA.agents.find(a => a.id === tab.agentId) || MOCK_DATA.agents[0];
@@ -1527,22 +1627,17 @@
             <h1>P2 交互设计（v1，讨论稿）</h1>
             <blockquote>
               <strong>作者：总设计师，2026-11-08。</strong><br>
-              上屏改成像电脑上的 Paseo 工作区：顶部是标签栏，L1/R1 切换标签；下屏是控制台。
+              上屏工作区 + 下屏默认屏专注输入与提醒。
             </blockquote>
-            <h2>3. 核心模型 v1：上屏工作区，下屏控制台</h2>
-            <table>
-              <thead><tr><th>上屏标签</th><th>下屏入口与输入</th></tr></thead>
-              <tbody>
-                <tr><td>会话 / 终端 / MD / 网页</td><td>工作区 / 文件 / 新建 / Git + 常驻输入行</td></tr>
-              </tbody>
-            </table>
+            <h2>3. 核心模型 v1：下屏默认屏</h2>
+            <p>下屏默认屏：简洁，只做"输入"和"重要提醒"。工具面板（工作区、文件、新建 agent、Git）默认收起，点 "⋯" 或按 Y 打开。</p>
           </div>
         `;
       } else if (tab.type === 'browser') {
         content.innerHTML = `
           <div class="web-browser-container">
             <div class="browser-chrome-bar">
-              <button class="btn-pill btn-secondary focus-item" style="height:36px; padding:0 14px; font-size:14px;" onclick="window.protoApp.reloadWeb()">刷新</button>
+              <button class="btn-dock-action btn-voice" style="height:36px; padding:0 14px; font-size:14px; border-radius:8px;" onclick="window.protoApp.reloadWeb()">刷新</button>
               <div class="browser-url-input">http://thor-devbox.tailnet-892f.ts.net:3000/dashboard</div>
             </div>
             <div class="browser-body-content">
@@ -1558,25 +1653,102 @@
     // 渲染下屏
     // =========================================================================
     function renderConsole() {
-      // 1. 顶部入口选中态
-      document.querySelectorAll('.entry-chip-btn').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.entry === state.activeEntry);
-      });
+      // 1. 渲染默认屏主体 (提醒条 + 目标行)
+      renderDefaultScreenBody();
 
-      // 2. 中间内容区
-      const mid = document.getElementById('console-middle-content');
-      if (!mid) return;
+      // 2. 渲染工具面板 (如果打开)
+      renderToolsPanel();
 
-      if (state.activeEntry === 'workspaces') {
-        let html = `<div style="padding: 10px 0;">`;
-        MOCK_DATA.workspaces.forEach(ws => {
-          const wsAgents = MOCK_DATA.agents.filter(a => a.wsId === ws.id);
-          if (wsAgents.length === 0) return;
-          html += `
-            <div class="workspace-section-header">
-              <span>${ws.name}</span><span>${wsAgents.length}</span>
+      // 3. 渲染常驻输入区
+      renderPersistentDock();
+
+      // 4. 检查审批抢占
+      checkApprovalPreemption();
+
+      refreshFocusables();
+    }
+
+    // 默认屏主体
+    function renderDefaultScreenBody() {
+      const alertsEl = document.getElementById('alerts-container');
+      const targetEl = document.getElementById('target-status-line');
+      if (!alertsEl || !targetEl) return;
+
+      // 1. 提醒条 (跨所有工作区需要处理的 agent，最多 3 条，无事时完全留空)
+      if (state.hasAlerts) {
+        const attentionAgents = MOCK_DATA.agents.filter(a => ['waiting_approval', 'failed', 'completed_unread'].includes(a.state));
+        const displayAlerts = attentionAgents.slice(0, 3);
+        const remainingCount = attentionAgents.length - displayAlerts.length;
+
+        let alertsHtml = '';
+        displayAlerts.forEach(ag => {
+          const dotClass = { waiting_approval: 'waiting', failed: 'failed', completed_unread: 'unread' }[ag.state] || 'unread';
+          alertsHtml += `
+            <div class="alert-card-row focus-item" onclick="window.protoApp.handleAlertClick('${ag.id}')">
+              <div class="status-dot ${dotClass}"></div>
+              <div class="alert-agent-name">${escapeHtml(ag.name)}</div>
+              <div class="alert-summary">${escapeHtml(ag.lastUpdate)}</div>
+              <div class="alert-chevron">›</div>
             </div>
           `;
+        });
+
+        if (remainingCount > 0) {
+          alertsHtml += `<div class="alerts-more-badge">+${remainingCount} 更多待办提醒</div>`;
+        }
+
+        alertsEl.style.display = 'flex';
+        alertsEl.innerHTML = alertsHtml;
+      } else {
+        alertsEl.style.display = 'none';
+        alertsEl.innerHTML = '';
+      }
+
+      // 2. 目标行 (发给哪个 agent 及其状态)
+      const tab = getActiveTab();
+      const currentAgent = getActiveAgent();
+      let stateColor = 'var(--foreground-muted)';
+      if (currentAgent.state === 'running') stateColor = 'var(--status-running)';
+      else if (currentAgent.state === 'waiting_approval') stateColor = 'var(--status-warning)';
+      else if (currentAgent.state === 'failed') stateColor = 'var(--status-danger)';
+
+      let targetLabel = '';
+      if (tab.type === 'terminal') {
+        targetLabel = `<span>发往 <strong>Thor Terminal (bash)</strong></span> · <span class="target-state-pill" style="color:var(--status-success);">交互就绪</span>`;
+      } else if (tab.type === 'agent') {
+        targetLabel = `<span>发往 <strong>${escapeHtml(currentAgent.name)}</strong></span> · <span class="target-state-pill" style="color:${stateColor};">${escapeHtml(currentAgent.stateDuration)}</span>`;
+      } else {
+        const recent = getRecentAgent();
+        targetLabel = `<span>发往 <strong>${escapeHtml(recent.name)}</strong></span> (当前预览 ${escapeHtml(tab.title)}) · <span class="target-state-pill" style="color:var(--status-success);">就绪</span>`;
+      }
+
+      targetEl.innerHTML = targetLabel;
+    }
+
+    // 工具面板 (Y 或 ⋯ 打开)
+    function renderToolsPanel() {
+      const panel = document.getElementById('tools-panel-overlay');
+      const content = document.getElementById('tools-panel-content');
+      if (!panel || !content) return;
+
+      if (!state.isToolsPanelOpen) {
+        panel.style.display = 'none';
+        return;
+      }
+
+      panel.style.display = 'flex';
+
+      // 顶部 Tab 高亮
+      panel.querySelectorAll('.tools-tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tool === state.activeToolTab);
+      });
+
+      // 内容渲染
+      if (state.activeToolTab === 'workspaces') {
+        let html = `<div>`;
+        MOCK_DATA.workspaces.forEach(ws => {
+          const wsAgents = MOCK_DATA.agents.filter(a => a.wsId === ws.id);
+          html += `<div class="workspace-section-header"><span>${ws.name}</span><span>${wsAgents.length}</span></div>`;
           wsAgents.forEach(ag => {
             const isTabActive = getActiveTab().type === 'agent' && getActiveTab().agentId === ag.id;
             const dotClass = {
@@ -1597,8 +1769,8 @@
           });
         });
         html += `</div>`;
-        mid.innerHTML = html;
-      } else if (state.activeEntry === 'files') {
+        content.innerHTML = html;
+      } else if (state.activeToolTab === 'files') {
         let html = `<div class="file-tree-list">`;
         MOCK_DATA.files.forEach(f => {
           const icon = f.type === 'md' ? '📄' : (f.type === 'browser' ? '🌐' : (f.type === 'html' ? '🌐' : '📄'));
@@ -1611,9 +1783,9 @@
           `;
         });
         html += `</div>`;
-        mid.innerHTML = html;
-      } else if (state.activeEntry === 'new_agent') {
-        mid.innerHTML = `
+        content.innerHTML = html;
+      } else if (state.activeToolTab === 'new_agent') {
+        content.innerHTML = `
           <div class="new-agent-form">
             <span style="font-weight:600; color:var(--foreground-muted);">选择模型</span>
             <div style="display:flex; gap:10px;">
@@ -1622,14 +1794,14 @@
               <button class="picker-chip">Gemini 2.5 Flash</button>
             </div>
             <span style="font-weight:600; color:var(--foreground-muted); margin-top:8px;">第一条指令</span>
-            <input id="new-agent-input" class="dock-input" placeholder="回复" style="height:60px;" />
-            <button class="btn-pill btn-primary" style="align-self:flex-start; margin-top:10px;" onclick="window.protoApp.createNewAgent()">
+            <input id="new-agent-input" class="dock-input-textarea" placeholder="回复" style="height:60px;" />
+            <button class="btn-dock-action btn-send" style="height:44px; align-self:flex-start; margin-top:10px; border-radius:10px;" onclick="window.protoApp.createNewAgent()">
               创建并启动
             </button>
           </div>
         `;
-      } else if (state.activeEntry === 'git') {
-        mid.innerHTML = `
+      } else if (state.activeToolTab === 'git') {
+        content.innerHTML = `
           <div class="git-files-box">
             <div style="display:flex; justify-content:space-between; font-weight:700;">
               <span>改动文件 (3)</span><span class="badge-tag">branch: thor-p2</span>
@@ -1640,23 +1812,15 @@
               <div class="git-file-row"><span class="git-status-a">A</span><span>thor-p2.html</span></div>
             </div>
             <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:16px; font-family:var(--font-mono); font-size:15px; color:var(--accent-bright);">
-              feat(dual-screen): implement desktop-style workspace tabs and bottom console
+              feat(dual-screen): implement clean default screen with alert strip and tool panel
             </div>
             <div style="display:flex; gap:12px;">
-              <button class="btn-pill btn-primary focus-item" style="flex:1;" onclick="window.protoApp.executeGitPush()">提交并推送</button>
-              <button class="btn-pill btn-secondary focus-item" style="flex:0.6;" onclick="window.protoApp.executeGitPull()">拉取 (Pull)</button>
+              <button class="btn-dock-action btn-send focus-item" style="height:48px; flex:1; border-radius:12px;" onclick="window.protoApp.executeGitPush()">提交并推送</button>
+              <button class="btn-dock-action btn-voice focus-item" style="height:48px; flex:0.6; border-radius:12px;" onclick="window.protoApp.executeGitPull()">拉取 (Pull)</button>
             </div>
           </div>
         `;
       }
-
-      // 3. 渲染常驻输入区
-      renderPersistentDock();
-
-      // 4. 检查是否有审批抢占
-      checkApprovalPreemption();
-
-      refreshFocusables();
     }
 
     // 常驻两行输入区
@@ -1669,16 +1833,16 @@
 
       if (!row2 || !sendBtn) return;
 
-      // 按钮状态切换 (运行中变停止)
+      // 发送/停止按钮切换
       if (tab.type === 'agent' && agent.isRunning) {
         sendBtn.textContent = '停止';
-        sendBtn.className = 'btn-pill btn-destructive focus-item';
+        sendBtn.className = 'btn-dock-action btn-send stop-mode focus-item';
       } else {
         sendBtn.textContent = '发送';
-        sendBtn.className = 'btn-pill btn-primary focus-item';
+        sendBtn.className = 'btn-dock-action btn-send focus-item';
       }
 
-      // 采纳修改 2：上屏当前标签不是 agent 会话时显示 "回复 <目标 agent 名>"，终端显示 "$"
+      // 终端标签第二行替换为 2×6 特殊键
       if (tab.type === 'terminal') {
         if (inputField) inputField.placeholder = '$';
         const pClass = state.isPassThrough ? 'terminal-passthrough-active' : '';
@@ -1702,42 +1866,45 @@
             </div>
           </div>
         `;
-      } else if (tab.type === 'agent') {
-        if (inputField) inputField.placeholder = '回复';
+      } else {
+        // 普通模式：附件 +、模型思考档位、权限模式、改动统计胶囊 +91 -115、⋯ 更多工具
+        if (tab.type === 'agent') {
+          if (inputField) inputField.placeholder = '回复';
+        } else {
+          const recentAg = getRecentAgent();
+          if (inputField) inputField.placeholder = `回复 ${recentAg.name}`;
+        }
+
         row2.innerHTML = `
           <div class="dock-row-2">
-            <button class="dock-small-pill focus-item" title="添加附件" onclick="window.protoApp.selectEntry('files')">+</button>
-            <button class="dock-small-pill focus-item" onclick="window.protoApp.openModelPicker()">
+            <button class="dock-pill-btn focus-item" title="添加附件" onclick="window.protoApp.openToolsWithTab('files')">+</button>
+            <button class="dock-pill-btn focus-item" onclick="window.protoApp.openModelPicker()">
               <span>⚡</span><span>${agent.model} ${agent.thinking}</span><span style="font-size:10px;">▾</span>
             </button>
-            <button class="dock-small-pill focus-item" onclick="window.protoApp.togglePermission()">
+            <button class="dock-pill-btn focus-item" onclick="window.protoApp.togglePermission()">
               <span>🔒</span><span>${agent.permission}</span>
             </button>
-          </div>
-        `;
-      } else {
-        // 文件 (MD/HTML) 或 浏览器预览
-        const recentAg = getRecentAgent();
-        if (inputField) inputField.placeholder = `回复 ${recentAg.name}`;
-        row2.innerHTML = `
-          <div class="dock-row-2">
-            <button class="dock-small-pill focus-item" title="添加附件" onclick="window.protoApp.selectEntry('files')">+</button>
-            <button class="dock-small-pill focus-item" onclick="window.protoApp.openModelPicker()">
-              <span>⚡</span><span>${recentAg.model} ${recentAg.thinking}</span><span style="font-size:10px;">▾</span>
+            <button class="dock-pill-btn diff-pill focus-item" onclick="window.protoApp.openToolsWithTab('git')">
+              <span class="diff-add">+91</span><span class="diff-del">-115</span>
             </button>
-            <button class="dock-small-pill focus-item" onclick="window.protoApp.togglePermission()">
-              <span>🔒</span><span>${recentAg.permission}</span>
+            <button class="dock-pill-btn btn-tools-trigger focus-item" title="工具面板 (Y)" onclick="window.protoApp.toggleToolsPanel()">
+              ⋯
             </button>
           </div>
         `;
       }
     }
 
-    // 采纳修改 5：审批抢占时，下屏除了审批卡片，底部仍然保留一条很窄的输入行
+    // 审批抢占
     function checkApprovalPreemption() {
       const overlay = document.getElementById('approval-overlay');
       const boxContainer = document.getElementById('approval-box-container');
       if (!overlay || !boxContainer) return;
+
+      if (state.isToolsPanelOpen || state.isKeyboardVisible) {
+        overlay.style.display = 'none';
+        return;
+      }
 
       const tab = getActiveTab();
       if (tab.type === 'agent') {
@@ -1753,8 +1920,8 @@
               </div>
               <div style="color:var(--foreground-muted);">${escapeHtml(agent.pendingApproval.reason)}</div>
               <div class="approval-actions-dual">
-                <button class="btn-giant btn-primary focus-item" onclick="window.protoApp.resolveApproval(true)">允许</button>
-                <button class="btn-giant btn-destructive focus-item" onclick="window.protoApp.resolveApproval(false)">拒绝</button>
+                <button class="btn-giant btn-send focus-item" onclick="window.protoApp.resolveApproval(true)">允许</button>
+                <button class="btn-giant btn-voice focus-item" style="color:var(--destructive);" onclick="window.protoApp.resolveApproval(false)">拒绝</button>
               </div>
             </div>
           `;
@@ -1764,7 +1931,7 @@
       overlay.style.display = 'none';
     }
 
-    // 软键盘占位块 (紧贴最底端)
+    // 软键盘
     function renderVirtualKeyboard() {
       const kb = document.getElementById('virtual-keyboard');
       const consoleScreen = document.getElementById('console-screen');
@@ -1836,7 +2003,6 @@
       if (items[state.focusedIndex]) items[state.focusedIndex].click();
     }
 
-    // 缩放计算
     function updateViewportScale() {
       const wrapper = document.getElementById('device-wrapper');
       const scaler = document.getElementById('viewport-scaler');
@@ -1852,12 +2018,11 @@
       scaler.style.transform = `scale(${scale.toFixed(4)})`;
     }
 
-    // 键盘监听
     function initKeyboardListeners() {
       window.addEventListener('keydown', function (e) {
         const isTyping = document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA');
 
-        // 采纳修改 3：直通模式下，按住 B (Esc) 超过 0.6s 强制退出直通模式
+        // 直通模式
         if (state.isPassThrough && getActiveTab().type === 'terminal' && !isTyping) {
           if (e.key === 'g' || e.key === 'G') {
             e.preventDefault();
@@ -1885,7 +2050,7 @@
           if (e.key === 'y' || e.key === 'Y') { e.preventDefault(); window.protoApp.sendTermKey('Ctrl+C'); return; }
         }
 
-        // B 键二段式响应
+        // B 键两段式
         if (e.key === 'Escape') {
           e.preventDefault();
           window.protoApp.handleBack();
@@ -1926,10 +2091,11 @@
           case 'e': case 'E': e.preventDefault(); window.protoApp.cycleTab(1); break;  // R1
           case '1': e.preventDefault(); window.protoApp.cycleWorkspace(-1); break;     // L2
           case '3': e.preventDefault(); window.protoApp.cycleWorkspace(1); break;      // R2
-          case 'Tab': e.preventDefault(); window.protoApp.handleSelectSwap(); break;   // Select (MRU)
-          case 's': case 'S': e.preventDefault(); window.protoApp.selectEntry('new_agent'); break; // Start
-          case 'y': case 'Y': e.preventDefault(); window.protoApp.selectEntry('git'); break;
+          case 'Tab': e.preventDefault(); window.protoApp.handleSelectSwap(); break;   // Select
+          case 's': case 'S': e.preventDefault(); window.protoApp.openToolsWithTab('new_agent'); break; // Start
+          case 'y': case 'Y': e.preventDefault(); window.protoApp.toggleToolsPanel(); break; // Y 打开/关闭工具面板
           case 'g': case 'G': e.preventDefault(); window.protoApp.togglePassThrough(); break; // L3
+          case 'n': case 'N': e.preventDefault(); window.protoApp.toggleAlertsDemo(); break; // N 切换提醒条演示
           case 'p': case 'P': e.preventDefault(); window.protoApp.simulateApprovalPreemption(); break;
           case 'PageUp': e.preventDefault(); scrollStage(-180); break;
           case 'PageDown': e.preventDefault(); scrollStage(180); break;
@@ -2017,6 +2183,11 @@
         renderConsole();
       },
 
+      // 点击提醒条进入对应 Agent
+      handleAlertClick(agentId) {
+        this.openAgentTab(agentId);
+      },
+
       openAgentTab(agentId) {
         let existing = state.tabs.find(t => t.type === 'agent' && t.agentId === agentId);
         if (!existing) {
@@ -2025,6 +2196,7 @@
           state.tabs.splice(state.tabs.length - 1, 0, existing);
         }
         this.switchTab(existing.id);
+        if (state.isToolsPanelOpen) this.toggleToolsPanel(false);
       },
 
       openFileTab(name, type, path) {
@@ -2035,10 +2207,38 @@
           state.tabs.push(existing);
         }
         this.switchTab(existing.id);
+        if (state.isToolsPanelOpen) this.toggleToolsPanel(false);
       },
 
-      selectEntry(entry) {
-        state.activeEntry = entry;
+      // 工具面板
+      toggleToolsPanel(forceState) {
+        if (typeof forceState === 'boolean') {
+          state.isToolsPanelOpen = forceState;
+        } else {
+          state.isToolsPanelOpen = !state.isToolsPanelOpen;
+        }
+        renderConsole();
+      },
+
+      openToolsWithTab(toolTab) {
+        state.activeToolTab = toolTab;
+        state.isToolsPanelOpen = true;
+        renderConsole();
+      },
+
+      selectToolTab(toolTab) {
+        state.activeToolTab = toolTab;
+        renderConsole();
+      },
+
+      // N 键切换提醒条显示状态演示
+      toggleAlertsDemo() {
+        state.hasAlerts = !state.hasAlerts;
+        renderConsole();
+      },
+
+      setAlerts(val) {
+        state.hasAlerts = val;
         renderConsole();
       },
 
@@ -2069,7 +2269,6 @@
           if (input) input.value = '';
           renderStage();
         } else {
-          // 当前在 MD 或 浏览器预览，发送给最近活跃的 Agent
           const agent = getRecentAgent();
           if (agent) {
             agent.messages.push({ role: 'user', content: text });
@@ -2083,7 +2282,6 @@
         }
       },
 
-      // 采纳修改 5：在审批抢占浮层中直接回复 Agent
       sendApprovalReply() {
         const input = document.getElementById('approval-reply-input');
         const text = (input ? input.value : '').trim();
@@ -2107,7 +2305,7 @@
         const btn = document.getElementById('dock-voice-btn');
         if (btn) {
           btn.classList.add('recording');
-          btn.textContent = '● 正在聆听...';
+          btn.textContent = '● 聆听中';
         }
       },
 
@@ -2169,7 +2367,8 @@
       },
 
       simulateApprovalPreemption() {
-        const agent = MOCK_DATA.agents[0];
+        let agent = MOCK_DATA.agents.find(a => a.id === 'ag-3');
+        if (!agent) agent = MOCK_DATA.agents[0];
         agent.pendingApproval = {
           id: 'appr-' + Date.now(),
           tool: 'bash',
@@ -2178,7 +2377,7 @@
           status: 'pending'
         };
         agent.state = 'waiting_approval';
-        this.openAgentTab('ag-1');
+        this.openAgentTab(agent.id);
       },
 
       openModelPicker() {
@@ -2228,11 +2427,11 @@
       },
 
       executeGitPush() {
-        this.selectEntry('workspaces');
+        this.toggleToolsPanel(false);
       },
 
       executeGitPull() {
-        this.selectEntry('workspaces');
+        this.toggleToolsPanel(false);
       },
 
       createNewAgent() {
@@ -2242,12 +2441,12 @@
         const newAg = {
           id: newId, wsId: state.activeWsId, name: `task-${Date.now().toString().slice(-4)}`,
           model: 'Claude 3.7 Sonnet', thinking: 'High', permission: 'Full access',
-          state: 'running', isRunning: false, lastUpdate: '正在执行...',
+          state: 'running', stateDuration: '刚刚启动', isRunning: false, lastUpdate: '正在执行...',
           messages: [{ role: 'user', content: prompt }]
         };
         MOCK_DATA.agents.unshift(newAg);
         this.openAgentTab(newId);
-        this.selectEntry('workspaces');
+        this.toggleToolsPanel(false);
       },
 
       handleBack() {
@@ -2261,20 +2460,21 @@
           return;
         }
 
-        // 关闭模型选择器
         if (state.isModelPickerOpen) {
           this.closeModelPicker();
           return;
         }
 
-        // 第二段：返回上一级
-        if (document.getElementById('approval-overlay').style.display === 'flex') {
-          this.resolveApproval(false);
+        // 第二段：关闭工具面板
+        if (state.isToolsPanelOpen) {
+          this.toggleToolsPanel(false);
           return;
         }
 
-        if (state.activeEntry !== 'workspaces') {
-          this.selectEntry('workspaces');
+        // 拒绝审批
+        if (document.getElementById('approval-overlay').style.display === 'flex') {
+          this.resolveApproval(false);
+          return;
         }
       },
 
@@ -2308,7 +2508,6 @@
       }
     };
 
-    // 初始化
     window.addEventListener('DOMContentLoaded', () => {
       initKeyboardListeners();
       window.addEventListener('resize', updateViewportScale);
