@@ -35,15 +35,39 @@ class GamepadKeysTest {
   }
 
   @Test
-  fun `a joystick source is routed for non-text keys`() {
-    assertTrue(routed(KeyEvent.KEYCODE_BUTTON_L1, InputDevice.SOURCE_JOYSTICK, 5))
+  fun `an explicit gamepad button is routed regardless of source`() {
+    assertTrue(
+      routed(
+        keyCode = KeyEvent.KEYCODE_BUTTON_L1,
+        source = InputDevice.SOURCE_JOYSTICK,
+        deviceId = 5,
+        isGamepadButton = { it == KeyEvent.KEYCODE_BUTTON_L1 },
+      ),
+    )
   }
 
   @Test
-  fun `a combined gamepad and joystick source is routed`() {
+  fun `a gamepad source does not route punctuation without an explicit button`() {
+    assertFalse(routed(KeyEvent.KEYCODE_COMMA, InputDevice.SOURCE_GAMEPAD, 5))
+  }
+
+  @Test
+  fun `a gamepad source does not route numpad digits`() {
+    assertFalse(routed(KeyEvent.KEYCODE_NUMPAD_1, InputDevice.SOURCE_GAMEPAD, 5))
+  }
+
+  @Test
+  fun `a combined source does not bypass the button allowlist`() {
     val source = InputDevice.SOURCE_GAMEPAD or InputDevice.SOURCE_JOYSTICK
 
-    assertTrue(routed(KeyEvent.KEYCODE_BUTTON_L1, source, 5))
+    assertFalse(routed(KeyEvent.KEYCODE_F1, source, 5))
+  }
+
+  @Test
+  fun `a real keyboard keeps its punctuation and numpad keys`() {
+    assertFalse(routed(KeyEvent.KEYCODE_COMMA, InputDevice.SOURCE_KEYBOARD, 3))
+    assertFalse(routed(KeyEvent.KEYCODE_PERIOD, InputDevice.SOURCE_KEYBOARD, 3))
+    assertFalse(routed(KeyEvent.KEYCODE_NUMPAD_1, InputDevice.SOURCE_KEYBOARD, 3))
   }
 
   @Test

@@ -45,7 +45,9 @@ internal object GamepadKeys {
     // Direction keys are ordinary navigation on a real keyboard, so they are only claimed when the
     // event really comes from a gamepad, or from the virtual device `adb shell input` uses.
     if (keyCode in DPAD_KEYS) return isGamepadSource(source) || deviceId < 0
-    return isGamepadButton(keyCode) || isGamepadSource(source)
+    // A gamepad source alone is not enough: it also reports text, punctuation and numpad keys.
+    // Android's explicit gamepad-button predicate is the allowlist for non-DPAD controls.
+    return isGamepadButton(keyCode)
   }
 
   /** `KEYCODE_BUTTON_A` becomes `BUTTON_A`; unknown codes keep their numeric form. */

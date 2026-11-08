@@ -21,6 +21,7 @@ import java.lang.ref.WeakReference
 class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   private var displayManager: DisplayManager? = null
   private var enabled = false
+  private var activityResumed = false
   private val mainHandler = Handler(Looper.getMainLooper())
   private var activityRef: WeakReference<Activity>? = null
   private var host: BottomScreenHost? = null
@@ -55,6 +56,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   private val activityCallbacks = object : Application.ActivityLifecycleCallbacks {
     override fun onActivityResumed(activity: Activity) = onMain {
       activityRef = WeakReference(activity)
+      activityResumed = true
       keyRouter.observe(activity.window, GamepadKeyRouter.SCREEN_TOP)
       Log.i(LOG_TAG, "activity resumed ${activity.javaClass.simpleName} ${focusSnapshot()}")
       sync("activity-resumed")
@@ -64,6 +66,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
       val current = currentActivity()
       if (current != null && current !== activity) return@onMain
       Log.i(LOG_TAG, "activity destroyed ${activity.javaClass.simpleName}")
+      activityResumed = false
       keyRouter.release(activity.window)
       host?.releaseAll("activity-destroyed")
       host = null
@@ -72,7 +75,11 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
 
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
     override fun onActivityStarted(activity: Activity) = Unit
-    override fun onActivityPaused(activity: Activity) = Unit
+    // The bottom surface is not torn down here on purpose: it outlives a pause, and recycling it on
+    // every HOME would restart the React surface for no input-related reason.
+    override fun onActivityPaused(activity: Activity) = onMain {
+      if (currentActivity() === activity) activityResumed = false
+    }
     override fun onActivityStopped(activity: Activity) = Unit
     override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
   }
@@ -84,7 +91,10 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     val application = appContext.reactContext?.applicationContext as? Application ?: return
     application.registerActivityLifecycleCallbacks(activityCallbacks)
     callbacksRegistered = true
-    appContext.currentActivity?.let { activityRef = WeakReference(it) }
+    appContext.currentActivity?.let {
+      activityRef = WeakReference(it)
+      activityResumed = !it.isFinishing && !it.isDestroyed
+    }
   }
 
   private fun unregisterActivityCallbacks() {
@@ -109,6 +119,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   private fun disable() {
     if (!enabled) return
     enabled = false
+    activityResumed = false
     displayManager?.unregisterDisplayListener(this)
     keyRouter.releaseAll()
     host?.releaseAll("module-destroyed")
@@ -122,7 +133,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
 
   /** Mounts or unmounts the bottom surface so it matches the current displays and activity. */
   private fun sync(reason: String) {
-    if (!enabled) return
+    if (!enabled || !activityResumed) return
     val activity = currentActivity() ?: return
     if (activity.isFinishing || activity.isDestroyed) return
     // enable() runs after the activity resumed, so the lifecycle listener has already fired and
@@ -174,23 +185,28 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
    * The bottom window is focusable from creation, so BACK reaches this window instead of the
    * activity. Handing it to the activity's dispatcher keeps one back behaviour on both screens.
    */
-  private fun dispatchBackToTop() {
+  private fun dispatchBackToTop(): Boolean {
     val activity = currentActivity() as? ComponentActivity ?: run {
       Log.i(LOG_TAG, "back ignored reason=no-component-activity")
-      return
+      return false
+    }
+    if (activity.isFinishing || activity.isDestroyed) {
+      Log.i(LOG_TAG, "back ignored reason=activity-unavailable finishing=${activity.isFinishing} destroyed=${activity.isDestroyed}")
+      return false
     }
     Log.i(LOG_TAG, "back forwarded from bottom ${focusSnapshot()}")
     activity.onBackPressedDispatcher.onBackPressed()
+    return true
   }
 
   private fun focusSnapshot(): String =
     "topWindowFocused=${currentActivity()?.window?.decorView?.hasWindowFocus()}"
 
-  private fun publishKey(event: KeyEvent, screen: String) {
+  private fun publishKey(event: KeyEvent, screen: String, synthetic: Boolean) {
     val deviceName = InputDevice.getDevice(event.deviceId)?.name ?: "unknown"
     val action = if (event.action == KeyEvent.ACTION_UP) "up" else "down"
     val keyName = GamepadKeys.keyName(event.keyCode)
-    Log.i(LOG_TAG, "key $keyName action=$action window=$screen device=$deviceName repeat=${event.repeatCount}")
+    Log.i(LOG_TAG, "key $keyName action=$action window=$screen device=$deviceName repeat=${event.repeatCount} synthetic=$synthetic")
     sendEvent(
       "onGamepadKey",
       mapOf(
@@ -200,6 +216,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
         "repeatCount" to event.repeatCount,
         "window" to screen,
         "deviceName" to deviceName,
+        "synthetic" to synthetic,
       ),
     )
   }

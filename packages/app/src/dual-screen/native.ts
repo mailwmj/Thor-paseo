@@ -22,6 +22,7 @@ export interface GamepadKeyEvent {
   repeatCount: number;
   window: "top" | "bottom";
   deviceName: string;
+  synthetic: boolean;
 }
 
 export interface BottomSurfaceState {

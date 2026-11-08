@@ -29,8 +29,12 @@ export function BottomScreenRoot({ displayId, widthPx, heightPx, densityDpi }: B
   const send = useCallback(() => {
     const value = inputRef.current?.getText().trim() ?? "";
     if (value.length > 0) setLastSent(value);
-    inputRef.current?.reset();
+    // Clear the draft before reset() rebuilds the native field. reset() remounts the input with
+    // autoFocus when it is focused, and that focus change made the host restart the input connection
+    // during the send transition, which is what dropped the next key's DOWN
+    // (thor-results/P1.5-verify/A5-r1-logcat.txt). Blurring first leaves nothing to re-focus.
     inputRef.current?.blur();
+    inputRef.current?.reset();
   }, [setLastSent]);
   const onLayout = useCallback((event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
@@ -55,6 +59,7 @@ export function BottomScreenRoot({ displayId, widthPx, heightPx, densityDpi }: B
           {keyLog.slice(0, 10).map((entry) => (
             <Text key={entry.id} style={styles.line}>
               {entry.keyName} {entry.action} {entry.window}
+              {entry.synthetic ? " synthetic" : ""}
             </Text>
           ))}
         </View>

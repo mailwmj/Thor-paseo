@@ -1,12 +1,16 @@
 package sh.paseo.dualdisplay
 
 import android.app.Activity
+import android.graphics.Rect
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
-import android.view.View
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.view.Window
+import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
@@ -27,6 +31,7 @@ internal class BottomScreenHost(
   private var surface: ReactSurface? = null
   private var nextInstanceId = 1
   private var liveInstances = 0
+  private var clearKeyboardInline: (() -> Unit)? = null
 
   fun mount(display: BottomDisplayInfo): Boolean {
     if (presentation != null) return false
@@ -48,7 +53,7 @@ internal class BottomScreenHost(
         ViewGroup.LayoutParams.MATCH_PARENT,
       ),
     )
-    keepKeyboardInline(host)
+    clearKeyboardInline = keepKeyboardInline(host)
     presentation = host
     surface = created
     liveInstances += 1
@@ -78,6 +83,8 @@ internal class BottomScreenHost(
     created?.stop()
     created?.detach()
     host.window?.let(onWindowDestroyed)
+    clearKeyboardInline?.invoke()
+    clearKeyboardInline = null
     if (host.isShowing) host.dismiss()
     liveInstances -= 1
     Log.i(LOG_TAG, "surface unmounted reason=$reason live=$liveInstances")
@@ -95,68 +102,112 @@ internal class BottomScreenHost(
    * `disableFullscreenUI` only sets IME_FLAG_NO_FULLSCREEN, which Gboard ignores;
    * IME_FLAG_NO_EXTRACT_UI is the flag it honours (thor-results/T1/M5/ime.txt shows both flags with
    * the extract view hidden).
+   *
+   * A tap is the only thing that repairs the IME client: the field can hold view focus from the
+   * moment the window is created, and a tap on a focused field raises no focus event, so neither a
+   * focus listener nor a field listener can tell that the keyboard was asked for. Taps are observed on
+   * the window callback, which only wraps `dispatchTouchEvent` and never replaces a child listener.
    */
-  private fun keepKeyboardInline(presentation: BottomPresentation) {
-    val decorView = presentation.window?.decorView ?: return
+  private fun keepKeyboardInline(presentation: BottomPresentation): () -> Unit {
+    val window = presentation.window ?: return {}
+    val decorView = window.decorView
     val observer = decorView.viewTreeObserver
-    observer.addOnGlobalFocusChangeListener { _, focused ->
-      if (focused !is EditText) return@addOnGlobalFocusChangeListener
-      markNoExtractUi(focused)
-      claimImeClient(decorView)
+
+    val globalFocusListener = ViewTreeObserver.OnGlobalFocusChangeListener { _, focused ->
+      (focused as? EditText)?.takeIf { it.rootView === decorView.rootView }?.let(::markNoExtractUi)
     }
-    observer.addOnWindowFocusChangeListener { claimImeClient(decorView) }
-    // A field that already exists when the surface first lays out is marked before any tap, so the
-    // IME never reads the options too early.
-    observer.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+    val preDrawListener = object : ViewTreeObserver.OnPreDrawListener {
       override fun onPreDraw(): Boolean {
-        if (!observer.isAlive) return true
-        if (markNoExtractUi(decorView)) observer.removeOnPreDrawListener(this)
+        // Only the flag: the tree is laid out before any user intent, and the IME reads EditorInfo on
+        // the first tap, so this has to run before that.
+        (decorView.findFocus() as? EditText)?.let(::markNoExtractUi)
+        if (observer.isAlive) observer.removeOnPreDrawListener(this)
         return true
       }
-    })
+    }
+    observer.addOnGlobalFocusChangeListener(globalFocusListener)
+    observer.addOnPreDrawListener(preDrawListener)
+
+    val previousCallback = window.callback
+    val touchCallback = object : Window.Callback by previousCallback {
+      override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+          requestKeyboard(decorView, event.x, event.y)
+        }
+        return previousCallback.dispatchTouchEvent(event)
+      }
+    }
+    window.callback = touchCallback
+
+    return {
+      if (observer.isAlive) {
+        observer.removeOnGlobalFocusChangeListener(globalFocusListener)
+        observer.removeOnPreDrawListener(preDrawListener)
+      }
+      if (window.callback === touchCallback) window.callback = previousCallback
+    }
   }
 
   /**
-   * The IME service only accepts a showSoftInput request from the window it currently serves, and a
-   * field can take view focus before this window has window focus. When that happens the input is
-   * never started for this window and the tap that asks for the keyboard is dropped (logcat:
-   * "Ignoring showSoftInput of uid ..."). Restarting the input once the window and the field both
-   * have focus makes this window the IME client.
+   * Starts the IME for the field the user just tapped, and for nothing else. Doing it on window or
+   * view focus instead restarts the input connection when the keyboard is already up (which cancels a
+   * composition) and when the app returns from the background (thor-results/P1.5-verify/E4-r1: the
+   * IME replayed its unfinished composition outside the field).
    */
-  private fun claimImeClient(decorView: View, showKeyboard: Boolean = false) {
-    if (!decorView.hasWindowFocus()) return
-    val focused = decorView.findFocus() as? EditText ?: return
-    markNoExtractUi(focused)
-    val manager = focused.context.getSystemService(InputMethodManager::class.java) ?: return
-    Log.i(LOG_TAG, "ime client claimed field=${focused.javaClass.simpleName} show=$showKeyboard")
-    // Both calls are synchronous on purpose: the keyboard request that follows this tap is only
-    // accepted while this window is the IME's client.
-    manager.restartInput(focused)
-    if (showKeyboard) manager.showSoftInput(focused, InputMethodManager.SHOW_IMPLICIT)
+  private fun requestKeyboard(decorView: View, x: Float, y: Float) {
+    val root = decorView as? ViewGroup ?: return
+    val field = findFieldAt(root, x, y) ?: return
+    markNoExtractUi(field)
+    var restarted = false
+    fun attempt() {
+      if (!field.isAttachedToWindow || !decorView.hasWindowFocus() || isKeyboardVisible(decorView)) {
+        return
+      }
+      val manager = field.context.getSystemService(InputMethodManager::class.java) ?: return
+      if (!restarted) {
+        restarted = true
+        Log.i(LOG_TAG, "ime client claimed field=${field.javaClass.simpleName}")
+        manager.restartInput(field)
+      }
+      manager.showSoftInput(field, InputMethodManager.SHOW_IMPLICIT)
+    }
+    attempt()
+    // The tap can be what gives this window its focus, and restartInput switches the IME client on the
+    // system service's own thread, so the show request in this same burst is sometimes rejected
+    // (thor-results/P1.6-F1/attempts/diag-touch-ime-state.txt). One re-request after the current frame
+    // covers that without a retry loop or a fixed delay.
+    decorView.post { attempt() }
   }
 
-  /** Marks every text field in the subtree and reports whether one was found. */
-  private fun markNoExtractUi(view: View): Boolean {
-    if (view is EditText) {
-      val options = view.imeOptions or EditorInfo.IME_FLAG_NO_EXTRACT_UI
-      if (view.imeOptions != options) {
-        view.imeOptions = options
-        Log.i(LOG_TAG, "ime no-extract applied field=${view.javaClass.simpleName}")
+  /**
+   * Hit test for the tap target. This only asks "which field did the finger touch", which is what the
+   * single repair has to be bound to; it neither configures other fields nor installs listeners.
+   */
+  private fun findFieldAt(decorView: ViewGroup, x: Float, y: Float): EditText? {
+    fun search(view: View): EditText? {
+      if (!view.isShown) return null
+      val bounds = Rect(0, 0, view.width, view.height)
+      decorView.offsetDescendantRectToMyCoords(view, bounds)
+      if (!bounds.contains(x.toInt(), y.toInt())) return null
+      if (view is EditText) return view
+      if (view !is ViewGroup) return null
+      for (index in view.childCount - 1 downTo 0) {
+        search(view.getChildAt(index))?.let { return it }
       }
-      // Tapping a field that already has focus does not start input again, so a tap after the top
-      // window took the IME client would be dropped. Claim the client before the tap is handled.
-      view.setOnTouchListener { _: View, event: MotionEvent ->
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) claimImeClient(view.rootView, true)
-        false
-      }
-      return true
+      return null
     }
-    if (view !is ViewGroup) return false
-    var patched = false
-    for (index in 0 until view.childCount) {
-      patched = markNoExtractUi(view.getChildAt(index)) or patched
-    }
-    return patched
+    return search(decorView)
+  }
+
+  private fun isKeyboardVisible(decorView: View): Boolean =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+      decorView.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true
+
+  private fun markNoExtractUi(field: EditText) {
+    val options = field.imeOptions or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+    if (field.imeOptions == options) return
+    field.imeOptions = options
+    Log.i(LOG_TAG, "ime no-extract applied field=${field.javaClass.simpleName}")
   }
 
   private fun initialProps(display: BottomDisplayInfo): Bundle = Bundle().apply {
