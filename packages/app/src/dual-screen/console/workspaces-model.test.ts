@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
+import type { TFunction } from "i18next";
 import { parentAddressLabels } from "@getpaseo/protocol/agent-labels";
 import type { Agent, WorkspaceDescriptor } from "@/stores/session-store";
 import { TURN_LIVENESS_IDLE } from "@/timeline/turn-liveness";
 import { DRAFT_CAPABILITIES } from "@/composer/draft/timeline";
 import { selectConsoleWorkspacesModel, type ConsoleWorkspacesInput } from "./workspaces-model";
+
+// Status group labels are not rendered here; the model only needs a callable `t`.
+const t = ((key: string) => key) as TFunction;
 
 function createMockAgent(overrides: Partial<Agent> & { id: string }): Agent {
   return {
@@ -62,18 +66,21 @@ describe("workspaces-model", () => {
       name: "main",
       projectId: "p1",
       projectDisplayName: "Paseo",
+      status: "running",
     });
     const ws2 = createMockWorkspace({
       id: "ws-2",
       name: "feature",
       projectId: "p1",
       projectDisplayName: "Paseo",
+      status: "done",
     });
     const ws3 = createMockWorkspace({
       id: "ws-3",
       name: "main",
       projectId: "p2",
       projectDisplayName: "Backend",
+      status: "failed",
     });
 
     const agent1 = createMockAgent({ id: "ag-1", workspaceId: "ws-1", status: "running" });
@@ -103,21 +110,42 @@ describe("workspaces-model", () => {
       },
       visibleSelection: { serverId: "server-1", workspaceId: "ws-1" },
       activeAgentId: "ag-1",
+      t,
     };
 
     const model = selectConsoleWorkspacesModel(input);
 
     expect(model.projects.length).toBe(2);
-    // Backend has error agent -> needs handling first!
+    // Backend has failed workspace -> needs handling first!
     expect(model.projects[0].displayName).toBe("Backend");
     expect(model.projects[1].displayName).toBe("Paseo");
 
     const paseo = model.projects[1];
     expect(paseo.workspaces.length).toBe(2);
-    // ws-1 has running agent -> ranks before idle ws-2
-    expect(paseo.workspaces[0].workspace.id).toBe("ws-1");
+    // ws-1 has running status -> ranks before idle ws-2
+    expect(paseo.workspaces[0].workspaceId).toBe("ws-1");
     expect(paseo.workspaces[0].isSelected).toBe(true);
     expect(paseo.workspaces[0].agents[0].isActive).toBe(true);
+  });
+
+  it("respects custom project name priority over default display name", () => {
+    const wsCustom = createMockWorkspace({
+      id: "ws-custom",
+      projectId: "p-custom",
+      projectCustomName: "My Custom Project",
+      projectDisplayName: "Default Alpha",
+    });
+
+    const input: ConsoleWorkspacesInput = {
+      agents: { "server-1": new Map() },
+      workspaces: { "server-1": new Map([["ws-custom", wsCustom]]) },
+      visibleSelection: null,
+      activeAgentId: null,
+      t,
+    };
+
+    const model = selectConsoleWorkspacesModel(input);
+    expect(model.projects[0].displayName).toBe("My Custom Project");
   });
 
   it("sorts agents by STATUS_BUCKET_ORDER: needs_input -> failed -> attention -> running -> done", () => {
@@ -163,6 +191,7 @@ describe("workspaces-model", () => {
       },
       visibleSelection: null,
       activeAgentId: null,
+      t,
     };
 
     const model = selectConsoleWorkspacesModel(input);
@@ -200,6 +229,7 @@ describe("workspaces-model", () => {
       },
       visibleSelection: null,
       activeAgentId: null,
+      t,
     };
 
     const model = selectConsoleWorkspacesModel(input);
@@ -228,13 +258,14 @@ describe("workspaces-model", () => {
       },
       visibleSelection: { serverId: "server-1", workspaceId: "ws-1" },
       activeAgentId: "ag-2",
+      t,
     };
 
     const model = selectConsoleWorkspacesModel(input);
     const wsEntries = model.projects[0].workspaces;
 
-    const w1 = wsEntries.find((w) => w.workspace.id === "ws-1")!;
-    const w2 = wsEntries.find((w) => w.workspace.id === "ws-2")!;
+    const w1 = wsEntries.find((w) => w.workspaceId === "ws-1")!;
+    const w2 = wsEntries.find((w) => w.workspaceId === "ws-2")!;
 
     expect(w1.isSelected).toBe(true);
     expect(w2.isSelected).toBe(false);
@@ -243,12 +274,13 @@ describe("workspaces-model", () => {
     expect(w1.agents.find((a) => a.agent.id === "ag-2")!.isActive).toBe(true);
   });
 
-  it("identifies subagents and attaches them to parent agent", () => {
+  it("identifies subagents and attaches them to parent agent via selectSubagentsForParent", () => {
     const ws = createMockWorkspace({ id: "ws-1", projectId: "p1" });
     const parentAgent = createMockAgent({ id: "parent-1", workspaceId: "ws-1" });
     const childAgent = createMockAgent({
       id: "child-1",
       workspaceId: "ws-1",
+      createdAt: new Date("2026-01-01T01:00:00Z"),
       labels: parentAddressLabels({ serverId: "server-1", agentId: "parent-1" }),
     });
 
@@ -264,22 +296,26 @@ describe("workspaces-model", () => {
       },
       visibleSelection: null,
       activeAgentId: null,
-      providerSubagents: new Map([
-        [
-          "server-1\0parent-1\0prov-sub-1",
-          {
-            id: "prov-sub-1",
-            parentAgentId: "parent-1",
-            toolCallId: "tool-1",
-            provider: "claude",
-            status: "running",
-            title: "Code Search",
-            description: "Searching files",
-            createdAt: "2026-01-01T00:00:00Z",
-            updatedAt: "2026-01-01T00:00:00Z",
-          },
-        ],
-      ]),
+      t,
+      providerSubagents: {
+        descriptors: new Map([
+          [
+            "server-1\0parent-1\0prov-sub-1",
+            {
+              id: "prov-sub-1",
+              parentAgentId: "parent-1",
+              toolCallId: "tool-1",
+              provider: "claude",
+              status: "running",
+              title: "Code Search",
+              description: "Searching files",
+              createdAt: "2026-01-01T02:00:00Z",
+              updatedAt: "2026-01-01T02:00:00Z",
+            },
+          ],
+        ]),
+        hiddenFromTrack: new Set<string>(),
+      },
     };
 
     const model = selectConsoleWorkspacesModel(input);
@@ -290,12 +326,11 @@ describe("workspaces-model", () => {
     expect(topAgents[0].agent.id).toBe("parent-1");
 
     // Children are attached
-    expect(topAgents[0].subagents.length).toBe(1);
+    expect(topAgents[0].subagents.length).toBe(2);
     expect(topAgents[0].subagents[0].id).toBe("child-1");
-    expect(topAgents[0].subagents[0].isProviderSubagent).toBe(false);
+    expect(topAgents[0].subagents[0].kind).toBe("paseo");
 
-    expect(topAgents[0].providerSubagents.length).toBe(1);
-    expect(topAgents[0].providerSubagents[0].id).toBe("prov-sub-1");
-    expect(topAgents[0].providerSubagents[0].isProviderSubagent).toBe(true);
+    expect(topAgents[0].subagents[1].id).toBe("prov-sub-1");
+    expect(topAgents[0].subagents[1].kind).toBe("provider");
   });
 });

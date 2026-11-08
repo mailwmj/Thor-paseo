@@ -1,7 +1,8 @@
 import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { useShallow } from "zustand/shallow";
 import { getParentAddressFromLabels } from "@getpaseo/protocol/agent-labels";
-import type { ProviderSubagentDescriptorPayload } from "@getpaseo/protocol/messages";
 import { useSessionStore, type Agent, type WorkspaceDescriptor } from "@/stores/session-store";
 import {
   useWorkspaceLayoutStore,
@@ -9,28 +10,26 @@ import {
   findPaneById,
 } from "@/stores/workspace-layout-store";
 import { useProviderSubagentStore } from "@/subagents/provider-store";
+import {
+  selectSubagentsForParent,
+  selectProviderSubagentsForParent,
+  type ProviderSubagentSelectState,
+  type SubagentRow,
+} from "@/subagents/select";
 import { buildWorkspaceTabPersistenceKey } from "@/workspace-tabs/model";
 import {
   STATUS_BUCKET_ORDER,
+  aggregateSidebarStateBuckets,
   deriveSidebarStateBucket,
   type SidebarStateBucket,
 } from "@/utils/sidebar-agent-state";
-import { projectNameForWorkspace } from "@/hooks/sidebar-workspaces-view-model";
+import {
+  createSidebarWorkspaceEntry,
+  type SidebarWorkspaceEntry,
+} from "@/hooks/sidebar-workspaces-view-model";
+import { buildStatusGroups } from "@/hooks/sidebar-status-view-model";
 import type { ActiveWorkspaceSelection } from "@/stores/last-workspace-selection";
 import { useVisibleWorkspace } from "../shared/visible-workspace";
-
-export interface ConsoleWorkspaceSubagent {
-  id: string;
-  serverId: string;
-  parentAgentId: string;
-  title: string;
-  description: string | null;
-  status: string;
-  bucket: SidebarStateBucket;
-  isProviderSubagent: boolean;
-  provider: string;
-  createdAt: Date;
-}
 
 export interface ConsoleWorkspaceAgent {
   agent: Agent;
@@ -38,14 +37,13 @@ export interface ConsoleWorkspaceAgent {
   workspaceId: string;
   bucket: SidebarStateBucket;
   isActive: boolean;
-  subagents: ConsoleWorkspaceSubagent[];
-  providerSubagents: ConsoleWorkspaceSubagent[];
-  totalSubagentCount: number;
+  subagents: SubagentRow[];
 }
 
 export interface ConsoleWorkspaceItem {
-  workspace: WorkspaceDescriptor;
+  workspace: SidebarWorkspaceEntry;
   serverId: string;
+  workspaceId: string;
   workspaceKey: string;
   bucket: SidebarStateBucket;
   isSelected: boolean;
@@ -64,111 +62,68 @@ export interface ConsoleWorkspacesModel {
   totalProjects: number;
   totalWorkspaces: number;
   totalAgents: number;
+  activeAgentId: string | null;
 }
 
 export interface ConsoleWorkspacesInput {
-  agents: Record<string, Map<string, Agent> | undefined>;
-  workspaces: Record<string, Map<string, WorkspaceDescriptor> | undefined>;
+  agents?: Record<string, Map<string, Agent> | undefined>;
+  workspaces?: Record<string, Map<string, WorkspaceDescriptor> | undefined>;
   visibleSelection: ActiveWorkspaceSelection | null;
   activeAgentId: string | null;
-  providerSubagents?: Map<string, ProviderSubagentDescriptorPayload>;
+  providerSubagents?: ProviderSubagentSelectState;
+  /** The status groups reuse the sidebar's labels, so the caller owns the translation function. */
+  t: TFunction;
 }
 
-function getBucketRank(bucket: SidebarStateBucket): number {
+const EMPTY_PENDING_ARCHIVE_KEYS: ReadonlySet<string> = new Set();
+
+function bucketRank(bucket: SidebarStateBucket): number {
   const index = STATUS_BUCKET_ORDER.indexOf(bucket);
   return index >= 0 ? index : STATUS_BUCKET_ORDER.length;
 }
 
-function compareByBucketThenTime<
-  T extends { bucket: SidebarStateBucket; timestamp: number; title: string },
->(a: T, b: T): number {
-  const rankDiff = getBucketRank(a.bucket) - getBucketRank(b.bucket);
+function compareAgentsByStatus(a: ConsoleWorkspaceAgent, b: ConsoleWorkspaceAgent): number {
+  const rankDiff = bucketRank(a.bucket) - bucketRank(b.bucket);
   if (rankDiff !== 0) return rankDiff;
-  if (a.timestamp !== b.timestamp) return b.timestamp - a.timestamp;
-  return a.title.localeCompare(b.title);
+  const timeA = a.agent.lastActivityAt?.getTime() ?? a.agent.createdAt.getTime();
+  const timeB = b.agent.lastActivityAt?.getTime() ?? b.agent.createdAt.getTime();
+  return timeB - timeA;
 }
 
-function deriveProviderSubagentBucket(status: string): SidebarStateBucket {
-  if (status === "failed") return "failed";
-  if (status === "running") return "running";
-  return "done";
-}
-
-function collectProviderSubagents(
-  providerSubagents: Map<string, ProviderSubagentDescriptorPayload> | undefined,
-  serverId: string,
-  agentId: string,
-): ConsoleWorkspaceSubagent[] {
-  if (!providerSubagents) return [];
-  const provSubagents: ConsoleWorkspaceSubagent[] = [];
-  const prefix = `${serverId}\0${agentId}\0`;
-  for (const [key, desc] of providerSubagents.entries()) {
-    if (!key.startsWith(prefix)) continue;
-    provSubagents.push({
-      id: desc.id,
-      serverId,
-      parentAgentId: agentId,
-      title: desc.title || desc.id,
-      description: desc.description ?? null,
-      status: desc.status,
-      bucket: deriveProviderSubagentBucket(desc.status),
-      isProviderSubagent: true,
-      provider: desc.provider,
-      createdAt: new Date(),
-    });
-  }
-  return provSubagents;
-}
-
-function deriveWorkspaceBucket(
-  defaultStatus: SidebarStateBucket,
-  agents: readonly ConsoleWorkspaceAgent[],
-): SidebarStateBucket {
-  if (agents.length === 0) return defaultStatus;
-  let minRank = getBucketRank(defaultStatus);
-  let result = defaultStatus;
-  for (const ag of agents) {
-    const rank = getBucketRank(ag.bucket);
-    if (rank < minRank) {
-      minRank = rank;
-      result = ag.bucket;
-    }
-  }
-  return result;
-}
-
-function deriveProjectBucket(workspaces: readonly ConsoleWorkspaceItem[]): SidebarStateBucket {
-  let projectBucket: SidebarStateBucket = "done";
-  let minRank = getBucketRank(projectBucket);
-  for (const ws of workspaces) {
-    const rank = getBucketRank(ws.bucket);
-    if (rank < minRank) {
-      minRank = rank;
-      projectBucket = ws.bucket;
-    }
-  }
-  return projectBucket;
-}
-
-function buildWorkspaceAgents({
-  rawAgents,
-  childAgentsByParent,
-  providerSubagents,
+/**
+ * Composes one workspace's agent level: top-level agents, each with the rows the shared
+ * subagent selectors return. Status and ordering come from the sidebar's derivations
+ * (`deriveSidebarStateBucket`, `STATUS_BUCKET_ORDER`); nothing here re-derives them.
+ */
+function deriveWorkspaceAgents({
+  agentsMap,
+  sessions,
   serverId,
   workspaceId,
   isWorkspaceSelected,
   activeAgentId,
+  providerSubagents,
 }: {
-  rawAgents: Agent[];
-  childAgentsByParent: Map<string, Agent[]>;
-  providerSubagents: Map<string, ProviderSubagentDescriptorPayload> | undefined;
+  agentsMap: Map<string, Agent> | undefined;
+  sessions: Record<string, { agents: Map<string, Agent> }>;
   serverId: string;
   workspaceId: string;
   isWorkspaceSelected: boolean;
   activeAgentId: string | null;
+  providerSubagents?: ProviderSubagentSelectState;
 }): ConsoleWorkspaceAgent[] {
+  if (!agentsMap) return [];
   const result: ConsoleWorkspaceAgent[] = [];
-  for (const agent of rawAgents) {
+
+  for (const agent of agentsMap.values()) {
+    if (agent.workspaceId !== workspaceId || agent.archivedAt || agent.background) {
+      continue;
+    }
+    if (getParentAddressFromLabels(agent.labels, serverId)) {
+      // Subagents belong to their parent's row, not to the workspace's top level.
+      continue;
+    }
+
     const bucket = deriveSidebarStateBucket({
       status: agent.status,
       pendingPermissionCount: agent.pendingPermissions?.length ?? 0,
@@ -177,220 +132,147 @@ function buildWorkspaceAgents({
       backgroundWork: agent.backgroundWork,
     });
 
-    const isAgentActive = isWorkspaceSelected && activeAgentId === agent.id;
-    const rawChildren = childAgentsByParent.get(agent.id) ?? [];
-    const subagents: ConsoleWorkspaceSubagent[] = rawChildren.map((child) => ({
-      id: child.id,
-      serverId: child.serverId,
-      parentAgentId: agent.id,
-      title: child.title ?? child.id,
-      description: null,
-      status: child.status,
-      bucket: deriveSidebarStateBucket({
-        status: child.status,
-        pendingPermissionCount: child.pendingPermissions?.length ?? 0,
-        requiresAttention: child.requiresAttention,
-        attentionReason: child.attentionReason,
-        backgroundWork: child.backgroundWork,
-      }),
-      isProviderSubagent: false,
-      provider: child.provider,
-      createdAt: child.createdAt,
-    }));
-
-    const provSubagents = collectProviderSubagents(providerSubagents, serverId, agent.id);
+    const params = { serverId, parentAgentId: agent.id };
+    const paseoRows = selectSubagentsForParent({ sessions }, params, EMPTY_PENDING_ARCHIVE_KEYS);
+    const providerRows = providerSubagents
+      ? selectProviderSubagentsForParent(providerSubagents, params, true)
+      : [];
+    const subagents = [...paseoRows, ...providerRows].sort(
+      (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
+    );
 
     result.push({
       agent,
       serverId,
       workspaceId,
       bucket,
-      isActive: isAgentActive,
+      isActive: isWorkspaceSelected && activeAgentId === agent.id,
       subagents,
-      providerSubagents: provSubagents,
-      totalSubagentCount: subagents.length + provSubagents.length,
     });
   }
 
-  result.sort((a, b) => {
-    const timeA =
-      (
-        a.agent.attentionTimestamp ??
-        a.agent.lastActivityAt ??
-        a.agent.updatedAt ??
-        a.agent.createdAt
-      )?.getTime() ?? 0;
-    const timeB =
-      (
-        b.agent.attentionTimestamp ??
-        b.agent.lastActivityAt ??
-        b.agent.updatedAt ??
-        b.agent.createdAt
-      )?.getTime() ?? 0;
-    return compareByBucketThenTime(
-      { bucket: a.bucket, timestamp: timeA, title: a.agent.title ?? "" },
-      { bucket: b.bucket, timestamp: timeB, title: b.agent.title ?? "" },
-    );
-  });
-
+  result.sort(compareAgentsByStatus);
   return result;
 }
 
-function buildFinalProjectsList(
-  projectsMap: Map<string, { id: string; displayName: string; workspaces: ConsoleWorkspaceItem[] }>,
-): ConsoleProjectItem[] {
-  const projects: ConsoleProjectItem[] = [];
-
-  for (const proj of projectsMap.values()) {
-    proj.workspaces.sort((a, b) => {
-      const timeA = (a.workspace.lastUserMessageAt ?? a.workspace.createdAt)?.getTime() ?? 0;
-      const timeB = (b.workspace.lastUserMessageAt ?? b.workspace.createdAt)?.getTime() ?? 0;
-      return compareByBucketThenTime(
-        { bucket: a.bucket, timestamp: timeA, title: a.workspace.name },
-        { bucket: b.bucket, timestamp: timeB, title: b.workspace.name },
-      );
-    });
-
-    projects.push({
-      id: proj.id,
-      displayName: proj.displayName,
-      bucket: deriveProjectBucket(proj.workspaces),
-      workspaces: proj.workspaces,
-    });
-  }
-
-  projects.sort((a, b) => {
-    return compareByBucketThenTime(
-      { bucket: a.bucket, timestamp: 0, title: a.displayName },
-      { bucket: b.bucket, timestamp: 0, title: b.displayName },
-    );
-  });
-
-  return projects;
+interface ProjectEntries {
+  projectViewKey: string;
+  projectName: string;
+  entries: SidebarWorkspaceEntry[];
 }
 
-function indexAgents(validAgents: readonly Agent[], serverId: string) {
-  const childAgentsByParent = new Map<string, Agent[]>();
-  const topLevelAgentsByWorkspace = new Map<string, Agent[]>();
+/**
+ * The project level of the tree. Projects come from the workspace entries themselves — this is
+ * the one composition the sidebar model does not hand over, because the bottom screen builds its
+ * tree from the session maps it already subscribes to.
+ */
+function collectEntriesByProject(
+  serverWorkspaces: Record<string, Map<string, WorkspaceDescriptor> | undefined>,
+): { projects: Map<string, ProjectEntries>; totalWorkspaces: number } {
+  const projects = new Map<string, ProjectEntries>();
+  let totalWorkspaces = 0;
 
-  for (const agent of validAgents) {
-    const parentAddress = getParentAddressFromLabels(agent.labels, serverId);
-    if (parentAddress && parentAddress.serverId === serverId) {
-      const list = childAgentsByParent.get(parentAddress.agentId) ?? [];
-      list.push(agent);
-      childAgentsByParent.set(parentAddress.agentId, list);
-    } else if (agent.workspaceId) {
-      const list = topLevelAgentsByWorkspace.get(agent.workspaceId) ?? [];
-      list.push(agent);
-      topLevelAgentsByWorkspace.set(agent.workspaceId, list);
+  for (const [serverId, workspaces] of Object.entries(serverWorkspaces)) {
+    if (!workspaces) continue;
+    for (const workspace of workspaces.values()) {
+      if (workspace.archivingAt !== null && workspace.archivingAt !== undefined) {
+        continue;
+      }
+      totalWorkspaces += 1;
+
+      const entry = createSidebarWorkspaceEntry({ serverId, workspace });
+      let project = projects.get(entry.projectViewKey);
+      if (!project) {
+        project = {
+          projectViewKey: entry.projectViewKey,
+          projectName: entry.projectName,
+          entries: [],
+        };
+        projects.set(entry.projectViewKey, project);
+      }
+      project.entries.push(entry);
     }
   }
 
-  return { childAgentsByParent, topLevelAgentsByWorkspace };
+  return { projects, totalWorkspaces };
 }
 
 export function selectConsoleWorkspacesModel(
   input: ConsoleWorkspacesInput,
 ): ConsoleWorkspacesModel {
-  const {
-    agents: serverAgents,
-    workspaces: serverWorkspaces,
-    visibleSelection,
-    activeAgentId,
-    providerSubagents,
-  } = input;
+  const { visibleSelection, activeAgentId, providerSubagents, t } = input;
+  const serverAgents = input.agents ?? {};
+  const serverWorkspaces = input.workspaces ?? {};
 
-  const projectsMap = new Map<
-    string,
-    {
-      id: string;
-      displayName: string;
-      workspaces: ConsoleWorkspaceItem[];
-    }
-  >();
+  const sessions: Record<string, { agents: Map<string, Agent> }> = {};
+  for (const [serverId, agents] of Object.entries(serverAgents)) {
+    if (agents) sessions[serverId] = { agents };
+  }
 
-  const serverIds = new Set([...Object.keys(serverAgents), ...Object.keys(serverWorkspaces)]);
+  const { projects: entriesByProject, totalWorkspaces } = collectEntriesByProject(serverWorkspaces);
+  const projectNamesByViewKey = new Map(
+    [...entriesByProject].map(([key, project]) => [key, project.projectName]),
+  );
 
-  let totalWorkspacesCount = 0;
-  let totalAgentsCount = 0;
+  const projects: ConsoleProjectItem[] = [];
+  let totalAgents = 0;
 
-  for (const serverId of serverIds) {
-    const agentMap = serverAgents[serverId];
-    const workspaceMap = serverWorkspaces[serverId];
+  for (const [projectKey, project] of entriesByProject) {
+    const workspaces: ConsoleWorkspaceItem[] = [];
 
-    if (!workspaceMap) continue;
+    for (const group of buildStatusGroups(project.entries, projectNamesByViewKey, t)) {
+      for (const entry of group.rows) {
+        const isSelected =
+          visibleSelection?.serverId === entry.serverId &&
+          visibleSelection?.workspaceId === entry.workspaceId;
 
-    // Index agents by workspace
-    const validAgents = agentMap
-      ? Array.from(agentMap.values()).filter((a) => !a.archivedAt && !a.background)
-      : [];
+        const agents = deriveWorkspaceAgents({
+          agentsMap: serverAgents[entry.serverId],
+          sessions,
+          serverId: entry.serverId,
+          workspaceId: entry.workspaceId,
+          isWorkspaceSelected: isSelected,
+          activeAgentId,
+          providerSubagents,
+        });
+        totalAgents += agents.length;
 
-    const { childAgentsByParent, topLevelAgentsByWorkspace } = indexAgents(validAgents, serverId);
-
-    for (const workspace of workspaceMap.values()) {
-      if (workspace.archivingAt) continue;
-
-      totalWorkspacesCount++;
-      const isWorkspaceSelected =
-        visibleSelection?.serverId === serverId && visibleSelection?.workspaceId === workspace.id;
-
-      const workspaceKey =
-        buildWorkspaceTabPersistenceKey({ serverId, workspaceId: workspace.id }) ??
-        `${serverId}:${workspace.id}`;
-
-      const rawWorkspaceAgents = topLevelAgentsByWorkspace.get(workspace.id) ?? [];
-      const workspaceAgents = buildWorkspaceAgents({
-        rawAgents: rawWorkspaceAgents,
-        childAgentsByParent,
-        providerSubagents,
-        serverId,
-        workspaceId: workspace.id,
-        isWorkspaceSelected,
-        activeAgentId,
-      });
-
-      totalAgentsCount += workspaceAgents.length;
-
-      const workspaceBucket = deriveWorkspaceBucket(workspace.status ?? "done", workspaceAgents);
-
-      const workspaceItem: ConsoleWorkspaceItem = {
-        workspace,
-        serverId,
-        workspaceKey,
-        bucket: workspaceBucket,
-        isSelected: isWorkspaceSelected,
-        agents: workspaceAgents,
-      };
-
-      // Group into project
-      const projectId = workspace.projectId || workspace.projectDisplayName || workspace.name;
-      const projectDisplayName =
-        workspace.projectDisplayName || projectNameForWorkspace(workspace) || projectId;
-
-      const existingProject = projectsMap.get(projectId);
-      if (existingProject) {
-        existingProject.workspaces.push(workspaceItem);
-      } else {
-        projectsMap.set(projectId, {
-          id: projectId,
-          displayName: projectDisplayName,
-          workspaces: [workspaceItem],
+        workspaces.push({
+          workspace: entry,
+          serverId: entry.serverId,
+          workspaceId: entry.workspaceId,
+          workspaceKey: entry.workspaceKey,
+          bucket: entry.statusBucket,
+          isSelected,
+          agents,
         });
       }
     }
+
+    projects.push({
+      id: projectKey,
+      displayName: project.projectName,
+      bucket: aggregateSidebarStateBuckets(workspaces.map((workspace) => workspace.bucket)),
+      workspaces,
+    });
   }
 
-  const projects = buildFinalProjectsList(projectsMap);
+  projects.sort((a, b) => {
+    const rankDiff = bucketRank(a.bucket) - bucketRank(b.bucket);
+    return rankDiff !== 0 ? rankDiff : a.displayName.localeCompare(b.displayName);
+  });
 
   return {
     projects,
     totalProjects: projects.length,
-    totalWorkspaces: totalWorkspacesCount,
-    totalAgents: totalAgentsCount,
+    totalWorkspaces,
+    totalAgents,
+    activeAgentId,
   };
 }
 
 export function useConsoleWorkspacesModel(): ConsoleWorkspacesModel {
+  const { t } = useTranslation();
   const visible = useVisibleWorkspace();
   const visibleSelection = visible.ready ? visible.selection : null;
 
@@ -422,12 +304,22 @@ export function useConsoleWorkspacesModel(): ConsoleWorkspacesModel {
     if (!layout) return null;
     const focusedTabId = findPaneById(layout.root, layout.focusedPaneId)?.focusedTabId;
     if (!focusedTabId) return null;
-    const tabs = collectAllTabs(layout.root);
-    const focusedTab = tabs.find((t) => t.tabId === focusedTabId);
-    return focusedTab?.target.kind === "agent" ? focusedTab.target.agentId : null;
+    const focusedTab = collectAllTabs(layout.root).find((tab) => tab.tabId === focusedTabId);
+    if (focusedTab?.target.kind === "agent") {
+      return focusedTab.target.agentId;
+    }
+    if (focusedTab?.target.kind === "provider_subagent") {
+      return focusedTab.target.subagentId;
+    }
+    return null;
   });
 
-  const providerSubagents = useProviderSubagentStore((state) => state.descriptors);
+  const providerSubagents = useProviderSubagentStore(
+    useShallow((state) => ({
+      descriptors: state.descriptors,
+      hiddenFromTrack: state.hiddenFromTrack,
+    })),
+  );
 
   return useMemo(
     () =>
@@ -437,7 +329,8 @@ export function useConsoleWorkspacesModel(): ConsoleWorkspacesModel {
         visibleSelection,
         activeAgentId,
         providerSubagents,
+        t,
       }),
-    [serverAgents, serverWorkspaces, visibleSelection, activeAgentId, providerSubagents],
+    [serverAgents, serverWorkspaces, visibleSelection, activeAgentId, providerSubagents, t],
   );
 }

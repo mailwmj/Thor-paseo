@@ -10,8 +10,19 @@ vi.mock("@/utils/navigate-to-agent", () => ({
   navigateToAgent: (args: unknown) => navigateToAgentMock(args),
 }));
 
+// The package resolves to its untranspiled `src` entry in this test environment; the console
+// workspaces tab only needs the nestable container to render its rows.
+vi.mock("react-native-draggable-flatlist", () => ({
+  NestableScrollContainer: ({ children }: { children?: React.ReactNode }) => children,
+  NestableDraggableFlatList: () => null,
+  ScaleDecorator: ({ children }: { children?: React.ReactNode }) => children,
+  OpacityDecorator: ({ children }: { children?: React.ReactNode }) => children,
+  ShadowDecorator: ({ children }: { children?: React.ReactNode }) => children,
+  useDraggableFlatListContext: () => ({ activeKey: null }),
+}));
+
 vi.mock("react-i18next", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("react-i18next")>();
+  const actual = (await importOriginal()) as Record<string, unknown>;
   return {
     ...actual,
     useTranslation: () => ({

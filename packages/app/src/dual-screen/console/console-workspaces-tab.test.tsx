@@ -15,8 +15,75 @@ vi.mock("@/stores/navigation-active-workspace-store", () => ({
   navigateToWorkspace: (args: unknown) => navigateToWorkspaceMock(args),
 }));
 
+const openPreferredWorkspaceTargetMock = vi.fn();
+vi.mock("@/workspace-tabs/open-beside", () => ({
+  openPreferredWorkspaceTarget: (args: unknown) => openPreferredWorkspaceTargetMock(args),
+}));
+
+vi.mock("@/contexts/toast-context", () => ({
+  useToast: () => ({ show: vi.fn(), error: vi.fn(), copied: vi.fn() }),
+}));
+
+vi.mock("@/contexts/toast-api-context", () => ({
+  useToast: () => ({ show: vi.fn(), error: vi.fn(), copied: vi.fn() }),
+}));
+
+vi.mock("@/hooks/use-shortcut-keys", () => ({
+  useShortcutKeys: () => ({}),
+}));
+
+vi.mock("@/hooks/use-keyboard-shortcut-overrides", () => ({
+  useKeyboardShortcutOverrides: () => ({ overrides: {} }),
+}));
+
+vi.mock("@/hooks/use-keyboard-action-handler", () => ({
+  useKeyboardActionHandler: () => {},
+}));
+
+vi.mock("@/keyboard/keyboard-action-dispatcher-context", () => ({
+  useKeyboardActionDispatcher: () => ({ dispatch: vi.fn() }),
+}));
+
+vi.mock("@/hooks/use-settings", () => ({
+  useSettings: (selector?: (settings: Record<string, unknown>) => unknown) => {
+    const settings = { openInSidePane: { explorerChanges: false } };
+    return selector ? selector(settings) : settings;
+  },
+  useAppSettings: () => ({
+    settings: {},
+    isPending: false,
+    error: null,
+  }),
+}));
+
+vi.mock("@/components/sidebar/workspace-trailing", () => ({
+  SidebarWorkspaceTrailingContent: () => null,
+  hasSidebarWorkspaceTrailing: () => false,
+  useSidebarWorkspaceTrailing: () => ({
+    renderAction: () => null,
+    renderBadge: () => null,
+  }),
+}));
+
+vi.mock("@/components/workspace-rename-modal", () => ({
+  WorkspaceRenameModal: () => null,
+}));
+
+vi.mock("@/panels/agent-facts-line", () => ({
+  useAgentFactsLine: () => "Claude 3.5 Sonnet",
+}));
+
+vi.mock("react-native-draggable-flatlist", () => ({
+  NestableScrollContainer: ({ children }: { children: React.ReactNode }) => children,
+  NestableDraggableFlatList: () => null,
+  ScaleDecorator: ({ children }: { children: React.ReactNode }) => children,
+  OpacityDecorator: ({ children }: { children: React.ReactNode }) => children,
+  ShadowDecorator: ({ children }: { children: React.ReactNode }) => children,
+  useDraggableFlatListContext: () => ({ activeKey: null }),
+}));
+
 vi.mock("react-i18next", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("react-i18next")>();
+  const actual = (await importOriginal()) as Record<string, unknown>;
   return {
     ...actual,
     useTranslation: () => ({
@@ -44,8 +111,10 @@ import type { Agent, WorkspaceDescriptor } from "@/stores/session-store";
 import { DRAFT_CAPABILITIES } from "@/composer/draft/timeline";
 import { TURN_LIVENESS_IDLE } from "@/timeline/turn-liveness";
 import type { AgentProvider } from "@getpaseo/protocol/agent-types";
+import { createSidebarWorkspaceEntry } from "@/hooks/sidebar-workspaces-view-model";
+import type { SubagentRow } from "@/subagents/select";
 
-function mockWorkspace(id: string, name: string): WorkspaceDescriptor {
+function mockWorkspaceDescriptor(id: string, name: string): WorkspaceDescriptor {
   return {
     id,
     name,
@@ -95,6 +164,7 @@ const mockModelData = vi.hoisted(() => ({
     totalProjects: 0,
     totalWorkspaces: 0,
     totalAgents: 0,
+    activeAgentId: null as string | null,
   },
 }));
 
@@ -105,6 +175,10 @@ vi.mock("./workspaces-model", () => ({
 vi.stubGlobal("React", React);
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
+if (typeof Element !== "undefined" && !Element.prototype.animate) {
+  Element.prototype.animate = () => ({ startTime: 0, cancel: () => {} }) as unknown as Animation;
+}
+
 import { ConsoleWorkspacesTab } from "./console-workspaces-tab";
 
 describe("ConsoleWorkspacesTab", () => {
@@ -114,6 +188,7 @@ describe("ConsoleWorkspacesTab", () => {
   beforeEach(() => {
     navigateToAgentMock.mockClear();
     navigateToWorkspaceMock.mockClear();
+    openPreferredWorkspaceTargetMock.mockClear();
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -134,6 +209,7 @@ describe("ConsoleWorkspacesTab", () => {
       totalProjects: 0,
       totalWorkspaces: 0,
       totalAgents: 0,
+      activeAgentId: null,
     };
 
     act(() => {
@@ -145,10 +221,41 @@ describe("ConsoleWorkspacesTab", () => {
   });
 
   it("renders projects, workspaces, agents, and subagents with status badges", () => {
+    const rawWs = mockWorkspaceDescriptor("ws-1", "main");
+    const wsEntry = createSidebarWorkspaceEntry({ serverId: "srv-1", workspace: rawWs });
+
+    const paseoSubagent: SubagentRow = {
+      kind: "paseo",
+      id: "sub-1",
+      address: { serverId: "srv-1", agentId: "sub-1" },
+      provider: "claude",
+      title: "Researcher",
+      description: null,
+      subtitle: null,
+      status: "running",
+      turn: TURN_LIVENESS_IDLE,
+      requiresAttention: false,
+      createdAt: new Date(),
+    };
+
+    const providerSubagent: SubagentRow = {
+      kind: "provider",
+      id: "prov-1",
+      parentAgentId: "ag-1",
+      provider: "claude",
+      title: "File Search",
+      description: "Searching",
+      subtitle: "Search provider",
+      status: "running",
+      requiresAttention: false,
+      createdAt: new Date(),
+    };
+
     mockModelData.current = {
       totalProjects: 1,
       totalWorkspaces: 1,
       totalAgents: 1,
+      activeAgentId: "ag-1",
       projects: [
         {
           id: "proj-1",
@@ -158,45 +265,18 @@ describe("ConsoleWorkspacesTab", () => {
             {
               serverId: "srv-1",
               workspaceKey: "srv-1:ws-1",
+              workspaceId: "ws-1",
+              workspace: wsEntry,
               bucket: "needs_input",
               isSelected: true,
-              workspace: mockWorkspace("ws-1", "main"),
               agents: [
                 {
                   serverId: "srv-1",
                   workspaceId: "ws-1",
                   bucket: "needs_input",
                   isActive: true,
-                  totalSubagentCount: 2,
                   agent: mockAgent("ag-1", "Feature Agent"),
-                  subagents: [
-                    {
-                      id: "sub-1",
-                      serverId: "srv-1",
-                      parentAgentId: "ag-1",
-                      title: "Researcher",
-                      description: null,
-                      status: "running",
-                      bucket: "running",
-                      isProviderSubagent: false,
-                      provider: "claude",
-                      createdAt: new Date(),
-                    },
-                  ],
-                  providerSubagents: [
-                    {
-                      id: "prov-1",
-                      serverId: "srv-1",
-                      parentAgentId: "ag-1",
-                      title: "File Search",
-                      description: "Searching",
-                      status: "running",
-                      bucket: "running",
-                      isProviderSubagent: true,
-                      provider: "claude",
-                      createdAt: new Date(),
-                    },
-                  ],
+                  subagents: [paseoSubagent, providerSubagent],
                 },
               ],
             },
@@ -214,13 +294,12 @@ describe("ConsoleWorkspacesTab", () => {
     expect(projectHeader).not.toBeNull();
     expect(projectHeader?.textContent).toContain("PaseoCore");
 
-    // Check workspace row
+    // Check workspace row (SidebarWorkspaceRow rendered)
     const workspaceRow = container?.querySelector(
       '[data-testid="console-workspace-row-srv-1:ws-1"]',
     );
     expect(workspaceRow).not.toBeNull();
     expect(workspaceRow?.textContent).toContain("main");
-    expect(workspaceRow?.textContent).toContain("需要输入");
 
     // Check agent row
     const agentRow = container?.querySelector('[data-testid="console-agent-row-ag-1"]');
@@ -228,25 +307,26 @@ describe("ConsoleWorkspacesTab", () => {
     expect(agentRow?.textContent).toContain("Feature Agent");
     expect(agentRow?.textContent).toContain("需要输入");
 
-    // Check Paseo subagent row
-    const subagentRow = container?.querySelector('[data-testid="console-subagent-row-sub-1"]');
-    expect(subagentRow).not.toBeNull();
-    expect(subagentRow?.textContent).toContain("Researcher");
+    // Check Paseo subagent item
+    const subagentItem = container?.querySelector('[data-testid="subagent-item-sub-1"]');
+    expect(subagentItem).not.toBeNull();
+    expect(subagentItem?.textContent).toContain("Researcher");
 
-    // Check provider subagent row
-    const provSubRow = container?.querySelector(
-      '[data-testid="console-provider-subagent-row-prov-1"]',
-    );
-    expect(provSubRow).not.toBeNull();
-    expect(provSubRow?.textContent).toContain("File Search");
-    expect(provSubRow?.textContent).toContain("Subagent");
+    // Check provider subagent item
+    const provSubItem = container?.querySelector('[data-testid="subagent-item-prov-1"]');
+    expect(provSubItem).not.toBeNull();
+    expect(provSubItem?.textContent).toContain("Searching");
   });
 
   it("clicking workspace calls navigateToWorkspace with serverId and workspaceId", () => {
+    const rawWs = mockWorkspaceDescriptor("ws-1", "feature");
+    const wsEntry = createSidebarWorkspaceEntry({ serverId: "srv-1", workspace: rawWs });
+
     mockModelData.current = {
       totalProjects: 1,
       totalWorkspaces: 1,
       totalAgents: 0,
+      activeAgentId: null,
       projects: [
         {
           id: "proj-1",
@@ -256,9 +336,10 @@ describe("ConsoleWorkspacesTab", () => {
             {
               serverId: "srv-1",
               workspaceKey: "srv-1:ws-1",
+              workspaceId: "ws-1",
+              workspace: wsEntry,
               bucket: "done",
               isSelected: false,
-              workspace: mockWorkspace("ws-1", "feature"),
               agents: [],
             },
           ],
@@ -287,10 +368,14 @@ describe("ConsoleWorkspacesTab", () => {
   });
 
   it("clicking agent calls navigateToAgent with serverId, agentId, and workspaceId", () => {
+    const rawWs = mockWorkspaceDescriptor("ws-1", "main");
+    const wsEntry = createSidebarWorkspaceEntry({ serverId: "srv-1", workspace: rawWs });
+
     mockModelData.current = {
       totalProjects: 1,
       totalWorkspaces: 1,
       totalAgents: 1,
+      activeAgentId: null,
       projects: [
         {
           id: "proj-1",
@@ -300,19 +385,18 @@ describe("ConsoleWorkspacesTab", () => {
             {
               serverId: "srv-1",
               workspaceKey: "srv-1:ws-1",
+              workspaceId: "ws-1",
+              workspace: wsEntry,
               bucket: "done",
               isSelected: false,
-              workspace: mockWorkspace("ws-1", "main"),
               agents: [
                 {
                   serverId: "srv-1",
                   workspaceId: "ws-1",
                   bucket: "done",
                   isActive: false,
-                  totalSubagentCount: 0,
                   agent: mockAgent("ag-42", "My Agent"),
                   subagents: [],
-                  providerSubagents: [],
                 },
               ],
             },
@@ -341,10 +425,28 @@ describe("ConsoleWorkspacesTab", () => {
   });
 
   it("clicking Paseo subagent calls navigateToAgent", () => {
+    const rawWs = mockWorkspaceDescriptor("ws-1", "main");
+    const wsEntry = createSidebarWorkspaceEntry({ serverId: "srv-1", workspace: rawWs });
+
+    const paseoSubagent: SubagentRow = {
+      kind: "paseo",
+      id: "sub-10",
+      address: { serverId: "srv-1", agentId: "sub-10" },
+      provider: "claude",
+      title: "Child Agent",
+      description: null,
+      subtitle: null,
+      status: "running",
+      turn: TURN_LIVENESS_IDLE,
+      requiresAttention: false,
+      createdAt: new Date(),
+    };
+
     mockModelData.current = {
       totalProjects: 1,
       totalWorkspaces: 1,
       totalAgents: 1,
+      activeAgentId: null,
       projects: [
         {
           id: "proj-1",
@@ -354,32 +456,18 @@ describe("ConsoleWorkspacesTab", () => {
             {
               serverId: "srv-1",
               workspaceKey: "srv-1:ws-1",
+              workspaceId: "ws-1",
+              workspace: wsEntry,
               bucket: "done",
               isSelected: false,
-              workspace: mockWorkspace("ws-1", "main"),
               agents: [
                 {
                   serverId: "srv-1",
                   workspaceId: "ws-1",
                   bucket: "done",
                   isActive: false,
-                  totalSubagentCount: 1,
                   agent: mockAgent("ag-1", "Parent"),
-                  subagents: [
-                    {
-                      id: "sub-10",
-                      serverId: "srv-1",
-                      parentAgentId: "ag-1",
-                      title: "Child Agent",
-                      description: null,
-                      status: "running",
-                      bucket: "running",
-                      isProviderSubagent: false,
-                      provider: "claude",
-                      createdAt: new Date(),
-                    },
-                  ],
-                  providerSubagents: [],
+                  subagents: [paseoSubagent],
                 },
               ],
             },
@@ -392,7 +480,7 @@ describe("ConsoleWorkspacesTab", () => {
       root?.render(<ConsoleWorkspacesTab />);
     });
 
-    const subagentRow = container?.querySelector('[data-testid="console-subagent-row-sub-10"]');
+    const subagentRow = container?.querySelector('[data-testid="subagent-item-sub-10"]');
     expect(subagentRow).not.toBeNull();
 
     act(() => {
@@ -407,11 +495,28 @@ describe("ConsoleWorkspacesTab", () => {
     });
   });
 
-  it("provider subagent cannot navigate and does not send messages", () => {
+  it("clicking provider subagent opens viewer via openPreferredWorkspaceTarget and cannot navigate as regular agent", () => {
+    const rawWs = mockWorkspaceDescriptor("ws-1", "main");
+    const wsEntry = createSidebarWorkspaceEntry({ serverId: "srv-1", workspace: rawWs });
+
+    const providerSubagent: SubagentRow = {
+      kind: "provider",
+      id: "prov-99",
+      parentAgentId: "ag-1",
+      provider: "claude",
+      title: "Provider Subagent",
+      description: null,
+      subtitle: "Provider subagent task",
+      status: "running",
+      requiresAttention: false,
+      createdAt: new Date(),
+    };
+
     mockModelData.current = {
       totalProjects: 1,
       totalWorkspaces: 1,
       totalAgents: 1,
+      activeAgentId: null,
       projects: [
         {
           id: "proj-1",
@@ -421,32 +526,18 @@ describe("ConsoleWorkspacesTab", () => {
             {
               serverId: "srv-1",
               workspaceKey: "srv-1:ws-1",
+              workspaceId: "ws-1",
+              workspace: wsEntry,
               bucket: "done",
               isSelected: false,
-              workspace: mockWorkspace("ws-1", "main"),
               agents: [
                 {
                   serverId: "srv-1",
                   workspaceId: "ws-1",
                   bucket: "done",
                   isActive: false,
-                  totalSubagentCount: 1,
                   agent: mockAgent("ag-1", "Parent"),
-                  subagents: [],
-                  providerSubagents: [
-                    {
-                      id: "prov-99",
-                      serverId: "srv-1",
-                      parentAgentId: "ag-1",
-                      title: "Provider Subagent",
-                      description: null,
-                      status: "running",
-                      bucket: "running",
-                      isProviderSubagent: true,
-                      provider: "claude",
-                      createdAt: new Date(),
-                    },
-                  ],
+                  subagents: [providerSubagent],
                 },
               ],
             },
@@ -459,9 +550,7 @@ describe("ConsoleWorkspacesTab", () => {
       root?.render(<ConsoleWorkspacesTab />);
     });
 
-    const provRow = container?.querySelector(
-      '[data-testid="console-provider-subagent-row-prov-99"]',
-    );
+    const provRow = container?.querySelector('[data-testid="subagent-item-prov-99"]');
     expect(provRow).not.toBeNull();
 
     act(() => {
@@ -470,5 +559,79 @@ describe("ConsoleWorkspacesTab", () => {
 
     // Cannot navigate to provider subagent as a message-sending agent
     expect(navigateToAgentMock).not.toHaveBeenCalled();
+
+    // Opens on upper screen via openPreferredWorkspaceTarget
+    expect(openPreferredWorkspaceTargetMock).toHaveBeenCalledWith({
+      workspaceKey: "srv-1:ws-1",
+      target: {
+        kind: "provider_subagent",
+        parentAgentId: "ag-1",
+        subagentId: "prov-99",
+      },
+      source: "subagents",
+      preferences: { explorerChanges: false },
+    });
+  });
+
+  it("highlights the focused agent and the focused subagent from the injected selection", () => {
+    const rawWs = mockWorkspaceDescriptor("ws-1", "main");
+    const wsEntry = createSidebarWorkspaceEntry({ serverId: "srv-1", workspace: rawWs });
+
+    const paseoSubagent: SubagentRow = {
+      kind: "paseo",
+      id: "sub-focused",
+      address: { serverId: "srv-1", agentId: "sub-focused" },
+      provider: "claude",
+      title: "Focused Child",
+      description: null,
+      subtitle: null,
+      status: "running",
+      turn: TURN_LIVENESS_IDLE,
+      requiresAttention: false,
+      createdAt: new Date(),
+    };
+
+    mockModelData.current = {
+      totalProjects: 1,
+      totalWorkspaces: 1,
+      totalAgents: 1,
+      activeAgentId: "sub-focused",
+      projects: [
+        {
+          id: "proj-1",
+          displayName: "PaseoCore",
+          bucket: "running",
+          workspaces: [
+            {
+              serverId: "srv-1",
+              workspaceKey: "srv-1:ws-1",
+              workspaceId: "ws-1",
+              workspace: wsEntry,
+              bucket: "running",
+              isSelected: true,
+              agents: [
+                {
+                  serverId: "srv-1",
+                  workspaceId: "ws-1",
+                  bucket: "running",
+                  isActive: false,
+                  agent: mockAgent("ag-1", "Parent"),
+                  subagents: [paseoSubagent],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+
+    act(() => {
+      root?.render(<ConsoleWorkspacesTab />);
+    });
+
+    const agentRow = container?.querySelector('[data-testid="console-agent-row-ag-1"]');
+    const subagentRow = container?.querySelector('[data-testid="subagent-item-sub-focused"]');
+    expect(agentRow?.getAttribute("aria-selected")).toBe("false");
+    expect(subagentRow?.getAttribute("aria-selected")).toBe("true");
   });
 });
