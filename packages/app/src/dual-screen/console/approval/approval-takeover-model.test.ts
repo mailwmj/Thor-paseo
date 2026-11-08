@@ -3,6 +3,8 @@ import type { Agent, WorkspaceDescriptor } from "@/stores/session-store";
 import type { ActiveWorkspaceSelection } from "@/stores/last-workspace-selection";
 import type { WorkspaceTabTarget } from "@/workspace-tabs/model";
 import type { PendingPermission } from "@/types/shared";
+import { permissionIdentity } from "@/agent-stream/permission-request-controller";
+import { createApprovalArrivalOrder } from "./approval-arrival-order";
 import {
   collectApprovalQueueItems,
   createApprovalTakeoverState,
@@ -168,8 +170,8 @@ describe("collectApprovalQueueItems", () => {
       fallbackAgentTitle: "New session",
     });
 
-    expect([...items.keys()]).toEqual(["perm-a"]);
-    expect(items.get("perm-a")).toMatchObject({
+    expect([...items.keys()]).toEqual([permissionIdentity("srv-1", "perm-a")]);
+    expect(items.get(permissionIdentity("srv-1", "perm-a"))).toMatchObject({
       serverId: "srv-1",
       agentId: "agent-a",
       workspaceId: "ws-1",
@@ -190,8 +192,46 @@ describe("collectApprovalQueueItems", () => {
       workspacesByServer: { "srv-1": new Map() },
       fallbackAgentTitle: "New session",
     });
-    expect([...items.keys()]).toEqual(["perm-b", "perm-a"]);
-    expect(items.get("perm-b")?.title).toBe("New session");
+    expect([...items.keys()]).toEqual([
+      permissionIdentity("srv-1", "perm-b"),
+      permissionIdentity("srv-1", "perm-a"),
+    ]);
+    expect(items.get(permissionIdentity("srv-1", "perm-b"))?.title).toBe("New session");
+  });
+});
+
+describe("cross-host arrival order", () => {
+  it("keeps equal request keys distinct and preserves observed interleaving", () => {
+    const tracker = createApprovalArrivalOrder();
+    const a = createPermission("same", "a");
+    const b = createPermission("same", "b");
+    const c = createPermission("later", "c");
+    tracker.observe({ z: { pendingPermissions: new Map([[a.key, a]]) } });
+    tracker.observe({
+      z: { pendingPermissions: new Map([[a.key, a]]) },
+      a: { pendingPermissions: new Map([[b.key, b]]) },
+    });
+    tracker.observe({
+      z: {
+        pendingPermissions: new Map([
+          [a.key, a],
+          [c.key, c],
+        ]),
+      },
+      a: { pendingPermissions: new Map([[b.key, b]]) },
+    });
+    expect([
+      tracker.get(permissionIdentity("z", "same")),
+      tracker.get(permissionIdentity("a", "same")),
+      tracker.get(permissionIdentity("z", "later")),
+    ]).toEqual([0, 1, 2]);
+    const items = collectApprovalQueueItems({
+      pendingPermissionsByServer: { z: new Map([[a.key, a]]), a: new Map([[b.key, b]]) },
+      agentsByServer: {},
+      workspacesByServer: {},
+      fallbackAgentTitle: "Agent",
+    });
+    expect(items.size).toBe(2);
   });
 });
 

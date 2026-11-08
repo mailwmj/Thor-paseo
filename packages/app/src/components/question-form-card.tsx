@@ -319,6 +319,10 @@ interface QuestionOtherInputProps {
   onSubmit: () => void;
 }
 
+function questionInputKey(readOnly: boolean, index: number, text: string): string {
+  return readOnly ? `view:${index}:${text}` : `edit:${index}`;
+}
+
 function QuestionOtherInput({
   qIndex,
   inputRef,
@@ -699,6 +703,7 @@ export function QuestionFormCard({
           ) : null}
           {showTextInput ? (
             <QuestionOtherInput
+              key={questionInputKey(readOnly, resolvedActiveQuestionIndex, otherText)}
               qIndex={resolvedActiveQuestionIndex}
               inputRef={otherInputRef}
               accessibilityLabel={activeQuestion.question}

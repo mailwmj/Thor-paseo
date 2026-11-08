@@ -3,6 +3,7 @@ import type { ActiveWorkspaceSelection } from "@/stores/last-workspace-selection
 import type { WorkspaceTabTarget } from "@/workspace-tabs/model";
 import type { PendingPermission } from "@/types/shared";
 import { projectNameForWorkspace } from "@/hooks/sidebar-workspaces-view-model";
+import { permissionIdentity } from "@/agent-stream/permission-request-controller";
 import type { ConsoleTabId } from "../console-tab-store";
 
 export interface ApprovalQueueItem {
@@ -32,7 +33,8 @@ export function collectApprovalQueueItems(
   sources: ApprovalQueueSources,
 ): Map<string, ApprovalQueueItem> {
   const items = new Map<string, ApprovalQueueItem>();
-  for (const [serverId, permissions] of Object.entries(sources.pendingPermissionsByServer)) {
+  for (const serverId of Object.keys(sources.pendingPermissionsByServer).sort()) {
+    const permissions = sources.pendingPermissionsByServer[serverId];
     if (!permissions) continue;
     const agents = sources.agentsByServer[serverId];
     const agentDetails = sources.agentDetailsByServer?.[serverId];
@@ -41,7 +43,7 @@ export function collectApprovalQueueItems(
       const agent = agents?.get(permission.agentId) ?? agentDetails?.get(permission.agentId);
       if (agent?.archivedAt || agent?.background) continue;
       items.set(
-        permission.key,
+        permissionIdentity(serverId, permission.key),
         createApprovalQueueItem({
           serverId,
           permission,
@@ -67,7 +69,7 @@ function createApprovalQueueItem(input: {
   const projectName = workspace ? projectNameForWorkspace(workspace) : "";
   const agentName = input.agent?.title?.trim() || input.fallbackAgentTitle;
   return {
-    key: input.permission.key,
+    key: permissionIdentity(input.serverId, input.permission.key),
     serverId: input.serverId,
     agentId: input.permission.agentId,
     workspaceId,

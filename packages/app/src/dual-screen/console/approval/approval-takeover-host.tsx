@@ -21,6 +21,7 @@ import {
 } from "@/agent-stream/permission-request-controller";
 import { useVisibleWorkspace } from "../../shared/visible-workspace";
 import { useConsoleTabStore } from "../console-tab-store";
+import { approvalArrivalOrder } from "./approval-arrival-order";
 import { ApprovalTakeoverCard } from "./approval-takeover-card";
 import {
   applyApprovalTakeoverEffects,
@@ -93,13 +94,21 @@ export function ApprovalTakeoverHost() {
   const fallbackAgentTitle = t("agentList.fallbackTitle");
   const items = useMemo(
     () =>
-      collectApprovalQueueItems({
-        pendingPermissionsByServer,
-        agentsByServer,
-        agentDetailsByServer,
-        workspacesByServer,
-        fallbackAgentTitle,
-      }),
+      new Map(
+        [
+          ...collectApprovalQueueItems({
+            pendingPermissionsByServer,
+            agentsByServer,
+            agentDetailsByServer,
+            workspacesByServer,
+            fallbackAgentTitle,
+          }),
+        ].sort(
+          ([left], [right]) =>
+            (approvalArrivalOrder.get(left) ?? Infinity) -
+            (approvalArrivalOrder.get(right) ?? Infinity),
+        ),
+      ),
     [
       pendingPermissionsByServer,
       agentsByServer,
