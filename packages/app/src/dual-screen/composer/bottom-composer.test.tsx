@@ -16,7 +16,12 @@ const state = vi.hoisted(() => ({
   active: true,
   layout: undefined as unknown,
   text: "",
-  finish: undefined as undefined | ((result: "submitted" | "failed", retry: () => void) => void),
+  finish: undefined as
+    | undefined
+    | ((
+        result: "submitted" | "failed",
+        payload: import("@/composer/submit").ComposerRetryPayload,
+      ) => void),
 }));
 vi.stubGlobal("React", React);
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -72,7 +77,7 @@ vi.mock("@/panels/agent-panel", () => ({
     onSendStart,
   }: {
     agentId: string;
-    onSendStart: () => (result: "submitted" | "failed", retry: () => void) => void;
+    onSendStart: import("@/composer/submit").ComposerSendFeedback;
     editingSession: import("@/composer/editing-session").ComposerEditingSession;
   }) => {
     useEffect(
@@ -98,7 +103,7 @@ vi.mock("@/panels/agent-panel", () => ({
   DraftComposerSection: ({
     onSendStart,
   }: {
-    onSendStart: () => (result: "submitted" | "failed", retry: () => void) => void;
+    onSendStart: import("@/composer/submit").ComposerSendFeedback;
   }) => {
     const send = useCallback(() => {
       state.finish = onSendStart();
@@ -173,9 +178,8 @@ describe("bottom composer screen", () => {
     expect(node.textContent).toContain("发送中");
     state.layout = layout("agent", "b");
     await render();
-    const retry = vi.fn();
     await act(async () => {
-      state.finish!("failed", retry);
+      state.finish!("failed", { text: "hello", attachments: [] });
     });
     expect(node.textContent).not.toContain("失败，点击重试");
     state.layout = layout("agent", "a");
@@ -218,9 +222,8 @@ describe("bottom composer screen", () => {
     expect(node.textContent).toContain("发送中");
     state.layout = layout("agent", "a");
     await render();
-    const retry = vi.fn();
     await act(async () => {
-      state.finish!("submitted", retry);
+      state.finish!("submitted", { text: "hello", attachments: [] });
     });
     expect(node.textContent).toContain("已送达 ✓");
     await act(async () => root.unmount());

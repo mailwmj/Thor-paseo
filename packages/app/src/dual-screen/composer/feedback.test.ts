@@ -2,22 +2,30 @@ import { describe, expect, it, vi } from "vitest";
 import { createSendFeedbackStore } from "./feedback";
 
 describe("send feedback", () => {
-  it("tracks sending, failure and retry for the original agent", () => {
+  it("retries the saved payload only through the currently registered target", () => {
     const store = createSendFeedbackStore();
-    const retry = vi.fn();
-    const ticket = store.start("host:a");
-    expect(store.get("host:a")?.status).toBe("sending");
-    store.finish("host:a", ticket, "failed", retry);
-    expect(store.get("host:a")?.status).toBe("failed");
-    expect(store.get("host:b")).toBeUndefined();
-    store.get("host:a")?.retry?.();
-    expect(retry).toHaveBeenCalledOnce();
+    const payload = { text: "hello", attachments: [] };
+    const oldA = vi.fn();
+    const unregisterA = store.register("host:a", "a", oldA);
+    const ticket = store.start("host:a", "a");
+    store.finish("host:a", ticket, "failed", payload);
+    unregisterA();
+    const b = vi.fn();
+    store.register("host:a", "b", b);
+    store.retry("host:a");
+    expect(oldA).not.toHaveBeenCalled();
+    expect(b).not.toHaveBeenCalled();
+    const currentA = vi.fn();
+    store.register("host:a", "a", currentA);
+    store.retry("host:a");
+    expect(currentA).toHaveBeenCalledExactlyOnceWith(payload);
+    expect(b).not.toHaveBeenCalled();
   });
   it("does not let an older completion overwrite a newer send", () => {
     const store = createSendFeedbackStore();
-    const old = store.start("host:a");
-    store.start("host:a");
-    store.finish("host:a", old, "sent");
+    const old = store.start("host:a", "a");
+    store.start("host:a", "a");
+    store.finish("host:a", old, "sent", { text: "old", attachments: [] });
     expect(store.get("host:a")?.status).toBe("sending");
   });
 });

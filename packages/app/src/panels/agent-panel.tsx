@@ -1,3 +1,4 @@
+import type { ComposerSendFeedback } from "@/composer/submit";
 import { resolveTopComposerFullscreen, useIsThorDualActive } from "@/dual-top-clean";
 import { topComposerActions } from "@/composer/top-surface-actions";
 import { getHostRuntimeStore } from "@/runtime/host-runtime";
@@ -1527,7 +1528,7 @@ export function DraftComposerSection({
   isBottomSurface?: boolean;
   compactLayout?: boolean;
   surfaceHeight?: number;
-  onSendStart?: () => (result: "submitted" | "failed", retry: () => void) => void;
+  onSendStart?: ComposerSendFeedback;
 }) {
   const { openImportSheet, retargetCurrentTab } = usePaneContext();
   const handleCreated = useCallback(
@@ -1648,7 +1649,7 @@ export function ActiveAgentComposer({
   isBottomSurface?: boolean;
   placeholder?: string;
   compactLayout?: boolean;
-  onSendStart?: () => (result: "submitted" | "failed", retry: () => void) => void;
+  onSendStart?: ComposerSendFeedback;
   surfaceHeight?: number;
 }) {
   const isCompactFormFactor = useIsCompactFormFactor();

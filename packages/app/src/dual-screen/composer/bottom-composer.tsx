@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from "react";
+import type { ComposerSendFeedback } from "@/composer/submit";
 import { Text, View } from "react-native";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { useTranslation } from "react-i18next";
@@ -234,7 +235,11 @@ function DraftForDock({
     }),
     [selection.workspaceId, target],
   );
-  const { onSendStart, feedbackContent } = useFeedback(selection.serverId, target.tabId);
+  const { onSendStart, feedbackContent } = useFeedback(
+    selection.serverId,
+    target.tabId,
+    JSON.stringify(target.target),
+  );
   return (
     <View style={styles.composerGroup}>
       <View style={styles.trackRail}>
@@ -294,7 +299,7 @@ function AgentComposer({
     () => topComposerActions.sent(serverId, agentId),
     [serverId, agentId],
   );
-  const { onSendStart, feedbackContent } = useFeedback(serverId, tabId);
+  const { onSendStart, feedbackContent } = useFeedback(serverId, tabId, agentId);
   if (!agent || agent.archivedAt)
     return <DisabledComposer serverId={serverId} workspaceId={workspaceId} compact={compact} />;
   return (
@@ -331,15 +336,34 @@ function AgentComposer({
   );
 }
 
-function useFeedback(serverId: string, tabId: string) {
+function useFeedback(serverId: string, tabId: string, target: string) {
   const feedbackKey = JSON.stringify([serverId, tabId]);
   const feedback = useSendFeedback(feedbackKey);
-  const onSendStart = useCallback(() => {
-    const ticket = sendFeedback.start(feedbackKey);
-    return (result: "submitted" | "failed", retry: () => void) => {
-      sendFeedback.finish(feedbackKey, ticket, result === "submitted" ? "sent" : "failed", retry);
-    };
-  }, [feedbackKey]);
+  const onSendStart = useMemo<ComposerSendFeedback>(
+    () =>
+      Object.assign(
+        () => {
+          const ticket = sendFeedback.start(feedbackKey, target);
+          return (
+            result: "submitted" | "failed",
+            payload: import("@/composer/submit").ComposerRetryPayload,
+          ) => {
+            sendFeedback.finish(
+              feedbackKey,
+              ticket,
+              result === "submitted" ? "sent" : "failed",
+              payload,
+            );
+          };
+        },
+        {
+          register: (retry: Parameters<ComposerSendFeedback["register"]>[0]) =>
+            sendFeedback.register(feedbackKey, target, retry),
+        },
+      ),
+    [feedbackKey, target],
+  );
+  const retry = useCallback(() => sendFeedback.retry(feedbackKey), [feedbackKey]);
   const feedbackContent = useMemo(() => {
     if (!feedback) return null;
     const labels = { sending: "发送中", sent: "已送达 ✓", failed: "失败，点击重试" };
@@ -347,12 +371,12 @@ function useFeedback(serverId: string, tabId: string) {
       <PressHighlight
         accessibilityRole="button"
         disabled={feedback.status !== "failed"}
-        onPress={feedback.retry}
+        onPress={retry}
       >
         <Text style={styles.feedback}>{labels[feedback.status]}</Text>
       </PressHighlight>
     );
-  }, [feedback]);
+  }, [feedback, retry]);
   return { onSendStart, feedbackContent };
 }
 

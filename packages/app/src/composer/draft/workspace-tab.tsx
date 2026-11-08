@@ -1,3 +1,4 @@
+import type { ComposerSendFeedback } from "@/composer/submit";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { Keyboard, StyleSheet as RNStyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -260,7 +261,7 @@ interface WorkspaceDraftComposerProps {
   isBottomSurface?: boolean;
   compactLayout?: boolean;
   surfaceHeight?: number;
-  onSendStart?: () => (result: "submitted" | "failed", retry: () => void) => void;
+  onSendStart?: ComposerSendFeedback;
 }
 
 function resolveImportPillPress(

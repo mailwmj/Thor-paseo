@@ -1,3 +1,15 @@
+import type { ComposerAttachment } from "@/attachments/types";
+
+export interface ComposerRetryPayload {
+  text: string;
+  attachments: ComposerAttachment[];
+}
+
+export interface ComposerSendFeedback {
+  (): (result: "submitted" | "failed", payload: ComposerRetryPayload) => void;
+  register(retry: (payload: ComposerRetryPayload) => void): () => void;
+}
+
 import { i18n } from "@/i18n/i18next";
 
 export type AgentInputSubmitResult = "noop" | "queued" | "submitted" | "failed";
