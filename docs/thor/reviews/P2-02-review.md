@@ -28,3 +28,31 @@
 **暂不建议合并进 `thor`。** 合并前须修复密度复查、Activity 实例交错、快照线程与事件衔接、单屏按键拦截和旧窗口 IME 代际，并针对这些行为验证。实现者的新提交需另行复审。
 
 仍不确定：目标固件设置读取权限及 observer 销毁时 context 生命周期；同代事件的跨通道排序；旧 IME 回调是否可在移除后触发；V8 的关下屏后 composer 输入、L6 在设备上的完整表现，以及缺失的 V7 代际证据。上述真机和依赖运行时行为未在本机验证。
+
+## 复审（e74852d58）
+
+本节审查 `cb7da2aed..e74852d58` 的代码，行号指 `e74852d58`；结果文档在后续提交。未运行应用、构建或测试，也未独立复现真机现象。
+
+### 原问题逐项结论
+
+1. **阻断 1：已修复原死循环。** `PaseoDualDisplayModule.kt:357–366` 保存 `pendingSettleTarget = next`；`BottomScreenHost.kt:432–441` 在 `pendingSettle != next` 时才继续等待。相同密度复查会进入 mount。持续变化时继续等待符合去抖意图；实机表现未复测。
+2. **重要 1：部分修复。** `PaseoDualDisplayModule.kt:171,190` 以 `isHostActivity(activity)` 过滤 start/stop，`:223–225` 通过当前实例判定，旧实例 stop 不再直接隐藏新实例。但新实例 resume 时的按键窗口切换仍有缺口，见下方新问题 2；实际生命周期交错未实测。
+3. **重要 2：部分修复。** `dual-screen-connection.ts:28–57` 先订阅三个事件，后 `getDualSnapshot()`。但 `dual-screen-store.ts:101,118,134,145` 对不同字段共享一个最高序号，较早快照或事件被整体丢弃时，其独有字段不会补齐，见新问题 1。先前事件窗口被缩小，完整合并仍不正确。
+4. **重要 3：部分修复。** `PaseoDualDisplayModule.kt:52–53,101` 用 `@Volatile` 引用读取快照，`:549–577` 主线程整体构造，避免 JS 线程直接读取可变字段。`:542–543` 的 `++sequence` 在本次追踪到的状态、尺寸和 IME 发布路径均由主线程执行，同一模块实例内未见重置；但快照不是每次字段更新都刷新，且可能保存过期数据，见新问题 1、3。模块重建会重置序号，而 JS store 是否同寿命重置未证明。
+5. **重要 4：部分修复。** `PaseoDualDisplayModule.kt:320–329` 根据 `surfaceMounted`、`bottomDisplayOn`、`foreground` 更新上屏 gate；`BottomScreenHost.kt:133–148` 隐藏时释放、恢复时安装下屏 wrapper。普通单屏/双屏切换已处理；Activity 换窗及隐藏但仍判 active 的路径见新问题 2、4，不能认为所有路径成对。
+6. **重要 5：部分修复。** `BottomScreenHost.kt:345,360` 的 `val probeGeneration = generation` 和 `publishImeInset(probeGeneration, ...)` 使旧 probe 事件携带原代际，JS 可丢弃。但原生快照缓存仍可被旧回调污染，见新问题 3。
+7. **建议 1（resolver 注销）：已修复。** `PaseoDualDisplayModule.kt:595–598` 保存 `bottomPanelResolver = resolver`，`:602–606` 用它 `unregisterContentObserver(bottomPanelObserver)` 后清空，不再依赖销毁时的 reactContext。
+8. **建议 3（launcher class 缺失）：部分修复。** `PaseoDualDisplayModule.kt:209–219` 不再无条件接受所有 Activity，而固定首个经过 `isMainActivity` 的类。但该函数也由 `onActivityStarted` 经 `isHostActivity` 调用（`:167–171,223–225`），并非注释所称一定是首个 resumed Activity；如果首次检查的是其他本应用 Activity，可能把它固定为宿主。建议从明确的主 Activity 身份取得类型，或在无法判定时明确禁用并报告；具体触发条件需设备确认。
+
+### 新问题
+
+1. **阻断：跨字段共用最高序号会丢失必要状态（代码可确定，乱序实际发生与否需确认）。** `dual-screen-store.ts:101–105,118,134,145` 对快照和三类增量事件统一比较 `state.sequence`，但单个 IME、尺寸、dual 事件只包含各自字段。例：快照序号 10 含 mounted=true 和尺寸；订阅后先收到 IME 事件序号 11，则 `applySnapshot` 因 `10 <= 11` 丢弃整个快照，dual 和尺寸仍为初始值，若没有后续相应事件可一直卡住。跨通道乱序时，先收到 dual 12 也会丢掉唯一的 metrics 11。`dual-screen-connection.ts:54–55` 声称逐字段比较，实际并非如此。建议对各字段分别维护序号并合并快照与事件，或让所有事件携带完整一致快照；覆盖不同字段交错、快照与事件竞争。
+2. **重要：Activity 更换时 gate 仍指向旧窗口（代码可确定触发路径，实际时序需确认）。** `PaseoDualDisplayModule.kt:73–77` 的 observe/release 闭包每次读取可变 `activityRef`；`:125–127` 新 Activity resume 直接替换引用。若旧窗口仍在 routing=true 且新实例 resume 时双屏仍有效，`GamepadKeyRouter.kt:72–75` 因 `enabled == isRouting` 直接返回，新窗口没有安装 wrapper，旧窗口持续持有 wrapper，直到其 destroy；若随后关闭双屏，release 查的是新窗口，旧窗口可能继续吞键直到销毁。应由 gate 记录实际已安装的 Window，换窗时先释放旧窗口再观察新窗口，并覆盖旧实例尚未 stop/destroy 的交错。
+3. **重要：迟到 IME 回调会污染原生快照（代码可确定条件，迟到回调是否发生需确认）。** `PaseoDualDisplayModule.kt:425–429` 对所有 IME 回调无条件覆盖 `imeBottomPx`、`imeGeneration` 并递增序号；`publishSnapshot()` 的 `:571–575` 原样采纳缓存。旧 probe 虽携带旧代际，其事件会被 store 拒绝，但它仍能污染原生缓存；之后其他状态触发新快照，`dual-screen-store.ts:101–111` 只检查快照总序号，直接采用旧 IME，可能恢复过期键盘高度。应在原生缓存边界拒绝过期代际，并确保快照各字段代际一致。
+4. **重要：隐藏窗口仍可能被判为双屏并拦截上屏按键（代码可确定条件）。** 下屏 off 时 `PaseoDualDisplayModule.kt:347–352` suspend；重新打开后若仅密度不同，`:357–363` 调度等待并返回，尚未执行 `BottomScreenHost.kt:63–65` 的 `resume`。但 `updateKeyRouting` 的 `:320–325` 和 `publishDualState` 的 `:519–535` 仅看 `host.isMounted`、display、foreground；`BottomScreenHost.kt:53–54` 的 `isMounted` 对 suspend 仍为 true。等待期间窗口隐藏、上屏 gate 已启用、JS active=true；如果等待被反复延长，时间更长。应以实际窗口可见/已恢复作为 active 与按键路由事实，或推迟发布 active 到恢复完成。
+
+普通同一窗口反复开关时，`GamepadKeyRouter.kt:23–24,35–42` 按窗口 identity 去重并释放，外层 wrapper 持有旧回调时 invalidate 后透传；重复切换可能留下外层引用的失效 wrapper 链，但是否产生实际增长取决于外层 wrapper 的生命周期，未独立验证。`KeyRoutingGate` 本身只记布尔值，不能证明跨窗口成对。
+
+### 新的合并建议
+
+**暂不合并。** 先修复跨字段事件合并、Activity 换窗时的按键 gate、过期 IME 缓存污染，以及 suspend 期间错误发布 active；对复审发现的交错场景补充有行为意义的验证。设备权限、真实迟到事件、跨通道乱序及 V8 composer 仍需设备或运行时证据；本轮不声称通过。
