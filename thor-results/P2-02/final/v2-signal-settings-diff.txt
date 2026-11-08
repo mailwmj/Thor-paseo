@@ -1,0 +1,18 @@
+# 关下屏 → 打开下屏之间，Settings.System 里变化的键（只列变化的 3 行，未记录其它设置）
+
+# 方法：关下屏后 `settings list system` 存一份，打开下屏后再存一份，diff。
+# 采集时间：2026-11-08 20:15–20:16（同一台 Thor，中间没有改任何设置）
+
+< dual_screen_display_mode=1        (关下屏)
+> dual_screen_display_mode=0        (打开下屏)
+< enable_system_key_focus_lock=1
+> enable_system_key_focus_lock=0
+< screen_focus_lock=1
+> screen_focus_lock=0
+
+# 结论：screen_focus_lock / enable_system_key_focus_lock 是焦点锁的连带变化，
+# dual_screen_display_mode 才是"下屏面板关掉"的直接信号。三者都在 system 命名空间。
+#
+# 对照：关/开下屏前后 `dumpsys display` 的 Display 字段没有变化
+# （T0 的 B1-dumpsys-display-on/off 两份也只有时间戳不同），所以我们自己的 Presentation
+# 窗口可见性（shown/visibility/attached/aggregated）也没变——这两条都不是信号。

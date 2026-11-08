@@ -1,0 +1,23 @@
+=== V2（关/开下屏，用户操作）===
+APK sha256: 06df6dfb81c507c891769868a37d4a06eed03956a4131d27169a8df5625b4fbd  提交: 67833a408
+11-08 20:19:00.634 I/PaseoDual(29016): surface mounted id=1 generation=1 live=1 displayId=4 1240x1080px @369dpi
+11-08 20:19:35.960 I/PaseoDual(29016): displays reason=bottom-panel count=2 {displayId=4 name=Screen-2 state=on 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 20:19:35.965 I/PaseoDual(29016): surface suspended reason=bottom-off reason=bottom-panel generation=1 live=1
+11-08 20:19:35.965 I/PaseoDual(29016): state reason=bottom-panel mounted=true displayOn=false foreground=true generation=1
+11-08 20:19:35.966 I/ReactNativeJS(29016): PaseoDual: state reason=bottom-panel active=false mounted=true displayOn=false foreground=true displayId=4 epoch=1
+11-08 20:19:54.550 I/PaseoDual(29016): displays reason=bottom-panel count=2 {displayId=4 name=Screen-2 state=on 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 20:19:54.552 I/PaseoDual(29016): surface resumed reason=bottom-panel generation=1
+11-08 20:19:54.553 I/PaseoDual(29016): state reason=bottom-panel mounted=true displayOn=true foreground=true generation=1
+11-08 20:19:54.554 I/ReactNativeJS(29016): PaseoDual: state reason=bottom-panel active=true mounted=true displayOn=true foreground=true displayId=4 epoch=1
+11-08 20:20:55.950 I/PaseoDual(29016): surface suspended reason=bottom-off reason=changed 4 generation=1 live=1
+11-08 20:21:34.116 I/PaseoDual(29016): surface resumed reason=changed 0 generation=1
+11-08 20:21:42.252 I/PaseoDual(29016): displays reason=bottom-panel count=2 {displayId=4 name=Screen-2 state=on 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 20:21:42.252 I/PaseoDual(29016): surface suspended reason=bottom-off reason=bottom-panel generation=1 live=1
+11-08 20:21:42.253 I/PaseoDual(29016): state reason=bottom-panel mounted=true displayOn=false foreground=true generation=1
+11-08 20:21:42.253 I/ReactNativeJS(29016): PaseoDual: state reason=bottom-panel active=false mounted=true displayOn=false foreground=true displayId=4 epoch=1
+11-08 20:21:45.550 I/PaseoDual(29016): displays reason=bottom-panel count=2 {displayId=4 name=Screen-2 state=on 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 20:21:45.553 I/PaseoDual(29016): surface resumed reason=bottom-panel generation=1
+11-08 20:21:45.555 I/PaseoDual(29016): state reason=bottom-panel mounted=true displayOn=true foreground=true generation=1
+11-08 20:21:45.556 I/ReactNativeJS(29016): PaseoDual: state reason=bottom-panel active=true mounted=true displayOn=true foreground=true displayId=4 epoch=1
+关闭时 settings dual_screen_display_mode=1，打开时=0（读 system 命名空间）
+PRESENTATION 窗口数: 1

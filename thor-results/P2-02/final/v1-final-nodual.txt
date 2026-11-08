@@ -1,0 +1,9 @@
+=== V1 最终对照 APK（EXPO_PUBLIC_THOR_DUAL 未设置）===
+APK sha256: 684b5a9ca52d64029eaa3c9751756f9326193ef51a61aa48118c6498213614a3  提交: 67833a408
+进程: 30544
+PRESENTATION 窗口数: 0
+logcat 中 PaseoDual 行数: 0
+logcat 中 PaseoBottomScreen 次数: 0
+logcat 中 "bottom panel observer" 行数: 0
+logcat 中 dual_screen_display_mode 出现次数: 0
+（期间做过：点下屏坐标一次、HOME、回到应用）
