@@ -12,6 +12,10 @@ import {
   FloatingPanelPortalHostNameProvider,
 } from "@/components/ui/floating-panel-portal";
 import { ICON_STROKE_WIDTH } from "@/styles/theme";
+import { KeyboardActionDispatcherProvider } from "@/keyboard/keyboard-action-dispatcher-context";
+import { CommandCenterProvider } from "@/command-center/provider";
+import { ComposerEditingSessionsProvider } from "@/composer/editing-session";
+import { sharedRootInstances } from "./shared/instances";
 
 /**
  * Portal host name owned by the bottom screen. The top root registers the default
@@ -22,7 +26,7 @@ export const BOTTOM_PORTAL_HOST = "thor-bottom-floating-panels";
 
 /**
  * The provider tree the bottom root needs, in the order `docs/thor/design/P2-reuse-map.md` §3.1
- * lays out: data first, then this screen's own visuals.
+ * lays out: data first, then shared root instances, then this screen's own visuals.
  *
  * Deliberately absent: ExpoRoot, HostRuntimeBootstrapProvider, HostSessionManager, SessionProvider,
  * a second layout-mode publisher, and `KeyboardProvider`. The last one measures the activity window,
@@ -32,7 +36,13 @@ export const BOTTOM_PORTAL_HOST = "thor-bottom-floating-panels";
 export function BottomScreenProviders({ children }: { children: ReactNode }) {
   return (
     <DataProviders>
-      <OverlayProviders>{children}</OverlayProviders>
+      <KeyboardActionDispatcherProvider dispatcher={sharedRootInstances.dispatcher}>
+        <CommandCenterProvider registry={sharedRootInstances.registry}>
+          <ComposerEditingSessionsProvider sessions={sharedRootInstances.sessions}>
+            <OverlayProviders>{children}</OverlayProviders>
+          </ComposerEditingSessionsProvider>
+        </CommandCenterProvider>
+      </KeyboardActionDispatcherProvider>
     </DataProviders>
   );
 }

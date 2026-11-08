@@ -26,6 +26,15 @@ export const ja: TranslationResources = {
     position: "{{current}} / {{total}}",
     total: "{{total}} 件の一致",
   },
+  console: {
+    tabs: {
+      home: "ホーム",
+      workspaces: "ワークスペース",
+      files: "ファイル",
+      newAgent: "新規エージェント",
+      git: "Git",
+    },
+  },
   common: {
     bottomSheetBackdrop: "ボトムシートの背景",
     back: "戻る",

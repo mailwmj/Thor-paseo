@@ -21,6 +21,15 @@ export const en = {
     position: "{{current}} of {{total}}",
     total: "{{total}} matches",
   },
+  console: {
+    tabs: {
+      home: "Home",
+      workspaces: "Workspaces",
+      files: "Files",
+      newAgent: "New agent",
+      git: "Git",
+    },
+  },
   common: {
     bottomSheetBackdrop: "Bottom sheet backdrop",
     back: "Back",
