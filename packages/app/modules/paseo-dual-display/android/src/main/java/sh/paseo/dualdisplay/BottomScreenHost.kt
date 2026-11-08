@@ -84,14 +84,16 @@ internal class BottomScreenHost(
     val created = surface
     presentation = null
     surface = null
-    // Stop before detach: the surface must unmount its shadow tree while the view still exists.
-    created?.stop()
-    created?.detach()
-    host.window?.let(onWindowDestroyed)
+    // Listener and pending-post cleanup runs while the window still exists, before stop/detach:
+    // a deferred re-attempt that fires after the view tree is gone would touch a dead window.
     clearKeyboardInline?.invoke()
     clearKeyboardInline = null
     clearImeInsets?.invoke()
     clearImeInsets = null
+    // Stop before detach: the surface must unmount its shadow tree while the view still exists.
+    created?.stop()
+    created?.detach()
+    host.window?.let(onWindowDestroyed)
     if (host.isShowing) host.dismiss()
     liveInstances -= 1
     Log.i(LOG_TAG, "surface unmounted reason=$reason live=$liveInstances")
@@ -119,6 +121,8 @@ internal class BottomScreenHost(
     val window = presentation.window ?: return {}
     val decorView = window.decorView
     val observer = decorView.viewTreeObserver
+    // One deferred re-attempt per tap at most, and it dies with the window (L4).
+    var pendingRepost: Runnable? = null
 
     val globalFocusListener = ViewTreeObserver.OnGlobalFocusChangeListener { _, focused ->
       (focused as? EditText)?.takeIf { it.rootView === decorView.rootView }?.let(::markNoExtractUi)
@@ -139,7 +143,8 @@ internal class BottomScreenHost(
     val touchCallback = object : Window.Callback by previousCallback {
       override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-          requestKeyboard(decorView, event.x, event.y)
+          pendingRepost?.let(decorView::removeCallbacks)
+          pendingRepost = requestKeyboard(decorView, event.x, event.y)
         }
         return previousCallback.dispatchTouchEvent(event)
       }
@@ -147,6 +152,8 @@ internal class BottomScreenHost(
     window.callback = touchCallback
 
     return {
+      pendingRepost?.let(decorView::removeCallbacks)
+      pendingRepost = null
       if (observer.isAlive) {
         observer.removeOnGlobalFocusChangeListener(globalFocusListener)
         observer.removeOnPreDrawListener(preDrawListener)
@@ -161,9 +168,9 @@ internal class BottomScreenHost(
    * composition) and when the app returns from the background (thor-results/P1.5-verify/E4-r1: the
    * IME replayed its unfinished composition outside the field).
    */
-  private fun requestKeyboard(decorView: View, x: Float, y: Float) {
-    val root = decorView as? ViewGroup ?: return
-    val field = findFieldAt(root, x, y) ?: return
+  private fun requestKeyboard(decorView: View, x: Float, y: Float): Runnable? {
+    val root = decorView as? ViewGroup ?: return null
+    val field = findFieldAt(root, x, y) ?: return null
     markNoExtractUi(field)
     var restarted = false
     fun attempt() {
@@ -182,8 +189,10 @@ internal class BottomScreenHost(
     // The tap can be what gives this window its focus, and restartInput switches the IME client on the
     // system service's own thread, so the show request in this same burst is sometimes rejected
     // (thor-results/P1.6-F1/attempts/diag-touch-ime-state.txt). One re-request after the current frame
-    // covers that without a retry loop or a fixed delay.
-    decorView.post { attempt() }
+    // covers that without a retry loop or a fixed delay. It is returned so the window can cancel it.
+    val repost = Runnable { attempt() }
+    decorView.post(repost)
+    return repost
   }
 
   /**
