@@ -81,6 +81,15 @@ import {
   toggleExplorerSidebar,
   useIsExplorerSidebarOpen,
 } from "@/workspace-tabs/explorer-sidebar";
+// THOR(top-clean): Dual-screen clean layout helpers for the top screen
+import {
+  resolveThorCleanExplorerIsOpen,
+  resolveThorCleanExplorerVisible,
+  resolveThorCleanFocusModeEnabled,
+  resolveThorCleanShowScreenHeader,
+  shouldPreventSidebarToggle,
+  useIsThorDualActive,
+} from "@/dual-top-clean";
 import {
   openPreferredWorkspacePreview,
   openPreferredWorkspaceTarget,
@@ -1050,6 +1059,8 @@ function WorkspaceScreenContent({
   });
   const isFocusModeEnabled = usePanelStore((state) => state.desktop.focusModeEnabled);
   const toggleFocusMode = usePanelStore((state) => state.toggleFocusMode);
+  // THOR(top-clean): Reactive indicator for Thor active dual-screen mode
+  const isThorDualActive = useIsThorDualActive();
 
   const normalizedServerId = useMemo(() => trimNonEmpty(decodeSegment(serverId)) ?? "", [serverId]);
 
@@ -1290,7 +1301,11 @@ function WorkspaceScreenContent({
     workspaceActive: isRouteFocused,
     isGit: isGitCheckout,
     layoutMode,
-    explorerOpen: isExplorerSidebarShowing,
+    // THOR(top-clean): In dual-screen mode, explorer is not considered open.
+    explorerOpen: resolveThorCleanExplorerVisible({
+      isDualActive: isThorDualActive,
+      explorerShowing: isExplorerSidebarShowing,
+    }),
   });
 
   const explorerSidebarToggleAccessibilityState = useMemo(
@@ -1401,11 +1416,15 @@ function WorkspaceScreenContent({
   const moveWorkspaceTabToPane = useWorkspaceLayoutStore((state) => state.moveTabToPane);
   const closeWorkspacePane = useWorkspaceLayoutStore((state) => state.closePane);
   const handleToggleExplorerSidebar = useCallback(() => {
+    // THOR(top-clean): Disable toggling explorer sidebar in dual-screen mode.
+    if (shouldPreventSidebarToggle(isThorDualActive)) {
+      return;
+    }
     toggleExplorerSidebar({
       isCompact: isMobile,
       workspaceKey: persistenceKey,
     });
-  }, [isMobile, persistenceKey]);
+  }, [isMobile, isThorDualActive, persistenceKey]);
   const paneFocusSuppressedRef = useRef(false);
   const resizeWorkspaceSplit = useWorkspaceLayoutStore((state) => state.resizeSplit);
   const reorderWorkspaceTabsInPane = useWorkspaceLayoutStore((state) => state.reorderTabsInPane);
@@ -1466,7 +1485,11 @@ function WorkspaceScreenContent({
     routeFocused: isRouteFocused,
     focusedPaneOnly: syncFocusedPaneOnly,
     explorerPaneId: explorerSidebarPaneId,
-    explorerVisible: isExplorerSidebarShowing,
+    // THOR(top-clean): Explorer is hidden in dual-screen mode.
+    explorerVisible: resolveThorCleanExplorerVisible({
+      isDualActive: isThorDualActive,
+      explorerShowing: isExplorerSidebarShowing,
+    }),
   });
   useEffect(() => {
     for (const agentId of visibleAgentIds) {
@@ -2477,6 +2500,10 @@ function WorkspaceScreenContent({
       const target = resolveCommandCenterPanelTarget(action.target);
       if (action.placement === "supporting") {
         if (action.target === "files" || action.target === "changes") {
+          // THOR(top-clean): Do not open explorer sidebar in dual-screen mode.
+          if (shouldPreventSidebarToggle(isThorDualActive)) {
+            return true;
+          }
           openExplorerSidebarView({
             isCompact: isMobile,
             workspaceKey: persistenceKey,
@@ -2513,6 +2540,7 @@ function WorkspaceScreenContent({
     [
       focusedPaneTabState.pane?.id,
       isMobile,
+      isThorDualActive,
       openWorkspaceTabFocused,
       persistenceKey,
       pullRequestOpenLocation,
@@ -2648,6 +2676,10 @@ function WorkspaceScreenContent({
           return true;
         case "workspace.tab.target.changes":
           if (persistenceKey && isGitCheckout) {
+            // THOR(top-clean): Do not open explorer sidebar in dual-screen mode.
+            if (shouldPreventSidebarToggle(isThorDualActive)) {
+              return true;
+            }
             openExplorerSidebarView({
               isCompact: isMobile,
               workspaceKey: persistenceKey,
@@ -2657,6 +2689,10 @@ function WorkspaceScreenContent({
           return true;
         case "workspace.tab.target.files":
           if (persistenceKey) {
+            // THOR(top-clean): Do not open explorer sidebar in dual-screen mode.
+            if (shouldPreventSidebarToggle(isThorDualActive)) {
+              return true;
+            }
             openExplorerSidebarView({
               isCompact: isMobile,
               workspaceKey: persistenceKey,
@@ -2674,12 +2710,17 @@ function WorkspaceScreenContent({
       handleCreateDraftTab,
       isGitCheckout,
       isMobile,
+      isThorDualActive,
       persistenceKey,
     ],
   );
 
   const handleWorkspaceSidebarAction = useCallback(
     (action: KeyboardActionDefinition): boolean => {
+      // THOR(top-clean): Sidebar toggle shortcuts are consumed without opening sidebars in dual-screen mode.
+      if (shouldPreventSidebarToggle(isThorDualActive)) {
+        return action.id === "sidebar.toggle.right" || action.id === "sidebar.toggle.both";
+      }
       if (action.id === "sidebar.toggle.right") {
         handleToggleExplorerSidebar();
         return true;
@@ -2702,7 +2743,7 @@ function WorkspaceScreenContent({
       });
       return true;
     },
-    [handleToggleExplorerSidebar, isMobile, persistenceKey],
+    [handleToggleExplorerSidebar, isMobile, isThorDualActive, persistenceKey],
   );
 
   const handleWorkspacePaneAction = useCallback(
@@ -3298,10 +3339,15 @@ function WorkspaceScreenContent({
     ],
   );
 
-  const showScreenHeader = useMemo(
+  // THOR(top-clean): In dual-screen mode, screen header is hidden so only tabs remain.
+  const standardShowScreenHeader = useMemo(
     () => shouldShowWorkspaceScreenHeader({ isFocusModeEnabled, isMobile }),
     [isFocusModeEnabled, isMobile],
   );
+  const showScreenHeader = resolveThorCleanShowScreenHeader({
+    isDualActive: isThorDualActive,
+    standardShowHeader: standardShowScreenHeader,
+  });
   const renderExplorerSidebarHeaderAction = useCallback(
     () => (
       <WorkspaceExplorerSidebarToggle
@@ -3558,7 +3604,10 @@ function WorkspaceScreenContent({
         layout={workspaceLayout}
         renderMainHeader={renderWorkspaceScreenHeader}
         renderCompactHeader={renderCompactWorkspaceHeader}
-        focusModeEnabled={desktopFocusModeEnabled}
+        focusModeEnabled={resolveThorCleanFocusModeEnabled({
+          isDualActive: isThorDualActive,
+          focusModeEnabled: desktopFocusModeEnabled,
+        })}
         onExitFocusMode={toggleFocusMode}
         workspaceKey={persistenceKey}
         normalizedServerId={normalizedServerId}
@@ -3597,6 +3646,7 @@ function WorkspaceScreenContent({
     renderCompactWorkspaceHeader,
     persistenceKey,
     desktopFocusModeEnabled,
+    isThorDualActive,
     toggleFocusMode,
     normalizedServerId,
     normalizedWorkspaceId,
@@ -3700,7 +3750,10 @@ function WorkspaceScreenContent({
                 onCloseOtherTabs={handleCloseOtherTabs}
                 onCreateNewTab={handleCreateNewTab}
                 onReorderTabs={handleReorderTabsInFocusedPane}
-                focusModeEnabled={desktopFocusModeEnabled}
+                focusModeEnabled={resolveThorCleanFocusModeEnabled({
+                  isDualActive: isThorDualActive,
+                  focusModeEnabled: desktopFocusModeEnabled,
+                })}
                 onExitFocusMode={toggleFocusMode}
               />
             </NewTabLauncherProvider>
@@ -3756,7 +3809,11 @@ function WorkspaceScreenContent({
         isWorkspaceActive={isRouteFocused}
         persistenceKey={persistenceKey}
         containerWidth={workspaceViewportWidth}
-        isOpen={isExplorerSidebarShowing && !desktopFocusModeEnabled}
+        // THOR(top-clean): In dual-screen mode, Explorer dock is closed without pruning tabs.
+        isOpen={resolveThorCleanExplorerIsOpen({
+          isDualActive: isThorDualActive,
+          standardIsOpen: isExplorerSidebarShowing && !desktopFocusModeEnabled,
+        })}
       >
         {dock}
       </ExplorerFrame>
@@ -3766,6 +3823,7 @@ function WorkspaceScreenContent({
     explorerSidebarPaneId,
     persistenceKey,
     isMobile,
+    isThorDualActive,
     uiTabs,
     normalizedServerId,
     normalizedWorkspaceId,
@@ -3803,6 +3861,10 @@ function WorkspaceScreenContent({
   });
   const openMarkdownDirectory = useStableEvent((directoryPath: string) => {
     void revealDirectory(directoryPath);
+    // THOR(top-clean): Do not open explorer sidebar on the top screen in dual-screen mode.
+    if (shouldPreventSidebarToggle(isThorDualActive)) {
+      return;
+    }
     openExplorerSidebarView({
       isCompact: isMobile,
       workspaceKey: persistenceKey,

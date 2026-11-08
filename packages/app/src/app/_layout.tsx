@@ -49,6 +49,16 @@ import { ChangelogHost } from "@/changelog";
 import { OnboardingHost, useIsSetupDecisionPending } from "@/onboarding";
 import { AppDiagnosticHost } from "@/components/app-diagnostic-host";
 import { ThorDualMount } from "@/dual-build-mount";
+// THOR(top-clean): Dual-screen clean layout helpers for the top screen
+import {
+  resolveThorCleanExplorerVisible,
+  resolveThorCleanGestureEnabled,
+  resolveThorCleanSidebarControlsEnabled,
+  resolveThorCleanSidebarMount,
+  resolveThorCleanSidebarPresentation,
+  shouldPreventSidebarToggle,
+  useIsThorDualActive,
+} from "@/dual-top-clean";
 import { AppearanceStyleBoundary } from "@/components/appearance-style-boundary";
 import { LeftSidebar } from "@/components/left-sidebar";
 import { WindowSidebarMenuToggle } from "@/components/headers/sidebar-menu-toggle";
@@ -425,10 +435,23 @@ function AppContainer({ children, chromeEnabled: chromeEnabledOverride }: AppCon
   const pathname = usePathname();
   const isWorkspaceRoute = parseHostWorkspaceRouteFromPathname(pathname) !== null;
   const isWorkspaceFocusModeEnabled = isWorkspaceRoute && isFocusModeEnabled;
+  // THOR(top-clean): Reactive indicator for Thor active dual-screen mode
+  const isThorDualActive = useIsThorDualActive();
   const chromeEnabled = chromeEnabledOverride ?? daemons.length > 0;
   const hasMountedDesktopSidebar = useLatchedBoolean(chromeEnabled);
-  const toggleAgentList = isCompactLayout ? toggleMobileAgentList : toggleDesktopAgentList;
+  const rawToggleAgentList = isCompactLayout ? toggleMobileAgentList : toggleDesktopAgentList;
+  const toggleAgentList = useCallback(() => {
+    // THOR(top-clean): Prevent opening agent list sidebar in dual-screen mode.
+    if (shouldPreventSidebarToggle(isThorDualActive)) {
+      return;
+    }
+    rawToggleAgentList();
+  }, [isThorDualActive, rawToggleAgentList]);
   const toggleDesktopSidebars = useCallback(() => {
+    // THOR(top-clean): Prevent opening sidebars in dual-screen mode.
+    if (shouldPreventSidebarToggle(isThorDualActive)) {
+      return;
+    }
     // The focused workspace owns its layout key, its checkout, and therefore the
     // only correct answer to "is the explorer open". Let it decide when there is
     // one: the pathname alone cannot identify the active workspace, because
@@ -438,7 +461,7 @@ function AppContainer({ children, chromeEnabled: chromeEnabledOverride }: AppCon
     }
     // Off a workspace route there is no explorer — only the agent list.
     toggleAgentList();
-  }, [keyboardActionDispatcher, toggleAgentList]);
+  }, [isThorDualActive, keyboardActionDispatcher, toggleAgentList]);
   // TODO: stop matching pathname here as a branch. `chromeEnabled` should not
   // conflate workspace/project-specific chrome (sidebar, mobile gesture) with
   // global concerns like keyboard shortcuts. Split those out so settings (and
@@ -466,10 +489,18 @@ function AppContainer({ children, chromeEnabled: chromeEnabledOverride }: AppCon
       : null,
   });
   const appContentMinimumWidth = resolveDesktopAppContentMinimum({
-    explorerVisible: isWorkspaceRoute && explorerVisible,
+    // THOR(top-clean): Explorer is hidden on the top screen in dual-screen mode.
+    explorerVisible: resolveThorCleanExplorerVisible({
+      isDualActive: isThorDualActive,
+      explorerShowing: isWorkspaceRoute && explorerVisible,
+    }),
     isSettingsRoute: pathname.includes("/settings"),
   });
-  const desktopSidebarMounted = hasMountedDesktopSidebar && !isWorkspaceFocusModeEnabled;
+  // THOR(top-clean): In dual-screen mode, desktop sidebar mounting is disabled.
+  const desktopSidebarMounted = resolveThorCleanSidebarMount({
+    isDualActive: isThorDualActive,
+    mounted: hasMountedDesktopSidebar && !isWorkspaceFocusModeEnabled,
+  });
   const desktopSidebarVisible = resolveDesktopSidebarVisibility({
     chromeEnabled,
     isCompactLayout,
@@ -482,11 +513,16 @@ function AppContainer({ children, chromeEnabled: chromeEnabledOverride }: AppCon
       viewportWidth,
     }),
   });
-  const sidebarPresentation = resolveLeftSidebarPresentation({
+  // THOR(top-clean): In dual-screen mode, the left sidebar presentation is always hidden.
+  const standardSidebarPresentation = resolveLeftSidebarPresentation({
     chromeEnabled,
     isCompactLayout,
     isFocusModeEnabled: isWorkspaceFocusModeEnabled,
     desktopSidebarVisible,
+  });
+  const sidebarPresentation = resolveThorCleanSidebarPresentation({
+    isDualActive: isThorDualActive,
+    standardPresentation: standardSidebarPresentation,
   });
   const applyPanelLayout = usePanelStore((state) => state.applyPanelLayout);
   // Publishes the layout to the store, which owns the panel targets each layout allows.
@@ -494,16 +530,24 @@ function AppContainer({ children, chromeEnabled: chromeEnabledOverride }: AppCon
     applyPanelLayout({ isCompact: isCompactLayout, leftSidebar: sidebarPresentation });
   }, [applyPanelLayout, isCompactLayout, sidebarPresentation]);
   const hasTopLeftWindowControls = useHasWindowChromeObstruction("top-left");
+  // THOR(top-clean): In dual-screen mode, sidebar controls on window chrome are disabled.
   const appChromeLayout = resolveDesktopAppChromeLayout({
     desktopSidebarRendered: desktopSidebarVisible,
     hasTopLeftWindowControls,
-    sidebarControlsEnabled: chromeEnabled && !isWorkspaceFocusModeEnabled,
+    sidebarControlsEnabled: resolveThorCleanSidebarControlsEnabled({
+      isDualActive: isThorDualActive,
+      controlsEnabled: chromeEnabled && !isWorkspaceFocusModeEnabled,
+    }),
   });
   const sidebarChrome = (
     <SidebarChrome
-      mounted={isCompactLayout ? chromeEnabled : desktopSidebarMounted}
+      mounted={resolveThorCleanSidebarMount({
+        isDualActive: isThorDualActive,
+        mounted: isCompactLayout ? chromeEnabled : desktopSidebarMounted,
+      })}
       presentation={sidebarPresentation}
-      keyboardShortcutsEnabled={keyboardShortcutsEnabled}
+      // THOR(top-clean): Disable left sidebar keyboard shortcuts in dual-screen mode.
+      keyboardShortcutsEnabled={keyboardShortcutsEnabled && !isThorDualActive}
     />
   );
   let themedSidebarChrome = sidebarChrome;
@@ -523,7 +567,13 @@ function AppContainer({ children, chromeEnabled: chromeEnabledOverride }: AppCon
         sidebarVisible={desktopSidebarVisible}
         compact={isCompactLayout}
       />
-      <WorkspaceExplorerOpenGesture enabled={chromeEnabled && isCompactLayout}>
+      {/* THOR(top-clean): Disable edge gesture in dual-screen mode. */}
+      <WorkspaceExplorerOpenGesture
+        enabled={resolveThorCleanGestureEnabled({
+          isDualActive: isThorDualActive,
+          gestureEnabled: chromeEnabled && isCompactLayout,
+        })}
+      >
         <WindowChromeRegion
           corners={isCompactLayout && chromeEnabled ? "both" : appChromeLayout.contentCorners}
         >

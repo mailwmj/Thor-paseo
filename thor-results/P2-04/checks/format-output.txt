@@ -1,0 +1,8 @@
+
+> paseo@0.15.3 format:check:files
+> oxfmt --check packages/app/src/dual-top-clean.ts packages/app/src/dual-top-clean.test.ts packages/app/src/app/_layout.tsx packages/app/src/screens/workspace/workspace-screen.tsx packages/app/src/workspace-tabs/explorer-sidebar.ts packages/app/src/workspace-tabs/open-supporting-view.ts packages/app/src/plugins/navigation.ts docs/thor/design/P2-reuse-map.md thor-results/P2-04/SUMMARY.md
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 549ms on 9 files using 12 threads.
