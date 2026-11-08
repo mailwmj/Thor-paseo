@@ -1,112 +1,100 @@
 # P2-05：下屏工作区标签 结果报告
 
-2026-11-09。分支 `p2-05-bottom-workspaces`，代码提交 `fb3e5021e`（本报告单独提交在其后）。任务卡：`docs/thor/specs/P2-05-bottom-workspaces.md`；重做依据：`/tmp/p2-05-check.md` 与交接的 6 条要求。
+2026-11-09。分支 `p2-05-bottom-workspaces`。任务卡：`docs/thor/specs/P2-05-bottom-workspaces.md`；复核：`/tmp/thor-checks/P2-05-recheck.md`；总设计师裁决（撤销侧边栏内容层拆分、下屏直接用行组件和 view-model 函数）。
 
-基线 `eb00dfec3`（已合并 `origin/main`、`origin/thor`）。本公司电脑未跑 Gradle/APK、Metro、模拟器或整套测试。
+本机未跑 Gradle/APK、Metro、模拟器或整套测试。
 
-## 1. 相对核对报告和 6 条要求改了什么
+## 1. 本轮改了什么
 
-1. **无路由内容层（要求 1）。** `SidebarWorkspaceList` / `SidebarStatusWorkspaceList` 拆成内容组件 + 路由 wrapper：
-   - `SidebarWorkspaceListContent`（`packages/app/src/components/sidebar-workspace-list.tsx:1949`）通过 props 拿 `activeWorkspaceSelection` 和 `pathname`，不读路由。
-   - wrapper `SidebarWorkspaceList`（同文件 `:2078`）只负责 `usePathname()` / `useActiveWorkspaceSelection()`，上游调用点不变。
-   - `SidebarStatusWorkspaceListContent`（`packages/app/src/components/sidebar/sidebar-status-list.tsx:139`）+ wrapper（`:355`）。
-   - 状态分组模式改为组合 `SidebarStatusWorkspaceListContent`（`sidebar-workspace-list.tsx:2147`），不再在内容层套回 wrapper。
-   - 行组件 `SidebarWorkspaceRow` 增加可选 `testID`（`packages/app/src/components/sidebar/sidebar-workspace-row.tsx:60`、`:327`），默认值仍是原来的 `sidebar-workspace-row-<key>`。
-2. **数据用现成推导（要求 2）。** `workspaces-model.ts` 只保留三级树组合和跨屏选中态：
-   - 工作区条目：`createSidebarWorkspaceEntry`（`workspaces-model.ts:183`）。
-   - 工作区状态分组与组内排序：`buildStatusGroups`（`:223`）。
-   - 项目聚合状态：`aggregateSidebarStateBuckets`（`:255`）。
-   - 删掉了上一版的 `deriveWorkspaceBucket`、`deriveProjectBucket`、`deriveProviderSubagentBucket`、`collectProviderSubagents`、自写项目/工作区分组排序；`rawWorkspace` 和 `totalSubagentCount` 也删了。
-   - 仍需自写的两处：按项目组合条目（`collectEntriesByProject`，`:169`，树的第一层）和把 agent/子 agent 挂到工作区（`deriveWorkspaceAgents`，`:98`）。侧边栏的 model 不提供这两层，属于卡片允许的“三级树组合”。
-3. **项目名（要求 3）。** 项目名来自 `createSidebarWorkspaceEntry`，它调用 `projectNameForWorkspace`（`projectCustomName ?? projectDisplayName ?? …`）。测试 `respects custom project name priority over default display name` 覆盖。
-4. **子 agent（要求 4）。** 用 `selectSubagentsForParent` / `selectProviderSubagentsForParent`（`workspaces-model.ts:98`），行用从 track 抽出的 `SubagentRowContent` / `SubagentListItem`（`packages/app/src/subagents/subagent-list-item.tsx:50`、`:115`）。`track.tsx` 改为渲染同一个内容组件（`packages/app/src/subagents/track.tsx:222`），原用法不变。下屏不再自绘子 agent 行；选中子 agent 通过 `aria-selected` 高亮（`subagent-list-item.tsx:143`）。
-5. **设计规范（要求 5）。**
-   - 列表行无 `borderWidth`（`docs/design.md:93`）。
-   - 可点行高度用 `density.rowHeight`（`console-workspaces-tab.tsx:251`；touch 下等于 `TOUCH_TARGET = 44`，`control-sizing.ts:68`）。
-   - 图标用 `DensityIcon`（`console-workspaces-tab.tsx:189`），不再把 `theme.iconSize.md` 写进样式再当 prop 用；`styles.icon` 已删。
-   - 交互行间距：工作区→第一个 agent、agent→子 agent、agent 之间都改 `theme.spacing[2]`（8dp，`console-workspaces-tab.tsx:237`、`:241`、`:246`），满足 `P2-UX.md:67`。
-   - 无 `useUnistyles()`。
-   - 文案走 i18n；agent 标题回退 `t("agentList.fallbackTitle")`（`console-workspaces-tab.tsx:176`）。
-6. **测试（要求 6）。** 上游 wrapper 不传 props 时仍用 hook 值；内容层用注入选中态且不调用路由 hook；下屏用注入选中态高亮。详见第 5 节。
+### 1.1 撤销上游侧边栏的内容层拆分（复核第 1、2 条，按裁决）
 
-另修掉上一版留下的类型错误（`ConsoleWorkspaceItem.workspaceId`、`selectProviderSubagentsForParent` 的 store 形状、`buildStatusGroups` 的 `t`、`openPreferredWorkspaceTarget` 的 `preferences`）。
+- `packages/app/src/components/sidebar-workspace-list.tsx`、`packages/app/src/components/sidebar/sidebar-status-list.tsx`、`packages/app/src/components/sidebar/sidebar-workspace-row.tsx` 恢复到与 `origin/thor` 逐字节一致：
+  `git diff origin/thor...HEAD -- <这三个文件>` 输出为空。
+- 删除 `packages/app/src/components/sidebar-workspace-injection.test.tsx`（只为注入拆分存在）。
+- 下屏工作区行不再传自定义 `testID`，改用行组件原有的 `sidebar-workspace-row-<workspaceKey>`（`components/sidebar/sidebar-workspace-row.tsx:321`）；控制台测试的查询串同步改成这个前缀。
+- 撤销后 `ProjectModeList` 的 `selectionEnabled` 回到 `isWorkspaceRoute`，复核第 2 条的语义变化消失。
 
-## 2. 保留了半成品的哪些部分
+### 1.2 子 agent 按完整身份高亮（复核第 3 条）
 
-- 三级树的整体形状：project → workspace → agent → subagent（`ConsoleProjectItem` / `ConsoleWorkspaceItem` / `ConsoleWorkspaceAgent`，`workspaces-model.ts:34`、`:43`、`:53`）。
-- 用 `useShallow` 只取 `session.agents` / `session.workspaces` 的订阅方式（`workspaces-model.ts:274` 起），以及 provider subagent store 的浅选（`:317`）。
-- 跨屏选中态：`useVisibleWorkspace()`（`:276`）+ layout store 的 focused pane/tab（`:301`–`:307`），没有新增 activeAgentId store。
-- 导航桥：`navigateToWorkspace`、`navigateToAgent`、`openPreferredWorkspaceTarget`（`console-workspaces-tab.tsx:101`、`:150`、`:166`）。
-- 状态徽章 variant 映射（`console-workspaces-tab.tsx:27`）和空态（`:45`）。
-- `ConsoleShell` 里“工作区”标签的挂接（已在之前提交里，本卡未改）。
-- 侧边栏内容层的拆分、`SidebarWorkspaceRow` 的 `testID` 注入、`subagent-list-item.tsx` 的抽取：保留结构，补上了测试和类型。
+- `workspaces-model.ts:113` `deriveConsoleFocusedTarget`：把上屏 focused tab 的 target 和 `useVisibleWorkspace()` 的选中合并成完整身份——
+  `{kind:"agent", serverId, workspaceId, agentId}` 或 `{kind:"provider_subagent", serverId, workspaceId, parentAgentId, subagentId}`。来源和普通 agent 高亮相同（layout store 的 focused pane/tab，`:371`），没有新建 store。
+- `workspaces-model.ts:144` `isSubagentRowFocused`：provider 子 agent 比较 server + 工作区 + 父 agent + id；Paseo 子 agent 比较地址（server + agent id，agent id 在 server 内唯一）。`console-workspaces-tab.tsx:206` 用它决定 `isActive`，不再用 `activeAgentId === subagent.id`。
+- 普通 agent 高亮同样按 server + 工作区 + id 匹配（`workspaces-model.ts:217`）。
+- 测试：
+  - `workspaces-model.test.ts:381`：两个不同父 agent 下 id 相同的 provider 子 agent，只有 `parent-2` 的那行匹配。
+  - `workspaces-model.test.ts:409`：Paseo 子 agent 同 id、不同 server 不匹配。
+  - `workspaces-model.test.ts:352`：`deriveConsoleFocusedTarget` 的 agent / provider / 空 target 三种输入。
+  - `console-workspaces-tab.test.tsx:652`：真实渲染里 `console-agent-block-ag-1` 与 `-ag-2` 各有一个 `prov-dup`，只有 `ag-2` 那行 `aria-selected="true"`。
 
-丢弃的是：上一版自绘的工作区行、agent 行、子 agent 行，以及重写的状态排序/聚合/映射函数。
+### 1.3 自写逻辑的复用核查（复核第 1 条列出的六处）
 
-## 3. 上游改动（相对 `origin/thor`，代码提交 `fb3e5021e`）
+| 处（当前 HEAD 行号）                                                  | 结论                                                                                                                                                                                                                                                                                                                                                                                                        |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `workspaces-model.ts:96-106` agent 状态 + 时间排序                    | 保留。查过 `utils/sidebar-agent-state.ts`（只有 `STATUS_BUCKET_ORDER`、`aggregateSidebarStateBuckets`，无比较器）、`hooks/sidebar-status-view-model.ts:27`（`buildStatusGroups` 只排 workspace）、`dual-screen/console/reminders-model.ts:109`（console 内另一份提醒排序，未导出）、`utils/agent-grouping.ts:331`（`byLastActivityDescending` 私有且只看时间）。没有可复用的 agent 排序函数。               |
+| `workspaces-model.ts:173-230` 工作区 agent 层（筛选、bucket、挂子项） | 部分改用。状态桶用 `deriveSidebarStateBucket`（`utils/sidebar-agent-state.ts:10`），子项合并/排序改用 `mergeSubagentRows`（`subagents/select.ts:191`，本轮新增，`useSubagentsForParent` 同用，`select.ts:233`），不再自己 `[...paseo, ...provider].sort`。剩下的 archived/background/子 agent 过滤在仓库里只有内联版本（`hooks/use-aggregated-agents.ts:79`、`subagents/select.ts:95`），没有可调用的谓词。 |
+| `workspaces-model.ts:242-269` 项目分组                                | 保留。项目层在侧边栏来自 `SidebarProjectEntry`（host project structure），由 `useSidebarWorkspacesList`（`hooks/use-sidebar-workspaces-list.ts:99`）产出；`splitPinnedSidebarGroups` 的输入是 `SidebarProjectEntry[]`，不是 `SidebarWorkspaceEntry[]`，仓库里没有“把条目按 projectViewKey 归组”的函数。条目本身已用 `createSidebarWorkspaceEntry`（`:256`）。                                               |
+| `workspaces-model.ts:332-335` 项目排序（聚合状态优先）                | 保留。项目状态用 `aggregateSidebarStateBuckets`（`utils/sidebar-agent-state.ts:48`）。侧边栏项目顺序是持久化的手动顺序（`hooks/sidebar-workspaces-view-model.ts:474` `applyStoredOrdering`），状态优先的项目排序是下屏要求，没有现成函数。                                                                                                                                                                  |
+| `console-workspaces-tab.tsx:29-41` 状态 → `StatusBadgeVariant` 映射   | 保留。查过 `components/ui/status-badge.tsx`（只有 variant 样式）、`utils/project-status-badge-content.ts:19`（项目徽章画 alert/点和颜色，不是文本徽章）、`components/agent-status-dot.tsx:12`（只画点）、`screens/settings/plugins-page.tsx:137`（插件状态自己的局部映射）。没有 bucket → 徽章 variant 的共用映射；标签本身仍用 `getStatusBucketLabel`（`hooks/sidebar-status-view-model.ts:17`）。         |
+| `console-workspaces-tab.tsx:181-199` agent 行                         | 保留。`components/agent-list.tsx:165` 的 `SessionRow` 是私有、`AggregatedAgent` + 日期分组 + 搜索高亮专用；`SubagentListItem` 是子 agent 行；`SidebarWorkspaceRow` 是工作区行。没有单个 agent 的行组件。                                                                                                                                                                                                    |
 
-| 文件                                           | 增/删      | 改动                                                                                                        |
-| ---------------------------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------- |
-| `components/sidebar-workspace-list.tsx`        | +41 / −6   | 拆内容层/wrapper；分组模式改用 status 内容层；`ProjectModeList` 的选中态改为必传非 undefined（`:2234`）     |
-| `components/sidebar/sidebar-status-list.tsx`   | +37 / −6   | 拆内容层/wrapper；行和分组从 props 拿选中态                                                                 |
-| `components/sidebar/sidebar-workspace-row.tsx` | +7 / −1    | 可选 `testID`                                                                                               |
-| `subagents/select.ts`                          | +16 / −5   | 选择器参数改成结构性切片 `SubagentSessionsState`（`:51`）、`ProviderSubagentSelectState`（`:55`）；行为不变 |
-| `subagents/subagent-list-item.tsx`             | +296 / −0  | 从 track 抽出 `SubagentRowContent` / `SubagentListItem`                                                     |
-| `subagents/track.tsx`                          | +21 / −190 | 改用抽出的内容组件，并 re-export（`:28`）                                                                   |
+## 2. 上游改动（相对 `origin/thor`，当前 HEAD）
 
-**上游调用点行为不变的依据：**
+| 文件                               | 增/删      | 改动                                                                                      |
+| ---------------------------------- | ---------- | ----------------------------------------------------------------------------------------- |
+| `subagents/select.ts`              | +34 / −9   | selector 参数改成结构性切片；新增 `mergeSubagentRows`（`:191`），hook 与下屏 model 共用。 |
+| `subagents/subagent-list-item.tsx` | +296 / −0  | 从 track 抽出 `SubagentRowContent` / `SubagentListItem`。                                 |
+| `subagents/track.tsx`              | +21 / −190 | 改用抽出的内容组件并 re-export（`:28`）。                                                 |
+| 侧边栏三个文件                     | 0          | 与 `origin/thor` 一致。                                                                   |
 
-- `SidebarStatusWorkspaceList uses hook selection when activeWorkspaceSelection prop is omitted (upstream caller behavior unchanged)`：不传 props 时 `selection` 仍是 hook 值，且 `useActiveWorkspaceSelection` 被调用。
-- `SidebarWorkspaceList wrapper forwards hook selection and pathname to content by default`：wrapper 默认把 hook 值传给内容层。
-- `SidebarWorkspaceListContent accepts injected activeWorkspaceSelection without calling route hooks` 和 `SidebarWorkspaceListContent status grouping composes the status content layer, not the route wrapper`：内容层不调用路由 hook。
-- 原有 `components/sidebar-workspace-list.test.tsx` 15 例照常通过。
+**上游调用点行为不变**：本分支不再改侧边栏；`components/sidebar-workspace-list.test.tsx` 15 例在撤销后仍通过（日志 `/tmp/p2-05-fix-sidebar-list.log`）。`subagents/select.test.ts` 18 例通过（日志 `/tmp/p2-05-fix-select.log`），覆盖 selector 切片的现有行为。
 
-## 4. 复用的组件和 token（按最终提交核对）
+## 3. 复用的组件和 token
 
-| 界面元素                                    | 复用                                                                                      |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| 项目标题                                    | `SidebarSectionHeader`（`console-workspaces-tab.tsx:74`）                                 |
-| 工作区行（点击、选中、菜单、拖拽能力）      | `SidebarWorkspaceRow`（`console-workspaces-tab.tsx:106`）                                 |
-| workspace 条目与状态                        | `createSidebarWorkspaceEntry`（`workspaces-model.ts:183`）、`buildStatusGroups`（`:223`） |
-| agent 状态徽章                              | `StatusBadge` + `getStatusBucketLabel`（`console-workspaces-tab.tsx:193`–`:196`）         |
-| provider 图标                               | `useProviderIcon` + `DensityIcon`（`:189`）                                               |
-| 子 agent 行、provider 子 agent 处理、选中态 | `SubagentListItem`（`:201`），内部 `SubagentRowContent`                                   |
-| 可点行背景/按压                             | `PressHighlight` + `theme.colors.surface1` / `surfaceSidebarSelected`（`:256`、`:261`）   |
-| 行高                                        | `density.rowHeight`（`:251`）                                                             |
-| 间距                                        | `theme.spacing[2]`（8dp）、`theme.spacing[4]`（16dp）                                     |
-| 导航                                        | `navigateToWorkspace`、`navigateToAgent`、`openPreferredWorkspaceTarget`                  |
+| 界面元素             | 复用                                                                                                            |
+| -------------------- | --------------------------------------------------------------------------------------------------------------- |
+| 项目标题             | `SidebarSectionHeader`（`console-workspaces-tab.tsx:76`）                                                       |
+| 工作区行             | `SidebarWorkspaceRow`（`:108`），默认 testID `sidebar-workspace-row-<workspaceKey>`                             |
+| workspace 条目与状态 | `createSidebarWorkspaceEntry`（`workspaces-model.ts:256`）、`buildStatusGroups`（`:296`）                       |
+| agent 状态徽章       | `StatusBadge` + `getStatusBucketLabel`（`console-workspaces-tab.tsx:194`–`:197`）                               |
+| provider 图标        | `useProviderIcon`（`:148`）+ `DensityIcon`（`:191`）                                                            |
+| 子 agent 行          | `SubagentListItem`（`:202`）                                                                                    |
+| 可点行背景           | `PressHighlight` + `theme.colors.surfaceSidebarSelected`（`:182`、`:266`）                                      |
+| 行高                 | `density.rowHeight`（`:257`；touch 44dp，`styles/density.ts:24`）                                               |
+| 导航                 | `navigateToWorkspace`（`:103`）、`navigateToAgent`（`:151` / `:156`）、`openPreferredWorkspaceTarget`（`:163`） |
 
-**新写的样式只有 agent 行本身**（`agentRow`、`agentRowActive`、`agentTitle`、`textActive`，`console-workspaces-tab.tsx:250`–`:278`）：侧边栏没有“工作区内 agent 行”这个组件，`AgentList` 是 sessions 的日期分组列表，不能直接搬。尺寸、颜色、圆角、间距全部取现有 token，没有新增常量。子 agent 行的缩进用 `subagentIndent`（`:263`）。
+新写的样式是 agent 行和树的分层布局（`console-workspaces-tab.tsx:225`–`:271`）：侧边栏没有“工作区内 agent 行”，也没有“项目 → 工作区 → agent”的树容器；尺寸、间距、颜色、圆角全部取现有 token，无新常量。
 
-## 5. 测试与自查
+## 4. 测试与自查
 
-改过的测试文件（`packages/app` 下，`npx vitest run <file> --bail=1`）：
+在 `packages/app` 下逐个文件跑（`npx vitest run <file> --bail=1`）：
 
-- `src/dual-screen/console/workspaces-model.test.ts`：6 例。项目/工作区/agent 分层、项目名优先级、agent 按 `STATUS_BUCKET_ORDER`、排除归档与后台 agent、上屏工作区/agent 高亮、`selectSubagentsForParent` 挂子 agent。
-- `src/components/sidebar-workspace-injection.test.tsx`：5 例。wrapper 用 hook、内容层用注入值、内容层不调路由 hook、状态分组不套 wrapper。
-- `src/dual-screen/console/console-workspaces-tab.test.tsx`：7 例。空态、项目/工作区/agent/两类子 agent、点击工作区、点击 agent、Paseo 子 agent、provider 子 agent 只走上屏打开、注入选中态的 agent/子 agent 高亮。
-- `src/dual-screen/console/console-shell.test.tsx`：11 例（含标签切换和工作区标签挂接）。
+| 文件                                                      | 例数 | 日志                              |
+| --------------------------------------------------------- | ---- | --------------------------------- |
+| `src/dual-screen/console/workspaces-model.test.ts`        | 9    | `/tmp/p2-05-fix-model.log`        |
+| `src/dual-screen/console/console-workspaces-tab.test.tsx` | 8    | `/tmp/p2-05-fix-tab.log`          |
+| `src/dual-screen/console/console-shell.test.tsx`          | 11   | `/tmp/p2-05-fix-shell.log`        |
+| `src/subagents/select.test.ts`                            | 18   | `/tmp/p2-05-fix-select.log`       |
+| `src/components/sidebar-workspace-list.test.tsx`          | 15   | `/tmp/p2-05-fix-sidebar-list.log` |
 
-合计 29 例通过。另跑了 `src/components/sidebar-workspace-list.test.tsx`（15 例）和 `src/subagents/select.test.ts`（20 例），均通过。
+后两个文件合并复跑一次：`/tmp/p2-05-fix-model-and-tab.log`（17 例，含格式化后的代码）。
 
-- `npm run typecheck`：通过。
-- `npm run lint -- <12 个改过的文件>`：0 errors / 0 warnings。
-- `npm run format:files -- <改过的文件>`：通过；全仓 `npm run format:check`：通过（5897 个文件）。
-- `console-shell.test.tsx` 需要 mock `react-native-draggable-flatlist`，否则该包在测试环境会解析到未编译的 `src/index.tsx`，报 `Unexpected token 'typeof'`。这是测试环境问题，已在测试里按其他控制台测试的写法处理。
+- `npm run typecheck`：通过（`/tmp/p2-05-fix-typecheck.log`）。
+- `npm run lint -- <5 个改过的代码文件>`：0 warnings / 0 errors（`/tmp/p2-05-fix-lint.log`）。
+- `npm run format:files -- <同上>`：通过（`/tmp/p2-05-fix-format.log`）。
 
-## 6. 真机验证清单（留给家里）
+## 5. 真机验证清单（留给家里）
 
 - [ ] 下屏“工作区”标签列出所有项目和 agent，等待输入/失败/待查看排在最前。
 - [ ] 点 agent：上屏切到它的会话标签。
 - [ ] 点另一个工作区：上屏切到那个工作区。
-- [ ] 当前上屏的工作区和 agent 高亮；选中子 agent 时子 agent 行高亮。
+- [ ] 当前上屏的工作区和 agent 高亮；选中子 agent 时只有对应那一行高亮（同 id 不同父不一起亮）。
 - [ ] 点 provider 子 agent：只在上屏打开，不当作可发消息的 agent。
 - [ ] 单屏（没有下屏）时侧边栏和原来一样：选中、菜单、拖拽都不变。
 - [ ] 触控：三行列表可点高度看起来够 40dp，行与行不误触。
 
-## 7. 没做 / 已知风险
+## 6. 没做 / 已知风险
 
 - 手柄十字键在列表里移动（P2-14）没做。
-- 没有真机截图，视觉和实际命中区未验证；上面的清单需要在真机上过一遍。
-- `ConsoleWorkspacesTab` 的 agent 行仍是新写的（见第 4 节理由），没有复用 `AgentList`。
-- 跨工作区子 agent 仍按父 agent 的 workspace 导航；现有子 agent 与父同工作区，未单独处理。
+- 没有真机截图，视觉和实际命中区未验证。
+- 跨工作区子 agent：Paseo 子 agent 用地址匹配（地址里没有工作区），provider 子 agent 用当前工作区匹配；P2-06 的 track 容器改动与本卡抽出的行合并后未做运行时验证。
+- `workspaces-model.ts:173` 的 agent 过滤每工作区遍历本 host 的 agent，规模大时有重复扫描；未用真实数据量测。
