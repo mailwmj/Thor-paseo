@@ -135,7 +135,8 @@ interface StatusWorkspaceListProps {
   activeWorkspaceSelection?: ActiveWorkspaceSelection | null;
 }
 
-export function SidebarStatusWorkspaceList({
+// THOR(bottom-workspaces): Pure rendering content component without route hooks
+export function SidebarStatusWorkspaceListContent({
   groups,
   pinnedWorkspaces,
   projectIconByProjectViewKey,
@@ -150,16 +151,9 @@ export function SidebarStatusWorkspaceList({
   sidebarFilterEmpty = false,
   parentGestureRef,
   dragGestureHostActive,
-  // THOR(bottom-workspaces): allow injecting active workspace selection from lower root / props
-  activeWorkspaceSelection: propActiveWorkspaceSelection,
+  activeWorkspaceSelection = null,
 }: StatusWorkspaceListProps) {
   const { t } = useTranslation();
-  const hookActiveWorkspaceSelection = useActiveWorkspaceSelection();
-  // THOR(bottom-workspaces): use injected selection if provided
-  const activeWorkspaceSelection =
-    propActiveWorkspaceSelection !== undefined
-      ? propActiveWorkspaceSelection
-      : hookActiveWorkspaceSelection;
   const collapsedWorkspaceGroupKeys = useSidebarCollapsedSectionsStore(
     (state) => state.collapsedWorkspaceGroupKeys,
   );
@@ -357,6 +351,22 @@ function StatusGroupList({
   );
 }
 
+// THOR(bottom-workspaces): Routing wrapper for upstream callers (e.g. LeftSidebar)
+export function SidebarStatusWorkspaceList(props: StatusWorkspaceListProps) {
+  const hookActiveWorkspaceSelection = useActiveWorkspaceSelection();
+  const activeWorkspaceSelection =
+    props.activeWorkspaceSelection !== undefined
+      ? props.activeWorkspaceSelection
+      : hookActiveWorkspaceSelection;
+
+  return (
+    <SidebarStatusWorkspaceListContent
+      {...props}
+      activeWorkspaceSelection={activeWorkspaceSelection}
+    />
+  );
+}
+
 const STATUS_GROUP_VISIBILITY = {
   kind: "workspaces" as const,
   getStatusBucket: (workspace: SidebarWorkspaceEntry) => workspace.statusBucket,
@@ -372,7 +382,7 @@ function StatusGroupRows({
   hostBadgeByServerId,
   supportsPinningByServerId,
   onToggleWorkspacePin,
-  activeWorkspaceSelection: propActiveWorkspaceSelection,
+  activeWorkspaceSelection = null,
 }: {
   group: SidebarWorkspaceGroup;
   collapsed: boolean;
@@ -385,12 +395,6 @@ function StatusGroupRows({
   onToggleWorkspacePin: ToggleSidebarWorkspacePin;
   activeWorkspaceSelection?: ActiveWorkspaceSelection | null;
 }) {
-  const hookActiveWorkspaceSelection = useActiveWorkspaceSelection();
-  // THOR(bottom-workspaces): use injected active workspace selection if provided
-  const activeWorkspaceSelection =
-    propActiveWorkspaceSelection !== undefined
-      ? propActiveWorkspaceSelection
-      : hookActiveWorkspaceSelection;
   const {
     leadingItem: leadingWorkspace,
     visibleItems: visibleWorkspaces,
@@ -572,8 +576,7 @@ const StatusWorkspaceRow = memo(function StatusWorkspaceRow({
   drag,
   isDragging = false,
   dragHandleProps,
-  // THOR(bottom-workspaces): allow injecting active workspace selection from lower root / props
-  activeWorkspaceSelection: propActiveWorkspaceSelection,
+  activeWorkspaceSelection = null,
 }: {
   workspace: SidebarWorkspaceEntry;
   hostBadge: HostBadgeModel | null;
@@ -595,12 +598,6 @@ const StatusWorkspaceRow = memo(function StatusWorkspaceRow({
   dragHandleProps?: DraggableListDragHandleProps;
   activeWorkspaceSelection?: ActiveWorkspaceSelection | null;
 }) {
-  const hookActiveWorkspaceSelection = useActiveWorkspaceSelection();
-  // THOR(bottom-workspaces): use injected selection if provided
-  const activeWorkspaceSelection =
-    propActiveWorkspaceSelection !== undefined
-      ? propActiveWorkspaceSelection
-      : hookActiveWorkspaceSelection;
   const selected =
     activeWorkspaceSelection?.serverId === workspace.serverId &&
     activeWorkspaceSelection?.workspaceId === workspace.workspaceId;

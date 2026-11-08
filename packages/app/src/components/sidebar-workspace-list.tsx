@@ -90,7 +90,7 @@ import { toWorktreeArchiveRisk } from "@/git/worktree-archive-warning";
 import { hasVisibleOrderChanged, mergeWithRemainder } from "@/utils/sidebar-reorder";
 import { confirmDialog } from "@/utils/confirm-dialog";
 import type { SidebarStateBucket } from "@/utils/sidebar-agent-state";
-import { SidebarStatusWorkspaceList } from "@/components/sidebar/sidebar-status-list";
+import { SidebarStatusWorkspaceListContent } from "@/components/sidebar/sidebar-status-list";
 import type { SidebarWorkspaceGroup } from "@/components/sidebar/sidebar-labels";
 import {
   SidebarWorkspaceContextMenu,
@@ -1945,7 +1945,8 @@ function areProjectBlockSelectionsEqual(
 
 const MemoProjectBlock = memo(ProjectBlock, areProjectBlockPropsEqual);
 
-export function SidebarWorkspaceList({
+// THOR(bottom-workspaces): Pure rendering content component without route hooks
+export function SidebarWorkspaceListContent({
   workspaceGroups,
   projectIconTargets,
   pinnedGroups,
@@ -1966,18 +1967,9 @@ export function SidebarWorkspaceList({
   listHeaderComponent,
   parentGestureRef,
   dragGestureHostActive,
-  // THOR(bottom-workspaces): allow injecting active workspace selection and pathname
-  activeWorkspaceSelection: propActiveWorkspaceSelection,
-  pathname: propPathname,
+  activeWorkspaceSelection = null,
+  pathname = "",
 }: SidebarWorkspaceListProps) {
-  const routerPathname = usePathname();
-  const hookActiveWorkspaceSelection = useActiveWorkspaceSelection();
-  // THOR(bottom-workspaces): use injected selection/pathname when provided
-  const pathname = propPathname !== undefined ? propPathname : routerPathname;
-  const activeWorkspaceSelection =
-    propActiveWorkspaceSelection !== undefined
-      ? propActiveWorkspaceSelection
-      : hookActiveWorkspaceSelection;
   const hosts = useHosts();
   const rowItems = useSidebarRowItems();
   // Host badge visibility is a lattice, not three competing switches: this gate is the global
@@ -2082,6 +2074,25 @@ export function SidebarWorkspaceList({
   return content;
 }
 
+// THOR(bottom-workspaces): Routing wrapper for upstream callers (e.g. LeftSidebar)
+export function SidebarWorkspaceList(props: SidebarWorkspaceListProps) {
+  const routerPathname = usePathname();
+  const hookActiveWorkspaceSelection = useActiveWorkspaceSelection();
+  const pathname = props.pathname !== undefined ? props.pathname : routerPathname;
+  const activeWorkspaceSelection =
+    props.activeWorkspaceSelection !== undefined
+      ? props.activeWorkspaceSelection
+      : hookActiveWorkspaceSelection;
+
+  return (
+    <SidebarWorkspaceListContent
+      {...props}
+      pathname={pathname}
+      activeWorkspaceSelection={activeWorkspaceSelection}
+    />
+  );
+}
+
 /**
  * Every grouping mode except project: the rows are grouped by something that is not a project, so
  * each row carries its own project icon. Named for what it does rather than for the first mode
@@ -2133,7 +2144,7 @@ function SidebarGroupedModeList({
   );
 
   return (
-    <SidebarStatusWorkspaceList
+    <SidebarStatusWorkspaceListContent
       groups={workspaceGroups}
       pinnedWorkspaces={pinnedWorkspaces}
       projectIconByProjectViewKey={projectIconByProjectViewKey}
@@ -2171,7 +2182,7 @@ function ProjectModeList({
   parentGestureRef,
   dragGestureHostActive,
   pathname,
-  activeWorkspaceSelection: propActiveWorkspaceSelection,
+  activeWorkspaceSelection,
   hostBadgeByServerId,
   supportsMultiplicityByServerId,
   supportsPinningByServerId,
@@ -2190,6 +2201,7 @@ function ProjectModeList({
   sidebarFilterEmpty: boolean;
   projectIconByProjectViewKey: ReadonlyMap<string, string | null>;
   pathname: string;
+  activeWorkspaceSelection: ActiveWorkspaceSelection | null;
   hostBadgeByServerId: ReadonlyMap<string, HostBadgeModel>;
   supportsMultiplicityByServerId: ReadonlyMap<string, boolean>;
   supportsPinningByServerId: ReadonlyMap<string, boolean>;
@@ -2220,14 +2232,9 @@ function ProjectModeList({
   );
   // THOR(bottom-workspaces): when activeWorkspaceSelection is provided, selection is enabled when not null
   const selectionEnabled =
-    propActiveWorkspaceSelection !== undefined
-      ? Boolean(propActiveWorkspaceSelection)
+    activeWorkspaceSelection !== undefined && activeWorkspaceSelection !== null
+      ? Boolean(activeWorkspaceSelection)
       : isWorkspaceRoute;
-  const hookActiveWorkspaceSelection = useActiveWorkspaceSelection();
-  const activeWorkspaceSelection =
-    propActiveWorkspaceSelection !== undefined
-      ? propActiveWorkspaceSelection
-      : hookActiveWorkspaceSelection;
   const { pinnedChats, unpinnedProjects } = pinnedGroups;
   const {
     leadingItem: leadingPinnedChat,
