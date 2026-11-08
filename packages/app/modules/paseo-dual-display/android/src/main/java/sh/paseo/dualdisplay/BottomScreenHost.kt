@@ -26,19 +26,29 @@ import com.facebook.react.interfaces.fabric.ReactSurface
 internal class BottomScreenHost(
   private val activity: Activity,
   private val publishState: (mounted: Boolean, reason: String, displayId: Int?) -> Unit,
+  /** Bumps the surface epoch. Every mount, remount and release gets a new one. */
+  private val nextGeneration: () -> Int,
+  private val publishSurfaceMetrics: (metrics: BottomSurfaceMetrics) -> Unit = {},
   private val publishImeInset: (bottomPx: Int, densityDpi: Int) -> Unit = { _, _ -> },
   private val onWindowCreated: (android.view.Window) -> Unit = {},
   private val onWindowDestroyed: (android.view.Window) -> Unit = {},
 ) {
   private var presentation: BottomPresentation? = null
   private var surface: ReactSurface? = null
+  private var mountedInfo: BottomDisplayInfo? = null
   private var nextInstanceId = 1
   private var liveInstances = 0
   private var clearKeyboardInline: (() -> Unit)? = null
   private var clearImeInsets: (() -> Unit)? = null
 
   fun mount(display: BottomDisplayInfo): Boolean {
-    if (presentation != null) return false
+    mountedInfo?.let { mounted ->
+      // Reusing a surface that shows another display, size or density is what leaves the console
+      // laid out for the wrong screen after an external display change (P1 review I6).
+      if (!requiresRemount(mounted.target(), display.target())) return false
+      Log.i(LOG_TAG, "surface remount reason=target-changed from=${mounted.target()} to=${display.target()}")
+      release("display-changed")
+    }
     val reactHost = (activity.application as? ReactApplication)?.reactHost ?: run {
       Log.w(LOG_TAG, "surface skipped reason=no-react-host")
       return false
@@ -61,6 +71,7 @@ internal class BottomScreenHost(
     clearImeInsets = publishImeInsets(host)
     presentation = host
     surface = created
+    mountedInfo = display
     liveInstances += 1
     host.setOnDismissListener {
       if (presentation === host) {
@@ -70,7 +81,20 @@ internal class BottomScreenHost(
     host.show()
     host.window?.let(onWindowCreated)
     created.start()
-    Log.i(LOG_TAG, "surface mounted id=$instanceId live=$liveInstances displayId=${display.displayId}")
+    val generation = nextGeneration()
+    Log.i(
+      LOG_TAG,
+      "surface mounted id=$instanceId generation=$generation live=$liveInstances " +
+        "displayId=${display.displayId} ${display.widthPx}x${display.heightPx}px @${display.densityDpi}dpi",
+    )
+    publishSurfaceMetrics(
+      BottomSurfaceMetrics(
+        generation = generation,
+        widthPx = display.widthPx,
+        heightPx = display.heightPx,
+        densityDpi = display.densityDpi,
+      ),
+    )
     publishState(true, "mounted", display.displayId)
     return true
   }
@@ -84,6 +108,7 @@ internal class BottomScreenHost(
     val created = surface
     presentation = null
     surface = null
+    mountedInfo = null
     // Listener and pending-post cleanup runs while the window still exists, before stop/detach:
     // a deferred re-attempt that fires after the view tree is gone would touch a dead window.
     clearKeyboardInline?.invoke()
@@ -96,7 +121,8 @@ internal class BottomScreenHost(
     host.window?.let(onWindowDestroyed)
     if (host.isShowing) host.dismiss()
     liveInstances -= 1
-    Log.i(LOG_TAG, "surface unmounted reason=$reason live=$liveInstances")
+    val generation = nextGeneration()
+    Log.i(LOG_TAG, "surface unmounted reason=$reason generation=$generation live=$liveInstances")
     publishState(false, reason, host.display?.displayId)
   }
 
@@ -275,6 +301,30 @@ internal class BottomScreenHost(
 internal class BottomDisplayInfo(
   val display: android.view.Display,
   val displayId: Int,
+  val widthPx: Int,
+  val heightPx: Int,
+  val densityDpi: Int,
+) {
+  fun target(): SurfaceTarget = SurfaceTarget(displayId, widthPx, heightPx, densityDpi)
+}
+
+/** What a mounted surface was built for. */
+internal data class SurfaceTarget(
+  val displayId: Int,
+  val widthPx: Int,
+  val heightPx: Int,
+  val densityDpi: Int,
+)
+
+/**
+ * A mounted surface is only reused while the display, size and density it was built for still hold.
+ * Anything else means the console is laid out for the wrong screen, so the surface is rebuilt.
+ */
+internal fun requiresRemount(current: SurfaceTarget?, next: SurfaceTarget): Boolean = current != next
+
+/** Size of the bottom surface in device pixels, published together with the surface epoch. */
+internal data class BottomSurfaceMetrics(
+  val generation: Int,
   val widthPx: Int,
   val heightPx: Int,
   val densityDpi: Int,

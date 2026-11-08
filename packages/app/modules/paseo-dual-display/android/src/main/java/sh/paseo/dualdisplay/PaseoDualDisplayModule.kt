@@ -28,6 +28,11 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   private var resolvedMainActivityClassName: String? = null
   private var mainActivityResolved = false
   private var host: BottomScreenHost? = null
+  /**
+   * Surface epoch. It increases on every mount, remount and release, so JS can tell a payload that
+   * describes the window in front of the user from one a window that no longer exists produced.
+   */
+  private var surfaceEpoch = 0
   private val keyRouter = GamepadKeyRouter(::publishKey, ::dispatchBackToTop)
 
   override fun definition() = ModuleDefinition {
@@ -222,6 +227,18 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
             "state" to if (mounted) "mounted" else "unmounted",
             "reason" to stateReason,
             "displayId" to displayId,
+          ),
+        )
+      },
+      nextGeneration = { ++surfaceEpoch },
+      publishSurfaceMetrics = { metrics ->
+        sendEvent(
+          "onBottomSurfaceMetrics",
+          mapOf(
+            "generation" to metrics.generation,
+            "widthPx" to metrics.widthPx,
+            "heightPx" to metrics.heightPx,
+            "densityDpi" to metrics.densityDpi,
           ),
         )
       },
