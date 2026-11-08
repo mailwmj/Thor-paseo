@@ -39,7 +39,11 @@ export function ApprovalTakeoverCard({
             </View>
           ) : null}
         </View>
-        <PermissionRequestCard permission={item.permission} controller={controller} />
+        <PermissionRequestCard
+          permission={item.permission}
+          serverId={item.serverId}
+          controller={controller}
+        />
       </ScrollView>
     </View>
   );

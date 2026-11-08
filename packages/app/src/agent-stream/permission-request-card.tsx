@@ -104,6 +104,7 @@ export function PermissionRequestCard(props: PermissionRequestCardProps) {
     return (
       <PermissionRequestCardBody
         permission={props.permission}
+        serverId={props.serverId}
         controller={props.controller}
         readOnly={props.readOnly}
       />
@@ -126,6 +127,7 @@ function OwnedPermissionRequestCard({
   return (
     <PermissionRequestCardBody
       permission={permission}
+      serverId={serverId}
       controller={controller}
       readOnly={readOnly}
     />
@@ -134,10 +136,12 @@ function OwnedPermissionRequestCard({
 
 function PermissionRequestCardBody({
   permission,
+  serverId,
   controller,
   readOnly = false,
 }: {
   permission: PendingPermission;
+  serverId?: string;
   controller: PermissionRequestController;
   readOnly?: boolean;
 }) {
@@ -281,6 +285,7 @@ function PermissionRequestCardBody({
     return (
       <QuestionFormCard
         permission={permission}
+        serverId={serverId}
         onRespond={controller.respond}
         isResponding={isResponding}
         responseError={controller.responseError}

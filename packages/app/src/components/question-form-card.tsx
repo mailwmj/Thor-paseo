@@ -1,6 +1,13 @@
 import { Alert } from "@/components/ui/alert";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
-import { useState, useCallback, useEffect, useMemo, useRef, type RefObject } from "react";
+import {
+  useState,
+  useCallback,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+  type RefObject,
+} from "react";
 import {
   View,
   Text,
@@ -19,7 +26,13 @@ import { EditingTextInput as TextInput } from "@/components/ui/text-input";
 import type { EditingTextInputHandle } from "@/components/ui/text-input/types";
 import { ScrollableCodeSurface } from "@/components/ui/scrollable-code-surface";
 import { MarkdownRenderer } from "@/components/markdown/renderer";
-import { getQuestionFormDraft, saveQuestionFormDraft } from "./question-form-card-draft-cache";
+import {
+  getQuestionFormDraft,
+  saveQuestionFormDraft,
+  subscribeQuestionFormDraft,
+  type QuestionFormDraft,
+} from "./question-form-card-draft-cache";
+import { permissionIdentity } from "@/agent-stream/permission-request-controller";
 import {
   areQuestionsAnswered,
   buildQuestionFormAnswers,
@@ -37,6 +50,7 @@ export { clearQuestionFormDraft, getQuestionFormDraft } from "./question-form-ca
 
 interface QuestionFormCardProps {
   permission: PendingPermission;
+  serverId?: string;
   onRespond: (response: AgentPermissionResponse) => void;
   isResponding: boolean;
   responseError: string | null;
@@ -372,8 +386,60 @@ function resolveIsLastQuestion(
   return questions ? activeQuestionIndex === questions.length - 1 : true;
 }
 
+function useQuestionDraft(serverId: string | undefined, key: string, readOnly: boolean) {
+  const permissionKey = permissionIdentity(serverId ?? "", key);
+  const subscribe = useCallback(
+    (listener: () => void) => subscribeQuestionFormDraft(permissionKey, listener),
+    [permissionKey],
+  );
+  const getDraft = useCallback(() => getQuestionFormDraft(permissionKey), [permissionKey]);
+  const { selections, otherTexts, activeQuestionIndex } = useSyncExternalStore(
+    subscribe,
+    getDraft,
+    getDraft,
+  );
+  const updateDraft = useCallback(
+    (update: (draft: QuestionFormDraft) => QuestionFormDraft) => {
+      if (!readOnly)
+        saveQuestionFormDraft(permissionKey, update(getQuestionFormDraft(permissionKey)));
+    },
+    [permissionKey, readOnly],
+  );
+  const setSelections = useCallback(
+    (update: (value: QuestionFormDraft["selections"]) => QuestionFormDraft["selections"]) => {
+      updateDraft((draft) => ({ ...draft, selections: update(draft.selections) }));
+    },
+    [updateDraft],
+  );
+  const setOtherTexts = useCallback(
+    (update: (value: QuestionFormDraft["otherTexts"]) => QuestionFormDraft["otherTexts"]) => {
+      updateDraft((draft) => ({ ...draft, otherTexts: update(draft.otherTexts) }));
+    },
+    [updateDraft],
+  );
+  const setActiveQuestionIndex = useCallback(
+    (update: number | ((value: number) => number)) => {
+      updateDraft((draft) => ({
+        ...draft,
+        activeQuestionIndex:
+          typeof update === "function" ? update(draft.activeQuestionIndex) : update,
+      }));
+    },
+    [updateDraft],
+  );
+  return {
+    selections,
+    otherTexts,
+    activeQuestionIndex,
+    setSelections,
+    setOtherTexts,
+    setActiveQuestionIndex,
+  };
+}
+
 export function QuestionFormCard({
   permission,
+  serverId,
   onRespond,
   isResponding,
   responseError,
@@ -387,28 +453,16 @@ export function QuestionFormCard({
     [permission.request.input],
   );
 
-  const permissionKey = permission.key;
-  const initialDraft = useMemo(() => getQuestionFormDraft(permissionKey), [permissionKey]);
-
-  const [selections, setSelections] = useState<Record<number, Set<number>>>(
-    () => initialDraft?.selections ?? {},
-  );
-  const [otherTexts, setOtherTexts] = useState<Record<number, string>>(
-    () => initialDraft?.otherTexts ?? {},
-  );
+  const {
+    selections,
+    otherTexts,
+    activeQuestionIndex,
+    setSelections,
+    setOtherTexts,
+    setActiveQuestionIndex,
+  } = useQuestionDraft(serverId, permission.key, readOnly);
   const otherInputRef = useRef<EditingTextInputHandle | null>(null);
   const [respondingAction, setRespondingAction] = useState<"submit" | "dismiss" | null>(null);
-  const [activeQuestionIndex, setActiveQuestionIndex] = useState(
-    () => initialDraft?.activeQuestionIndex ?? 0,
-  );
-
-  useEffect(() => {
-    saveQuestionFormDraft(permissionKey, {
-      selections,
-      otherTexts,
-      activeQuestionIndex,
-    });
-  }, [permissionKey, selections, otherTexts, activeQuestionIndex]);
 
   const toggleOption = useCallback(
     (qIndex: number, optIndex: number, multiSelect: boolean) => {
@@ -442,7 +496,7 @@ export function QuestionFormCard({
         otherInputRef.current?.replaceText("");
       }
     },
-    [otherTexts, selections],
+    [otherTexts, selections, setOtherTexts, setSelections],
   );
 
   const setOtherText = useCallback(
@@ -456,7 +510,7 @@ export function QuestionFormCard({
         });
       }
     },
-    [questions],
+    [questions, setOtherTexts, setSelections],
   );
 
   const allAnswered = areQuestionsAnswered(questions, selections, otherTexts);
@@ -506,9 +560,12 @@ export function QuestionFormCard({
     });
   }, [questions, isResponding, onRespond, otherTexts, permission.request.input, selections]);
 
-  const handleSelectQuestion = useCallback((index: number) => {
-    setActiveQuestionIndex(index);
-  }, []);
+  const handleSelectQuestion = useCallback(
+    (index: number) => {
+      setActiveQuestionIndex(index);
+    },
+    [setActiveQuestionIndex],
+  );
 
   const navIsAnswered = useCallback(
     (qIndex: number) =>
@@ -523,7 +580,14 @@ export function QuestionFormCard({
       return;
     }
     handleSubmit();
-  }, [activeQuestionAnswered, handleSubmit, isLastQuestion, isResponding, questions?.length]);
+  }, [
+    activeQuestionAnswered,
+    handleSubmit,
+    isLastQuestion,
+    isResponding,
+    questions?.length,
+    setActiveQuestionIndex,
+  ]);
 
   const dismissButtonStyle = useCallback(
     ({ pressed, hovered }: PressableStateCallbackType & { hovered?: boolean }) => [

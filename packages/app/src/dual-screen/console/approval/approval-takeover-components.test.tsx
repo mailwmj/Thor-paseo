@@ -219,7 +219,7 @@ describe("approval takeover cards", () => {
   });
 
   it("preserves question answers when the takeover container switches requests", () => {
-    clearQuestionFormDraft(QUESTION_PERMISSION.key);
+    clearQuestionFormDraft(JSON.stringify(["", QUESTION_PERMISSION.key]));
     render(
       <QuestionFormCard
         permission={QUESTION_PERMISSION}
@@ -231,7 +231,9 @@ describe("approval takeover cards", () => {
 
     const view = within(container);
     act(() => view.getByRole("radio", { name: "Explorer" }).click());
-    expect(getQuestionFormDraft(QUESTION_PERMISSION.key)?.selections[0]?.has(1)).toBe(true);
+    expect(
+      getQuestionFormDraft(JSON.stringify(["", QUESTION_PERMISSION.key]))?.selections[0]?.has(1),
+    ).toBe(true);
 
     act(() => root.render(<div>another tab</div>));
     render(
@@ -245,11 +247,11 @@ describe("approval takeover cards", () => {
 
     const restored = within(container).getByRole("radio", { name: "Explorer" });
     expect(restored.getAttribute("aria-checked")).toBe("true");
-    clearQuestionFormDraft(QUESTION_PERMISSION.key);
+    clearQuestionFormDraft(JSON.stringify(["", QUESTION_PERMISSION.key]));
   });
 
   it("does not change question answers from the read-only upper card", () => {
-    clearQuestionFormDraft(QUESTION_PERMISSION.key);
+    clearQuestionFormDraft(JSON.stringify(["", QUESTION_PERMISSION.key]));
     render(
       <QuestionFormCard
         permission={QUESTION_PERMISSION}
@@ -262,8 +264,54 @@ describe("approval takeover cards", () => {
 
     const view = within(container);
     act(() => view.getByRole("radio", { name: "Console" }).click());
-    expect(getQuestionFormDraft(QUESTION_PERMISSION.key)?.selections).toEqual({});
+    expect(getQuestionFormDraft(JSON.stringify(["", QUESTION_PERMISSION.key]))?.selections).toEqual(
+      {},
+    );
     expect(container.querySelector('[data-testid="question-form-readonly"]')).not.toBeNull();
-    clearQuestionFormDraft(QUESTION_PERMISSION.key);
+    clearQuestionFormDraft(JSON.stringify(["", QUESTION_PERMISSION.key]));
+  });
+  it("shares a question draft across two mounted screens and transfers editing", () => {
+    const key = JSON.stringify(["", QUESTION_PERMISSION.key]);
+    clearQuestionFormDraft(key);
+    const card = (readOnly: boolean) => (
+      <QuestionFormCard
+        permission={QUESTION_PERMISSION}
+        onRespond={vi.fn()}
+        isResponding={false}
+        responseError={null}
+        readOnly={readOnly}
+      />
+    );
+    const screens = (bottomEditable: boolean) => (
+      <>
+        <div data-testid="top">{card(bottomEditable)}</div>
+        <div data-testid="bottom">{card(!bottomEditable)}</div>
+      </>
+    );
+    render(screens(true));
+    act(() =>
+      within(container.querySelector('[data-testid="bottom"]') as HTMLElement)
+        .getByRole("radio", { name: "Explorer" })
+        .click(),
+    );
+    expect(
+      within(container.querySelector('[data-testid="top"]') as HTMLElement)
+        .getByRole("radio", { name: "Explorer" })
+        .getAttribute("aria-checked"),
+    ).toBe("true");
+    render(screens(false));
+    act(() =>
+      within(container.querySelector('[data-testid="top"]') as HTMLElement)
+        .getByRole("radio", { name: "Composer" })
+        .click(),
+    );
+    act(() => root.render(<div />));
+    render(screens(true));
+    expect(
+      within(container.querySelector('[data-testid="bottom"]') as HTMLElement)
+        .getByRole("radio", { name: "Composer" })
+        .getAttribute("aria-checked"),
+    ).toBe("true");
+    clearQuestionFormDraft(key);
   });
 });
