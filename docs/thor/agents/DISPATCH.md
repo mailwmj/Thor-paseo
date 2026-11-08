@@ -35,8 +35,8 @@
 - 推理档位：执行类任务（编译、装机、截图、按清单验收）用 high；诊断和设计类任务才用 max 或 xhigh。
 - 家里的 Codex 只做短的写代码任务，并且边做边提交；编译和真机验收一律交给 DeepSeek。
 - 验收轮数：稳定的项测 1 轮；出现过时好时坏的项（比如键盘弹出）测 3 轮。
-- 任务卡里先写清楚"遇到这些情况自己处理，不用问"（比如找不到 Java 就用 `artifacts/dev.ps1`），只有真正需要决策的事才停下来问。
-- **快速迭代流程已可用**（分支 `p1-tools`，`scripts/thor/`，实测见 BUILD.md 的"快速迭代"一节）：只改 JS 时用 `dev-loop.ps1`，Metro 热更新不到 1 秒，上下屏都能刷新；改了 Kotlin 用 `build-fast.ps1`，约 50 秒；最终验收和发布用 `build-poc.ps1`，约 7 分钟。adb、Java、Gradle 一律通过 `scripts/thor/adb.ps1` 和 `gradle.ps1` 调用，不再使用 `artifacts/*.ps1`。
+- 任务卡里先写清楚"遇到这些情况自己处理，不用问"（比如 PATH 里没有 Java 就改用 `scripts/thor/gradle.ps1`），只有真正需要决策的事才停下来问。
+- **快速迭代流程已可用**（分支 `thor`，`scripts/thor/`，实测见 BUILD.md 的"快速迭代"一节）：只改 JS 时用 `dev-loop.ps1`，Metro 热更新不到 1 秒，上下屏都能刷新；改了 Kotlin 用 `build-fast.ps1`，约 50 秒；最终验收和发布用 `build-poc.ps1`，约 7 分钟。adb、Java、Gradle 一律通过 `scripts/thor/adb.ps1` 和 `gradle.ps1` 调用，不再使用 `artifacts/*.ps1`。
 
 远程的 agent 不能用 `update_agent` 换模型，要换就新建一个。
 
@@ -76,8 +76,7 @@
 - `send_agent_prompt` 默认用 steer。**对 agy，在它跑长命令（比如编译）时不要插话**，插话可能打断命令。
 - 让 agent "只读等待"的时候，要明确允许它 `git pull --ff-only`，否则它会读到旧文件（见 lesson.md）。
 - 远程 agent 的权限请求或提问，`respond_to_permission` 处理不了，要用 `send_agent_prompt` 回答。
-- 家里的任务卡要写明编译方式：`powershell.exe -NoProfile -ExecutionPolicy Bypass -File artifacts/poc-build.ps1`。Java 和 Gradle 也要通过 `artifacts/dev.ps1` 来调用，新开的会话 PATH 里没有 Java。这两个脚本目前**没有纳入版本管理**，以后要整理成受跟踪的 `scripts/thor/` 下的文件。
-- 家里的任务卡要写明 adb 的调用方式：`powershell.exe -NoProfile -ExecutionPolicy Bypass -File artifacts/dev.ps1 "adb ..."`，或者 `mise exec -- adb ...`。
+- 家里的任务卡要写明编译和 adb 的调用方式：一律用 `thor` 分支上受跟踪的 `scripts/thor/*.ps1`（`adb.ps1`、`gradle.ps1`、`dev-loop.ps1`、`build-fast.ps1`、`build-poc.ps1`，用法见 `docs/thor/BUILD.md` 的"快速迭代"一节）。新开的会话 PATH 里没有 Java 和 adb，脚本会自己加载环境。
 - 家里 agent 的结果通过仓库传回（`thor-results/` 和代码分支），不通过回复内容传大段数据。
 - 额度快用完时，用定时检查（heartbeat）或者公司的看门狗 agent 来唤醒总设计师。
 

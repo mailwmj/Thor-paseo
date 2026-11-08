@@ -1,6 +1,6 @@
 # Thor-paseo 总体计划
 
-> 维护者：总设计师（Claude）。执行：codex（GPT-6.1 Terra）、agy（Antigravity / Gemini 3.8 Flash）。
+> 维护者：总设计师（Claude）。执行者和模型分工见 [agents/DISPATCH.md](agents/DISPATCH.md)。
 > 本文件是唯一的计划与决策来源。执行者不得自行改变这里的决策；有异议写进报告，由总设计师裁决。
 
 ## 目标
@@ -20,19 +20,9 @@
 4. **实体键可完成主流程。** 不碰屏也能切 agent、滚动、批准/拒绝、按住说话。
 5. **非双屏即原版。** 检测不到 Thor 下屏时，行为与上游 Paseo 完全一致。
 
-## 信息架构
+## 信息架构和实体键
 
-```
-上屏（舞台）                      下屏（控制台，单一模式）
-- agent 对话，全宽，不带侧栏（默认）① 总览：所有 workspace 的 agent + 状态
-- diff（由下屏"更改"选中）        ② 当前 agent：回复区 / 语音 / 快捷回复 / 停止 / 模式
-- 文件（由下屏"文件"选中）        ③ 更改：改动文件列表
-- 待批准请求的详情                ④ 文件：文件树
-                                  ⑤ 权限请求（抢占）：A 允许 / B 拒绝
-```
-
-实体键草案（第 1 阶段测出真实 keyCode 后定稿）：L1/R1 切 agent，右摇杆滚上屏，十字键在下屏列表中移动，
-A 确认/允许，B 返回/拒绝，X 按住说话，Start 新建 agent。
+以 [design/P2-UX.md](design/P2-UX.md) 为准（第 3、3a、4 节）：上屏是桌面版风格的工作区标签页，下屏是"首页提醒 + 常驻输入区 + 工具标签"。
 
 ## 工程约束
 
@@ -44,7 +34,7 @@ A 确认/允许，B 返回/拒绝，X 按住说话，Start 新建 agent。
 
 ## 真机测试流程（Thor 在用户家里，开发机在公司）
 
-1. 公司（本仓库）：总设计师写测试单 `docs/thor/device-tests/Tn-*.md`；codex 产出**自带 JS bundle 的 APK**（不依赖 Metro），连同 sha256 一起交付。
+1. 公司（本仓库）：总设计师写测试单或任务卡。APK 一律在家里编译（`scripts/thor/`，见 [BUILD.md](BUILD.md)），证据写明 sha256 和提交号。
 2. 家里：用户的 agent 拿到测试单和 APK，用 adb 加上人工操作执行，结果放进 `thor-results/Tn/`（原始文件加 `SUMMARY.md`）。
 3. 回传：结果交回给总设计师，由总设计师裁决下一步。
 4. 测试单要写成家里的 agent 能独立执行的样子：标明哪步是【agent】、哪步是【人工】，给出完整命令，并预设好要回答的问题。
@@ -60,11 +50,9 @@ A 确认/允许，B 返回/拒绝，X 按住说话，Start 新建 agent。
 
 ## 技术主线
 
-同一 ReactHost（同一 JS 运行时）内，在 Android `Presentation`（下屏窗口）中再挂一个 RN Surface。
-两块屏共享 Zustand store 和 DaemonClient；第二个 Surface 需自建 Provider 树、不使用 Expo Router。
-退路：下屏使用原生 Compose，经事件桥与 JS store 通信。**第 1 阶段的结果决定走哪条。**
+同一 ReactHost（同一 JS 运行时）内，在 Android `Presentation`（下屏窗口，`ty=PRESENTATION`）中再挂一个 RN Surface。两块屏共享 Zustand store 和 DaemonClient；第二个 Surface 自建 Provider 树、不使用 Expo Router。第 1 阶段已在真机上验证这条路线，原生 Compose 的退路不再需要。
 
-**下屏窗口和焦点（T0-G 之后的决定，取代 T0 之后的版本）**：照搬 DraStic、Azahar、melonDS 在 Thor 上的做法：下屏是 `ty=PRESENTATION` 窗口，平时带 `NOT_FOCUSABLE | NOT_TOUCH_MODAL | FULLSCREEN`，`setCancelable(false)`。这样触摸下屏不会抢走焦点，实体键始终进上屏的 Activity，按 B 也不会关掉下屏。**只有在下屏输入框获得焦点的那段时间**，才临时去掉 `NOT_FOCUSABLE`，让键盘在下屏弹出；输入框失去焦点或发送之后，立刻恢复 `NOT_FOCUSABLE`，焦点回到上屏。实体键统一由上屏 Activity 交给 JS 按键路由；在输入状态下，Presentation 收到的手柄键也转给同一个路由。
+**下屏窗口和焦点（方案 A，P1.5 验证）**：下屏 Presentation 从创建起就可以获得焦点，`setCancelable(false)`。键盘在下屏输入框所在的屏幕弹出；两个窗口收到的手柄键都转给同一个 JS 按键路由；按 B 不会关掉下屏或退出应用。不要回到"平时 NOT_FOCUSABLE、输入时去掉或重建窗口"的旧方案：它在独立验收中 ANR（见决策记录）。
 
 **选定下屏**：在 `DisplayManager.DISPLAY_CATEGORY_PRESENTATION` 的结果里选不是 `DEFAULT_DISPLAY` 的内置屏。不写死 id 4，只拿它做验证。下屏 OFF 或不存在时，界面回到原版单屏布局。
 
@@ -72,16 +60,12 @@ A 确认/允许，B 返回/拒绝，X 按住说话，Start 新建 agent。
 
 | 阶段 | 内容 | 验收标准 | 状态 |
 |---|---|---|---|
-| 0 | fork 落地；APK 改在家里电脑编译（公司电脑编译时被拖垮过） | 家里能按 BUILD.md 编出 APK 并装到 Thor | 进行中 |
-| T0 | 真机基线测试 | `thor-results/T0/` | ✅ 完成（含 G） |
-| 1 | 真机诊断：显示器角色、第二 RN Surface + 共享 store、按键、IME、焦点、合盖/关屏恢复 | research 文档第 7 节表格全部有真机结果；路线 B/A 裁决 | 未开始 |
-| 2 | 双屏骨架：`dual-screen-store`、`useDualScreen()`、单屏回退 | 下屏操作驱动上屏；关下屏回到原版布局 | 未开始 |
-| 3 | MVP：上屏对话；下屏总览 + 回复 + 停止 | 只用 Thor 完成"看进度 → 回复 → 停止" | 未开始 |
-| 4 | 权限与注意力：下屏审批卡、A/B、震动/通知 | 只握 Thor 即可处理所有权限请求 | 未开始 |
-| 5 | 更改与文件：下屏导航、上屏复用 diff/file 面板 | 下屏选文件，上屏显示 diff/源码 | 未开始 |
-| 6 | 实体键全局焦点导航（跨屏） | 主流程不碰屏可完成 | 未开始 |
-| 7 | 语音按住说话、上屏草稿、120Hz、生命周期打磨 | 真机长时间使用无黑屏/崩溃/明显掉帧 | 未开始 |
-| 8 | 持续同步上游 | 定期 rebase 无大面积冲突 | 持续 |
+| 0 | fork 落地；APK 在家里电脑编译 | 家里能按 BUILD.md 编出 APK 并装到 Thor | ✅ |
+| T0 | 真机基线测试 | `thor-results/T0/` | ✅（含 G） |
+| 1 | 双屏 PoC：第二 RN Surface + 共享 store、按键、IME、焦点（P1、P1.5、F1、快速迭代工具） | 方案 A 在独立验收中成立 | ✅（`thor` 分支） |
+| 2 | 按 P2-UX 改造：P2-01…P2-19（[design/P2-reuse-map.md](design/P2-reuse-map.md) 第 7 节） | P2-19 阶段关口的独立验收和审查 | 进行中（P2-01） |
+| 3 | 网页流量走 Paseo 连接（扩展 `paseo-ssh-browser` 插件） | 待定 | 未开始 |
+| — | 持续同步上游 | 定期合并无大面积冲突 | 持续 |
 
 ## 分支约定（11-08）
 
