@@ -1,181 +1,112 @@
 # P2-05：下屏工作区标签 结果报告
 
-2026-11-08 / 2026-11-09。分支 `p2-05-bottom-workspaces`。任务卡：[`docs/thor/specs/P2-05-bottom-workspaces.md`](docs/thor/specs/P2-05-bottom-workspaces.md)。
+2026-11-09。分支 `p2-05-bottom-workspaces`，代码提交 `fb3e5021e`（本报告单独提交在其后）。任务卡：`docs/thor/specs/P2-05-bottom-workspaces.md`；重做依据：`/tmp/p2-05-check.md` 与交接的 6 条要求。
 
----
+基线 `eb00dfec3`（已合并 `origin/main`、`origin/thor`）。本公司电脑未跑 Gradle/APK、Metro、模拟器或整套测试。
 
-## 1. 目标与实现要点
+## 1. 相对核对报告和 6 条要求改了什么
 
-1. **下屏工作区标签与层级展示**：
-   - 在控制台（ConsoleShell）中的“工作区”标签页中渲染 [`ConsoleWorkspacesTab`](packages/app/src/dual-screen/console/console-workspaces-tab.tsx#L42-L63)。
-   - 按 `项目 (Project)` → `工作区 (Workspace)` → `智能体 (Agent)` → `子智能体 (Subagent)` 层级组织展示所有活跃项目与工作区。
-   - 排序严格依循规范与侧边栏状态桶优先级 [`STATUS_BUCKET_ORDER`](packages/app/src/utils/sidebar-agent-state.ts#L36)：`needs_input` (等待输入/审批) → `failed` (失败) → `attention` (已完成待查阅) → `running` (运行中) → `done` (已完成/空闲)。工作区与其项目状态由内部最高优先级状态动态聚合提拉。
-2. **上屏导航切选**：
-   - 点击工作区卡片：调用模块级导航函数 [`navigateToWorkspace({ serverId, workspaceId })`](packages/app/src/stores/navigation-active-workspace-store/index.ts#L28)。
-   - 点击普通 agent 或 Paseo 子 agent：调用模块级导航函数 [`navigateToAgent({ serverId, agentId, workspaceId })`](packages/app/src/utils/navigate-to-agent/index.ts#L8)。
-   - Provider 子 agent：标记为非发送消息子智能体（展示 Subagent 标签），禁止作为普通 agent 导航/发送消息，避免状态错乱。
-3. **高亮同步**：
-   - 上屏可见工作区高亮：通过 P2-03 提供的 [`useVisibleWorkspace()`](packages/app/src/dual-screen/console/workspaces-model.ts#L407) 派生 `workspaceItem.isSelected`，选中项施加 `theme.colors.surfaceSidebarSelected` 背景色与 `theme.colors.accent` 高亮边框。
-   - 上屏活跃 agent 高亮：通过 [`useWorkspaceLayoutStore`](packages/app/src/dual-screen/console/workspaces-model.ts#L417-L428) 解出当前可见工作区内焦点 Pane 对应的活跃 agent，派生 `agentItem.isActive`，选中项施加高亮背景与高亮文本色。不新增任何重复的全局 activeAgentId store。
-4. **上游组件薄接入**：
-   - 对 [`packages/app/src/components/sidebar-workspace-list.tsx`](packages/app/src/components/sidebar-workspace-list.tsx) 和 [`packages/app/src/components/sidebar/sidebar-status-list.tsx`](packages/app/src/components/sidebar/sidebar-status-list.tsx) 进行薄接入，注入可选 props `activeWorkspaceSelection?: ActiveWorkspaceSelection | null` 与 `pathname?: string`。
-   - 上游所有原调用点在省略注入 props 时，无条件回退至原有的 `useActiveWorkspaceSelection()` 与 `usePathname()`，100% 保持单屏下原有行为。
-5. **Session Store 订阅与性能**：
-   - 借鉴 P2-20 的成熟实践，在 [`workspaces-model.ts`](packages/app/src/dual-screen/console/workspaces-model.ts#L400-L415) 中使用 Zustand 的 `useShallow` 只挑选 `session.agents` 与 `session.workspaces` 映射，避免会话在接收流式分片文本时因全量 session 引用替换引发不必要的频繁重渲染。
-6. **外观与设计系统**：
-   - 严格遵循 `docs/thor/design/P2-UX.md`、`docs/design.md` 和 `docs/unistyles.md` 规范。
-   - **完全禁止并严格杜绝 `useUnistyles()` 调用**，所有样式均使用 `StyleSheet.create((theme) => ...)`。
-   - 所有触控条目（工作区行、agent 行、子 agent 行）的高度与触控区域均保证 $\ge 40\text{dp}$（满足 D6 规范），行间设有间距防止误触。
-   - 界面无任何说明文字，文案全部经由 `react-i18next` 国际化提供。
+1. **无路由内容层（要求 1）。** `SidebarWorkspaceList` / `SidebarStatusWorkspaceList` 拆成内容组件 + 路由 wrapper：
+   - `SidebarWorkspaceListContent`（`packages/app/src/components/sidebar-workspace-list.tsx:1949`）通过 props 拿 `activeWorkspaceSelection` 和 `pathname`，不读路由。
+   - wrapper `SidebarWorkspaceList`（同文件 `:2078`）只负责 `usePathname()` / `useActiveWorkspaceSelection()`，上游调用点不变。
+   - `SidebarStatusWorkspaceListContent`（`packages/app/src/components/sidebar/sidebar-status-list.tsx:139`）+ wrapper（`:355`）。
+   - 状态分组模式改为组合 `SidebarStatusWorkspaceListContent`（`sidebar-workspace-list.tsx:2147`），不再在内容层套回 wrapper。
+   - 行组件 `SidebarWorkspaceRow` 增加可选 `testID`（`packages/app/src/components/sidebar/sidebar-workspace-row.tsx:60`、`:327`），默认值仍是原来的 `sidebar-workspace-row-<key>`。
+2. **数据用现成推导（要求 2）。** `workspaces-model.ts` 只保留三级树组合和跨屏选中态：
+   - 工作区条目：`createSidebarWorkspaceEntry`（`workspaces-model.ts:183`）。
+   - 工作区状态分组与组内排序：`buildStatusGroups`（`:223`）。
+   - 项目聚合状态：`aggregateSidebarStateBuckets`（`:255`）。
+   - 删掉了上一版的 `deriveWorkspaceBucket`、`deriveProjectBucket`、`deriveProviderSubagentBucket`、`collectProviderSubagents`、自写项目/工作区分组排序；`rawWorkspace` 和 `totalSubagentCount` 也删了。
+   - 仍需自写的两处：按项目组合条目（`collectEntriesByProject`，`:169`，树的第一层）和把 agent/子 agent 挂到工作区（`deriveWorkspaceAgents`，`:98`）。侧边栏的 model 不提供这两层，属于卡片允许的“三级树组合”。
+3. **项目名（要求 3）。** 项目名来自 `createSidebarWorkspaceEntry`，它调用 `projectNameForWorkspace`（`projectCustomName ?? projectDisplayName ?? …`）。测试 `respects custom project name priority over default display name` 覆盖。
+4. **子 agent（要求 4）。** 用 `selectSubagentsForParent` / `selectProviderSubagentsForParent`（`workspaces-model.ts:98`），行用从 track 抽出的 `SubagentRowContent` / `SubagentListItem`（`packages/app/src/subagents/subagent-list-item.tsx:50`、`:115`）。`track.tsx` 改为渲染同一个内容组件（`packages/app/src/subagents/track.tsx:222`），原用法不变。下屏不再自绘子 agent 行；选中子 agent 通过 `aria-selected` 高亮（`subagent-list-item.tsx:143`）。
+5. **设计规范（要求 5）。**
+   - 列表行无 `borderWidth`（`docs/design.md:93`）。
+   - 可点行高度用 `density.rowHeight`（`console-workspaces-tab.tsx:251`；touch 下等于 `TOUCH_TARGET = 44`，`control-sizing.ts:68`）。
+   - 图标用 `DensityIcon`（`console-workspaces-tab.tsx:189`），不再把 `theme.iconSize.md` 写进样式再当 prop 用；`styles.icon` 已删。
+   - 交互行间距：工作区→第一个 agent、agent→子 agent、agent 之间都改 `theme.spacing[2]`（8dp，`console-workspaces-tab.tsx:237`、`:241`、`:246`），满足 `P2-UX.md:67`。
+   - 无 `useUnistyles()`。
+   - 文案走 i18n；agent 标题回退 `t("agentList.fallbackTitle")`（`console-workspaces-tab.tsx:176`）。
+6. **测试（要求 6）。** 上游 wrapper 不传 props 时仍用 hook 值；内容层用注入选中态且不调用路由 hook；下屏用注入选中态高亮。详见第 5 节。
 
----
+另修掉上一版留下的类型错误（`ConsoleWorkspaceItem.workspaceId`、`selectProviderSubagentsForParent` 的 store 形状、`buildStatusGroups` 的 `t`、`openPreferredWorkspaceTarget` 的 `preferences`）。
 
-## 2. 上游改动统计与行号核对
+## 2. 保留了半成品的哪些部分
 
-经在最终提交上亲自核对（`git diff origin/thor`），修改的上游文件与行数如下：
+- 三级树的整体形状：project → workspace → agent → subagent（`ConsoleProjectItem` / `ConsoleWorkspaceItem` / `ConsoleWorkspaceAgent`，`workspaces-model.ts:34`、`:43`、`:53`）。
+- 用 `useShallow` 只取 `session.agents` / `session.workspaces` 的订阅方式（`workspaces-model.ts:274` 起），以及 provider subagent store 的浅选（`:317`）。
+- 跨屏选中态：`useVisibleWorkspace()`（`:276`）+ layout store 的 focused pane/tab（`:301`–`:307`），没有新增 activeAgentId store。
+- 导航桥：`navigateToWorkspace`、`navigateToAgent`、`openPreferredWorkspaceTarget`（`console-workspaces-tab.tsx:101`、`:150`、`:166`）。
+- 状态徽章 variant 映射（`console-workspaces-tab.tsx:27`）和空态（`:45`）。
+- `ConsoleShell` 里“工作区”标签的挂接（已在之前提交里，本卡未改）。
+- 侧边栏内容层的拆分、`SidebarWorkspaceRow` 的 `testID` 注入、`subagent-list-item.tsx` 的抽取：保留结构，补上了测试和类型。
 
-| 文件路径                                                                                                                     | 改动行数 (diff)  | 改动范围与说明                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| :--------------------------------------------------------------------------------------------------------------------------- | :--------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [`packages/app/src/components/sidebar-workspace-list.tsx`](packages/app/src/components/sidebar-workspace-list.tsx)           | +26 / -8 (34行)  | 在 [`SidebarWorkspaceListProps`](packages/app/src/components/sidebar-workspace-list.tsx#L243-L245) 注入 `activeWorkspaceSelection` 与 `pathname`；在 [`SidebarWorkspaceList`](packages/app/src/components/sidebar-workspace-list.tsx#L1969-L1980)、[`SidebarGroupedModeList`](packages/app/src/components/sidebar-workspace-list.tsx#L2106-L2151) 和 [`ProjectModeList`](packages/app/src/components/sidebar-workspace-list.tsx#L2174-L2230) 中穿透注入值，未传时回退到原 hook。                                                                              |
-| [`packages/app/src/components/sidebar/sidebar-status-list.tsx`](packages/app/src/components/sidebar/sidebar-status-list.tsx) | +37 / -7 (44行)  | 在 [`StatusWorkspaceListProps`](packages/app/src/components/sidebar/sidebar-status-list.tsx#L134-L135)、[`SidebarStatusWorkspaceList`](packages/app/src/components/sidebar/sidebar-status-list.tsx#L153-L162)、[`StatusGroupList`](packages/app/src/components/sidebar/sidebar-status-list.tsx#L326-L353)、[`StatusGroupRows`](packages/app/src/components/sidebar/sidebar-status-list.tsx#L375-L421) 和 [`StatusWorkspaceRow`](packages/app/src/components/sidebar/sidebar-status-list.tsx#L575-L606) 注入 `activeWorkspaceSelection`，未传时回退到原 hook。 |
-| [`packages/app/src/dual-screen/console/console-shell.tsx`](packages/app/src/dual-screen/console/console-shell.tsx)           | +36 / -32 (68行) | 挂接工作区标签页：在 [`console-shell.tsx:12`](packages/app/src/dual-screen/console/console-shell.tsx#L12) 引入 `ConsoleWorkspacesTab`，在 [`renderTabContent:69-71`](packages/app/src/dual-screen/console/console-shell.tsx#L69-L71) 当 `activeTab === "workspaces"` 时渲染该组件。                                                                                                                                                                                                                                                                           |
+丢弃的是：上一版自绘的工作区行、agent 行、子 agent 行，以及重写的状态排序/聚合/映射函数。
 
----
+## 3. 上游改动（相对 `origin/thor`，代码提交 `fb3e5021e`）
 
-## 3. 上游调用点行为不变的依据
+| 文件                                           | 增/删      | 改动                                                                                                        |
+| ---------------------------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------- |
+| `components/sidebar-workspace-list.tsx`        | +41 / −6   | 拆内容层/wrapper；分组模式改用 status 内容层；`ProjectModeList` 的选中态改为必传非 undefined（`:2234`）     |
+| `components/sidebar/sidebar-status-list.tsx`   | +37 / −6   | 拆内容层/wrapper；行和分组从 props 拿选中态                                                                 |
+| `components/sidebar/sidebar-workspace-row.tsx` | +7 / −1    | 可选 `testID`                                                                                               |
+| `subagents/select.ts`                          | +16 / −5   | 选择器参数改成结构性切片 `SubagentSessionsState`（`:51`）、`ProviderSubagentSelectState`（`:55`）；行为不变 |
+| `subagents/subagent-list-item.tsx`             | +296 / −0  | 从 track 抽出 `SubagentRowContent` / `SubagentListItem`                                                     |
+| `subagents/track.tsx`                          | +21 / −190 | 改用抽出的内容组件，并 re-export（`:28`）                                                                   |
 
-在上游两处核心组件中，所有新注入的属性均声明为可选（Optional），并附带 `// THOR(bottom-workspaces): ...` 明确注释：
+**上游调用点行为不变的依据：**
 
-1. **`SidebarWorkspaceList`**：
-   - `const activeWorkspaceSelection = propActiveWorkspaceSelection !== undefined ? propActiveWorkspaceSelection : hookActiveWorkspaceSelection;`
-   - `const pathname = propPathname !== undefined ? propPathname : routerPathname;`
-   - 上游原有调用点（抽屉和全量侧栏）不传这两个属性，`prop...` 均为 `undefined`，代码路径与注入前 100% 保持完全相同。
-   - **验证测试**：运行既有测试套件 [`packages/app/src/components/sidebar-workspace-list.test.tsx`](packages/app/src/components/sidebar-workspace-list.test.tsx)，**15 个原有测试全部通过**。
-2. **`SidebarStatusWorkspaceList`**：
-   - `StatusWorkspaceRow` 与 `StatusGroupRows` 中 `activeWorkspaceSelection` 同样在省略时严格退回至 `useActiveWorkspaceSelection()`。
-   - **验证测试**：在专用对比测试 [`packages/app/src/components/sidebar-workspace-injection.test.tsx`](packages/app/src/components/sidebar-workspace-injection.test.tsx) 中：
-     - 测试 `uses hook selection when activeWorkspaceSelection prop is omitted (upstream caller behavior unchanged)` 确实验证了不传 prop 时选用 hook selection。
-     - 测试 `uses injected selection when activeWorkspaceSelection prop is provided` 验证了显式注入时覆盖 hook selection。
+- `SidebarStatusWorkspaceList uses hook selection when activeWorkspaceSelection prop is omitted (upstream caller behavior unchanged)`：不传 props 时 `selection` 仍是 hook 值，且 `useActiveWorkspaceSelection` 被调用。
+- `SidebarWorkspaceList wrapper forwards hook selection and pathname to content by default`：wrapper 默认把 hook 值传给内容层。
+- `SidebarWorkspaceListContent accepts injected activeWorkspaceSelection without calling route hooks` 和 `SidebarWorkspaceListContent status grouping composes the status content layer, not the route wrapper`：内容层不调用路由 hook。
+- 原有 `components/sidebar-workspace-list.test.tsx` 15 例照常通过。
 
----
+## 4. 复用的组件和 token（按最终提交核对）
 
-## 4. 新增模块与组件
+| 界面元素                                    | 复用                                                                                      |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| 项目标题                                    | `SidebarSectionHeader`（`console-workspaces-tab.tsx:74`）                                 |
+| 工作区行（点击、选中、菜单、拖拽能力）      | `SidebarWorkspaceRow`（`console-workspaces-tab.tsx:106`）                                 |
+| workspace 条目与状态                        | `createSidebarWorkspaceEntry`（`workspaces-model.ts:183`）、`buildStatusGroups`（`:223`） |
+| agent 状态徽章                              | `StatusBadge` + `getStatusBucketLabel`（`console-workspaces-tab.tsx:193`–`:196`）         |
+| provider 图标                               | `useProviderIcon` + `DensityIcon`（`:189`）                                               |
+| 子 agent 行、provider 子 agent 处理、选中态 | `SubagentListItem`（`:201`），内部 `SubagentRowContent`                                   |
+| 可点行背景/按压                             | `PressHighlight` + `theme.colors.surface1` / `surfaceSidebarSelected`（`:256`、`:261`）   |
+| 行高                                        | `density.rowHeight`（`:251`）                                                             |
+| 间距                                        | `theme.spacing[2]`（8dp）、`theme.spacing[4]`（16dp）                                     |
+| 导航                                        | `navigateToWorkspace`、`navigateToAgent`、`openPreferredWorkspaceTarget`                  |
 
-| 文件路径                                                                                                                                       | 行数 | 角色与功能                                                                                                                                                                   |
-| :--------------------------------------------------------------------------------------------------------------------------------------------- | :--- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`packages/app/src/dual-screen/console/workspaces-model.ts`](packages/app/src/dual-screen/console/workspaces-model.ts)                         | 443  | 负责双屏下工作区派生数据模型。使用 `useShallow` 订阅 session store；聚合项目、工作区、agent、子智能体与 provider 子智能体；基于 `STATUS_BUCKET_ORDER` 排序并提取上屏选中态。 |
-| [`packages/app/src/dual-screen/console/workspaces-model.test.ts`](packages/app/src/dual-screen/console/workspaces-model.test.ts)               | 301  | 模型单元测试（5个场景用例）。                                                                                                                                                |
-| [`packages/app/src/dual-screen/console/console-workspaces-tab.tsx`](packages/app/src/dual-screen/console/console-workspaces-tab.tsx)           | 403  | 下屏工作区 Tab 视图组件。组织项目卡片、工作区卡片、agent 行、子 agent 行与 provider 子 agent。                                                                               |
-| [`packages/app/src/dual-screen/console/console-workspaces-tab.test.tsx`](packages/app/src/dual-screen/console/console-workspaces-tab.test.tsx) | 481  | 视图交互单元测试（6个场景用例）。                                                                                                                                            |
-| [`packages/app/src/components/sidebar-workspace-injection.test.tsx`](packages/app/src/components/sidebar-workspace-injection.test.tsx)         | 171  | 上游组件注入隔离性单元测试（2个场景用例）。                                                                                                                                  |
+**新写的样式只有 agent 行本身**（`agentRow`、`agentRowActive`、`agentTitle`、`textActive`，`console-workspaces-tab.tsx:250`–`:278`）：侧边栏没有“工作区内 agent 行”这个组件，`AgentList` 是 sessions 的日期分组列表，不能直接搬。尺寸、颜色、圆角、间距全部取现有 token，没有新增常量。子 agent 行的缩进用 `subagentIndent`（`:263`）。
 
----
+## 5. 测试与自查
 
-## 5. 元素复用与 Token 核对清单
+改过的测试文件（`packages/app` 下，`npx vitest run <file> --bail=1`）：
 
-下屏界面元素全部复用现有组件与设计规范 Token，未私自创建新样式常量：
+- `src/dual-screen/console/workspaces-model.test.ts`：6 例。项目/工作区/agent 分层、项目名优先级、agent 按 `STATUS_BUCKET_ORDER`、排除归档与后台 agent、上屏工作区/agent 高亮、`selectSubagentsForParent` 挂子 agent。
+- `src/components/sidebar-workspace-injection.test.tsx`：5 例。wrapper 用 hook、内容层用注入值、内容层不调路由 hook、状态分组不套 wrapper。
+- `src/dual-screen/console/console-workspaces-tab.test.tsx`：7 例。空态、项目/工作区/agent/两类子 agent、点击工作区、点击 agent、Paseo 子 agent、provider 子 agent 只走上屏打开、注入选中态的 agent/子 agent 高亮。
+- `src/dual-screen/console/console-shell.test.tsx`：11 例（含标签切换和工作区标签挂接）。
 
-### 5.1 组件复用
+合计 29 例通过。另跑了 `src/components/sidebar-workspace-list.test.tsx`（15 例）和 `src/subagents/select.test.ts`（20 例），均通过。
 
-1. **项目分组标题**：
-   - 复用组件：[`SidebarSectionHeader`](packages/app/src/components/sidebar/sidebar-section-header.tsx#L12)（引用处：[`console-workspaces-tab.tsx:60-63`](packages/app/src/dual-screen/console/console-workspaces-tab.tsx#L60-L63)）。
-2. **状态指示胶囊**：
-   - 复用组件：[`StatusBadge`](packages/app/src/components/ui/status-badge.tsx#L18)（引用处：[`console-workspaces-tab.tsx:116`](packages/app/src/dual-screen/console/console-workspaces-tab.tsx#L116)、[`:161`](packages/app/src/dual-screen/console/console-workspaces-tab.tsx#L161)、[`:214`](packages/app/src/dual-screen/console/console-workspaces-tab.tsx#L214)、[`:242`](packages/app/src/dual-screen/console/console-workspaces-tab.tsx#L242)）。
-   - 状态文案复用：[`getStatusBucketLabel`](packages/app/src/hooks/sidebar-status-view-model.ts#L17) 提供标准国际化状态名称。
-3. **触控高亮包裹**：
-   - 复用组件：[`PressHighlight`](packages/app/src/components/ui/press-highlight.tsx#L6)（引用处：[`console-workspaces-tab.tsx:84-91`](packages/app/src/dual-screen/console/console-workspaces-tab.tsx#L84-L91)、[`:145-151`](packages/app/src/dual-screen/console/console-workspaces-tab.tsx#L145-L151)、[`:198-204`](packages/app/src/dual-screen/console/console-workspaces-tab.tsx#L198-L204)）。
-4. **Provider 动态图标**：
-   - 复用 Hook：[`useProviderIcon`](packages/app/src/components/provider-icons.ts#L25) 渲染各 Agent / 子 Agent 的 Provider 品牌图标（引用处：[`console-workspaces-tab.tsx:136`](packages/app/src/dual-screen/console/console-workspaces-tab.tsx#L136)、[`:200`](packages/app/src/dual-screen/console/console-workspaces-tab.tsx#L200)、[`:222`](packages/app/src/dual-screen/console/console-workspaces-tab.tsx#L222)）。
-5. **Git 分支图标**：
-   - 复用 Lucide 图标：`GitBranch`（引用处：[`console-workspaces-tab.tsx:93`](packages/app/src/dual-screen/console/console-workspaces-tab.tsx#L93)）。
+- `npm run typecheck`：通过。
+- `npm run lint -- <12 个改过的文件>`：0 errors / 0 warnings。
+- `npm run format:files -- <改过的文件>`：通过；全仓 `npm run format:check`：通过（5897 个文件）。
+- `console-shell.test.tsx` 需要 mock `react-native-draggable-flatlist`，否则该包在测试环境会解析到未编译的 `src/index.tsx`，报 `Unexpected token 'typeof'`。这是测试环境问题，已在测试里按其他控制台测试的写法处理。
 
-### 5.2 样式 Token 复用（定义于 `packages/app/src/styles/theme.ts`）
+## 6. 真机验证清单（留给家里）
 
-- 表面色（Surface）：
-  - `theme.colors.surface0`（根容器底色、次级嵌套子 agent 卡片背景）
-  - `theme.colors.surface1`（工作区与 agent 卡片常态背景）
-  - `theme.colors.surface3`（触控高亮按压背景 `rowHighlight`）
-  - `theme.colors.surfaceSidebarSelected`（选中的工作区及活跃 Agent 高亮背景）
-- 强调色与边框（Borders & Accents）：
-  - `theme.colors.border`（常态卡片微细外框）
-  - `theme.colors.accent`（选中卡片强调边框）
-- 前景色（Text & Icons）：
-  - `theme.colors.foreground`（主标题与工作区名称）
-  - `theme.colors.foregroundMuted`（次级文字、子 agent 标题与图标）
-- 间距（Spacing）与圆角（Radius）：
-  - `theme.spacing[1]`、`theme.spacing[1.5]`、`theme.spacing[2]`、`theme.spacing[3]`、`theme.spacing[4]`、`theme.spacing[6]`、`theme.spacing[8]`
-  - `theme.borderRadius.md`
-- 触控高度（D6 规范）：
-  - `minHeight: 40`，保证触控目标 $\ge 40\text{dp}$。
+- [ ] 下屏“工作区”标签列出所有项目和 agent，等待输入/失败/待查看排在最前。
+- [ ] 点 agent：上屏切到它的会话标签。
+- [ ] 点另一个工作区：上屏切到那个工作区。
+- [ ] 当前上屏的工作区和 agent 高亮；选中子 agent 时子 agent 行高亮。
+- [ ] 点 provider 子 agent：只在上屏打开，不当作可发消息的 agent。
+- [ ] 单屏（没有下屏）时侧边栏和原来一样：选中、菜单、拖拽都不变。
+- [ ] 触控：三行列表可点高度看起来够 40dp，行与行不误触。
 
----
+## 7. 没做 / 已知风险
 
-## 6. 测试套件与验证结果
-
-### 6.1 单元测试执行
-
-针对所有直接相关及修改的测试套件，执行命令：
-
-```bash
-npm --prefix packages/app test -- \
-  src/dual-screen/console/workspaces-model.test.ts \
-  src/components/sidebar-workspace-injection.test.tsx \
-  src/dual-screen/console/console-workspaces-tab.test.tsx \
-  src/dual-screen/console/console-shell.test.tsx \
-  src/dual-top-clean.test.ts \
-  --bail=1
-```
-
-**结果**：5 个测试文件全部通过，共 **34 个测试用例全部绿灯**。
-
-详细测试清单：
-
-- `src/dual-screen/console/workspaces-model.test.ts` (5 tests):
-  - `groups all projects -> workspaces -> agents`
-  - `sorts agents by STATUS_BUCKET_ORDER: needs_input -> failed -> attention -> running -> done`
-  - `excludes archived and background agents from workspace agent list`
-  - `derives upper screen visible workspace and active agent highlighting`
-  - `identifies subagents and attaches them to parent agent`
-- `src/components/sidebar-workspace-injection.test.tsx` (2 tests):
-  - `uses hook selection when activeWorkspaceSelection prop is omitted (upstream caller behavior unchanged)`
-  - `uses injected selection when activeWorkspaceSelection prop is provided`
-- `src/dual-screen/console/console-workspaces-tab.test.tsx` (6 tests):
-  - `renders empty state when no projects/workspaces exist`
-  - `renders projects, workspaces, agents, and subagents with status badges`
-  - `clicking workspace calls navigateToWorkspace with serverId and workspaceId`
-  - `clicking agent calls navigateToAgent with serverId, agentId, and workspaceId`
-  - `clicking Paseo subagent calls navigateToAgent`
-  - `provider subagent cannot navigate and does not send messages`
-- `src/dual-screen/console/console-shell.test.tsx` (11 tests):
-  - Tab 切换、工作区 Tab 挂载、空提示抑制、未读红点显示等全部 11 个测试通过。
-- `src/dual-top-clean.test.ts` (10 tests):
-  - 与 P2-04 合并后的上屏净化逻辑全部 10 个测试通过。
-
-### 6.2 质量检查通过记录
-
-- **Typecheck**：全仓库 `npm run typecheck` 执行 `tsgo` 检查无错误，已通过（输出记录于 pre-commit 钩子日志）。
-- **Lint**：`npm run lint` 检查 `oxlint` 0 warnings, 0 errors（输出见 [`thor-results/P2-05/checks/lint-output.txt`](thor-results/P2-05/checks/lint-output.txt)）。
-- **Format**：`npm run format:check:files` 验证格式完全符合规范（输出见 [`thor-results/P2-05/checks/format-output.txt`](thor-results/P2-05/checks/format-output.txt)）。
-
----
-
-## 7. 真机验证清单（交付下一批设备回归）
-
-- [ ] **下屏工作区列表展示**：
-  - 打开下屏控制台并切换到“工作区”标签。
-  - 正确列出所有项目（带项目名称标题）及各项目下的工作区卡片。
-  - 工作区卡片下缩进列出该工作区的所有普通 Agent 与子 Agent。
-- [ ] **状态排序验证**：
-  - 在同一项目或工作区下，处于 `needs_input`（等待确认/审批）的智能体排在最上方；依次往下为 `failed`、`attention`、`running`、`done`。
-  - 项目和工作区右侧的胶囊状态由包含的最紧急智能体状态决定。
-- [ ] **点击工作区导航**：
-  - 点击某个工作区卡片，上屏立即切换到该工作区。
-- [ ] **点击 Agent 导航**：
-  - 点击某个智能体行（或 Paseo 子智能体），上屏立即切换并聚焦至该 Agent 会话 Tab。
-- [ ] **高亮同步**：
-  - 上屏当前展示的工作区在下屏工作区卡片上有明显高亮底色和边框。
-  - 上屏当前活跃的 Agent Tab 在下屏 Agent 列表中高亮显示。
-- [ ] **Provider 子智能体限制**：
-  - Provider 子智能体（如文件搜索、内置工具等）带有 “Subagent” 标牌，点击时不进行误导性的普通会话发送。
-- [ ] **单屏与侧边栏回归**：
-  - 在关闭双屏（单屏常规手机或桌面）模式下，抽屉侧边栏和完整侧边栏行为、折叠、选中态与上游原本表现完全一致。
+- 手柄十字键在列表里移动（P2-14）没做。
+- 没有真机截图，视觉和实际命中区未验证；上面的清单需要在真机上过一遍。
+- `ConsoleWorkspacesTab` 的 agent 行仍是新写的（见第 4 节理由），没有复用 `AgentList`。
+- 跨工作区子 agent 仍按父 agent 的 workspace 导航；现有子 agent 与父同工作区，未单独处理。
