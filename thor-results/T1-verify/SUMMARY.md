@@ -6,12 +6,12 @@
 
 ## 0. 被测对象
 
-| 项 | 值 |
-|---|---|
-| 分支 / 提交 | `p1-poc` @ `6748d0047`（`git pull --ff-only` 后与 `origin/p1-poc` 一致） |
-| APK 来源 | GitHub prerelease `p1-poc-5bad449b5`，`gh release download ... --dir thor-results/T1-verify/apk` |
-| APK sha256（独立计算） | `d843e22fe3ef27ac78f4d8c5c8399e1e9aeac41fc0e4ac0751d3f457af9665bf` |
-| 安装方式 | `adb install -r`（未卸载 `sh.paseo`） |
+| 项                     | 值                                                                                               |
+| ---------------------- | ------------------------------------------------------------------------------------------------ |
+| 分支 / 提交            | `p1-poc` @ `6748d0047`（`git pull --ff-only` 后与 `origin/p1-poc` 一致）                         |
+| APK 来源               | GitHub prerelease `p1-poc-5bad449b5`，`gh release download ... --dir thor-results/T1-verify/apk` |
+| APK sha256（独立计算） | `d843e22fe3ef27ac78f4d8c5c8399e1e9aeac41fc0e4ac0751d3f457af9665bf`                               |
+| 安装方式               | `adb install -r`（未卸载 `sh.paseo`）                                                            |
 
 - sha256 记在 `apk-sha256.txt`，与 release 说明里写的值一致（本报告的值由 `sha256sum` 实测得到，不是抄的）。
 - 按任务卡要求**没有使用** `artifacts/` 下的本地 APK；仓库里那份与人下载的字节相同（仅作对照，未安装）。
@@ -19,13 +19,13 @@
 
 ## 1. 结论汇总
 
-| # | 结论 | 一句话 | 主要证据 |
-|---|---|---|---|
-| Q1 | **PASS**（限定：常规状态） | 下屏显示诊断页、上屏原版欢迎页正常；连续 5 分钟同一进程无崩溃、无 ANR、无重挂载。**但一旦点下屏输入框就进入 Q3 的故障态**（ANR/进程被杀），所以"整体稳定"不成立 | `Q1-5min-start-*.png`、`Q1-5min-end-*.png`、`logcat.txt`（08:12:17→08:18 只有 `surface mounted id=1 live=1` 一条） |
-| Q2 | **PASS** | 下屏点 3 次、上屏浮标点 2 次，两块屏计数都是 5，双向共享同一个 store | `Q2-bottom-after3bot*.png`（3→5）、`Q2-top-after3bot2top.png`（PoC 5） |
-| Q3 | **FAIL** | 点下屏输入框后：键盘**从未出现**（任何一块屏都没有）、注入的文字进不了下屏输入框、上屏窗口被加上 `NOT_FOCUSABLE` 且退出输入态后不恢复；随后任何按键都会在 5 秒后把应用 ANR 掉 | `Q3-R1.txt`/`Q3-R2.txt`/`Q3-R3.txt`、`Q3-window-flags.txt`、`Q3-window-flags-after-top-tap.txt`、`Q3-surface-churn.txt`、`Q3-anr-events-all.txt` |
-| Q4 | **PARTIAL** | 未进入输入态时表现符合规格：触摸下屏后 `mTopFocusedDisplayId=0`，14 个手柄键全部路由到上屏并带 `window=top`，B 不关下屏、不退桌面；但 ① 输入态下按键完全收不到（`window=bottom` 一次都没有）② BACK 没被吞掉，一次 BACK 就退回桌面 ③ 每个进程里第一个 `ACTION_DOWN` 丢日志 | `Q4-14keys-window-top.txt`、`Q4-step3-notes.txt`、`Q4-bottom-after-B.png`、`Q4-back-key.txt` |
-| Q5 | **PARTIAL** | 深色模式来回切、HOME→重新进入 ×5、force-stop 后冷启动，三项都正常：下屏自动恢复、计数器保留、`live` 始终 ≤1、无崩溃、无重复挂载。**未测**：物理关屏/开屏、合盖 10 秒再开（任务卡未列，设备侧未操作） | `Q5-night-yes-*`、`Q5-night-no-*`、`Q5-home-*.png`、`Q5-home-cycle.txt`、`Q5-coldstart*` |
+| #   | 结论                       | 一句话                                                                                                                                                                                                                                                                    | 主要证据                                                                                                                                         |
+| --- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Q1  | **PASS**（限定：常规状态） | 下屏显示诊断页、上屏原版欢迎页正常；连续 5 分钟同一进程无崩溃、无 ANR、无重挂载。**但一旦点下屏输入框就进入 Q3 的故障态**（ANR/进程被杀），所以"整体稳定"不成立                                                                                                           | `Q1-5min-start-*.png`、`Q1-5min-end-*.png`、`logcat.txt`（08:12:17→08:18 只有 `surface mounted id=1 live=1` 一条）                               |
+| Q2  | **PASS**                   | 下屏点 3 次、上屏浮标点 2 次，两块屏计数都是 5，双向共享同一个 store                                                                                                                                                                                                      | `Q2-bottom-after3bot*.png`（3→5）、`Q2-top-after3bot2top.png`（PoC 5）                                                                           |
+| Q3  | **FAIL**                   | 点下屏输入框后：键盘**从未出现**（任何一块屏都没有）、注入的文字进不了下屏输入框、上屏窗口被加上 `NOT_FOCUSABLE` 且退出输入态后不恢复；随后任何按键都会在 5 秒后把应用 ANR 掉                                                                                             | `Q3-R1.txt`/`Q3-R2.txt`/`Q3-R3.txt`、`Q3-window-flags.txt`、`Q3-window-flags-after-top-tap.txt`、`Q3-surface-churn.txt`、`Q3-anr-events-all.txt` |
+| Q4  | **PARTIAL**                | 未进入输入态时表现符合规格：触摸下屏后 `mTopFocusedDisplayId=0`，14 个手柄键全部路由到上屏并带 `window=top`，B 不关下屏、不退桌面；但 ① 输入态下按键完全收不到（`window=bottom` 一次都没有）② BACK 没被吞掉，一次 BACK 就退回桌面 ③ 每个进程里第一个 `ACTION_DOWN` 丢日志 | `Q4-14keys-window-top.txt`、`Q4-step3-notes.txt`、`Q4-bottom-after-B.png`、`Q4-back-key.txt`                                                     |
+| Q5  | **PARTIAL**                | 深色模式来回切、HOME→重新进入 ×5、force-stop 后冷启动，三项都正常：下屏自动恢复、计数器保留、`live` 始终 ≤1、无崩溃、无重复挂载。**未测**：物理关屏/开屏、合盖 10 秒再开（任务卡未列，设备侧未操作）                                                                      | `Q5-night-yes-*`、`Q5-night-no-*`、`Q5-home-*.png`、`Q5-home-cycle.txt`、`Q5-coldstart*`                                                         |
 
 关于 ANR 的可信度：一共观察到 10 次 `am_anr ... Input dispatching timed out (Application does not have a focused window)`。其中 **5 次发生在屏幕常亮固定之后（08:05:08 / 08:07:08 / 08:08:35 各轮 R1–R3 + 早期两次 07:53:59 / 07:55:19）**，其余 5 次（07:57:37–08:03:03）发生在屏幕自动熄屏的干扰窗口里，不作为结论依据（见第 2 节）。全量清单见 `Q3-anr-events-all.txt`。
 
@@ -54,14 +54,14 @@
 
 以 `Q3-R1/R2/R3` 三轮（屏幕常亮，每轮先 `am force-stop` 再冷启动）为准，三轮结果完全一致：
 
-| 步骤 | 实测 |
-|---|---|
-| a. 点下屏输入框 `(400,930)` | `dumpsys input_method`：`mShowRequested=false mInputShown=false`；InputMethod 窗口始终 `mDisplayId=0`；下屏窗口变成 focusable（`focus bottomFocusable=true`），display 0 的 `mCurrentFocus` 变为 **null**，display 4 的 `mCurrentFocus` 变成 PoC 的 Presentation |
-| a. 是否全屏输入模式 | 不涉及：键盘根本没弹（两块屏截图都没有键盘），所以"不进全屏模式"这一条是"没机会发生"而不是"验证通过" |
-| b. 输入期间按 BUTTON_A | PaseoDual **一行日志都没有**（`Q3-early-r1b-keyA-empty.txt` 为空文件） |
-| c. `input text hello` + 点"发送" | `hello` 没有进入下屏输入框（`Q3-early-text-hello-bottom.png`、`Q3-early-r1c-after-text.png` 仍是占位符"底部输入"）；点发送后按到的已经是 ANR 对话框 |
-| d. 发送后不触摸屏幕按 DPAD_DOWN + BUTTON_A | 日志里没有这两个键；display 0 与 display 4 的 `mCurrentFocus` 都是 `null`；随后 `am_anr ... Application does not have a focused window`，进程被系统杀掉 |
-| e. 点一下上屏空白再按 | 只能在重启后观察：重启后点上屏，`mTopFocusedDisplayId=0`，DPAD_DOWN/A 正常进来（`window=top`）。说明**输入态一旦进入就不可恢复**，只能杀进程 |
+| 步骤                                       | 实测                                                                                                                                                                                                                                                             |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a. 点下屏输入框 `(400,930)`                | `dumpsys input_method`：`mShowRequested=false mInputShown=false`；InputMethod 窗口始终 `mDisplayId=0`；下屏窗口变成 focusable（`focus bottomFocusable=true`），display 0 的 `mCurrentFocus` 变为 **null**，display 4 的 `mCurrentFocus` 变成 PoC 的 Presentation |
+| a. 是否全屏输入模式                        | 不涉及：键盘根本没弹（两块屏截图都没有键盘），所以"不进全屏模式"这一条是"没机会发生"而不是"验证通过"                                                                                                                                                             |
+| b. 输入期间按 BUTTON_A                     | PaseoDual **一行日志都没有**（`Q3-early-r1b-keyA-empty.txt` 为空文件）                                                                                                                                                                                           |
+| c. `input text hello` + 点"发送"           | `hello` 没有进入下屏输入框（`Q3-early-text-hello-bottom.png`、`Q3-early-r1c-after-text.png` 仍是占位符"底部输入"）；点发送后按到的已经是 ANR 对话框                                                                                                              |
+| d. 发送后不触摸屏幕按 DPAD_DOWN + BUTTON_A | 日志里没有这两个键；display 0 与 display 4 的 `mCurrentFocus` 都是 `null`；随后 `am_anr ... Application does not have a focused window`，进程被系统杀掉                                                                                                          |
+| e. 点一下上屏空白再按                      | 只能在重启后观察：重启后点上屏，`mTopFocusedDisplayId=0`，DPAD_DOWN/A 正常进来（`window=top`）。说明**输入态一旦进入就不可恢复**，只能杀进程                                                                                                                     |
 
 机制（有窗口级证据）：
 
@@ -88,13 +88,13 @@
 
 ### Q5 生命周期 —— PARTIAL
 
-| 场景 | 结果 | 证据 |
-|---|---|---|
-| 深色模式 `cmd uimode night yes` | 下屏正常变深色、计数器保留（2）、无重挂载、`live=1`、上屏也变深色 | `Q5-night-yes-bottom.png`、`Q5-night-yes-top.png`、`Q5-night-yes-log.txt` |
-| 切回 `night no` | 同上，日志里 `surface`/`keys installed` 行为空（无重建） | `Q5-night-no-bottom.png`、`Q5-night-no-top.png`、`Q5-night-no-log.txt`（空文件） |
-| HOME → 重新进入 ×5 | 每次都是同一个 pid、无重挂载、无崩溃；下屏每次都正常、计数保留（2） | `Q5-home-cycle.txt`、`Q5-home-1..5-bottom.png` |
-| `am force-stop` 后冷启动 | 下屏重建 1 个 Surface（`id=1 live=1`）、页面正常、计数器重置为 0（新进程，符合预期） | `Q5-coldstart.txt`、`Q5-coldstart-bottom.png` |
-| 关下屏 / 开下屏 / 合盖 10 秒再开 | **未测**（任务卡未列，设备侧需要物理开关或合盖） | — |
+| 场景                             | 结果                                                                                 | 证据                                                                             |
+| -------------------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| 深色模式 `cmd uimode night yes`  | 下屏正常变深色、计数器保留（2）、无重挂载、`live=1`、上屏也变深色                    | `Q5-night-yes-bottom.png`、`Q5-night-yes-top.png`、`Q5-night-yes-log.txt`        |
+| 切回 `night no`                  | 同上，日志里 `surface`/`keys installed` 行为空（无重建）                             | `Q5-night-no-bottom.png`、`Q5-night-no-top.png`、`Q5-night-no-log.txt`（空文件） |
+| HOME → 重新进入 ×5               | 每次都是同一个 pid、无重挂载、无崩溃；下屏每次都正常、计数保留（2）                  | `Q5-home-cycle.txt`、`Q5-home-1..5-bottom.png`                                   |
+| `am force-stop` 后冷启动         | 下屏重建 1 个 Surface（`id=1 live=1`）、页面正常、计数器重置为 0（新进程，符合预期） | `Q5-coldstart.txt`、`Q5-coldstart-bottom.png`                                    |
+| 关下屏 / 开下屏 / 合盖 10 秒再开 | **未测**（任务卡未列，设备侧需要物理开关或合盖）                                     | —                                                                                |
 
 补充：改深色模式时上屏 Activity **没有重建**（日志里没有新的 `keys installed screen=top`，pid 不变），所以规格说的"上屏 Activity 重建（旋转或改深色模式）"这一条实际上没被触发；"重建后下屏能恢复"未验证。
 
@@ -104,19 +104,19 @@
 
 ## 4. 第 4 步三轮原始记录表（屏幕常亮固定后）
 
-| 项 | 第 1 轮（pid 13612） | 第 2 轮（pid 14396） | 第 3 轮（pid 15018） |
-|---|---|---|---|
-| 基线：上屏 Activity `fl=` | 无 `NOT_FOCUSABLE` | 无 `NOT_FOCUSABLE` | 无 `NOT_FOCUSABLE` |
-| a. 点下屏输入框后 `mShowRequested` | false | false | false |
-| a. 点后 `mTopFocusedDisplayId` | 0 | 0 | 0 |
-| a. display 0 `mCurrentFocus` | **null** | **null** | **null** |
-| a. display 4 `mCurrentFocus` | PoC Presentation | PoC Presentation | PoC Presentation |
-| a. 上屏 Activity `fl=` | **含 NOT_FOCUSABLE** | **含 NOT_FOCUSABLE** | **含 NOT_FOCUSABLE** |
-| b. 输入态注入 BUTTON_A | 无日志，进程存活 | 无日志，进程存活 | 无日志，进程存活 |
-| c. 点发送后 | 两块屏都变成 ANR 对话框 | ANR 对话框 | ANR 对话框 |
-| d. 发送后注入 DPAD_DOWN+A | 无日志；进程被杀（launcher 回前台） | 无日志；进程被杀 | 无日志；进程被杀 |
-| e. 重启 + 点上屏空白后 | display 0 = PoC Activity，DPAD_DOWN/A 日志 `window=top` | 同左 | 同左 |
-| 原始记录 | `Q3-R1.txt` | `Q3-R2.txt` | `Q3-R3.txt` |
+| 项                                 | 第 1 轮（pid 13612）                                    | 第 2 轮（pid 14396） | 第 3 轮（pid 15018） |
+| ---------------------------------- | ------------------------------------------------------- | -------------------- | -------------------- |
+| 基线：上屏 Activity `fl=`          | 无 `NOT_FOCUSABLE`                                      | 无 `NOT_FOCUSABLE`   | 无 `NOT_FOCUSABLE`   |
+| a. 点下屏输入框后 `mShowRequested` | false                                                   | false                | false                |
+| a. 点后 `mTopFocusedDisplayId`     | 0                                                       | 0                    | 0                    |
+| a. display 0 `mCurrentFocus`       | **null**                                                | **null**             | **null**             |
+| a. display 4 `mCurrentFocus`       | PoC Presentation                                        | PoC Presentation     | PoC Presentation     |
+| a. 上屏 Activity `fl=`             | **含 NOT_FOCUSABLE**                                    | **含 NOT_FOCUSABLE** | **含 NOT_FOCUSABLE** |
+| b. 输入态注入 BUTTON_A             | 无日志，进程存活                                        | 无日志，进程存活     | 无日志，进程存活     |
+| c. 点发送后                        | 两块屏都变成 ANR 对话框                                 | ANR 对话框           | ANR 对话框           |
+| d. 发送后注入 DPAD_DOWN+A          | 无日志；进程被杀（launcher 回前台）                     | 无日志；进程被杀     | 无日志；进程被杀     |
+| e. 重启 + 点上屏空白后             | display 0 = PoC Activity，DPAD_DOWN/A 日志 `window=top` | 同左                 | 同左                 |
+| 原始记录                           | `Q3-R1.txt`                                             | `Q3-R2.txt`          | `Q3-R3.txt`          |
 
 三轮结论一致，可重复。
 
@@ -150,21 +150,21 @@
 
 ## 8. 证据文件索引
 
-| 文件 | 内容 |
-|---|---|
-| `logcat.txt` | 全程 `adb logcat -v time -s PaseoDual:*`，713 行 |
-| `apk-sha256.txt` | 下载 APK 的 sha256 |
-| `Q1-5min-{start,end}-{top,bottom}.png` | 5 分钟稳定性测试前后两屏截图 |
-| `Q2-*.png` | 计数共享的 4 张截图 |
-| `Q3-R1.txt` `Q3-R2.txt` `Q3-R3.txt` | 第 4 步三轮权威原始记录（表格来源） |
-| `Q3-early-*` | 修正屏幕休眠前的早期记录与截图（与 R1–R3 结论一致，作为补充） |
-| `Q3-invalid-r3/r4-screen-asleep.txt` | 被熄屏污染、不作为结论的两轮 |
-| `Q3-window-flags.txt` `Q3-window-flags-after-top-tap.txt` `Q3-paseo-window-flags.txt` | 输入态 / 退出输入态后上屏窗口 `fl=` |
-| `Q3-surface-churn.txt` | Surface 反复挂载统计与原文 |
-| `Q3-anr-events-all.txt` `Q3-r0-anr*.txt` `diag-app-died-*.txt` | ANR / 进程被杀证据 |
-| `Q4-14keys-window-top.txt` `Q4-step3-notes.txt` | 14 键注入、B 键、下屏点按后的按键记录 |
-| `Q4-back-key.txt` | BACK 退回桌面的前后焦点 |
-| `Q4-bottom-after-B.png` `Q4-bottom-app-in-background.png` | B 之后 / 退到后台时下屏仍在 |
-| `Q5-night-*` `Q5-home-*` `Q5-coldstart*` `Q5-home-cycle.txt` | 生命周期各组证据 |
-| `Q6-packages.txt` | 两个包名共存 |
-| `env-note.txt` | 改动前的设备设置原值 |
+| 文件                                                                                  | 内容                                                          |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `logcat.txt`                                                                          | 全程 `adb logcat -v time -s PaseoDual:*`，713 行              |
+| `apk-sha256.txt`                                                                      | 下载 APK 的 sha256                                            |
+| `Q1-5min-{start,end}-{top,bottom}.png`                                                | 5 分钟稳定性测试前后两屏截图                                  |
+| `Q2-*.png`                                                                            | 计数共享的 4 张截图                                           |
+| `Q3-R1.txt` `Q3-R2.txt` `Q3-R3.txt`                                                   | 第 4 步三轮权威原始记录（表格来源）                           |
+| `Q3-early-*`                                                                          | 修正屏幕休眠前的早期记录与截图（与 R1–R3 结论一致，作为补充） |
+| `Q3-invalid-r3/r4-screen-asleep.txt`                                                  | 被熄屏污染、不作为结论的两轮                                  |
+| `Q3-window-flags.txt` `Q3-window-flags-after-top-tap.txt` `Q3-paseo-window-flags.txt` | 输入态 / 退出输入态后上屏窗口 `fl=`                           |
+| `Q3-surface-churn.txt`                                                                | Surface 反复挂载统计与原文                                    |
+| `Q3-anr-events-all.txt` `Q3-r0-anr*.txt` `diag-app-died-*.txt`                        | ANR / 进程被杀证据                                            |
+| `Q4-14keys-window-top.txt` `Q4-step3-notes.txt`                                       | 14 键注入、B 键、下屏点按后的按键记录                         |
+| `Q4-back-key.txt`                                                                     | BACK 退回桌面的前后焦点                                       |
+| `Q4-bottom-after-B.png` `Q4-bottom-app-in-background.png`                             | B 之后 / 退到后台时下屏仍在                                   |
+| `Q5-night-*` `Q5-home-*` `Q5-coldstart*` `Q5-home-cycle.txt`                          | 生命周期各组证据                                              |
+| `Q6-packages.txt`                                                                     | 两个包名共存                                                  |
+| `env-note.txt`                                                                        | 改动前的设备设置原值                                          |
