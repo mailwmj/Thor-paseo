@@ -2,9 +2,8 @@
 
 **第二次复审后的最终 APK（双屏版）：sha256 `f98c4edc8b13bf1777aa33d1993c8fff20990ffabfd6c7b88b24b4d84a00270e`**，
 由提交 **`8346d2926`** 用 `scripts/thor/build-poc.ps1` 编出（6 分 30 秒）。对照 APK（开关关闭）：
-**sha256 `2c931dcbac569802e5f0004af4e53445c6bb265190cd3ac9f8368cff98d0bf51`**，同一提交用
-`build-poc.ps1 -NoDual` 编出（第一次编出来的包沿用上一轮的 JS 产物、内联值还是 1，
-V1 因此假失败；`build-poc.ps1 -NoDual` 现在会先删掉上一次的 JS 产物，见"第二轮复审修复"）。
+**sha256 `de87243e9bfbde0dea524290dfec935852ec12399f5b373b7704502f2917e95e`**，同一提交用
+`build-poc.ps1 -NoDual` 编出。
 
 前两轮的记录保留在下面，数字分别指 `b3a794c1…`/`67833a408` 与 `37b14467…`/`e74852d58`。
 
@@ -212,11 +211,15 @@ $ npm run format:check:files -- <改过的文件> → 通过
 
 回归（同一批物理操作由用户完成）：
 
-- **V1**（对照 APK `2c931dcb…`）：冷启动、点下屏坐标、按 B、HOME、回到应用后，PRESENTATION 窗口 0、
-  `PaseoDual` 0 行、`PaseoBottomScreen` 0 次（`final/v1-rerun3-nodual.txt`）。
-  第一次用 `-NoDual` 编出的包装上后仍有 19 行 `PaseoDual`、1 个下屏窗口，查明是沿用了上一轮的
-  JS 产物；已修脚本并重编，这一轮的失败记录不作为验收证据。
-- **V2**：关下屏 → `settings system dual_screen_display_mode=1`、快照 `visible=false` `active=false`、
+- **V1**（对照 APK `de87243e…`）：先核对设备上安装包的 sha256 与构包一致，再冷启动、点下屏坐标、
+  按 B、HOME、回到应用：PRESENTATION 窗口 0、`PaseoDual` 0 行、`PaseoBottomScreen` 0 次
+  （`final/v1-rerun4-nodual.txt`）。前面两次 V1 假失败的原因查清了：`adb install -r` 报
+  `INSTALL_PARSE_FAILED_NO_CERTIFICATES`（复制 APK 时文件不完整），安装没成功、跑的还是上一个双屏包。
+  所以现在 V1 的证据里带设备上安装包的 sha256；`build-poc.ps1 -NoDual` 的清理保留为防御措施。
+- **V2**（后半段改为命令行完成，不再需要手按，见 `final/v2-cli-toggle.txt`）：
+  `settings put system dual_screen_display_mode 1` → 快照 `visible=false displayOn=false`（active=false），
+  `put ... 0` → `visible=true displayOn=true`（active=true），测完写回原值 0；全程窗口数 1。
+  手按那半段：关下屏 → `settings system dual_screen_display_mode=1`、快照 `visible=false` `active=false`、
   Surface 保留、窗口 1 个；重开 → `surface resumed`、`key routing dual=true`、`active=true`
   （`final/v2-rerun2-bottom-off-keys.txt`、`final/v2v3-rerun2.txt`）。
 - **单屏按键**：关下屏后 `input -d 0 keyevent KEYCODE_BUTTON_B` 日志 0 行；双屏有效时同键记录

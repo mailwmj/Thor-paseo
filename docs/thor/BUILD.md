@@ -102,6 +102,14 @@ Windows 上的环境准备、编译和调试都走这几个受版本管理的脚
 
 本机特有的值（mise 数据目录、`HOME`、`GRADLE_USER_HOME`）放在**被 git 忽略**的 `scripts/thor/local.ps1`，变量清单见受跟踪的 `local.example.ps1`；被跟踪的文件里不写任何本机路径。增量编译的 stamp 在 `scripts/thor/.state/build-stamp.json`，同样不提交。
 
+开关关闭的对照包用 `build-poc.ps1 -NoDual`（不设 `EXPO_PUBLIC_THOR_DUAL`），验收前必须核对设备上的包：
+`adb.ps1 shell "sha256sum $(pm path sh.paseo.debug | sed s/package://)"`，签名校验失败时 `install -r` 只会留下旧包，
+看起来像"开关没生效"。
+
+V2 的"关下屏 → 开下屏"可以直接用命令做，不用手按：`adb.ps1 shell "settings put system dual_screen_display_mode 1"`
+关、`... 0` 开（间隔 2 秒）。**测完必须恢复原值**：先 `settings get system dual_screen_display_mode` 记下，测完写回；
+原来是 null 就用 `settings delete system dual_screen_display_mode`。
+
 `build-fast.ps1` 判断"要不要重新 prebuild"看的是内容哈希：`package-lock.json`、`packages/app/app.config.js`、`packages/app/metro.config.cjs`、`packages/app/plugins/**`，以及 `packages/app/modules/*/` 下的 `expo-module.config.json`、`app.plugin.js`、`package.json`。Kotlin/C++ 源码不算在内——改它们由 Gradle 增量处理，不需要重新 prebuild（脚本会打印"跳过 build:app-deps 和 expo prebuild"）。`-Full` 可以强制全部重跑。
 
 ### 快速迭代的实测时间（2026-11-08，同一台电脑）
