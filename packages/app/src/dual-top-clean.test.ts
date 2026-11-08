@@ -8,14 +8,22 @@ vi.mock("@react-native-async-storage/async-storage", () => ({
   },
 }));
 
+import { useDualScreenStore } from "@/dual-screen/dual-screen-store";
 import { usePanelStore } from "@/stores/panel-store";
 import {
   collectAllTabs,
   selectExplorerSidebarPaneId,
   useWorkspaceLayoutStore,
 } from "@/stores/workspace-layout-store";
-import { isExplorerSidebarOpen, showExplorerSidebar } from "@/workspace-tabs/explorer-sidebar";
 import {
+  isExplorerSidebarOpen,
+  openExplorerSidebarView,
+  showExplorerSidebar,
+  toggleExplorerSidebar,
+} from "@/workspace-tabs/explorer-sidebar";
+import {
+  __setThorDualActiveForTest,
+  getIsThorDualActive,
   resolveThorCleanExplorerIsOpen,
   resolveThorCleanExplorerVisible,
   resolveThorCleanFocusModeEnabled,
@@ -25,6 +33,7 @@ import {
   resolveThorCleanSidebarMount,
   resolveThorCleanSidebarPresentation,
   shouldPreventSidebarToggle,
+  useIsThorDualActive,
 } from "@/dual-top-clean";
 
 const WORKSPACE_KEY = "server-1:ws-clean-test";
@@ -39,6 +48,8 @@ function extractTabIds(root: Parameters<typeof collectAllTabs>[0]): string[] {
 }
 
 beforeEach(() => {
+  __setThorDualActiveForTest(null);
+  useDualScreenStore.getState().reset();
   useWorkspaceLayoutStore.setState({
     layoutByWorkspace: {},
     explorerSidebarPaneIdByWorkspace: {},
@@ -406,5 +417,176 @@ describe("P2-04 Tab count and descriptors are preserved through dual screen", ()
     const allTabIdsAfter = extractTabIds(rootAfter);
     expect(allTabIdsAfter.length).toBe(allTabIdsBefore.length);
     expect(allTabIdsAfter).toEqual(allTabIdsBefore);
+  });
+});
+
+describe("P2-04 Explorer sidebar choke points block layout store mutation during dual screen", () => {
+  it("blocks open, show, and toggle from writing to workspace-layout store when dual active, and restores normal behavior in single screen", () => {
+    // 1. Establish an active workspace with NO explorer sidebar open.
+    const store = useWorkspaceLayoutStore.getState();
+    store.openTab({
+      workspaceKey: WORKSPACE_KEY,
+      target: { kind: "agent", agentId: "main-agent" },
+      intent: "reveal",
+    });
+    expect(isExplorerSidebarOpen({ isCompact: false, workspaceKey: WORKSPACE_KEY })).toBe(false);
+    expect(store.explorerSidebarPaneIdByWorkspace[WORKSPACE_KEY]).toBeUndefined();
+
+    // 2. Activate Thor dual screen mode.
+    __setThorDualActiveForTest(true);
+    expect(getIsThorDualActive()).toBe(true);
+    expect(shouldPreventSidebarToggle(getIsThorDualActive())).toBe(true);
+
+    // 3. Attempt to reveal explorer via openExplorerSidebarView (simulates agent-stream inline click, diff capsule, etc.).
+    openExplorerSidebarView({
+      isCompact: false,
+      workspaceKey: WORKSPACE_KEY,
+      view: "files",
+    });
+    // Verify store was NOT touched.
+    expect(
+      useWorkspaceLayoutStore.getState().explorerSidebarPaneIdByWorkspace[WORKSPACE_KEY],
+    ).toBeUndefined();
+    expect(isExplorerSidebarOpen({ isCompact: false, workspaceKey: WORKSPACE_KEY })).toBe(false);
+
+    // 4. Attempt to show explorer via showExplorerSidebar.
+    const showResult = showExplorerSidebar({
+      isCompact: false,
+      workspaceKey: WORKSPACE_KEY,
+    });
+    expect(showResult).toBeNull();
+    expect(
+      useWorkspaceLayoutStore.getState().explorerSidebarPaneIdByWorkspace[WORKSPACE_KEY],
+    ).toBeUndefined();
+    expect(isExplorerSidebarOpen({ isCompact: false, workspaceKey: WORKSPACE_KEY })).toBe(false);
+
+    // 5. Attempt to toggle explorer via toggleExplorerSidebar.
+    toggleExplorerSidebar({
+      isCompact: false,
+      workspaceKey: WORKSPACE_KEY,
+    });
+    expect(
+      useWorkspaceLayoutStore.getState().explorerSidebarPaneIdByWorkspace[WORKSPACE_KEY],
+    ).toBeUndefined();
+    expect(isExplorerSidebarOpen({ isCompact: false, workspaceKey: WORKSPACE_KEY })).toBe(false);
+
+    // 6. Deactivate Thor dual screen (return to single screen).
+    __setThorDualActiveForTest(false);
+    expect(getIsThorDualActive()).toBe(false);
+    expect(shouldPreventSidebarToggle(getIsThorDualActive())).toBe(false);
+
+    // 7. Verify standard single-screen behavior works normally.
+    const singleScreenPaneId = showExplorerSidebar({
+      isCompact: false,
+      workspaceKey: WORKSPACE_KEY,
+    });
+    expect(singleScreenPaneId).toBeTruthy();
+    expect(useWorkspaceLayoutStore.getState().explorerSidebarPaneIdByWorkspace[WORKSPACE_KEY]).toBe(
+      singleScreenPaneId,
+    );
+    expect(isExplorerSidebarOpen({ isCompact: false, workspaceKey: WORKSPACE_KEY })).toBe(true);
+
+    // Toggling in single screen hides the explorer.
+    toggleExplorerSidebar({
+      isCompact: false,
+      workspaceKey: WORKSPACE_KEY,
+    });
+    expect(isExplorerSidebarOpen({ isCompact: false, workspaceKey: WORKSPACE_KEY })).toBe(false);
+  });
+});
+
+describe("P2-04 Dual-screen active wiring regression", () => {
+  it("when isDualActive is true, forces sidebar hidden, suppresses explorer, hides header, and retains all tabs in wide-screen branch", () => {
+    // Set up dual active state
+    __setThorDualActiveForTest(true);
+
+    const isDualActive = getIsThorDualActive();
+    expect(isDualActive).toBe(true);
+    expect(useIsThorDualActive()).toBe(true);
+
+    // Set up user preferences: left sidebar dock open, header visible, explorer open with tabs
+    usePanelStore.setState({
+      desktop: {
+        agentListOpen: true,
+        focusModeEnabled: false,
+      },
+    });
+
+    const store = useWorkspaceLayoutStore.getState();
+    const explorerPaneId = store.showExplorerSidebar(WORKSPACE_KEY);
+    store.openTab({
+      workspaceKey: WORKSPACE_KEY,
+      target: { kind: "files" },
+      intent: "reveal",
+      placement: { mode: "pane", paneId: explorerPaneId! },
+    });
+
+    const currentLayout = useWorkspaceLayoutStore.getState().layoutByWorkspace[WORKSPACE_KEY]!;
+    const mainPaneId = currentLayout.focusedPaneId;
+    store.openTab({
+      workspaceKey: WORKSPACE_KEY,
+      target: { kind: "agent", agentId: "agent-alpha" },
+      intent: "reveal",
+      placement: { mode: "pane", paneId: mainPaneId! },
+    });
+    store.openTab({
+      workspaceKey: WORKSPACE_KEY,
+      target: { kind: "terminal", terminalId: "term-alpha" },
+      intent: "reveal",
+      placement: { mode: "pane", paneId: mainPaneId! },
+    });
+
+    // 1. Sidebar presentation is forced to 'hidden'
+    const sidebarPresentation = resolveThorCleanSidebarPresentation({
+      isDualActive,
+      standardPresentation: "dock",
+    });
+    expect(sidebarPresentation).toBe("hidden");
+
+    // 2. Sidebar mounting is disabled
+    expect(resolveThorCleanSidebarMount({ isDualActive, mounted: true })).toBe(false);
+
+    // 3. Chrome controls and gestures are disabled
+    expect(resolveThorCleanSidebarControlsEnabled({ isDualActive, controlsEnabled: true })).toBe(
+      false,
+    );
+    expect(resolveThorCleanGestureEnabled({ isDualActive, gestureEnabled: true })).toBe(false);
+
+    // 4. Screen header is hidden
+    expect(resolveThorCleanShowScreenHeader({ isDualActive, standardShowHeader: true })).toBe(
+      false,
+    );
+
+    // 5. Explorer dock is closed
+    expect(resolveThorCleanExplorerIsOpen({ isDualActive, standardIsOpen: true })).toBe(false);
+    expect(resolveThorCleanExplorerVisible({ isDualActive, explorerShowing: true })).toBe(false);
+
+    // 6. Focus mode enabled is false (standard wide-screen branch in SplitContainer, exit focus button not rendered)
+    expect(resolveThorCleanFocusModeEnabled({ isDualActive, focusModeEnabled: false })).toBe(false);
+
+    // 7. Tabs in layout are fully retained
+    const layout = useWorkspaceLayoutStore.getState().layoutByWorkspace[WORKSPACE_KEY]!;
+    const allTabs = extractTabIds(layout.root);
+    expect(allTabs.length).toBeGreaterThanOrEqual(3);
+
+    // 8. When dual-screen turns off, values restore immediately without persistence mutation
+    __setThorDualActiveForTest(false);
+    const isDualActiveOff = getIsThorDualActive();
+    expect(isDualActiveOff).toBe(false);
+    expect(
+      resolveThorCleanSidebarPresentation({
+        isDualActive: isDualActiveOff,
+        standardPresentation: "dock",
+      }),
+    ).toBe("dock");
+    expect(resolveThorCleanSidebarMount({ isDualActive: isDualActiveOff, mounted: true })).toBe(
+      true,
+    );
+    expect(
+      resolveThorCleanShowScreenHeader({ isDualActive: isDualActiveOff, standardShowHeader: true }),
+    ).toBe(true);
+    expect(
+      resolveThorCleanExplorerIsOpen({ isDualActive: isDualActiveOff, standardIsOpen: true }),
+    ).toBe(true);
   });
 });

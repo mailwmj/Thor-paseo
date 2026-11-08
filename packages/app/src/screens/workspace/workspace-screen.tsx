@@ -1301,7 +1301,11 @@ function WorkspaceScreenContent({
     workspaceActive: isRouteFocused,
     isGit: isGitCheckout,
     layoutMode,
-    explorerOpen: isExplorerSidebarShowing,
+    // THOR(top-clean): In dual-screen mode, explorer is not considered open.
+    explorerOpen: resolveThorCleanExplorerVisible({
+      isDualActive: isThorDualActive,
+      explorerShowing: isExplorerSidebarShowing,
+    }),
   });
 
   const explorerSidebarToggleAccessibilityState = useMemo(

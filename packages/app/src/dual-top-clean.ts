@@ -7,6 +7,15 @@ import type { LeftSidebarPresentation } from "@/stores/panel-store";
  * An ordinary build has `EXPO_PUBLIC_THOR_DUAL` inlined as false, so the dynamic require
  * never executes and nothing in `src/dual-screen/` is evaluated.
  */
+let testDualActiveOverride: boolean | null = null;
+
+/**
+ * Test helper to simulate dual-screen active state in unit tests without native events.
+ */
+export function __setThorDualActiveForTest(value: boolean | null): void {
+  testDualActiveOverride = value;
+}
+
 const useDualActiveImpl: () => boolean = THOR_DUAL_ENABLED
   ? // oxlint-disable-next-line import/no-commonjs -- Conditional require enforces build-time tree shaking.
     (require("./dual-screen/dual-screen-store") as typeof import("./dual-screen/dual-screen-store"))
@@ -14,7 +23,32 @@ const useDualActiveImpl: () => boolean = THOR_DUAL_ENABLED
   : () => false;
 
 export function useIsThorDualActive(): boolean {
-  return useDualActiveImpl();
+  const dualActive = useDualActiveImpl();
+  if (testDualActiveOverride !== null) {
+    return testDualActiveOverride;
+  }
+  return dualActive;
+}
+
+/**
+ * Imperatively reads whether Thor dual-screen mode is currently active.
+ *
+ * Used at non-React action call-sites (such as `openExplorerSidebarView`, `showExplorerSidebar`,
+ * and `toggleExplorerSidebar`) to prevent writing to the layout store during dual-screen mode.
+ *
+ * When `THOR_DUAL_ENABLED` is false, returns false statically without evaluating `src/dual-screen/`.
+ */
+export function getIsThorDualActive(): boolean {
+  if (testDualActiveOverride !== null) {
+    return testDualActiveOverride;
+  }
+  if (!THOR_DUAL_ENABLED) {
+    return false;
+  }
+  // oxlint-disable-next-line import/no-commonjs -- Conditional require enforces build-time tree shaking.
+  const storeModule =
+    require("./dual-screen/dual-screen-store") as typeof import("./dual-screen/dual-screen-store");
+  return storeModule.computeDualActive(storeModule.useDualScreenStore.getState().dual);
 }
 
 /**

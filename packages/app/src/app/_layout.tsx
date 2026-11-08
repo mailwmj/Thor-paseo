@@ -51,6 +51,7 @@ import { AppDiagnosticHost } from "@/components/app-diagnostic-host";
 import { ThorDualMount } from "@/dual-build-mount";
 // THOR(top-clean): Dual-screen clean layout helpers for the top screen
 import {
+  resolveThorCleanExplorerVisible,
   resolveThorCleanGestureEnabled,
   resolveThorCleanSidebarControlsEnabled,
   resolveThorCleanSidebarMount,
@@ -489,7 +490,10 @@ function AppContainer({ children, chromeEnabled: chromeEnabledOverride }: AppCon
   });
   const appContentMinimumWidth = resolveDesktopAppContentMinimum({
     // THOR(top-clean): Explorer is hidden on the top screen in dual-screen mode.
-    explorerVisible: isWorkspaceRoute && explorerVisible && !isThorDualActive,
+    explorerVisible: resolveThorCleanExplorerVisible({
+      isDualActive: isThorDualActive,
+      explorerShowing: isWorkspaceRoute && explorerVisible,
+    }),
     isSettingsRoute: pathname.includes("/settings"),
   });
   // THOR(top-clean): In dual-screen mode, desktop sidebar mounting is disabled.
@@ -542,6 +546,7 @@ function AppContainer({ children, chromeEnabled: chromeEnabledOverride }: AppCon
         mounted: isCompactLayout ? chromeEnabled : desktopSidebarMounted,
       })}
       presentation={sidebarPresentation}
+      // THOR(top-clean): Disable left sidebar keyboard shortcuts in dual-screen mode.
       keyboardShortcutsEnabled={keyboardShortcutsEnabled && !isThorDualActive}
     />
   );
