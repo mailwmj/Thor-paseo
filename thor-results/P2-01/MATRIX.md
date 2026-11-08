@@ -105,7 +105,7 @@
 
 ## 6. 证据来源
 
-- 最终 APK：`artifacts/paseo-dogfood-arm64.apk`，**sha256 `ade38593c2b98d67ac6bce4b1aadaf6d48d0530f382fcbd877edb36048d2a2b6`**，由提交 **`7cd441a6f`** 编出（`scripts/thor/build-poc.ps1`，7m28s）。
+- 最终 APK：`artifacts/paseo-dogfood-arm64.apk`，**sha256 `31936ae2118346b87ac59c217448c5ee12bb9cd4e0338dc7e038d0d9808125a3`**，由提交 **`a26610622`** 编出（`scripts/thor/build-poc.ps1`，7m22s）。装这个 APK 复测过的项：实验页启动、O1 的 host 覆盖日志、O2 sheet 在下屏窗口（`final/windows-sheet.txt` 仍只有两个 paseo 窗口）、O6 的 IME inset 603px/261dp 与 dock 位置（`final/10-o6-dock-with-keyboard.png`、`final/o6-ime.txt`）、O7 的 `compact=false 833x468` 日志。其余各项的证据来自上一个同一份代码的 APK（`7cd441a6f`，sha256 `ade38593…2a2b6`），两者之间只差一条注释与文档。
 - 诊断阶段截图只用于"下屏没有 PortalProvider"和"没桥接时 dock 被盖住"两条，存 `diagnostic/`。
 - 设备设置：开测前读过 `ime_fixed=0 / ime_show_on_second=null / screen_focus_lock=0 / dual_screen_display_mode=0`（`baseline.txt`），**全程没有改动任何设备设置**；`am start --display 4` 只是打开系统设置观察输入法，没有写入。
 - 检查：`npm run typecheck`、`oxlint`、`oxfmt --check` 通过；Kotlin 改动后 `:paseo-dual-display:testDebugUnitTest` 通过（20s）。
