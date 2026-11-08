@@ -158,7 +158,11 @@ internal class BottomScreenHost(
     created?.stop()
     created?.detach()
     host.window?.let(onWindowDestroyed)
-    if (host.isShowing) host.dismiss()
+    // Dismissed unconditionally: `Presentation.isShowing()` already reports false for a window that
+    // was hidden by `suspend()`, while the window itself is still attached. Gating on it left a
+    // second presentation window behind after every stop/display-off cycle (thor-results/P2-02).
+    host.dismiss()
+    Log.i(LOG_TAG, "surface window dismissed reason=$reason dismissed=${host.window == null}")
     liveInstances -= 1
     generation = nextGeneration()
     // The window that measured the keyboard is gone: publish the reset under the new epoch, so the
