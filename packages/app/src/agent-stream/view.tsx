@@ -1,3 +1,5 @@
+import { useApprovalTakeoverSelection } from "@/agent-stream/approval-takeover-selection";
+import { permissionIdentity } from "@/agent-stream/permission-request-controller";
 import { ChatFind, ChatFindExpansion } from "@/agent-stream/chat-find";
 import { PermissionRequestCard } from "@/agent-stream/permission-request-card";
 import React, {
@@ -130,7 +132,7 @@ function renderPendingPermissionsNode(input: {
   pendingPermissions: PendingPermission[];
   client: DaemonClient | null;
   serverId: string;
-  readOnly?: boolean;
+  takeoverIdentity: string | null;
 }): ReactNode {
   if (input.pendingPermissions.length === 0) {
     return null;
@@ -143,7 +145,7 @@ function renderPendingPermissionsNode(input: {
           permission={permission}
           client={input.client}
           serverId={input.serverId}
-          readOnly={input.readOnly}
+          readOnly={input.takeoverIdentity === permissionIdentity(input.serverId, permission.key)}
         />
       ))}
     </View>
@@ -1001,6 +1003,8 @@ const AgentStreamViewComponent = forwardRef<AgentStreamViewHandle, AgentStreamVi
 
     // THOR(approval-takeover): When Thor dual screen is active, upper screen renders permissions read-only
     const isThorDualActive = useIsThorDualActive();
+    // THOR(approval-takeover): only the request actually displayed below is read-only.
+    const takeoverIdentity = useApprovalTakeoverSelection((state) => state.identity);
 
     const pendingPermissionsNode = useMemo(
       () =>
@@ -1008,9 +1012,9 @@ const AgentStreamViewComponent = forwardRef<AgentStreamViewHandle, AgentStreamVi
           pendingPermissions: pendingPermissionItems,
           client,
           serverId: resolvedServerId,
-          readOnly: isThorDualActive,
+          takeoverIdentity: isThorDualActive ? takeoverIdentity : null,
         }),
-      [client, resolvedServerId, isThorDualActive, pendingPermissionItems],
+      [client, resolvedServerId, isThorDualActive, takeoverIdentity, pendingPermissionItems],
     );
     const turnFooterNode = useMemo(
       () =>

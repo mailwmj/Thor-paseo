@@ -14,7 +14,11 @@ import {
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
 import { useHostRuntimeClient } from "@/runtime/host-runtime";
-import { usePermissionRequestController } from "@/agent-stream/permission-request-controller";
+import { useApprovalTakeoverSelection } from "@/agent-stream/approval-takeover-selection";
+import {
+  permissionIdentity,
+  usePermissionRequestController,
+} from "@/agent-stream/permission-request-controller";
 import { useVisibleWorkspace } from "../../shared/visible-workspace";
 import { useConsoleTabStore } from "../console-tab-store";
 import { ApprovalTakeoverCard } from "./approval-takeover-card";
@@ -129,6 +133,12 @@ export function ApprovalTakeoverHost() {
       stateRef.current = state;
       invalidate();
     }
+    const selected = state.currentKey ? input.items.get(state.currentKey) : null;
+    useApprovalTakeoverSelection
+      .getState()
+      .setIdentity(
+        selected ? permissionIdentity(selected.serverId, selected.permission.key) : null,
+      );
     applyApprovalTakeoverEffects(effects, {
       navigateToAgent,
       navigateToWorkspace,
@@ -136,14 +146,15 @@ export function ApprovalTakeoverHost() {
     });
   }, [input, setBottomTab]);
 
+  useEffect(
+    () => () => {
+      useApprovalTakeoverSelection.getState().setIdentity(null);
+    },
+    [],
+  );
+
   const state = stateRef.current;
-  // The store update renders before the sync effect runs; prefer the next unhandled request so the
-  // card does not blink out for a frame when the current one resolves.
-  const displayKey =
-    state.currentKey && items.has(state.currentKey)
-      ? state.currentKey
-      : (state.queue.find((key) => items.has(key)) ?? null);
-  const currentItem = displayKey ? (items.get(displayKey) ?? null) : null;
+  const currentItem = state.currentKey ? (items.get(state.currentKey) ?? null) : null;
   if (!currentItem) {
     return null;
   }
