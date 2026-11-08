@@ -63,14 +63,14 @@
 
 ## 8. 正在进行的任务（2026-11-09 更新）
 
-现任总设计师：agent `2f437306-a407-424b-a5ae-87ae52aaf058`（本机）。Codex 已充值；agy 额度约 11-14 重置，此前前端用公司 DeepSeek（`pi/tb-ds/deepseek-flash`）。四张卡的核对已派出（只读，报告写到 `/tmp/thor-checks/`，看完后搬进 `docs/thor/reviews/`）：
+现任总设计师：agent `2f437306-a407-424b-a5ae-87ae52aaf058`（本机）。Codex 已充值；agy 额度约 11-14 重置，此前前端用公司 DeepSeek（`pi/tb-ds/deepseek-flash`）。核对报告在 `docs/thor/reviews/`（P2-05-recheck、P2-06-check、P2-07-check、P2-12-check），四张都"必须修改"，修复已派出：
 
-| agent                  | 机器                                                             | 任务                                           | 下一步                                                                           |
-| ---------------------- | ---------------------------------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------- |
-| `b2da9a71` Sol xhigh   | 公司 worktree `p2-06-bottom-composer`（`609804fa4`）             | 核对 P2-06 下屏输入区（Terra 实现）            | 有问题退给 Terra 修；通过后先合进 `thor`                                         |
-| `159c7498` Terra xhigh | 公司 worktree `p2-05-bottom-workspaces`（`6d565d665`）           | 复核 P2-05（对照 `reviews/P2-05-check.md`）    | 有问题退给公司 DeepSeek；和 P2-06 都改了 `subagents/track.tsx`，后合并的处理冲突 |
-| `b58e7c44` Terra xhigh | 公司 worktree `p2-07-bottom-overlays`（`bccf7e693`，基于 P2-06） | 核对 P2-07 输入区弹层（只看相对 P2-06 的改动） | 有问题退给公司 DeepSeek；P2-06 合并后再合一次。合并顺序：P2-06 → P2-07           |
-| `dec9ea17` Terra xhigh | 公司 worktree `p2-12-approval-takeover`（`d40a4241b`）           | 核对 P2-12 审批抢占                            | 有问题退给公司 DeepSeek                                                          |
+| agent                  | 机器                                                | 任务                                                                                     | 下一步                                                                                        |
+| ---------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `04f31096` Terra xhigh | 公司 worktree `p2-06-bottom-composer`               | 修 P2-06：重试闭包、装配测试、i18n、轨道几何（`reviews/P2-06-check.md`，阻断 0、重要 4） | 总设计师对照核对后先合进 `thor`，再合进 P2-07                                                 |
+| `855c716c` DeepSeek    | 公司 worktree `p2-05-bottom-workspaces`             | 修 P2-05：撤销上游侧边栏拆分、子 agent 高亮按完整身份、剩余自写逻辑改用现有函数          | 总设计师对照 `reviews/P2-05-recheck.md` 和决策记录核对；和 P2-06 都改了 `subagents/track.tsx` |
+| `eed943b3` DeepSeek    | 公司 worktree `p2-07-bottom-overlays`（基于 P2-06） | 修 P2-07：插件附件和 track 菜单落到 Modal、并发确认、补焦点、测试                        | 总设计师对照 `reviews/P2-07-check.md` 核对；P2-06 合并后再合一次。合并顺序 P2-06 → P2-07      |
+| `ca4ae68e` Terra xhigh | 公司 worktree `p2-12-approval-takeover`             | 修 P2-12：跨生命周期唯一 owner、无人可处理的请求、草稿、恢复、跨 host 身份、布局         | Sol 只复查两条阻断；其余由总设计师对照 `reviews/P2-12-check.md` 核对                          |
 
 已完成并合进 `thor`（`925f42cbe`）：P2-01、P2-02、P2-03、P2-04、P2-20。P2-04 的已知缺口移交 P2-09。
 
