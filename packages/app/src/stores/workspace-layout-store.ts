@@ -1,3 +1,9 @@
+import { getIsThorDualActive } from "@/dual-top-clean";
+import { THOR_DUAL_ENABLED } from "@/dual-build-flag";
+import {
+  bindPreviewToFocusedAgent,
+  preservePreviewBinding,
+} from "@/workspace-tabs/bottom-composer-target";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { create } from "zustand";
@@ -1102,6 +1108,11 @@ export function createWorkspaceLayoutStore(
           if (!normalizedWorkspaceKey || !normalizedTarget) {
             return null;
           }
+          // THOR(bottom-composer): Capture a preview's agent before opening changes focus.
+          const previousLayout = get().layoutByWorkspace[normalizedWorkspaceKey];
+          const previewState = getIsThorDualActive()
+            ? bindPreviewToFocusedAgent(previousLayout, normalizedTarget, input.state)
+            : input.state;
           const parentTabId = resolveOpenParentTabId(
             get(),
             normalizedWorkspaceKey,
@@ -1125,7 +1136,7 @@ export function createWorkspaceLayoutStore(
               intent: input.intent,
               policy: sheetPlacement.policy,
               parentTabId,
-              state: input.state,
+              state: previewState,
             });
             const next =
               keptIndex === null
@@ -1163,7 +1174,7 @@ export function createWorkspaceLayoutStore(
               target: normalizedTarget,
               now: Date.now(),
               createTabId: createWorkspaceTabInstanceId,
-              state: input.state,
+              state: previewState,
             });
           } else if (input.intent === "background") {
             result = openTabInLayoutBackground({
@@ -1184,16 +1195,28 @@ export function createWorkspaceLayoutStore(
           if (!result) {
             return null;
           }
+          // THOR(bottom-composer): Reveal retains an existing preview's original binding.
+          const isNewTab = !collectAllTabs(placement.layout.root).some(
+            (tab) => tab.tabId === result.tabId,
+          );
+          const boundLayout =
+            isNewTab && previewState !== input.state
+              ? (setTabStateInLayout({
+                  layout: result.layout,
+                  tabId: result.tabId,
+                  state: previewState,
+                }) ?? result.layout)
+              : result.layout;
           const openedLayout =
             get().layoutMode === "compact" && placement.explorerSidebarPaneId
               ? (setPaneHiddenInLayout({
-                  layout: result.layout,
+                  layout: boundLayout,
                   paneId: placement.explorerSidebarPaneId,
                   hidden:
                     findPaneById(placement.layout.root, placement.explorerSidebarPaneId)?.hidden ===
                     true,
-                }) ?? result.layout)
-              : result.layout;
+                }) ?? boundLayout)
+              : boundLayout;
           const nextLayout = keepWorkspaceFocusOutOfExplorerSidebar(
             openedLayout,
             placement.explorerSidebarPaneId,
@@ -1634,10 +1657,21 @@ export function createWorkspaceLayoutStore(
                 };
               });
             }
+            const currentLayout = getWorkspaceLayout(
+              state.layoutByWorkspace,
+              normalizedWorkspaceKey,
+            );
+            // THOR(bottom-composer): File panels own the rest of their state and can replace it.
+            const previousTab = collectAllTabs(currentLayout.root).find(
+              (tab) => tab.tabId === normalizedTabId,
+            );
+            const nextTabState = THOR_DUAL_ENABLED
+              ? preservePreviewBinding(previousTab, tabState)
+              : tabState;
             const layout = setTabStateInLayout({
-              layout: getWorkspaceLayout(state.layoutByWorkspace, normalizedWorkspaceKey),
+              layout: currentLayout,
               tabId: normalizedTabId,
-              state: tabState,
+              state: nextTabState,
             });
             if (!layout) return state;
             return {

@@ -64,3 +64,58 @@ it("uses the binding on a file, and never borrows another visible agent", () => 
   ).toEqual({ kind: "agent", tabId: "tab-1", agentId: "a" });
   expect(resolveBottomComposerTarget(layout(tab({ kind: "file", path: "a.ts" })))).toBeNull();
 });
+
+it("binds a new preview once while preserving its other state", async () => {
+  const { bindPreviewToFocusedAgent } = await import("./target");
+  const before = layout(tab({ kind: "agent", agentId: "a" }));
+  expect(bindPreviewToFocusedAgent(before, { kind: "file", path: "a" }, { position: 4 })).toEqual({
+    position: 4,
+    bottomComposerAgentId: "a",
+  });
+  expect(
+    bindPreviewToFocusedAgent(before, { kind: "terminal", terminalId: "t" }, undefined),
+  ).toBeUndefined();
+});
+
+it("keeps the original binding when a file panel replaces its state", async () => {
+  const { preservePreviewBinding } = await import("./target");
+  const preview = tab({ kind: "file", path: "a" }, { bottomComposerAgentId: "a", position: 1 });
+  expect(preservePreviewBinding(preview, { position: 2 })).toEqual({
+    bottomComposerAgentId: "a",
+    position: 2,
+  });
+});
+
+it("records the focused agent when opening a file and keeps it on reveal", async () => {
+  const { __setThorDualActiveForTest } = await import("@/dual-top-clean");
+  const { createWorkspaceLayoutStore, collectAllTabs } =
+    await import("@/stores/workspace-layout-store");
+  const store = createWorkspaceLayoutStore();
+  const workspaceKey = "host:workspace";
+  __setThorDualActiveForTest(true);
+  try {
+    store
+      .getState()
+      .openTab({ workspaceKey, target: { kind: "agent", agentId: "a" }, intent: "reveal" });
+    const file = store
+      .getState()
+      .openTab({ workspaceKey, target: { kind: "file", path: "a.ts" }, intent: "reveal" });
+    store
+      .getState()
+      .openTab({ workspaceKey, target: { kind: "agent", agentId: "b" }, intent: "reveal" });
+    store
+      .getState()
+      .openTab({ workspaceKey, target: { kind: "file", path: "a.ts" }, intent: "reveal" });
+    const layout = store.getState().layoutByWorkspace[workspaceKey]!;
+    expect(collectAllTabs(layout.root).find((entry) => entry.tabId === file)?.state).toEqual({
+      bottomComposerAgentId: "a",
+    });
+    expect(resolveBottomComposerTarget(layout)).toEqual({
+      kind: "agent",
+      tabId: file,
+      agentId: "a",
+    });
+  } finally {
+    __setThorDualActiveForTest(null);
+  }
+}, 30000);
