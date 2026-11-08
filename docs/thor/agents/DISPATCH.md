@@ -37,7 +37,7 @@
 - 家里的 Codex 只做短的写代码任务，并且边做边提交；编译和真机验收一律交给 DeepSeek。
 - 验收轮数：稳定的项测 1 轮；出现过时好时坏的项（比如键盘弹出）测 3 轮。
 - 任务卡里先写清楚"遇到这些情况自己处理，不用问"（比如 adb 和 Gradle 一律用 `scripts/thor/` 下的包装脚本），只有真正需要决策的事才停下来问。
-- 只改 JS 时用 `scripts/thor/dev-loop.ps1` 的 Metro 流程，不编 APK；只有最终验收才编 release APK。
+- **快速迭代流程已可用**（分支 `p1-tools`，`scripts/thor/`，实测见 BUILD.md 的"快速迭代"一节）：只改 JS 时用 `dev-loop.ps1`，Metro 热更新不到 1 秒，上下屏都能刷新；改了 Kotlin 用 `build-fast.ps1`，约 50 秒；最终验收和发布用 `build-poc.ps1`，约 7 分钟。adb、Java、Gradle 一律通过 `scripts/thor/adb.ps1` 和 `gradle.ps1` 调用，不再使用 `artifacts/*.ps1`。
 
 远程的 agent 不能用 `update_agent` 换模型，要换就新建一个。
 
