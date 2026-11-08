@@ -1,9 +1,12 @@
 # P2-02 验收结果：正式双屏状态和单屏回退
 
-最终 APK（双屏版）：**sha256 `b3a794c10b003a89588a244ef70a9a5ae4e534ea8aeca6328949ad2d8349d4dd`**，由提交
-**`67833a408`** 用 `scripts/thor/build-poc.ps1` 编出（8 分 37 秒）。对照 APK（开关关闭）：
-**sha256 `684b5a9ca52d64029eaa3c9751756f9326193ef51a61aa48118c6498213614a3`**，同一提交用
+**复审后的最终 APK（双屏版）：sha256 `37b14467a54b4331f08adb18f345bf97fb8b800602fef675b9dcdb4ec0cc8a57`**，
+由提交 **`e74852d58`** 用 `scripts/thor/build-poc.ps1` 编出（8 分 10 秒）。对照 APK（开关关闭）：
+**sha256 `ea8698b9f8bf4448dedaeb436c0689695f502ff818f504e89af1279efb61abfd`**，同一提交用
 `build-poc.ps1 -NoDual` 编出。
+
+下面是复审（`docs/thor/reviews/P2-02-review.md`）之前的记录，数字指当时的 APK
+（`b3a794c1…` / 提交 `67833a408`；对照 `684b5a9c…`）。复审修的 5 处见文末"复审修复与回归"。
 
 V6、V7 需要下屏能打开 RN Modal / 弹出键盘，控制台外壳是空的，所以这两项用**最终代码 + 临时验收入口**
 的构包测（sha256 `532814c7ec78fd411db2998eb7506ea8c66a1739ef128459131ffe453e1e8d03`，提交
@@ -158,3 +161,37 @@ $ npm run format:check:files -- <改过的文件> → 通过
 2. **V8 的 composer 部分未验证**：需要已连接的 daemon 和工作区。留给 P2-06/P2-19 的关口验收。
 3. **合并进来的 P2-03 共享实例**：本卡没有接入（按卡要求留给 P2-05），`_layout.tsx` 里三处注入
    `thorSharedRootInstances` 已保留。
+
+## 复审修复与回归（提交 `e74852d58`）
+
+复审提出的 5 处都改了，证据来自上面那个最终 APK（`37b14467…`）和对照 APK（`ea8698b9…`）：
+
+| #                             | 改动                                                                                                                                       | 验证                                                                                                                                                                                  |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 阻断：密度复查死循环          | `shouldWaitForSettledDensity()` 记住触发等待的读数；复查看到同一读数就按它重挂，不再每 600ms 重新调度                                      | `SettledDensityTest`（5 项：首次等待、同读数重挂、瞬时 320→369 不重挂、尺寸/displayId 变化立即重挂、连续两次等待以重挂结束）                                                          |
+| 重要 2：Activity 实例交错     | `isHostActivity()` + `isCurrentHost()`：start/stop 只认当前宿主实例                                                                        | `CurrentHostTest`（3 项），日志 `activity stopped … host=true/false`                                                                                                                  |
+| 重要 3：快照跨线程 + 订阅窗口 | 主线程构建不可变快照（`@Volatile` 整体替换），`getState` 只读引用；事件与快照共用一个单调序号，JS 只接受序号更大的；连接改为先订阅再取快照 | `dual-screen-connection.test.ts`（3 项：订阅顺序、快照不覆盖更新事件、冷启动起始状态）+ store 的序号测试（2 项）                                                                      |
+| 重要 4：单屏仍拦按键          | `KeyRoutingGate` + `shouldRouteKeys()`：只在双屏有效时安装上屏 wrapper，退出双屏 release 并透传；下屏窗口在 suspend 时也释放               | `KeyRoutingGateTest`（3 项）；真机：`key routing dual=true`（21:18:49）→ 合盖 `key routing dual=false`（21:18:55）→ 开盖再 `dual=true`（21:19:00），见 `final/v3-rerun-lid-cycle.txt` |
+| 重要 5：IME 回调代际          | probe 创建时捕获当时的 generation，回调只用捕获值                                                                                          | 代码 + `final/v7-rerun.txt`（代际 1 全程一致）                                                                                                                                        |
+| 建议：observer 注销           | 保存注册时的 resolver，用它注销                                                                                                            | 代码                                                                                                                                                                                  |
+| 建议：launcher class 缺失     | 不再观察所有 Activity，改为只用第一个 resume 的本应用 Activity 并打日志（`resolveHostClass`）                                              | `HostClassTest`（2 项）                                                                                                                                                               |
+| 建议：MATRIX 链接             | `v7-ime-epoch-reset.txt` 改为 `attempts/` 下的真实路径                                                                                     | 本文                                                                                                                                                                                  |
+
+回归结果（都在 `37b14467…` 上跑，除非注明）：
+
+- **V1**（对照 APK `ea8698b9…`）：冷启动、点下屏坐标、按 B、HOME、回到应用之后，PRESENTATION 窗口 0、
+  `PaseoDual` 0 行、`PaseoBottomScreen` 0 次（`final/v1-rerun-nodual.txt`）。
+- **V2**：关下屏 → `settings system dual_screen_display_mode=1`、`active=false`、Surface 保留、
+  窗口 1 个；开下屏 → `surface resumed`、`key routing dual=true`、`active=true`（`final/v2-rerun-rounds-and-keys.txt`）。
+- **单屏按键**：关下屏后 `input -d 0 keyevent KEYCODE_BUTTON_B`，日志 0 行（键不再经过我们的 wrapper）；
+  双屏有效时同一个键会记录 `key BUTTON_B action=down window=top`（21:15:17），两次都在同一构包上
+  （`final/v2-rerun-bottom-off-keys.txt`）。
+- **V3**：下屏点亮时合盖 → `surface suspended`、`key routing dual=false`、`active=false`；
+  开盖 → `surface resumed`、`key routing dual=true`、`active=true`，generation 一直是 5（没有重建），
+  窗口 1 个（`final/v3-rerun-lid-cycle.txt`）。
+- **V5**：10 次 HOME，`observed=0` 恒定（面板关闭时本来就不装 wrapper），窗口数始终 1
+  （`final/v5-rerun-observed-windows.txt`）。
+- **V7**：最终代码 + 临时输入框（`e12950f0…`，已丢弃）上重测：0.0dp → 261.5dp → 0.0dp，
+  `bottom metrics hook 537.7x468.3dp`（`final/v7-rerun.txt`）。
+
+仍然是弱项：V8 的 composer 部分（需要已连接的 daemon＋工作区）没有复测。
