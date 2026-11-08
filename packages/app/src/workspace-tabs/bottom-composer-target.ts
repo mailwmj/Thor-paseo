@@ -68,3 +68,12 @@ export function preservePreviewBinding(
     return next;
   return { ...next, bottomComposerAgentId: state.bottomComposerAgentId };
 }
+
+/** Client slash commands operate on the agent's tab, never the supporting preview. */
+export function findComposerAgentTab(layout: WorkspaceLayout, agentId: string) {
+  return (
+    collectAllTabs(layout.root).find(
+      (tab) => tab.target.kind === "agent" && tab.target.agentId === agentId,
+    ) ?? null
+  );
+}

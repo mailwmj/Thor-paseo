@@ -106,11 +106,11 @@ it("records the focused agent when opening a file and keeps it on reveal", async
     store
       .getState()
       .openTab({ workspaceKey, target: { kind: "file", path: "a.ts" }, intent: "reveal" });
-    const layout = store.getState().layoutByWorkspace[workspaceKey]!;
-    expect(collectAllTabs(layout.root).find((entry) => entry.tabId === file)?.state).toEqual({
+    const resultLayout = store.getState().layoutByWorkspace[workspaceKey]!;
+    expect(collectAllTabs(resultLayout.root).find((entry) => entry.tabId === file)?.state).toEqual({
       bottomComposerAgentId: "a",
     });
-    expect(resolveBottomComposerTarget(layout)).toEqual({
+    expect(resolveBottomComposerTarget(resultLayout)).toEqual({
       kind: "agent",
       tabId: file,
       agentId: "a",
@@ -119,3 +119,26 @@ it("records the focused agent when opening a file and keeps it on reveal", async
     __setThorDualActiveForTest(null);
   }
 }, 30000);
+
+it("keeps agent commands from replacing a focused preview", async () => {
+  const { findComposerAgentTab } = await import("./target");
+  const agent = tab({ kind: "agent", agentId: "a" });
+  const preview = {
+    ...tab({ kind: "file", path: "a" }, { bottomComposerAgentId: "a" }),
+    tabId: "file",
+  };
+  const workspace = {
+    root: {
+      kind: "pane",
+      pane: {
+        id: "main",
+        tabs: [agent, preview],
+        tabIds: [agent.tabId, preview.tabId],
+        focusedTabId: preview.tabId,
+      },
+    },
+    focusedPaneId: "main",
+  } as WorkspaceLayout;
+  expect(findComposerAgentTab(workspace, "a")?.tabId).toBe(agent.tabId);
+  expect(findComposerAgentTab(workspace, "missing")).toBeNull();
+});
