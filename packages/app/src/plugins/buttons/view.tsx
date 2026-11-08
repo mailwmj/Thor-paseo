@@ -55,6 +55,11 @@ interface ButtonView {
   props: PluginHostProps & RegisteredPluginButton["context"];
   environment: PluginEnvironment;
   toast: ReturnType<typeof useToast>;
+  /**
+   * Form factor of the overlay host this button lives in. `undefined` means the window breakpoint.
+   * Kept out of `props.layout`: that is the plugin API's density hint, not a place to route a sheet.
+   */
+  isCompactLayout?: boolean;
 }
 
 const ROOT_PATH: readonly string[] = [];
@@ -327,7 +332,13 @@ function ButtonControl({ view }: { view: ButtonView }) {
     [view, entry.key, button.behavior],
   );
   return (
-    <MenuRoot compactMode="sheet" open={entry.open} onOpenChange={setOpen}>
+    <MenuRoot
+      compactMode="sheet"
+      open={entry.open}
+      onOpenChange={setOpen}
+      // THOR(bottom-overlays): a pill on the lower surface opens its menu there, not up top.
+      isCompactLayout={view.isCompactLayout}
+    >
       <Tooltip enabledOnMobile={false}>
         <TooltipTrigger asChild>{trigger}</TooltipTrigger>
         <TooltipContent>
@@ -382,6 +393,7 @@ function createButtonView({
   compact,
   hostLabel,
   theme,
+  isCompactLayout,
 }: {
   entry: RegisteredPluginButton;
   client: ReturnType<typeof useHostRuntimeClient>;
@@ -389,11 +401,13 @@ function createButtonView({
   compact: boolean;
   hostLabel: string;
   theme: PluginTheme;
+  isCompactLayout?: boolean;
 }): ButtonView | null {
   if (!client) return null;
   return {
     entry,
     toast,
+    isCompactLayout,
     environment: {
       installation: entry.installation,
       toast,
@@ -413,17 +427,19 @@ function PluginButtonHost({
   compact,
   hostLabel,
   theme,
+  isCompactLayout,
 }: {
   entry: RegisteredPluginButton;
   compact: boolean;
   hostLabel: string;
   theme: PluginTheme;
+  isCompactLayout?: boolean;
 }) {
   const client = useHostRuntimeClient(entry.installation.serverId);
   const toast = useToast();
   const view = useMemo(
-    () => createButtonView({ entry, client, toast, compact, hostLabel, theme }),
-    [entry, client, toast, compact, hostLabel, theme],
+    () => createButtonView({ entry, client, toast, compact, hostLabel, theme, isCompactLayout }),
+    [entry, client, toast, compact, hostLabel, theme, isCompactLayout],
   );
   const renderError = useCallback(
     (error: string) => <BrokenButton title={entry.button.title} error={error} compact={compact} />,
@@ -568,11 +584,14 @@ export function PluginComposerPills({
   workspaceId,
   agentId,
   compact,
+  compactLayout,
 }: {
   serverId: string;
   workspaceId: string;
   agentId: string;
   compact: boolean;
+  /** Form factor of the surface the rail is on; see `ButtonView.isCompactLayout`. */
+  compactLayout?: boolean;
 }) {
   const entries = useButtons(serverId, workspaceId, agentId);
   const hosts = useHosts();
@@ -584,6 +603,7 @@ export function PluginComposerPills({
       compact={compact}
       hostLabel={hostLabel}
       uniProps={pluginThemeMapping}
+      isCompactLayout={compactLayout}
     />
   ));
 }

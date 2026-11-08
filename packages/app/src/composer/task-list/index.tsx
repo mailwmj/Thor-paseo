@@ -8,14 +8,22 @@ import type { TodoEntry } from "@/types/stream";
 
 export const AgentTaskList = memo(function AgentTaskList({
   tasks,
+  compactLayout,
 }: {
   tasks: TodoEntry[] | undefined;
+  compactLayout?: boolean;
 }) {
   if (!tasks?.length) return null;
-  return <TaskListCard tasks={tasks} />;
+  return <TaskListCard tasks={tasks} compactLayout={compactLayout} />;
 });
 
-const TaskListCard = memo(function TaskListCard({ tasks }: { tasks: TodoEntry[] }) {
+const TaskListCard = memo(function TaskListCard({
+  tasks,
+  compactLayout,
+}: {
+  tasks: TodoEntry[];
+  compactLayout?: boolean;
+}) {
   const { t } = useTranslation();
   const completed = useMemo(
     () => tasks.filter((task) => task.completed || task.status === "completed").length,
@@ -31,6 +39,8 @@ const TaskListCard = memo(function TaskListCard({ tasks }: { tasks: TodoEntry[] 
       testID="agent-task-list-header"
       segments={segments}
       panelTitle={t("message.todo.title")}
+      // THOR(bottom-overlays): the lower screen's panel is a sheet in its own window.
+      isCompactLayout={compactLayout}
     >
       {tasks.map((task, index) => (
         <ComposerTrackRow key={task.id ?? `${index}:${task.text}`}>

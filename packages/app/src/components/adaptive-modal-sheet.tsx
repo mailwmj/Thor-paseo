@@ -659,6 +659,7 @@ export function AdaptiveModalSheet({
 }: AdaptiveModalSheetProps) {
   const { t } = useTranslation();
   const windowCompact = useIsCompactFormFactor();
+  // THOR(bottom-overlays): a surface may be compact while the shared window measures wide.
   const isMobile = isCompactLayout ?? windowCompact;
   const isKeyboardVisible = useKeyboardVisibility(visible);
   const resolvedSnapPoints = useMemo(() => snapPoints ?? ["65%", "90%"], [snapPoints]);

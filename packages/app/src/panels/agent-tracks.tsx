@@ -40,6 +40,7 @@ export const AgentTracks = memo(function AgentTracks({
   parentAgentId,
   trailingContent,
   isBottomSurface = false,
+  compactLayout,
 }: {
   serverId: string;
   workspaceId: string;
@@ -48,6 +49,11 @@ export const AgentTracks = memo(function AgentTracks({
   // THOR(bottom-composer): Send feedback shares the existing pill rail.
   trailingContent?: ReactNode;
   isBottomSurface?: boolean;
+  /**
+   * Form factor of this surface, from the lower screen's own measure. Every panel on this rail
+   * takes it; omitted (the upper screen) keeps the window breakpoint.
+   */
+  compactLayout?: boolean;
 }): ReactElement {
   const subagentRows = useSubagentsForParent({ serverId, parentAgentId: agentId });
   const tasks = useSessionStore((state): TodoEntry[] | undefined =>
@@ -131,9 +137,13 @@ export const AgentTracks = memo(function AgentTracks({
   const TrackComponent = isBottomSurface ? BottomSubagentsTrack : SubagentsTrack;
   return (
     <ComposerTrackBar>
-      <BackgroundWorkTrack model={backgroundModel} count={backgroundWorkCount} />
+      <BackgroundWorkTrack
+        model={backgroundModel}
+        count={backgroundWorkCount}
+        compactLayout={compactLayout}
+      />
       {parentAgentId ? <ParentAgentPill serverId={serverId} parentAgentId={parentAgentId} /> : null}
-      <AgentTaskList tasks={tasks} />
+      <AgentTaskList tasks={tasks} compactLayout={compactLayout} />
       <TrackComponent
         serverId={serverId}
         rows={subagentRows}
@@ -144,12 +154,14 @@ export const AgentTracks = memo(function AgentTracks({
         onArchiveFinished={archiveFinishedSubagents.archiveFinished}
         archiveFinishedStatus={archiveFinishedSubagents.status}
         onDetachSubagent={canDetachSubagents ? detachSubagent : undefined}
+        compactLayout={compactLayout}
       />
       <PluginComposerPills
         serverId={serverId}
         workspaceId={workspaceId}
         agentId={agentId}
         compact={isCompact}
+        compactLayout={compactLayout}
       />
       <WorkspaceDiffStatPill
         serverId={serverId}

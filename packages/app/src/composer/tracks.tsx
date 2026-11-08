@@ -82,6 +82,12 @@ export interface ComposerTrackPillProps {
   children: ReactNode;
   /** Pages a row can open in place of the list (`ComposerTrackRow` `opensPage`). */
   pages?: readonly MenuPageDefinition[];
+  /**
+   * Form factor of the surface this pill belongs to. Omitted everywhere but the lower screen:
+   * the shared window breakpoint reports the upper display, so the wide branch would park the
+   * panel in a `Modal` up there instead of a sheet down here.
+   */
+  isCompactLayout?: boolean;
 }
 
 /**
@@ -107,9 +113,11 @@ export function ComposerTrackPill({
   accessibilityLabel,
   children,
   pages,
+  isCompactLayout,
 }: ComposerTrackPillProps): ReactElement {
   return (
-    <MenuRoot compactMode="sheet">
+    // THOR(bottom-overlays): the panel follows this surface's measure, not the window's.
+    <MenuRoot compactMode="sheet" isCompactLayout={isCompactLayout}>
       <ComposerTrackPillTrigger
         segments={segments}
         testID={testID}

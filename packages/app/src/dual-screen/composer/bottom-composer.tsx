@@ -306,6 +306,8 @@ function AgentComposer({
           agentId={agentId}
           parentAgentId={parentAgentId}
           isBottomSurface
+          // THOR(bottom-overlays): the surface's own measure drives every track panel.
+          compactLayout={compact}
           trailingContent={feedbackContent}
         />
       </View>

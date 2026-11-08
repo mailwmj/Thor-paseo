@@ -336,6 +336,7 @@ function AttachmentDropdown({
   const isButtonDisabled = !isConnected || disabled;
   if (!visible) return null;
   return (
+    // THOR(bottom-overlays): the attachment menu opens on the surface this input lives on.
     <DropdownMenu compactMode="sheet" isCompactLayout={compactLayout}>
       <Tooltip delayDuration={0} enabledOnDesktop enabledOnMobile={false}>
         <TooltipTrigger asChild>
@@ -2227,6 +2228,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
               renderAttachButtonIcon={renderAttachButtonIcon}
               attachmentMenuItems={attachmentMenuItems}
               addAttachmentLabel={t("composer.input.addAttachment")}
+              // THOR(bottom-overlays): the attach menu opens on the surface this input lives on.
               compactLayout={props.compactLayout}
             />
             {leftContent}

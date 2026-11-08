@@ -116,6 +116,7 @@ export function useMenuState({
   const [anchorRect, setAnchorRect] = useState<Rect | null>(null);
   const [path, setPath] = useState<MenuPath>(MENU_ROOT_PATH);
   const windowCompact = useIsCompactFormFactor();
+  // THOR(bottom-overlays): a surface may be compact while the shared window measures wide.
   const isCompact = isCompactLayout ?? windowCompact;
   const presentation: MenuPresentation = isCompact && compactMode === "sheet" ? "sheet" : "popover";
 

@@ -1418,6 +1418,8 @@ function ComposerContentImpl({
     attachments,
     onChangeAttachments: setSelectedAttachments,
     anchorRef: attachButtonRef,
+    // THOR(bottom-overlays): the picker resolves its sheet from this surface, not the window.
+    compactLayout: isBottomSurface ? isCompactLayout : undefined,
   });
   const pluginClientSlashCommands = usePluginClientSlashCommands({
     serverId,

@@ -17,6 +17,8 @@ export type {
 
 type Confirm = (input: ConfirmDialogInput) => Promise<boolean>;
 
+// THOR(bottom-overlays): the lower surface passes its own confirm; everything else keeps the
+// native alert. The parameter is optional so no existing call site changes.
 export function useDetachSubagent(
   confirm: Confirm = confirmDialog,
 ): (address: AgentAddress) => void {

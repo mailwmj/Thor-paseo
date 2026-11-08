@@ -1331,6 +1331,7 @@ export function Combobox({
   const resolvedPlaceholder = placeholder ?? t("common.placeholders.search");
   const resolvedEmptyText = emptyText ?? t("common.empty.noOptionsMatchSearch");
   const resolvedTitle = title ?? t("common.actions.select");
+  // THOR(bottom-overlays): the lower screen's own measure picks the sheet over the window's.
   const isMobile = resolveSurfaceCompact(isCompactLayout, useIsCompactFormFactor());
   const active = useRetainedPanelActive();
   const floatingLayer = useOverlayLayer("floating");
