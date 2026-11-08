@@ -64,9 +64,8 @@
 | agent | 机器 | 任务 | 下一步 |
 |---|---|---|---|
 | `6a222f83-381a-4fd4-bb24-d241b912705f`（DeepSeek max） | Home-PC | P2-02 双屏状态和单屏回退（`docs/thor/specs/P2-02-dual-state-fallback.md`，分支 `p2-02-dual-state`） | 完成后派 Terra 审查（原生生命周期） |
-| `b693ba68-d309-4d02-ace8-e6057cd87d1a`（Sol xhigh） | 公司，worktree `p2-03-cross-root` | P2-03 跨 root 共享实例和当前工作区（`docs/thor/specs/P2-03-cross-root-identity.md`） | 完成后看结果，合进 `thor`；接入下屏在 P2-05 |
 
-已完成：原型 v6.1（`prototypes/thor-p2/`，等用户体验反馈，另有 3 处已知小偏差）；P2-01（已合进 `thor`，结论见 `thor-results/P2-01/MATRIX.md`，审查见 `docs/thor/reviews/P2-01-review.md`）。
+已完成：P2-03（已合进 `thor`，`eaf874f12`；接入下屏在 P2-05，说明见 `thor-results/P2-03/SUMMARY.md`）；已让 P2-02 合并它。原型 v6.1（`prototypes/thor-p2/`，等用户体验反馈，另有 3 处已知小偏差）；P2-01（已合进 `thor`，结论见 `thor-results/P2-01/MATRIX.md`，审查见 `docs/thor/reviews/P2-01-review.md`）。
 
 ## 9. 接下来的路线
 
