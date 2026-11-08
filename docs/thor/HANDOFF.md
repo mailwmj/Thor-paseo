@@ -59,14 +59,14 @@
 - 原型：`prototypes/thor-p2/thor-p2.html`（**单文件**，Paseo 的 HTML 预览不加载相对路径的资源）。v5 已提交；**v6 正在由 agy 做**（实现第 3a 节加修复原型 bug）。
 - 复用地图：`docs/thor/design/P2-reuse-map.md`，第 7 节列出了 19 张 P2 卡（P2-01…P2-19）及其依赖顺序。
 
-## 8. 正在进行的任务（交接时）
+## 8. 正在进行的任务（2026-11-08 晚更新）
 
 | agent | 机器 | 任务 | 下一步 |
 |---|---|---|---|
-| `aa2640d5-92ba-418b-b143-b0ddd0fd2089`（agy） | 公司 | 原型 v6 | 完成后**亲自看** `/tmp/proto-v6/*.png`，确认无误再提交 `prototypes/thor-p2/`，然后请用户体验 |
-| `bc052fb7-a1b4-4758-9020-e187cacc2383`（DeepSeek max） | Home-PC | P2-01 窗口、浮层和键盘的能力裁决（卡片：`docs/thor/specs/P2-01-window-overlays.md`，分支 `p2-01-overlays`） | 如果 O2 只能"每个窗口一个 modal 栈"，它会停下来问，需要你裁决；完成后派 Terra 审查，再把结论用于 P2-02 以后的卡 |
+| `6a222f83-381a-4fd4-bb24-d241b912705f`（DeepSeek max） | Home-PC | P2-02 双屏状态和单屏回退（`docs/thor/specs/P2-02-dual-state-fallback.md`，分支 `p2-02-dual-state`） | 完成后派 Terra 审查（原生生命周期） |
+| `b693ba68-d309-4d02-ace8-e6057cd87d1a`（Sol xhigh） | 公司，worktree `p2-03-cross-root` | P2-03 跨 root 共享实例和当前工作区（`docs/thor/specs/P2-03-cross-root-identity.md`） | 完成后看结果，合进 `thor`；接入下屏在 P2-05 |
 
-**注意**：这两个 agent 是前任总设计师创建的，它们的完成通知会发给前任，**不会**发给你。请自己用 `get_agent_status` / `get_agent_activity` 跟进（Home-PC 的要带 `serverId: srv_6ldXy4lma29O`），或者给自己设 heartbeat。
+已完成：原型 v6.1（`prototypes/thor-p2/`，等用户体验反馈，另有 3 处已知小偏差）；P2-01（已合进 `thor`，结论见 `thor-results/P2-01/MATRIX.md`，审查见 `docs/thor/reviews/P2-01-review.md`）。
 
 ## 9. 接下来的路线
 
