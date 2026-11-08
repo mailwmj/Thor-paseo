@@ -12,7 +12,6 @@ import android.view.Display
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.Surface
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -86,7 +85,11 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
       // pause/resume pair (a dialog, another activity) never left the foreground at all.
       foreground = true
       keyRouter.observe(activity.window, GamepadKeyRouter.SCREEN_TOP)
-      Log.i(LOG_TAG, "activity resumed ${activity.javaClass.simpleName} ${focusSnapshot()}")
+      Log.i(
+        LOG_TAG,
+        "activity resumed ${activity.javaClass.simpleName} observed=${keyRouter.observedCount} " +
+          focusSnapshot(),
+      )
       sync("activity-resumed")
     }
 
@@ -446,18 +449,12 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   private fun describe(context: Context, display: Display, role: String): DisplayInfo {
     val displayContext = context.createDisplayContext(display)
     // Physical mode plus rotation: the screens are rotated, and the JS tree has to lay out in the
-    // rotated size. maximumWindowMetrics returns the top screen's bounds for the bottom display,
-    // so it is only logged as evidence.
-    val bounds = displayContext.getSystemService(WindowManager::class.java)?.maximumWindowMetrics?.bounds
+    // rotated size. This runs on every state publication, so it is not logged per display: the
+    // `displays reason=` line already carries id, mode, size, density and role.
     val mode = display.mode
     val swapped = display.rotation == Surface.ROTATION_90 || display.rotation == Surface.ROTATION_270
     val widthPx = if (swapped) mode.physicalHeight else mode.physicalWidth
     val heightPx = if (swapped) mode.physicalWidth else mode.physicalHeight
-    Log.i(
-      LOG_TAG,
-      "display id=${display.displayId} mode=${mode.physicalWidth}x${mode.physicalHeight} " +
-        "rotation=${display.rotation} bounds=${bounds?.width()}x${bounds?.height()}",
-    )
     return DisplayInfo(
       displayId = display.displayId,
       name = display.name,

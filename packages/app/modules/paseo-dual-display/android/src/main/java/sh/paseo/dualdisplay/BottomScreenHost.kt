@@ -266,12 +266,22 @@ internal class BottomScreenHost(
   /**
    * Hit test for the tap target. This only asks "which field did the finger touch", which is what the
    * single repair has to be bound to; it neither configures other fields nor installs listeners.
+   *
+   * Zooming out the coordinates needs `view` to be a real descendant of `decorView`, and `getChildAt`
+   * does not promise that: `ReactModalHostView` forwards `childCount`/`getChildAt` to its
+   * `DialogRootViewGroup`, which lives in the modal's own window
+   * (react-native/.../views/modal/ReactModalHostView.kt:163,165). Walking into it made
+   * `offsetDescendantRectToMyCoords` throw "parameter must be a descendant of this view" on every tap
+   * while an RN Modal was open (thor-results/P2-02/attempts/l7-cause.md). So the parent chain is
+   * checked first and a node that does not lead back to this decor is skipped; the decor itself needs
+   * no conversion because its bounds are already in its own coordinate space.
    */
   private fun findFieldAt(decorView: ViewGroup, x: Float, y: Float): EditText? {
     fun search(view: View): EditText? {
       if (!view.isShown) return null
+      if (view !== decorView && !isDescendantOf(view, decorView)) return null
       val bounds = Rect(0, 0, view.width, view.height)
-      decorView.offsetDescendantRectToMyCoords(view, bounds)
+      if (view !== decorView) decorView.offsetDescendantRectToMyCoords(view, bounds)
       if (!bounds.contains(x.toInt(), y.toInt())) return null
       if (view is EditText) return view
       if (view !is ViewGroup) return null
@@ -281,6 +291,21 @@ internal class BottomScreenHost(
       return null
     }
     return search(decorView)
+  }
+
+  /**
+   * True when `view` is inside `ancestor`'s tree. The depth cap only guards against a corrupt parent
+   * chain; a real view hierarchy is shallow.
+   */
+  private fun isDescendantOf(view: View, ancestor: ViewGroup): Boolean {
+    var parent: Any? = view.parent
+    var depth = 0
+    while (parent is View && depth < MAX_PARENT_DEPTH) {
+      if (parent === ancestor) return true
+      parent = parent.parent
+      depth += 1
+    }
+    return false
   }
 
   private fun isKeyboardVisible(decorView: View): Boolean =
@@ -336,6 +361,9 @@ internal class BottomScreenHost(
 
   internal companion object {
     const val BOTTOM_SURFACE_NAME = "PaseoBottomScreen"
+
+    /** Guards the ancestry walk against a corrupt parent chain; real view trees are far shallower. */
+    private const val MAX_PARENT_DEPTH = 64
   }
 }
 

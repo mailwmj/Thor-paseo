@@ -1,8 +1,9 @@
-import { useEffect } from "react";
-import { View } from "react-native";
+import { useEffect, useState } from "react";
+import { Modal, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StyleSheet } from "react-native-unistyles";
+import { EditingTextInput } from "@/components/ui/text-input";
 import { BottomScreenProviders } from "./bottom-screen-providers";
 import { dualLog } from "./dual-screen-connection";
 import { useBottomImeInset, useBottomSurfaceMetrics } from "./dual-screen-store";
@@ -31,7 +32,17 @@ export function BottomScreenRoot() {
  */
 function ConsoleShell() {
   const surface = useBottomSurfaceMetrics();
+  // THOR(L7-diagnosis): temporary trigger for V6. An RN Modal opened from this screen lives in an
+  // activity dialog window; the crash happens when the bottom screen is tapped while it is open.
+  const [debugModalOpen, setDebugModalOpen] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebugModalOpen(true), 4000);
+    return () => clearTimeout(timer);
+  }, []);
   const imeDp = useBottomImeInset();
+  // THOR(L7-diagnosis): temporary field for V7. The empty shell has nothing to type into, so the
+  // bottom window's IME cannot be raised without one.
+  const [debugText, setDebugText] = useState("");
 
   useEffect(() => {
     if (!surface) return;
@@ -47,7 +58,17 @@ function ConsoleShell() {
 
   return (
     <SafeAreaView style={styles.shell} edges={["top", "bottom", "left", "right"]}>
-      <View style={styles.content} />
+      <View style={styles.content}>
+        <EditingTextInput
+          initialValue={debugText}
+          onChangeText={setDebugText}
+          placeholder="V7"
+          style={styles.debugInput}
+        />
+      </View>
+      <Modal visible={debugModalOpen} transparent animationType="none">
+        <View style={styles.content} />
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -63,5 +84,10 @@ const styles = StyleSheet.create((theme) => ({
   },
   content: {
     flex: 1,
+  },
+  debugInput: {
+    margin: 24,
+    height: 48,
+    backgroundColor: theme.colors.surface2,
   },
 }));
