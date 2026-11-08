@@ -1,0 +1,139 @@
+############ P1.5 补测 第 3 轮 ############
+
+#### E1 键盘已开时再点一次输入框（挪光标）
+--- $ adb shell am force-stop sh.paseo.debug (device 10:37:10)
+--- $ adb shell am start -n sh.paseo.debug/.MainActivity (device 10:37:12)
+Starting: Intent { cmp=sh.paseo.debug/.MainActivity }
+pid: 22793
+--- $ adb shell input -d 4 tap 400 928 (device 10:37:19)
+--- $ adb shell input text hello (device 10:37:23)
+/sdcard/_top.png: 1 file pulled, 0 skipped. 18.8 MB/s (78005 bytes in 0.004s)
+/sdcard/_bot.png: 1 file pulled, 0 skipped. 15.6 MB/s (80299 bytes in 0.005s)
+thor-results/P1.5-verify/E1-r3-typed-top.png
+thor-results/P1.5-verify/E1-r3-typed-bottom.png
+--- $ adb shell input -d 4 tap 400 428 (device 10:37:26)
+  mCurClient=ClientState{7147a4e uid=10128 pid=22793 displayId=4} mCurSeq=748
+  mCurTokenDisplayId=4
+  mShowRequested=true mShowExplicitlyRequested=true mShowForced=false mInputShown=true
+/sdcard/_top.png: 1 file pulled, 0 skipped. 16.4 MB/s (78226 bytes in 0.005s)
+/sdcard/_bot.png: 1 file pulled, 0 skipped. 15.1 MB/s (79405 bytes in 0.005s)
+thor-results/P1.5-verify/E1-r3-retap-top.png
+thor-results/P1.5-verify/E1-r3-retap-bottom.png
+
+#### E2 快速连点输入框 5 次（约 100ms 间隔，输入框初始未聚焦）
+--- $ adb shell am force-stop sh.paseo.debug (device 10:37:32)
+--- $ adb shell am start -n sh.paseo.debug/.MainActivity (device 10:37:34)
+Starting: Intent { cmp=sh.paseo.debug/.MainActivity }
+pid: 22998
+--- $ adb shell input -d 4 tap 400 928;sleep 0.1;input -d 4 tap 400 928;sleep 0.1;input -d 4 tap 400 928;sleep 0.1;input -d 4 tap 400 928;sleep 0.1;input -d 4 tap 400 928 (device 10:37:42)
+  mCurClient=ClientState{f32b772 uid=10128 pid=22998 displayId=4} mCurSeq=753
+  mCurTokenDisplayId=4
+  mShowRequested=true mShowExplicitlyRequested=true mShowForced=false mInputShown=true
+连点后 PaseoDual 日志（看有无 surface 重挂载 / ime 抖动）-> E2-r3-logcat.txt
+--------- beginning of main
+11-08 10:37:42.488 I/PaseoDual(22998): ime client claimed field=ReactEditText show=true
+11-08 10:37:42.655 I/PaseoDual(22998): ime client claimed field=ReactEditText show=true
+连点后 pid: 22998
+am_anr 行数: 0
+/sdcard/_top.png: 1 file pulled, 0 skipped. 17.9 MB/s (78226 bytes in 0.004s)
+/sdcard/_bot.png: 1 file pulled, 0 skipped. 15.5 MB/s (79789 bytes in 0.005s)
+thor-results/P1.5-verify/E2-r3-top.png
+thor-results/P1.5-verify/E2-r3-bottom.png
+
+#### E3 点下屏输入框 → 点上屏空白 → 再点下屏输入框
+--- $ adb shell am force-stop sh.paseo.debug (device 10:37:50)
+--- $ adb shell am start -n sh.paseo.debug/.MainActivity (device 10:37:51)
+Starting: Intent { cmp=sh.paseo.debug/.MainActivity }
+pid: 23189
+--- $ adb shell input -d 4 tap 400 928 (device 10:37:58)
+第 1 次点下屏输入框:
+  mCurClient=ClientState{5325e7e uid=10128 pid=23189 displayId=4} mCurSeq=757
+  mCurTokenDisplayId=4
+  mShowRequested=true mShowExplicitlyRequested=true mShowForced=false mInputShown=true
+/sdcard/_top.png: 1 file pulled, 0 skipped. 17.2 MB/s (78569 bytes in 0.004s)
+/sdcard/_bot.png: 1 file pulled, 0 skipped. 10.6 MB/s (84052 bytes in 0.008s)
+thor-results/P1.5-verify/E3-r3-step1-top.png
+thor-results/P1.5-verify/E3-r3-step1-bottom.png
+--- $ adb shell input -d 0 tap 150 400 (device 10:38:05)
+点上屏空白后:
+  mCurClient=ClientState{5325e7e uid=10128 pid=23189 displayId=4} mCurSeq=757
+  mCurTokenDisplayId=4
+  mShowRequested=false mShowExplicitlyRequested=false mShowForced=false mInputShown=false
+/sdcard/_top.png: 1 file pulled, 0 skipped. 14.0 MB/s (78346 bytes in 0.005s)
+/sdcard/_bot.png: 1 file pulled, 0 skipped. 11.9 MB/s (49952 bytes in 0.004s)
+thor-results/P1.5-verify/E3-r3-step2-top.png
+thor-results/P1.5-verify/E3-r3-step2-bottom.png
+--- $ adb shell input -d 4 tap 400 928 (device 10:38:11)
+第 2 次点下屏输入框:
+  mCurClient=ClientState{5325e7e uid=10128 pid=23189 displayId=4} mCurSeq=758
+  mCurTokenDisplayId=4
+  mShowRequested=true mShowExplicitlyRequested=true mShowForced=false mInputShown=true
+/sdcard/_top.png: 1 file pulled, 0 skipped. 18.3 MB/s (78346 bytes in 0.004s)
+/sdcard/_bot.png: 1 file pulled, 0 skipped. 23.7 MB/s (84121 bytes in 0.003s)
+thor-results/P1.5-verify/E3-r3-step3-top.png
+thor-results/P1.5-verify/E3-r3-step3-bottom.png
+
+#### E4 输入 hello 不发送，按 HOME 后再启动（只记录，不判对错）
+--- $ adb shell am force-stop sh.paseo.debug (device 10:38:17)
+--- $ adb shell am start -n sh.paseo.debug/.MainActivity (device 10:38:19)
+Starting: Intent { cmp=sh.paseo.debug/.MainActivity }
+pid: 23427
+--- $ adb shell input -d 4 tap 400 928 (device 10:38:26)
+--- $ adb shell input text hello (device 10:38:30)
+/sdcard/_top.png: 1 file pulled, 0 skipped. 16.6 MB/s (79041 bytes in 0.005s)
+/sdcard/_bot.png: 1 file pulled, 0 skipped. 17.8 MB/s (90627 bytes in 0.005s)
+thor-results/P1.5-verify/E4-r3-before-home-top.png
+thor-results/P1.5-verify/E4-r3-before-home-bottom.png
+--- $ adb shell input keyevent 3 (device 10:38:34)
+/sdcard/_top.png: 1 file pulled, 0 skipped. 17.0 MB/s (79041 bytes in 0.004s)
+/sdcard/_bot.png: 1 file pulled, 0 skipped. 19.5 MB/s (90574 bytes in 0.004s)
+thor-results/P1.5-verify/E4-r3-home-top.png
+thor-results/P1.5-verify/E4-r3-home-bottom.png
+--- $ adb shell am start -n sh.paseo.debug/.MainActivity (device 10:38:39)
+Starting: Intent { cmp=sh.paseo.debug/.MainActivity }
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+重新启动后 pid: 23427
+  mCurClient=ClientState{b992ab9 uid=10128 pid=23427 displayId=4} mCurSeq=762
+  mCurTokenDisplayId=4
+  mShowRequested=true mShowExplicitlyRequested=true mShowForced=false mInputShown=true
+/sdcard/_top.png: 1 file pulled, 0 skipped. 17.4 MB/s (78569 bytes in 0.004s)
+/sdcard/_bot.png: 1 file pulled, 0 skipped. 17.4 MB/s (90627 bytes in 0.005s)
+thor-results/P1.5-verify/E4-r3-relaunch-top.png
+thor-results/P1.5-verify/E4-r3-relaunch-bottom.png
+
+#### E5 焦点变化后第一个 DOWN 是否丢失（每种 5 次）
+记录格式: <方向>-<第几次>: down=<0/1> up=<0/1> window=<top/bottom/none>
+--- $ adb shell input -d 0 tap 150 400 (device 10:38:49)
+--- $ adb shell input keyevent 96 (device 10:38:51)
+top-1: down=1 up=1 window=top
+--- $ adb shell input -d 4 tap 200 800 (device 10:38:53)
+--- $ adb shell input keyevent 96 (device 10:38:55)
+bottom-1: down=1 up=1 window=bottom
+--- $ adb shell input -d 0 tap 150 400 (device 10:38:57)
+--- $ adb shell input keyevent 96 (device 10:39:00)
+top-2: down=1 up=1 window=top
+--- $ adb shell input -d 4 tap 200 800 (device 10:39:02)
+--- $ adb shell input keyevent 96 (device 10:39:04)
+bottom-2: down=1 up=1 window=bottom
+--- $ adb shell input -d 0 tap 150 400 (device 10:39:06)
+--- $ adb shell input keyevent 96 (device 10:39:08)
+top-3: down=1 up=1 window=top
+--- $ adb shell input -d 4 tap 200 800 (device 10:39:10)
+--- $ adb shell input keyevent 96 (device 10:39:12)
+bottom-3: down=1 up=1 window=bottom
+--- $ adb shell input -d 0 tap 150 400 (device 10:39:15)
+--- $ adb shell input keyevent 96 (device 10:39:17)
+top-4: down=1 up=1 window=top
+--- $ adb shell input -d 4 tap 200 800 (device 10:39:19)
+--- $ adb shell input keyevent 96 (device 10:39:21)
+bottom-4: down=1 up=1 window=bottom
+--- $ adb shell input -d 0 tap 150 400 (device 10:39:23)
+--- $ adb shell input keyevent 96 (device 10:39:25)
+top-5: down=1 up=1 window=top
+--- $ adb shell input -d 4 tap 200 800 (device 10:39:27)
+--- $ adb shell input keyevent 96 (device 10:39:29)
+bottom-5: down=1 up=1 window=bottom
+
+#### 本轮末尾 ANR / 崩溃快照
+am_anr 行数: 0
+crash 缓冲区 0 字节

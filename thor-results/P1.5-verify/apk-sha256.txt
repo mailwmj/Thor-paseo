@@ -1,0 +1,20 @@
+# 被测 APK
+
+```
+95266f1b6b0898d3b346a5ba7c29e7f1d01e947f21ae4ee0b235d71df92d377e *artifacts/paseo-dogfood-arm64.apk
+```
+
+期望值 95266f1b6b0898d3b346a5ba7c29e7f1d01e947f21ae4ee0b235d71df92d377e — 一致。
+
+文件大小: 166600443 字节
+
+## 安装
+
+```
+adb install -r artifacts/paseo-dogfood-arm64.apk
+Performing Streamed Install
+Success
+```
+
+APK 的包名是 sh.paseo.debug（不是 sh.paseo）；未卸载任何包。
+安装后 dumpsys package sh.paseo.debug: versionName=0.15.3 versionCode=15003
