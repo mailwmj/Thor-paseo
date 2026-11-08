@@ -1159,7 +1159,6 @@ function ModelRowList({
   onEditProfile?: (profileId: string) => void;
   onEditProfiles?: () => void;
 }) {
-  const isCompact = useIsCompactFormFactor();
   const renderItem = useCallback(
     ({ item }: { item: ProviderSelectionModelRow }) => (
       <SelectableModelRow
@@ -1192,7 +1191,10 @@ function ModelRowList({
     return <IndependentModelList rows={rows} renderItem={renderItem} header={header} />;
   }
 
-  if (isCompact && isNative) {
+  // `scrolling` is "sheet" only when the picker is compact on native, so it already carries the
+  // surface's form factor. Reading the window breakpoint here would ignore a lower-surface
+  // override and render the desktop list inside the sheet (P2-07).
+  if (scrolling === "sheet") {
     return (
       <SheetFlatList
         data={rows}

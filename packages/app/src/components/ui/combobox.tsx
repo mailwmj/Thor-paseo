@@ -133,6 +133,17 @@ export interface ComboboxProps {
   keepOpenOnSelect?: boolean;
   anchorRef: React.RefObject<View | null>;
   children?: ReactNode;
+  /**
+   * Form factor of the surface the picker belongs to. The lower screen passes its own measure: the
+   * shared window breakpoint reports the upper display, which would pick the desktop popover and
+   * its `Modal` (that opens on the upper window).
+   */
+  isCompactLayout?: boolean;
+}
+
+/** A surface may measure itself as compact even when the shared window breakpoint says wide. */
+function resolveSurfaceCompact(override: boolean | undefined, windowCompact: boolean): boolean {
+  return override ?? windowCompact;
 }
 
 function resolveControlledOpen(
@@ -1313,13 +1324,14 @@ export function Combobox({
   keepOpenOnSelect = false,
   anchorRef,
   children,
+  isCompactLayout,
 }: ComboboxProps): ReactElement | null {
   const { t } = useTranslation();
   const { theme } = useUnistyles();
   const resolvedPlaceholder = placeholder ?? t("common.placeholders.search");
   const resolvedEmptyText = emptyText ?? t("common.empty.noOptionsMatchSearch");
   const resolvedTitle = title ?? t("common.actions.select");
-  const isMobile = useIsCompactFormFactor();
+  const isMobile = resolveSurfaceCompact(isCompactLayout, useIsCompactFormFactor());
   const active = useRetainedPanelActive();
   const floatingLayer = useOverlayLayer("floating");
   const titleColor = theme.colors.foreground;
