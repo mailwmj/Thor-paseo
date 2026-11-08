@@ -42,6 +42,21 @@ if (-not $KeepMetroCache) {
   Clear-ThorMetroCache
 }
 
+if ($NoDual) {
+  # 上一次构包的 JS 产物是带 EXPO_PUBLIC_THOR_DUAL=1 的；Gradle 的 bundle 任务只看源码哈希，
+  # 不认环境变量，不删就会把上一个包的内联值打进这个对照包（V1 实测踩到过）。
+  $staleJsOutputs = @(
+    (Join-Path $ThorRepoRoot "packages\app\android\app\build\generated\assets"),
+    (Join-Path $ThorRepoRoot "packages\app\android\app\build\intermediates\assets\release")
+  )
+  foreach ($path in $staleJsOutputs) {
+    if (Test-Path -LiteralPath $path) {
+      Remove-Item -LiteralPath $path -Recurse -Force
+      Write-Host "  已删掉上一次的 JS 产物: $($path.Substring($ThorRepoRoot.Length + 1))"
+    }
+  }
+}
+
 Invoke-ThorStep -Name "build:app-deps + expo prebuild + gradle assembleRelease（上游 scripts/build-apk.mjs）" `
   -Command "npm.cmd" -Arguments @("run", "build:apk:arm64")
 

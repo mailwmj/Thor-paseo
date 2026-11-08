@@ -8,15 +8,15 @@ import {
 } from "./native";
 
 /**
- * The one place that decides whether dual-screen mode is on: a mounted bottom surface, a bottom
- * display that is on, and an app in the foreground. Every one of the three is a fact reported by
+ * The one place that decides whether dual-screen mode is on: the bottom window is visible, its
+ * display is on, and the app is in the foreground. Every one of the three is a fact reported by
  * native, so nothing here is inferred from layout, `Dimensions` or timers.
  *
- * Anything that needs to know "are we in dual-screen mode" reads this function's result through
- * `useDualActive()`; no caller assembles its own condition.
+ * `surfaceVisible`, not `surfaceMounted`, is the first fact: a suspended window keeps its surface
+ * but is hidden, and that is exactly the state a pending density check leaves it in.
  */
 export function computeDualActive(state: DualState): boolean {
-  return state.surfaceMounted && state.displayOn && state.foreground;
+  return state.surfaceVisible && state.displayOn && state.foreground;
 }
 
 /**
@@ -50,20 +50,12 @@ interface DualScreenState {
   surface: BottomSurface | null;
   ime: BottomIme;
   /**
-   * Highest payload sequence already applied. Native numbers every event and the snapshot from one
-   * counter, so "newer" is a comparison rather than an assumption about delivery order.
+   * Sequence of the newest snapshot applied. Native publishes one complete state per change under a
+   * single monotonic counter, so "newer" is a comparison and partial payloads never have to be
+   * merged field by field.
    */
   sequence: number;
-  /**
-   * Highest surface epoch already applied. Native bumps it whenever the bottom surface is mounted,
-   * remounted or unmounted, so a payload that carries an older epoch came from a window that no
-   * longer exists and must be dropped instead of resurrecting a dead value.
-   */
-  epoch: number;
   applySnapshot: (snapshot: DualSnapshot) => void;
-  applyDualState: (state: DualState) => void;
-  applySurfaceMetrics: (metrics: BottomSurfaceMetrics) => void;
-  applyImeInset: (inset: BottomImeInset) => void;
   reset: () => void;
 }
 
@@ -90,11 +82,10 @@ export const useDualScreenStore = create<DualScreenState>((set) => ({
   surface: null,
   ime: IDLE_IME,
   sequence: 0,
-  epoch: 0,
 
   /**
-   * Seeds the store from the native snapshot. It is read after the subscriptions are installed, so
-   * an event may already have been applied: the snapshot only wins when its sequence is newer.
+   * Applies a whole state or nothing. A snapshot that is not newer is dropped: it either describes
+   * the same moment or one that events have already moved past.
    */
   applySnapshot: (snapshot) =>
     set((state) => {
@@ -104,50 +95,10 @@ export const useDualScreenStore = create<DualScreenState>((set) => ({
         surface: snapshot.metrics ? surfaceFrom(snapshot.metrics) : null,
         ime: imeFrom(snapshot.ime),
         sequence: snapshot.sequence,
-        epoch: Math.max(
-          state.epoch,
-          snapshot.dual.generation,
-          snapshot.metrics?.generation ?? 0,
-          snapshot.ime.generation,
-        ),
       };
     }),
 
-  applyDualState: (dual) =>
-    set((state) => {
-      if (dual.sequence <= state.sequence) return state;
-      if (dual.generation < state.epoch) return state;
-      return {
-        sequence: dual.sequence,
-        dual,
-        epoch: dual.generation,
-        // An unmounted surface owns no window, so its IME and size describe nothing. The matching
-        // zeroed payloads come from native; dropping them here as well keeps a stale order from
-        // leaving values behind.
-        surface: dual.surfaceMounted ? state.surface : null,
-        ime: dual.surfaceMounted ? state.ime : IDLE_IME,
-      };
-    }),
-
-  applySurfaceMetrics: (metrics) =>
-    set((state) => {
-      if (metrics.sequence <= state.sequence) return state;
-      if (metrics.generation < state.epoch) return state;
-      return {
-        surface: surfaceFrom(metrics),
-        sequence: metrics.sequence,
-        epoch: metrics.generation,
-      };
-    }),
-
-  applyImeInset: (inset) =>
-    set((state) => {
-      if (inset.sequence <= state.sequence) return state;
-      if (inset.generation < state.epoch) return state;
-      return { ime: imeFrom(inset), sequence: inset.sequence, epoch: inset.generation };
-    }),
-
-  reset: () => set({ dual: IDLE_DUAL_STATE, surface: null, ime: IDLE_IME, sequence: 0, epoch: 0 }),
+  reset: () => set({ dual: IDLE_DUAL_STATE, surface: null, ime: IDLE_IME, sequence: 0 }),
 }));
 
 /** True only in dual-screen mode. Read this instead of assembling a condition. */

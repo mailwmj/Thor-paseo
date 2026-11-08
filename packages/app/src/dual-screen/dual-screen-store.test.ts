@@ -1,11 +1,20 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { IDLE_DUAL_STATE, type BottomImeInset, type DualState } from "./native";
+import {
+  IDLE_DUAL_STATE,
+  ZERO_IME_INSET,
+  type BottomImeInset,
+  type BottomSurfaceMetrics,
+  type DualSnapshot,
+  type DualState,
+} from "./native";
 import { computeDualActive, toDp, useDualScreenStore } from "./dual-screen-store";
 
 function dualState(overrides: Partial<DualState> = {}): DualState {
+  // Native never reports a hidden-but-unmounted or visible-but-unmounted surface; keep the pair
+  // consistent unless a test overrides it on purpose.
   return {
-    sequence: 1,
     surfaceMounted: true,
+    surfaceVisible: true,
     displayOn: true,
     foreground: true,
     displayId: 4,
@@ -15,14 +24,34 @@ function dualState(overrides: Partial<DualState> = {}): DualState {
   };
 }
 
-function imeInset(overrides: Partial<BottomImeInset> = {}): BottomImeInset {
-  return { sequence: 1, generation: 1, bottomPx: 603, densityDpi: 369, ...overrides };
+function metrics(overrides: Partial<BottomSurfaceMetrics> = {}): BottomSurfaceMetrics {
+  return { generation: 1, widthPx: 1240, heightPx: 1080, densityDpi: 369, ...overrides };
+}
+
+function ime(overrides: Partial<BottomImeInset> = {}): BottomImeInset {
+  return { generation: 1, bottomPx: 603, densityDpi: 369, ...overrides };
+}
+
+function snapshot(overrides: Partial<DualSnapshot> = {}): DualSnapshot {
+  return {
+    sequence: 1,
+    reason: "test",
+    dual: dualState(),
+    metrics: metrics(),
+    ime: ime({ bottomPx: 0 }),
+    ...overrides,
+  };
 }
 
 describe("computeDualActive", () => {
-  it("is on only when the surface is mounted, the display is on and the app is in front", () => {
+  it("is on only when the bottom window is visible, its display is on and the app is in front", () => {
     expect(computeDualActive(dualState())).toBe(true);
-    expect(computeDualActive(dualState({ surfaceMounted: false }))).toBe(false);
+    // A suspended window keeps its surface but is hidden: waiting for a settled density leaves it
+    // exactly like this, and that must not count as dual-screen mode.
+    expect(computeDualActive(dualState({ surfaceVisible: false }))).toBe(false);
+    expect(computeDualActive(dualState({ surfaceMounted: false, surfaceVisible: false }))).toBe(
+      false,
+    );
     expect(computeDualActive(dualState({ displayOn: false }))).toBe(false);
     expect(computeDualActive(dualState({ foreground: false }))).toBe(false);
     expect(computeDualActive(IDLE_DUAL_STATE)).toBe(false);
@@ -46,35 +75,56 @@ describe("dual-screen store", () => {
   it("follows every native transition that leaves dual-screen mode", () => {
     const store = useDualScreenStore.getState();
 
-    store.applyDualState(dualState());
-    expect(useDualScreenStore.getState().dual.surfaceMounted).toBe(true);
+    store.applySnapshot(snapshot({ sequence: 1 }));
+    expect(computeDualActive(useDualScreenStore.getState().dual)).toBe(true);
 
     // Bottom display switched off.
-    store.applyDualState(dualState({ displayOn: false, generation: 2, sequence: 2 }));
+    store.applySnapshot(
+      snapshot({ sequence: 2, dual: dualState({ displayOn: false, generation: 2 }) }),
+    );
     expect(computeDualActive(useDualScreenStore.getState().dual)).toBe(false);
 
-    store.applyDualState(dualState({ generation: 3, sequence: 3 }));
+    store.applySnapshot(snapshot({ sequence: 3, dual: dualState({ generation: 3 }) }));
     expect(computeDualActive(useDualScreenStore.getState().dual)).toBe(true);
 
     // Surface unmounted.
-    store.applyDualState(dualState({ surfaceMounted: false, generation: 4, sequence: 4 }));
+    store.applySnapshot(
+      snapshot({
+        sequence: 4,
+        dual: dualState({ surfaceMounted: false, surfaceVisible: false, generation: 4 }),
+      }),
+    );
     expect(computeDualActive(useDualScreenStore.getState().dual)).toBe(false);
 
-    // Activity in the background: the surface is still mounted, but it is not visible.
-    store.applyDualState(dualState({ foreground: false, generation: 5, sequence: 5 }));
+    // Suspended (hidden) while the surface still exists.
+    store.applySnapshot(
+      snapshot({
+        sequence: 5,
+        dual: dualState({ surfaceVisible: false, generation: 5 }),
+        metrics: null,
+      }),
+    );
     expect(computeDualActive(useDualScreenStore.getState().dual)).toBe(false);
 
-    store.applyDualState(dualState({ generation: 6, sequence: 6 }));
+    // Activity in the background.
+    store.applySnapshot(
+      snapshot({ sequence: 6, dual: dualState({ foreground: false, generation: 6 }) }),
+    );
+    expect(computeDualActive(useDualScreenStore.getState().dual)).toBe(false);
+
+    store.applySnapshot(snapshot({ sequence: 7, dual: dualState({ generation: 7 }) }));
     expect(computeDualActive(useDualScreenStore.getState().dual)).toBe(true);
   });
 
   it("starts from the native snapshot so a cold start does not report the initial idle state", () => {
-    useDualScreenStore.getState().applySnapshot({
-      sequence: 7,
-      dual: dualState({ generation: 7, sequence: 7 }),
-      metrics: { sequence: 7, generation: 7, widthPx: 1240, heightPx: 1080, densityDpi: 369 },
-      ime: imeInset({ generation: 7, bottomPx: 0, sequence: 7 }),
-    });
+    useDualScreenStore.getState().applySnapshot(
+      snapshot({
+        sequence: 7,
+        dual: dualState({ generation: 7 }),
+        metrics: metrics({ generation: 7 }),
+        ime: ime({ generation: 7, bottomPx: 0 }),
+      }),
+    );
 
     const state = useDualScreenStore.getState();
     expect(computeDualActive(state.dual)).toBe(true);
@@ -83,106 +133,52 @@ describe("dual-screen store", () => {
     expect(state.ime.bottomDp).toBe(0);
   });
 
-  it("drops IME values produced by a window that no longer exists", () => {
+  it("keeps the whole newer state, including fields the older payload also carried", () => {
     const store = useDualScreenStore.getState();
 
-    store.applyImeInset(imeInset());
+    // Snapshot 10 describes a visible surface of 537.7dp with the keyboard closed.
+    store.applySnapshot(snapshot({ sequence: 10 }));
+
+    // A later snapshot 11 carries a new keyboard height *and* the same geometry/facts, because
+    // native publishes the whole state — nothing is lost by dropping the older one.
+    store.applySnapshot(snapshot({ sequence: 11, ime: ime({ bottomPx: 603 }) }));
+
+    const state = useDualScreenStore.getState();
+    expect(state.ime.bottomDp).toBeCloseTo(261.46, 2);
+    expect(state.surface?.widthDp).toBeCloseTo(537.67, 2);
+    expect(computeDualActive(state.dual)).toBe(true);
+  });
+
+  it("ignores a snapshot that is not newer, so a slow read cannot roll the state back", () => {
+    const store = useDualScreenStore.getState();
+
+    // The keyboard opens (sequence 11) while the startup snapshot (10) is still in flight.
+    store.applySnapshot(snapshot({ sequence: 11, ime: ime({ bottomPx: 603 }) }));
+    store.applySnapshot(snapshot({ sequence: 10, ime: ime({ bottomPx: 0 }) }));
+
     expect(useDualScreenStore.getState().ime.bottomDp).toBeCloseTo(261.46, 2);
+    expect(useDualScreenStore.getState().sequence).toBe(11);
 
-    // The window was unmounted and the surface remounted: epoch 2 publishes the reset.
-    store.applyDualState(dualState({ surfaceMounted: false, generation: 2, sequence: 2 }));
-    store.applyImeInset(imeInset({ generation: 2, bottomPx: 0, sequence: 3 }));
-    expect(useDualScreenStore.getState().ime.bottomDp).toBe(0);
-
-    // A late event from the dead window must not bring the value back, even though its sequence is
-    // the newest one seen.
-    store.applyImeInset(imeInset({ generation: 1, sequence: 4 }));
-    expect(useDualScreenStore.getState().ime.bottomDp).toBe(0);
+    // Same sequence twice is a duplicate delivery, not new information.
+    store.applySnapshot(snapshot({ sequence: 11, ime: ime({ bottomPx: 0 }) }));
+    expect(useDualScreenStore.getState().ime.bottomDp).toBeCloseTo(261.46, 2);
   });
 
-  it("keeps the surface size of the current window and drops an older window's", () => {
+  it("publishes nothing of the old window when the surface goes away", () => {
     const store = useDualScreenStore.getState();
+    store.applySnapshot(snapshot({ sequence: 1, ime: ime({ bottomPx: 603 }) }));
 
-    store.applySurfaceMetrics({
-      sequence: 1,
-      generation: 1,
-      widthPx: 1240,
-      heightPx: 1080,
-      densityDpi: 369,
-    });
-    expect(useDualScreenStore.getState().surface?.widthDp).toBeCloseTo(537.67, 2);
-
-    store.applySurfaceMetrics({
-      sequence: 2,
-      generation: 2,
-      widthPx: 1000,
-      heightPx: 800,
-      densityDpi: 320,
-    });
-    expect(useDualScreenStore.getState().surface?.widthDp).toBe(500);
-
-    store.applySurfaceMetrics({
-      sequence: 3,
-      generation: 1,
-      widthPx: 1240,
-      heightPx: 1080,
-      densityDpi: 369,
-    });
-    expect(useDualScreenStore.getState().surface?.widthDp).toBe(500);
-  });
-
-  it("publishes nothing of the old window when the surface unmounts", () => {
-    const store = useDualScreenStore.getState();
-    store.applySurfaceMetrics({
-      sequence: 1,
-      generation: 1,
-      widthPx: 1240,
-      heightPx: 1080,
-      densityDpi: 369,
-    });
-    store.applyImeInset(imeInset({ sequence: 2 }));
-
-    store.applyDualState(dualState({ surfaceMounted: false, generation: 2, sequence: 3 }));
+    store.applySnapshot(
+      snapshot({
+        sequence: 2,
+        dual: dualState({ surfaceMounted: false, surfaceVisible: false, generation: 2 }),
+        metrics: null,
+        ime: ZERO_IME_INSET,
+      }),
+    );
 
     const state = useDualScreenStore.getState();
     expect(state.surface).toBeNull();
     expect(state.ime.bottomDp).toBe(0);
-  });
-
-  it("ignores a payload whose sequence is not newer than what is already applied", () => {
-    const store = useDualScreenStore.getState();
-
-    store.applyImeInset(imeInset({ sequence: 5 }));
-    // Same sequence: a duplicate delivery, not new information.
-    store.applyImeInset(imeInset({ sequence: 5, bottomPx: 0 }));
-    expect(useDualScreenStore.getState().ime.bottomDp).toBeCloseTo(261.46, 2);
-
-    // A snapshot published before that event must not overwrite it, even at the same generation.
-    store.applySnapshot({
-      sequence: 4,
-      dual: dualState({ sequence: 4 }),
-      metrics: null,
-      ime: imeInset({ sequence: 4, bottomPx: 0 }),
-    });
-    expect(useDualScreenStore.getState().ime.bottomDp).toBeCloseTo(261.46, 2);
-    expect(useDualScreenStore.getState().sequence).toBe(5);
-  });
-
-  it("takes a newer snapshot as the whole truth", () => {
-    const store = useDualScreenStore.getState();
-    store.applyDualState(dualState({ sequence: 1 }));
-
-    store.applySnapshot({
-      sequence: 9,
-      dual: dualState({ surfaceMounted: false, generation: 9, sequence: 9 }),
-      metrics: null,
-      ime: imeInset({ generation: 9, bottomPx: 0, sequence: 9 }),
-    });
-
-    const state = useDualScreenStore.getState();
-    expect(computeDualActive(state.dual)).toBe(false);
-    expect(state.surface).toBeNull();
-    expect(state.ime.bottomDp).toBe(0);
-    expect(state.sequence).toBe(9);
   });
 });

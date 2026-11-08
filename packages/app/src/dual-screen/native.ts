@@ -30,23 +30,29 @@ export interface GamepadKeyEvent {
 }
 
 /**
- * Ordering key shared by events and the snapshot: every payload native publishes gets the next value
- * of one monotonic counter, and JS applies a payload only when its sequence is newer than the last
- * one applied. Without it a snapshot taken across the subscription gap could overwrite an event.
+ * Everything about the bottom screen at one moment, as native published it.
+ *
+ * Native sends one of these per change instead of per-field events: a partial payload would have to
+ * be merged against a snapshot by sequence, and a newer payload carrying only one field would make
+ * the snapshot's other fields look old (P2-02 review, blocker). JS keeps the highest `sequence`.
  */
-export interface Sequenced {
+export interface DualSnapshot {
   sequence: number;
+  reason: string;
+  dual: DualState;
+  metrics: BottomSurfaceMetrics | null;
+  ime: BottomImeInset;
 }
 
 /**
- * Everything that decides whether dual-screen mode is on, as reported by native.
+ * The three facts that decide dual-screen mode, all reported by native.
  *
- * `generation` is the surface epoch: it increases whenever the bottom surface is mounted, remounted
- * or unmounted, so payloads that were produced by a window that no longer exists can be told apart
- * from the current one.
+ * `surfaceVisible` — not `surfaceMounted` — is what counts: a suspended window keeps its surface but
+ * is hidden, and hiding happens while a density check is pending (P2-02 review, important 4).
  */
-export interface DualState extends Sequenced {
+export interface DualState {
   surfaceMounted: boolean;
+  surfaceVisible: boolean;
   /**
    * The bottom screen is really visible: its display reports on *and* the vendor panel switch is not
    * off. Keeping `Display.State` ON while the panel is dark is a Thor quirk, so native folds the
@@ -61,7 +67,7 @@ export interface DualState extends Sequenced {
 }
 
 /** Size of the bottom surface, measured native-side at mount and at every remount. */
-export interface BottomSurfaceMetrics extends Sequenced {
+export interface BottomSurfaceMetrics {
   generation: number;
   widthPx: number;
   heightPx: number;
@@ -69,22 +75,18 @@ export interface BottomSurfaceMetrics extends Sequenced {
 }
 
 /** Height of the visible IME in the bottom window's own pixel space. Zero when it is closed. */
-export interface BottomImeInset extends Sequenced {
+export interface BottomImeInset {
   generation: number;
   bottomPx: number;
   densityDpi: number;
 }
 
-/** Cold-start and reconnect snapshot: what JS needs to start from the real state, not from zero. */
-export interface DualSnapshot extends Sequenced {
-  dual: DualState;
-  metrics: BottomSurfaceMetrics | null;
-  ime: BottomImeInset;
-}
+/** Shape of the event payload as well as of `getState()`. */
+export type DualSnapshotPayload = DualSnapshot;
 
 export const IDLE_DUAL_STATE: DualState = {
-  sequence: 0,
   surfaceMounted: false,
+  surfaceVisible: false,
   displayOn: false,
   foreground: false,
   displayId: null,
@@ -92,12 +94,7 @@ export const IDLE_DUAL_STATE: DualState = {
   reason: "init",
 };
 
-export const ZERO_IME_INSET: BottomImeInset = {
-  sequence: 0,
-  generation: 0,
-  bottomPx: 0,
-  densityDpi: 0,
-};
+export const ZERO_IME_INSET: BottomImeInset = { generation: 0, bottomPx: 0, densityDpi: 0 };
 
 export function enableDualDisplay(): void {}
 
@@ -106,7 +103,13 @@ export function getDisplays(): DisplayInfo[] {
 }
 
 export function getDualSnapshot(): DualSnapshot {
-  return { sequence: 0, dual: IDLE_DUAL_STATE, metrics: null, ime: ZERO_IME_INSET };
+  return {
+    sequence: 0,
+    reason: "init",
+    dual: IDLE_DUAL_STATE,
+    metrics: null,
+    ime: ZERO_IME_INSET,
+  };
 }
 
 export function subscribeDisplays(_handler: (displays: DisplayInfo[]) => void): () => void {
@@ -117,16 +120,6 @@ export function subscribeGamepadKey(_handler: (event: GamepadKeyEvent) => void):
   return () => {};
 }
 
-export function subscribeDualState(_handler: (state: DualState) => void): () => void {
-  return () => {};
-}
-
-export function subscribeBottomSurfaceMetrics(
-  _handler: (metrics: BottomSurfaceMetrics) => void,
-): () => void {
-  return () => {};
-}
-
-export function subscribeBottomImeInset(_handler: (inset: BottomImeInset) => void): () => void {
+export function subscribeDualSnapshot(_handler: (snapshot: DualSnapshot) => void): () => void {
   return () => {};
 }

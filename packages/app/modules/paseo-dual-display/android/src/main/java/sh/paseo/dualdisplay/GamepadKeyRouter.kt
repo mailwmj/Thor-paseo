@@ -62,17 +62,37 @@ internal class GamepadKeyRouter(
  * state change, and a release must never be skipped just because the previous state was already
  * "off". See P2-02 review, important 4.
  */
-internal class KeyRoutingGate(
-  private val observe: () -> Unit,
-  private val release: () -> Unit,
+internal class KeyRoutingGate<W : Any>(
+  private val observe: (W) -> Unit,
+  private val release: (W) -> Unit,
 ) {
-  var isRouting: Boolean = false
+  /** The window the wrapper is actually installed on; null when nothing is installed. */
+  var installedWindow: W? = null
     private set
 
-  fun update(enabled: Boolean) {
-    if (enabled == isRouting) return
-    isRouting = enabled
-    if (enabled) observe() else release()
+  val isRouting: Boolean get() = installedWindow != null
+
+  /**
+   * Installs on `target` or releases what is installed. The installed window is remembered rather
+   * than the boolean, because the activity can be replaced while routing stays "on": the old window
+   * must be released before the new one is wrapped, even if the old activity has not stopped yet
+   * (P2-02 review, important 2).
+   */
+  fun update(enabled: Boolean, target: W?) {
+    if (!enabled || target == null) {
+      val installed = installedWindow ?: return
+      installedWindow = null
+      release(installed)
+      return
+    }
+    val installed = installedWindow
+    if (installed === target) return
+    if (installed != null) {
+      installedWindow = null
+      release(installed)
+    }
+    observe(target)
+    installedWindow = target
   }
 }
 
