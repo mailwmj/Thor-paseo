@@ -29,7 +29,8 @@ internal class BottomScreenHost(
   /** Bumps the surface epoch. Every mount, remount and release gets a new one. */
   private val nextGeneration: () -> Int,
   private val publishSurfaceMetrics: (metrics: BottomSurfaceMetrics) -> Unit = {},
-  private val publishImeInset: (bottomPx: Int, densityDpi: Int) -> Unit = { _, _ -> },
+  private val publishImeInset: (generation: Int, bottomPx: Int, densityDpi: Int) -> Unit =
+    { _, _, _ -> },
   private val onWindowCreated: (android.view.Window) -> Unit = {},
   private val onWindowDestroyed: (android.view.Window) -> Unit = {},
 ) {
@@ -44,6 +45,8 @@ internal class BottomScreenHost(
   private var suspended = false
   /** Epoch of the current (or last released) surface, for logs that have to line up with JS. */
   private var generation = 0
+  /** Density of the mounted display, so a reset can be expressed in the same unit as a reading. */
+  private var imeDensityDpi = 0
 
   /** True while a surface is mounted, whether or not its window is currently visible. */
   val isMounted: Boolean get() = presentation != null
@@ -63,6 +66,10 @@ internal class BottomScreenHost(
       Log.w(LOG_TAG, "surface skipped reason=no-react-host")
       return false
     }
+    // The epoch is bumped before the window exists, so every payload this window produces already
+    // carries the current number and JS cannot confuse it with the previous surface's.
+    generation = nextGeneration()
+    imeDensityDpi = display.densityDpi
     val instanceId = nextInstanceId++
     val host = BottomPresentation(activity, display.display)
     val created = reactHost.createSurface(host.context, BOTTOM_SURFACE_NAME, initialProps(display))
@@ -92,7 +99,6 @@ internal class BottomScreenHost(
     host.show()
     host.window?.let(onWindowCreated)
     created.start()
-    generation = nextGeneration()
     Log.i(
       LOG_TAG,
       "surface mounted id=$instanceId generation=$generation live=$liveInstances " +
@@ -155,6 +161,9 @@ internal class BottomScreenHost(
     if (host.isShowing) host.dismiss()
     liveInstances -= 1
     generation = nextGeneration()
+    // The window that measured the keyboard is gone: publish the reset under the new epoch, so the
+    // value cannot come back from a late event of that window.
+    publishImeInset(generation, 0, imeDensityDpi)
     Log.i(LOG_TAG, "surface unmounted reason=$reason generation=$generation live=$liveInstances")
     publishState(false, reason, host.display?.displayId)
   }
@@ -306,8 +315,8 @@ internal class BottomScreenHost(
         .getInsets(WindowInsetsCompat.Type.ime()).bottom
       if (bottom != lastBottom) {
         lastBottom = bottom
-        Log.i(LOG_TAG, "ime inset bottom=$bottom densityDpi=$densityDpi")
-        publishImeInset(bottom, densityDpi)
+        Log.i(LOG_TAG, "ime inset generation=$generation bottom=$bottom densityDpi=$densityDpi")
+        publishImeInset(generation, bottom, densityDpi)
       }
       insets
     }

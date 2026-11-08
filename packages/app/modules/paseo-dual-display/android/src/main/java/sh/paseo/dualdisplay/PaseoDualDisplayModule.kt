@@ -38,6 +38,8 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   private var surfaceMetrics: BottomSurfaceMetrics? = null
   private var imeBottomPx = 0
   private var imeDensityDpi = 0
+  /** Epoch the current IME value belongs to; a snapshot has to report it, not a newer one. */
+  private var imeGeneration = 0
   private val keyRouter = GamepadKeyRouter(::publishKey, ::dispatchBackToTop)
 
   override fun definition() = ModuleDefinition {
@@ -278,13 +280,14 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
           ),
         )
       },
-      publishImeInset = { bottomPx, densityDpi ->
+      publishImeInset = { generation, bottomPx, densityDpi ->
         imeBottomPx = bottomPx
         imeDensityDpi = densityDpi
+        imeGeneration = generation
         sendEvent(
           "onBottomImeInset",
           mapOf(
-            "generation" to surfaceEpoch,
+            "generation" to generation,
             "bottomPx" to bottomPx,
             "densityDpi" to densityDpi,
           ),
@@ -409,7 +412,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
       )
     },
     "ime" to mapOf(
-      "generation" to surfaceEpoch,
+      "generation" to imeGeneration,
       "bottomPx" to imeBottomPx,
       "densityDpi" to imeDensityDpi,
     ),
@@ -418,7 +421,6 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   private fun bottomDisplayOn(): Boolean = presentationDisplays().any { (info, _) ->
     info.role == ROLE_BOTTOM && info.state == "on"
   }
-
   private fun bottomDisplayId(): Int? =
     presentationDisplays().firstOrNull { (info, _) -> info.role == ROLE_BOTTOM }?.first?.displayId
 
