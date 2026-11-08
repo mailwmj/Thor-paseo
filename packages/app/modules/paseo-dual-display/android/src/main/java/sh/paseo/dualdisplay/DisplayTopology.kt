@@ -96,11 +96,27 @@ internal fun isCurrentHost(candidate: Any?, tracked: Any?, current: Any?): Boole
  * (P2-02 review, important 4).
  */
 internal fun shouldRouteKeys(
-  surfaceMounted: Boolean,
+  surfaceVisible: Boolean,
   bottomDisplayOn: Boolean,
   foreground: Boolean,
-): Boolean = surfaceMounted && bottomDisplayOn && foreground
+): Boolean = surfaceVisible && bottomDisplayOn && foreground
 
-/** Which activity class owns the top screen: the launcher class, else the first one resumed. */
-internal fun resolveHostClass(launcherClass: String?, firstResumedClass: String?): String? =
-  launcherClass ?: firstResumedClass
+/**
+ * Which activity class owns the top screen.
+ *
+ * - the launcher class, when the platform names it;
+ * - else the class remembered from the first *resume*: `onActivityStarted` can belong to another
+ *   in-process activity, so a start must not pin it (P2-02 review, suggestion 3);
+ * - else unknown, and callers must not treat any activity as the host yet.
+ */
+internal fun resolveHostClass(
+  launcherClass: String?,
+  rememberedClass: String?,
+  candidate: String,
+  remember: Boolean,
+): String? = when {
+  launcherClass != null -> launcherClass
+  rememberedClass != null -> rememberedClass
+  remember -> candidate
+  else -> null
+}
