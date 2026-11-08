@@ -1,7 +1,7 @@
 # P2 交互设计（定稿）
 
 > 作者：总设计师，2026-11-08。依据：用户访谈（见下文"用户"一节）、P1/P1.5/F1 的技术验证结果，以及对 Paseo 现有能力的调研。
-> 状态：**定稿**（用户 11-08 确认原型 v6.3，`prototypes/thor-p2/thor-p2.html`）。第 3a 节的修订优先于第 3 节的原文。卡片清单见 `docs/thor/PLAN.md` 的"第 2 阶段卡片"。
+> 状态：**定稿**（用户 11-08 确认原型 v6.3，`prototypes/thor-p2/thor-p2.html`）。第 3a 节的修订优先于第 3 节的原文。**原型只决定布局和交互；外观一律符合 Paseo Android 现有的设计规范**（用户 11-08 要求）：按 `docs/design.md`、`docs/unistyles.md` 等，优先复用现有组件、主题 token 和 Lucide 图标；原型里的配色、描边、emoji 和字号不作为依据。卡片清单见 `docs/thor/PLAN.md` 的"第 2 阶段卡片"。
 
 ## 1. 用户
 
