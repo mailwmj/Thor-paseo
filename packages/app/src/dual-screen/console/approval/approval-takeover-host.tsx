@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useReducer, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/shallow";
-import { useSessionStore, type Agent, type WorkspaceDescriptor } from "@/stores/session-store";
+import { useSessionStore } from "@/stores/session-store";
 import type { ActiveWorkspaceSelection } from "@/stores/last-workspace-selection";
-import type { PendingPermission } from "@/types/shared";
 import type { WorkspaceTabTarget } from "@/workspace-tabs/model";
 import { buildWorkspaceTabPersistenceKey } from "@/workspace-tabs/model";
 import {
@@ -21,20 +20,15 @@ import {
 } from "@/agent-stream/permission-request-controller";
 import { useVisibleWorkspace } from "../../shared/visible-workspace";
 import { useConsoleTabStore } from "../console-tab-store";
-import { approvalArrivalOrder } from "./approval-arrival-order";
+import { approvalItemsFromFields, selectApprovalFields } from "./approval-takeover-selector";
 import { ApprovalTakeoverCard } from "./approval-takeover-card";
 import {
   applyApprovalTakeoverEffects,
-  collectApprovalQueueItems,
   createApprovalTakeoverState,
   syncApprovalTakeover,
   type ApprovalQueueItem,
   type ApprovalTakeoverSyncInput,
 } from "./approval-takeover-model";
-
-type PendingPermissionsByServer = Record<string, Map<string, PendingPermission> | undefined>;
-type AgentsByServer = Record<string, Map<string, Agent> | undefined>;
-type WorkspacesByServer = Record<string, Map<string, WorkspaceDescriptor> | undefined>;
 
 interface TopFocusedTab {
   tabId: string | null;
@@ -53,69 +47,11 @@ const NO_TOP_FOCUSED_TAB: TopFocusedTab = { tabId: null, target: null, paneId: n
  */
 export function ApprovalTakeoverHost() {
   const { t } = useTranslation();
-  const pendingPermissionsByServer = useSessionStore(
-    useShallow((state) => {
-      const result: PendingPermissionsByServer = {};
-      for (const [serverId, session] of Object.entries(state.sessions)) {
-        result[serverId] = session.pendingPermissions;
-      }
-      return result;
-    }),
-  );
-  const agentsByServer = useSessionStore(
-    useShallow((state) => {
-      const result: AgentsByServer = {};
-      for (const [serverId, session] of Object.entries(state.sessions)) {
-        result[serverId] = session.agents;
-      }
-      return result;
-    }),
-  );
-  const agentDetailsByServer = useSessionStore(
-    useShallow((state) => {
-      const result: AgentsByServer = {};
-      for (const [serverId, session] of Object.entries(state.sessions)) {
-        result[serverId] = session.agentDetails;
-      }
-      return result;
-    }),
-  );
-  const workspacesByServer = useSessionStore(
-    useShallow((state) => {
-      const result: WorkspacesByServer = {};
-      for (const [serverId, session] of Object.entries(state.sessions)) {
-        result[serverId] = session.workspaces;
-      }
-      return result;
-    }),
-  );
-
-  // `t` from some test doubles is a new function every render; depend on the resolved string.
+  const fields = useSessionStore(useShallow(selectApprovalFields));
   const fallbackAgentTitle = t("agentList.fallbackTitle");
   const items = useMemo(
-    () =>
-      new Map(
-        [
-          ...collectApprovalQueueItems({
-            pendingPermissionsByServer,
-            agentsByServer,
-            agentDetailsByServer,
-            workspacesByServer,
-            fallbackAgentTitle,
-          }),
-        ].sort(
-          ([left], [right]) =>
-            (approvalArrivalOrder.get(left) ?? Infinity) -
-            (approvalArrivalOrder.get(right) ?? Infinity),
-        ),
-      ),
-    [
-      pendingPermissionsByServer,
-      agentsByServer,
-      agentDetailsByServer,
-      workspacesByServer,
-      fallbackAgentTitle,
-    ],
+    () => approvalItemsFromFields(fields, fallbackAgentTitle),
+    [fields, fallbackAgentTitle],
   );
 
   const visibleWorkspace = useVisibleWorkspace();

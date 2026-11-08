@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { shallow } from "zustand/shallow";
+import type { SessionState } from "@/stores/session-store";
+import { selectApprovalFields } from "./approval-takeover-selector";
 import type { Agent, WorkspaceDescriptor } from "@/stores/session-store";
 import type { ActiveWorkspaceSelection } from "@/stores/last-workspace-selection";
 import type { WorkspaceTabTarget } from "@/workspace-tabs/model";
@@ -232,6 +235,34 @@ describe("cross-host arrival order", () => {
       fallbackAgentTitle: "Agent",
     });
     expect(items.size).toBe(2);
+  });
+});
+
+describe("approval selector", () => {
+  it("does not change when an unrelated agent streams an update", () => {
+    const permission = createPermission("p", "target");
+    const session = {
+      pendingPermissions: new Map([[permission.key, permission]]),
+      agents: new Map([
+        ["target", createAgent({ id: "target", workspaceId: "ws-1" })],
+        ["other", createAgent({ id: "other", title: "Old" })],
+      ]),
+      agentDetails: new Map(),
+      workspaces: new Map([["ws-1", createWorkspace({})]]),
+    } as unknown as SessionState;
+    const before = selectApprovalFields({ sessions: { srv: session } });
+    const after = selectApprovalFields({
+      sessions: {
+        srv: {
+          ...session,
+          agents: new Map(session.agents).set(
+            "other",
+            createAgent({ id: "other", title: "Updated" }),
+          ),
+        },
+      },
+    });
+    expect(shallow(before, after)).toBe(true);
   });
 });
 
