@@ -1,0 +1,16 @@
+
+> @getpaseo/app@0.15.3 test
+> vitest run src/dual-top-clean.test.ts
+
+
+ RUN  v4.1.7 /home/mir/.paseo/worktrees/2jhxgt4u/p2-04-top-clean/packages/app
+
+(node:1283835) [DEP0151] DeprecationWarning: Package /home/mir/.paseo/worktrees/2jhxgt4u/p2-04-top-clean/node_modules/react-native-worklets/ has a "main" field set to "./lib/module/index", excluding the full filename and extension to the resolved file at "lib/module/index.js", imported from /home/mir/.paseo/worktrees/2jhxgt4u/p2-04-top-clean/node_modules/react-native-reanimated/lib/module/initializers.js.
+ Automatic extension resolution of the "main" field is deprecated for ES modules.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  23:26:14
+   Duration  12.54s (transform 10.20s, setup 40ms, import 12.37s, tests 19ms, environment 0ms)
+

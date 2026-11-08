@@ -1,0 +1,8 @@
+
+> paseo@0.15.3 format:check:files
+> oxfmt --check packages/app/src/dual-top-clean.ts packages/app/src/dual-top-clean.test.ts packages/app/src/app/_layout.tsx packages/app/src/screens/workspace/workspace-screen.tsx
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 62ms on 4 files using 12 threads.
