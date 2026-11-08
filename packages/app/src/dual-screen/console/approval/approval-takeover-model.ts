@@ -83,6 +83,11 @@ export interface ApprovalTakeoverBaseline {
   topSelection: ActiveWorkspaceSelection | null;
   topTarget: WorkspaceTabTarget | null;
   topTabId: string | null;
+  topPaneId: string | null;
+  userNavigationRevision: number;
+  navigationStartSelection: ActiveWorkspaceSelection | null;
+  navigationStartTabId: string | null;
+  navigationStartPaneId: string | null;
   expectedServerId: string;
   expectedAgentId: string;
   expectedWorkspaceId: string | null;
@@ -105,10 +110,12 @@ export function createApprovalTakeoverState(): ApprovalTakeoverState {
 
 export interface ApprovalTakeoverSyncInput {
   items: ReadonlyMap<string, ApprovalQueueItem>;
+  userNavigationRevision?: number;
   bottomTab: ConsoleTabId;
   topSelection: ActiveWorkspaceSelection | null;
   topTarget: WorkspaceTabTarget | null;
   topTabId: string | null;
+  topPaneId?: string | null;
 }
 
 export interface ApprovalTakeoverNavigateTarget {
@@ -124,6 +131,7 @@ export interface ApprovalTakeoverEffects {
     selection: ActiveWorkspaceSelection;
     target: WorkspaceTabTarget | null;
     tabId: string | null;
+    paneId: string | null;
   };
 }
 
@@ -148,16 +156,7 @@ export function syncApprovalTakeover(
   let currentKey = previous.currentKey;
   let baseline = previous.baseline ? { ...previous.baseline } : null;
 
-  if (baseline) {
-    if (input.bottomTab !== baseline.bottomTab) {
-      baseline.userChangedBottomTab = true;
-    }
-    if (isOnExpectedTop(input, baseline)) {
-      baseline.sawExpectedTop = true;
-    } else if (baseline.sawExpectedTop) {
-      baseline.userMovedTop = true;
-    }
-  }
+  if (baseline) observeNavigation(baseline, input);
 
   if (queue.length === 0) {
     if (currentKey !== null) {
@@ -170,6 +169,7 @@ export function syncApprovalTakeover(
             selection: baseline.topSelection,
             target: baseline.topTarget,
             tabId: baseline.topTabId,
+            paneId: baseline.topPaneId,
           };
         }
       }
@@ -198,6 +198,9 @@ export function syncApprovalTakeover(
   if (baseline) {
     baseline = {
       ...baseline,
+      navigationStartSelection: input.topSelection,
+      navigationStartTabId: input.topTabId,
+      navigationStartPaneId: input.topPaneId ?? null,
       expectedServerId: item.serverId,
       expectedAgentId: item.agentId,
       expectedWorkspaceId: item.workspaceId ?? null,
@@ -212,6 +215,18 @@ export function syncApprovalTakeover(
   }
   currentKey = nextKey;
   return { state: { queue, currentKey, baseline }, effects };
+}
+
+function observeNavigation(
+  baseline: ApprovalTakeoverBaseline,
+  input: ApprovalTakeoverSyncInput,
+): void {
+  if ((input.userNavigationRevision ?? 0) !== baseline.userNavigationRevision)
+    baseline.userMovedTop = true;
+  if (input.bottomTab !== baseline.bottomTab) baseline.userChangedBottomTab = true;
+  if (isOnExpectedTop(input, baseline)) baseline.sawExpectedTop = true;
+  else if (baseline.sawExpectedTop || !isOnBaselineTop(input, baseline))
+    baseline.userMovedTop = true;
 }
 
 function mergeArrivalQueue(
@@ -234,6 +249,11 @@ function createBaseline(
     topSelection: input.topSelection,
     topTarget: input.topTarget,
     topTabId: input.topTabId,
+    topPaneId: input.topPaneId ?? null,
+    userNavigationRevision: input.userNavigationRevision ?? 0,
+    navigationStartSelection: input.topSelection,
+    navigationStartTabId: input.topTabId,
+    navigationStartPaneId: input.topPaneId ?? null,
     expectedServerId: item.serverId,
     expectedAgentId: item.agentId,
     expectedWorkspaceId: item.workspaceId ?? null,
@@ -245,6 +265,18 @@ function createBaseline(
 
 function navigateTargetFor(item: ApprovalQueueItem): ApprovalTakeoverNavigateTarget {
   return { serverId: item.serverId, agentId: item.agentId, workspaceId: item.workspaceId };
+}
+
+function isOnBaselineTop(
+  input: ApprovalTakeoverSyncInput,
+  baseline: ApprovalTakeoverBaseline,
+): boolean {
+  return (
+    input.topSelection?.serverId === baseline.navigationStartSelection?.serverId &&
+    input.topSelection?.workspaceId === baseline.navigationStartSelection?.workspaceId &&
+    input.topTabId === baseline.navigationStartTabId &&
+    (input.topPaneId ?? null) === baseline.navigationStartPaneId
+  );
 }
 
 function isOnExpectedTop(
@@ -280,6 +312,11 @@ export interface ApprovalTakeoverEffectDeps {
     target?: WorkspaceTabTarget;
   }) => void;
   setBottomTab: (tab: ConsoleTabId) => void;
+  restoreTab: (
+    selection: ActiveWorkspaceSelection,
+    tabId: string | null,
+    paneId: string | null,
+  ) => void;
 }
 
 export function applyApprovalTakeoverEffects(
@@ -290,10 +327,12 @@ export function applyApprovalTakeoverEffects(
     deps.setBottomTab(effects.restoreBottomTab);
   }
   if (effects.restoreTop) {
-    deps.navigateToWorkspace({
-      ...effects.restoreTop.selection,
-      target: effects.restoreTop.target ?? undefined,
-    });
+    deps.navigateToWorkspace(effects.restoreTop.selection);
+    deps.restoreTab(
+      effects.restoreTop.selection,
+      effects.restoreTop.tabId,
+      effects.restoreTop.paneId,
+    );
   }
   if (effects.navigateToAgent) {
     deps.navigateToAgent(effects.navigateToAgent);

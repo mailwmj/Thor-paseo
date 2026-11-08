@@ -38,9 +38,10 @@ type WorkspacesByServer = Record<string, Map<string, WorkspaceDescriptor> | unde
 interface TopFocusedTab {
   tabId: string | null;
   target: WorkspaceTabTarget | null;
+  paneId: string | null;
 }
 
-const NO_TOP_FOCUSED_TAB: TopFocusedTab = { tabId: null, target: null };
+const NO_TOP_FOCUSED_TAB: TopFocusedTab = { tabId: null, target: null, paneId: null };
 
 /**
  * Bottom-screen approval takeover.
@@ -110,18 +111,31 @@ export function ApprovalTakeoverHost() {
 
   const visibleWorkspace = useVisibleWorkspace();
   const topFocusedTab = useTopFocusedTab(visibleWorkspace.selection);
+  const userNavigationRevision = useApprovalTakeoverSelection(
+    (state) => state.userNavigationRevision,
+  );
   const bottomTab = useConsoleTabStore((state) => state.activeTab);
   const setBottomTab = useConsoleTabStore((state) => state.setActiveTab);
 
   const input = useMemo<ApprovalTakeoverSyncInput>(
     () => ({
       items,
+      userNavigationRevision,
       bottomTab,
       topSelection: visibleWorkspace.selection,
       topTarget: topFocusedTab.target,
       topTabId: topFocusedTab.tabId,
+      topPaneId: topFocusedTab.paneId,
     }),
-    [items, bottomTab, visibleWorkspace.selection, topFocusedTab.target, topFocusedTab.tabId],
+    [
+      items,
+      userNavigationRevision,
+      bottomTab,
+      visibleWorkspace.selection,
+      topFocusedTab.target,
+      topFocusedTab.tabId,
+      topFocusedTab.paneId,
+    ],
   );
 
   const stateRef = useRef(createApprovalTakeoverState());
@@ -143,6 +157,16 @@ export function ApprovalTakeoverHost() {
       navigateToAgent,
       navigateToWorkspace,
       setBottomTab,
+      restoreTab: (selection, tabId, paneId) => {
+        if (!tabId || !paneId) return;
+        const workspaceKey = buildWorkspaceTabPersistenceKey(selection);
+        if (!workspaceKey) return;
+        const store = useWorkspaceLayoutStore.getState();
+        const layout = store.layoutByWorkspace[workspaceKey];
+        const pane = layout ? findPaneById(layout.root, paneId) : null;
+        // Closed or moved tabs fall back to the workspace's current selection.
+        if (pane?.tabIds.includes(tabId)) store.focusTab(workspaceKey, tabId);
+      },
     });
   }, [input, setBottomTab]);
 
@@ -200,7 +224,7 @@ function useTopFocusedTab(selection: ActiveWorkspaceSelection | null): TopFocuse
       const tabId = findPaneById(layout.root, layout.focusedPaneId)?.focusedTabId ?? null;
       if (!tabId) return NO_TOP_FOCUSED_TAB;
       const target = collectAllTabs(layout.root).find((tab) => tab.tabId === tabId)?.target ?? null;
-      return target ? { tabId, target } : NO_TOP_FOCUSED_TAB;
+      return target ? { tabId, target, paneId: layout.focusedPaneId } : NO_TOP_FOCUSED_TAB;
     }),
   );
 }

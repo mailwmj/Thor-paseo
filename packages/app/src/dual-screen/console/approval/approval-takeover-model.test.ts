@@ -259,6 +259,7 @@ describe("syncApprovalTakeover", () => {
       selection: TOP_SELECTION,
       target: INITIAL_TARGET,
       tabId: INITIAL_TAB_ID,
+      paneId: null,
     });
     expect(finished.state.currentKey).toBeNull();
     expect(finished.state.baseline).toBeNull();
@@ -281,7 +282,24 @@ describe("syncApprovalTakeover", () => {
       selection: TOP_SELECTION,
       target: INITIAL_TARGET,
       tabId: INITIAL_TAB_ID,
+      paneId: null,
     });
+  });
+
+  it("records a user selection before its tab state is observed", () => {
+    const item = createItem("perm-1", "agent-target");
+    const entered = sync(createApprovalTakeoverState(), new Map([["perm-1", item]]));
+    const clicked = sync(entered.state, new Map([["perm-1", item]]), { userNavigationRevision: 1 });
+    const finished = sync(clicked.state, new Map(), { userNavigationRevision: 1 });
+    expect(finished.effects.restoreTop).toBeUndefined();
+  });
+
+  it("does not restore when the user changes tabs before navigation lands", () => {
+    const item = createItem("perm-1", "agent-target");
+    const entered = sync(createApprovalTakeoverState(), new Map([["perm-1", item]]));
+    const moved = sync(entered.state, new Map([["perm-1", item]]), onAgent("agent-other"));
+    const finished = sync(moved.state, new Map(), onAgent("agent-other"));
+    expect(finished.effects.restoreTop).toBeUndefined();
   });
 
   it("does not restore the upper tab after the user moves it during preemption", () => {
@@ -351,6 +369,7 @@ describe("syncApprovalTakeover", () => {
       selection: TOP_SELECTION,
       target: INITIAL_TARGET,
       tabId: INITIAL_TAB_ID,
+      paneId: null,
     });
   });
 });
