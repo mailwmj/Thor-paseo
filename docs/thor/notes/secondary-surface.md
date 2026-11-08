@@ -111,6 +111,7 @@
 
 - **[VERIFIED] 为什么必须传 Presentation Context：**  
   在 `ReactSurfaceImpl` 构造器中（[ReactSurfaceImpl.kt#L70-L82](https://github.com/facebook/react-native/blob/v0.86.3/packages/react-native/ReactAndroid/src/main/java/com/facebook/react/runtime/ReactSurfaceImpl.kt#L70-L82)）：
+
   ```kotlin
   val displayMetrics = context.resources.displayMetrics
   surfaceHandler.setLayoutConstraints(
