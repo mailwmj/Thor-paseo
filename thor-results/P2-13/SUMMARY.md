@@ -90,6 +90,8 @@ B 没有任何可以走到"退出应用"的分支：intent 联合类型里根本
 | format        | `npx oxfmt --check <本次改动的 15 个文件>` | All matched files use the correct format |
 | 空白/冲突标记 | `git diff --check`                         | 无输出                                   |
 
+两次提交（`b3f9ee77f`、`a70a4cca8`）都跑了仓库的 pre-commit 钩子：format ✔️、lint ✔️、**整个 workspace 的 `npm run typecheck` ✔️**（15s）。注：worktree 里 `node_modules` 是 junction，第一次提交时只链了根目录和 `packages/app`，`packages/cli` 因此缺自己的依赖、`commander` 类型解析到了另一份拷贝而报错；把其余 `packages/*/node_modules` 也链上之后同样的钩子全绿，这与本次改动无关。
+
 说明：`vitest --project unit` 之外的 browser project 需要本机 Playwright 浏览器，`npx vitest run src/composer`（不加 `--project`）里有 4 个 `*.browser.test.tsx` 因此启动失败；这些文件与本卡无关，unit project 全绿。
 
 ## 5. 与任务卡的差异 / 需要别人裁决的点
