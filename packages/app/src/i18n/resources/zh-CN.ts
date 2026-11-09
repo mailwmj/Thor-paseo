@@ -224,7 +224,7 @@ export const zhCN: TranslationResources = {
     attachments: {
       addImage: "添加图片",
       pasteImage: "粘贴图片",
-      addFile: "Upload file",
+      addFile: "上传文件",
       addIssueOrPr: "添加 issue 或 PR",
       addIssueOrPr_mr: "添加 issue 或 MR",
       dropImagesHere: "将图片拖放到这里",
@@ -817,8 +817,8 @@ export const zhCN: TranslationResources = {
     },
     header: {
       actions: {
-        workspaceActions: "Workspace 操作",
-        workspaceActionsUnhealthy: "Workspace 操作，有服务异常",
+        workspaceActions: "工作区操作",
+        workspaceActionsUnhealthy: "工作区操作，有服务异常",
         newAgent: "新建 Agent",
         newTerminal: "新建 Terminal",
         newBrowser: "新建浏览器标签",
@@ -978,9 +978,9 @@ export const zhCN: TranslationResources = {
           autoMergeCannotDisable: "Auto-merge 已启用，但此账号无法禁用",
         },
         toasts: {
-          failedCommit: "Commit 失败",
-          failedPull: "Pull 失败",
-          failedPush: "Push 失败",
+          failedCommit: "提交失败",
+          failedPull: "拉取失败",
+          failedPush: "推送失败",
           failedPullAndPush: "Pull 并 push 失败",
           failedCreatePr: "创建 PR 失败",
           failedMergePr: "Merge PR 失败",

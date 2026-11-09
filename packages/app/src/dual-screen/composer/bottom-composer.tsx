@@ -337,16 +337,7 @@ function FocusedDock({
       />
     );
   } else if (target.kind === "terminal") {
-    composer = (
-      <TerminalComposer
-        serverId={selection.serverId}
-        terminalId={target.terminalId}
-        tabId={target.tabId}
-        session={session}
-        compact={compact}
-        surfaceHeight={surfaceHeight}
-      />
-    );
+    composer = <TerminalComposer serverId={selection.serverId} terminalId={target.terminalId} />;
   } else {
     composer = (
       <AgentComposer
@@ -399,13 +390,16 @@ function DraftForDock({
     compact,
   );
   const { railHeight, reportTrackContentHeight } = useTrackRail();
+  const railHidden = useTrackRailHidden();
   return (
     <View style={styles.composerGroup}>
-      <View style={[styles.trackRail, { height: railHeight }]} testID="track-rail">
-        <ComposerTrackBar onContentLayout={reportTrackContentHeight}>
-          {feedbackContent}
-        </ComposerTrackBar>
-      </View>
+      {railHidden ? null : (
+        <View style={[styles.trackRail, { height: railHeight }]} testID="track-rail">
+          <ComposerTrackBar onContentLayout={reportTrackContentHeight}>
+            {feedbackContent}
+          </ComposerTrackBar>
+        </View>
+      )}
       <DraftComposerSection
         serverId={selection.serverId}
         draft={draft}
@@ -461,6 +455,7 @@ function AgentComposer({
     [serverId, agentId],
   );
   const collapsed = useTypingRailCollapsed();
+  const railHidden = useTrackRailHidden();
   const { onSendStart, feedbackContent } = useFeedback(serverId, tabId, agentId, compact);
   const { railHeight, reportTrackContentHeight } = useTrackRail();
   const recipientName = agent?.title || t("agentList.fallbackTitle");
@@ -468,7 +463,7 @@ function AgentComposer({
     return <DisabledComposer serverId={serverId} workspaceId={workspaceId} compact={compact} />;
   return (
     <View style={styles.composerGroup}>
-      {collapsed ? null : (
+      {collapsed || railHidden ? null : (
         <View style={[styles.trackRail, { height: railHeight }]} testID="track-rail">
           <AgentTracks
             serverId={serverId}
@@ -516,6 +511,18 @@ function useTypingRailCollapsed(): boolean {
   const ime = useBottomImeInset();
   const conversationOpen = useConsoleTabStore((state) => state.conversation !== null);
   return ime > 0 && conversationOpen;
+}
+
+/**
+ * UX-v2 card R1-11: the rail's change-stat pill duplicates what the Git subpage lists itself
+ * ("+31 −2" beside the same files), and it costs the list a row and a half. The rail is gone on
+ * that page and every other page keeps it.
+ */
+function useTrackRailHidden(): boolean {
+  return useConsoleTabStore(
+    (state) =>
+      state.conversation === null && state.activeTab === "more" && state.moreSubpage === "git",
+  );
 }
 
 // THOR(bottom-composer): A failed send is a button, so it takes a touch target from the same pill

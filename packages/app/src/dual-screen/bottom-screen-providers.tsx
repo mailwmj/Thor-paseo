@@ -8,6 +8,7 @@ import { queryClient } from "@/data/query-client";
 import { I18nProvider } from "@/i18n/provider";
 import { ToastProvider } from "@/contexts/toast-context";
 import {
+  BOTTOM_SURFACE_PORTAL_HOST,
   FloatingPanelPortalHost,
   FloatingPanelPortalHostNameProvider,
 } from "@/components/ui/floating-panel-portal";
@@ -25,8 +26,11 @@ import { sharedRootInstances } from "./shared/instances";
  * Portal host name owned by the bottom screen. The top root registers the default
  * `content-floating-panels` name, and `portalHostElements` is a module-level Map shared by both
  * surfaces, so this name must never be the default one (`thor-results/P2-01/MATRIX.md`, O1).
+ *
+ * THOR(ux-v2 R1-05): the value lives in `floating-panel-portal` because upstream code has to be able
+ * to tell "this tree is the lower surface" without importing `@/dual-screen`.
  */
-export const BOTTOM_PORTAL_HOST = "thor-bottom-floating-panels";
+export const BOTTOM_PORTAL_HOST = BOTTOM_SURFACE_PORTAL_HOST;
 
 /**
  * The provider tree the bottom root needs, in the order `docs/thor/design/P2-reuse-map.md` §3.1

@@ -1,6 +1,11 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
 import { Platform, type View } from "react-native";
 import { useIsCompactFormFactor } from "@/constants/layout";
+import { isWeb } from "@/constants/platform";
+import {
+  BOTTOM_SURFACE_PORTAL_HOST,
+  useFloatingPanelPortalHostName,
+} from "@/components/ui/floating-panel-portal";
 import { useDismissKeyboardOnOpen } from "@/components/ui/keyboard-dismiss";
 import {
   closeSubPage,
@@ -118,7 +123,16 @@ export function useMenuState({
   const windowCompact = useIsCompactFormFactor();
   // THOR(bottom-overlays): a surface may be compact while the shared window measures wide.
   const isCompact = isCompactLayout ?? windowCompact;
-  const presentation: MenuPresentation = isCompact && compactMode === "sheet" ? "sheet" : "popover";
+  // THOR(ux-v2 R1-05): a menu opened on the lower surface is always a sheet. That surface's
+  // `DropdownMenu`s used the anchored popover, whose native layer is an RN `Modal` — and a `Modal`
+  // opened there presents on the Activity's display, so the menu painted on the upper screen (at
+  // the lower screen's coordinates) over a dim layer, and nothing appeared on the lower screen at
+  // all. The sheet is drawn into this surface's own portal host, the same path the attachment menu
+  // already takes. The host name, not the window breakpoint, is what says which surface this is.
+  const portalHostName = useFloatingPanelPortalHostName();
+  const bottomSurface = !isWeb && portalHostName === BOTTOM_SURFACE_PORTAL_HOST;
+  const presentation: MenuPresentation =
+    bottomSurface || (isCompact && compactMode === "sheet") ? "sheet" : "popover";
 
   const [isOpen, setIsOpenState] = useControllableOpenState({ open, defaultOpen, onOpenChange });
   useDismissKeyboardOnOpen(isOpen);

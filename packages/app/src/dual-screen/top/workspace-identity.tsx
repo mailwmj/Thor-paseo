@@ -1,7 +1,10 @@
 import { Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { useWorkspaceFields } from "@/stores/session-store-hooks";
-import { projectNameForWorkspace } from "@/hooks/sidebar-workspaces-view-model";
+import {
+  projectNameForWorkspace,
+  workspaceBranchLabel,
+} from "@/hooks/sidebar-workspaces-view-model";
 import {
   formatTopWorkspaceIdentity,
   resolveTopWorkspaceIdentity,
@@ -21,9 +24,10 @@ export function ThorTopWorkspaceIdentity({
   serverId: string;
   workspaceId: string;
 }) {
+  // R1-17: the workspace the draft will be created in, named the way its tab names it.
   const fields = useWorkspaceFields(serverId, workspaceId, (workspace) => ({
     projectName: projectNameForWorkspace(workspace),
-    currentBranch: workspace.gitRuntime?.currentBranch ?? null,
+    currentBranch: workspaceBranchLabel(workspace),
   }));
   const identity = fields ? resolveTopWorkspaceIdentity(fields) : null;
   if (!identity) {

@@ -92,6 +92,20 @@ vi.mock("@/composer", () => ({
   ),
 }));
 vi.mock("@/composer/draft/input-draft", () => ({ useAgentInputDraft: () => ({}) }));
+vi.mock("@/components/ui/text-input", async () => {
+  const { forwardRef, useImperativeHandle } = await import("react");
+  return {
+    EditingTextInput: forwardRef(function EditingTextInputStub(_props: unknown, ref) {
+      useImperativeHandle(ref, () => ({
+        focus: () => {},
+        getText: () => "",
+        replaceText: () => {},
+        reset: () => {},
+      }));
+      return <div data-testid="terminal-line-input" />;
+    }),
+  };
+});
 vi.mock("@/panels/agent-tracks", () => ({
   // Forwards the content height the way the real `AgentTracks` forwards it to its `ComposerTrackBar`;
   // jsdom has no layout pass, so the height is stated instead of measured.
@@ -293,7 +307,8 @@ describe("bottom composer screen", () => {
     state.layout = layout("terminal", "t");
     await render();
     expect(node.querySelector('[data-testid="editor"]')).toBeNull();
-    expect(node.querySelector('[data-testid="disabled"]')).not.toBeNull();
+    // Card R1-12: a terminal tab gets the line editor, not the chat composer's box.
+    expect(node.querySelector('[data-testid="terminal-line-input"]')).not.toBeNull();
     expect(state.shellMounts).toBe(1);
     expect(state.shellUnmounts).toBe(0);
     // A suspended window keeps the surface, so the tree stays mounted: this is what keeps the open
@@ -439,6 +454,44 @@ describe("bottom composer screen", () => {
     state.layout = undefined;
     await render();
     expect(state.dockBottomSpacing).toBe(THOR_BOTTOM.dockBottomSpacing);
+    await act(async () => root.unmount());
+  });
+
+  // Card R1-11: the Git page lists the changed files itself, next to the same "+31 −2" the rail's
+  // pill shows, and the pill costs the list a row and a half.
+  it("drops its rail on the Git page and brings it back on the next page", async () => {
+    const sessions = new ComposerEditingSessions();
+    const node = document.createElement("div");
+    const root = createRoot(node);
+    const render = async () =>
+      act(async () => {
+        root.render(
+          <ComposerEditingSessionsProvider sessions={sessions}>
+            <BottomComposerScreen />
+          </ComposerEditingSessionsProvider>,
+        );
+      });
+    state.active = true;
+    state.mounted = true;
+    state.imeDp = 0;
+    state.layout = layout("agent", "a");
+    useConsoleTabStore.getState().reset();
+    await render();
+    expect(node.querySelector('[data-testid="track-rail"]')).not.toBeNull();
+
+    act(() => {
+      useConsoleTabStore.getState().openMoreSubpage("git");
+    });
+    await render();
+    expect(node.querySelector('[data-testid="track-rail"]')).toBeNull();
+    expect(node.querySelector('[data-testid="editor"]')).not.toBeNull();
+
+    // Another subpage under "更多" keeps the rail: only Git duplicates its contents.
+    act(() => {
+      useConsoleTabStore.getState().setMoreSubpage("files");
+    });
+    await render();
+    expect(node.querySelector('[data-testid="track-rail"]')).not.toBeNull();
     await act(async () => root.unmount());
   });
 

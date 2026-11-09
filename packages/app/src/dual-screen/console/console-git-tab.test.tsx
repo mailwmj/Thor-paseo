@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
   diffLoading: false,
   directory: "/work/thor" as string | null,
   statusDirty: true,
+  aheadOfOrigin: 2 as number | null,
   updatePreferences: vi.fn(),
 }));
 
@@ -53,7 +54,7 @@ vi.mock("@/git/use-status-query", () => ({
       isGit: true,
       isDirty: state.statusDirty,
       aheadBehind: { ahead: 2, behind: 0 },
-      aheadOfOrigin: 2,
+      aheadOfOrigin: state.aheadOfOrigin,
     },
   }),
 }));
@@ -219,6 +220,7 @@ beforeEach(() => {
   vi.stubGlobal("React", React);
   state.controllerInput = null;
   state.statusDirty = true;
+  state.aheadOfOrigin = 2;
   invalidateCheckoutGitQueries.mockClear();
   state.files = [
     { path: "src/a.ts", isNew: false, isDeleted: false, additions: 1, deletions: 0, hunks: [] },
@@ -452,6 +454,26 @@ describe("ConsoleGitTab", () => {
     });
     expect(getBottomConfirmSnapshot().active).toBeNull();
     expect(push.handler).not.toHaveBeenCalled();
+  });
+
+  // Card R1-11: the policy keeps push enabled when nothing would be sent — its "没有可推送的提交"
+  // case is a toast on tap — so the lower screen's button says it up front instead.
+  it("disables push when the branch is level with its upstream", () => {
+    state.aheadOfOrigin = 0;
+    const { push } = setActions();
+    render(<ConsoleGitTab onBack={noop} />);
+    const button = screen.getByTestId("console-git-push") as HTMLButtonElement;
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(button);
+    expect(getBottomConfirmSnapshot().active).toBeNull();
+    expect(push.handler).not.toHaveBeenCalled();
+  });
+
+  it("keeps push enabled while the status has no upstream to compare with", () => {
+    state.aheadOfOrigin = null;
+    setActions();
+    render(<ConsoleGitTab onBack={noop} />);
+    expect(screen.getByTestId("console-git-push").getAttribute("aria-disabled")).toBeNull();
   });
 
   it("disables the commit button when the policy offers no commit", () => {

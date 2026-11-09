@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import React, { act, useEffect } from "react";
+import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { encodeTerminalKeyInput } from "@getpaseo/protocol/terminal-key-input";
@@ -7,7 +7,6 @@ import {
   ComposerEditingSessions,
   ComposerEditingSessionsProvider,
 } from "@/composer/editing-session";
-import type { MessagePayload } from "@/composer/types";
 import {
   collectAllTabs,
   findPaneById,
@@ -15,18 +14,13 @@ import {
 } from "@/stores/workspace-layout-actions";
 import { terminalSurfaceInput } from "@/terminal/runtime/terminal-surface-input";
 
-interface ComposerStubProps {
-  textSource: { getSnapshot: () => string };
-  onChangeText: (text: string) => void;
-  onSubmitMessage: (payload: MessagePayload) => Promise<void>;
-}
+/** The terminal's line editor, driven the way the uncontrolled input reports a keystroke. */
+const line = vi.hoisted(() => ({ onChangeText: null as null | ((text: string) => void) }));
 
 const state = vi.hoisted(() => ({
   active: true,
   imeDp: 0,
   layout: undefined as unknown,
-  composer: null as ComposerStubProps | null,
-  terminalMounts: 0,
 }));
 vi.stubGlobal("React", React);
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -43,15 +37,25 @@ vi.mock("@/dual-screen/console", () => ({ ConsoleShell: () => null }));
 vi.mock("./keyboard-shift", () => ({
   BottomKeyboardShiftProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("@/composer", () => ({
-  Composer: (props: ComposerStubProps) => {
-    state.composer = props;
-    useEffect(() => {
-      state.terminalMounts += 1;
-    }, []);
-    return <div data-testid="terminal-editor" />;
-  },
-}));
+vi.mock("@/composer", () => ({ Composer: () => <div data-testid="chat-composer" /> }));
+vi.mock("@/components/ui/text-input", async () => {
+  const { forwardRef, useImperativeHandle } = await import("react");
+  return {
+    EditingTextInput: forwardRef(function EditingTextInputStub(
+      props: { onChangeText?: (text: string) => void },
+      ref,
+    ) {
+      line.onChangeText = props.onChangeText ?? null;
+      useImperativeHandle(ref, () => ({
+        focus: () => {},
+        getText: () => "",
+        replaceText: () => {},
+        reset: () => {},
+      }));
+      return <div data-testid="terminal-line-input" />;
+    }),
+  };
+});
 vi.mock("@/composer/draft/input-draft", () => ({ useAgentInputDraft: () => ({}) }));
 vi.mock("@/composer/tracks", () => ({
   ComposerTrackBar: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -106,8 +110,7 @@ let release: (() => void) | null = null;
 describe("bottom composer routing to a terminal", () => {
   beforeEach(() => {
     sent.length = 0;
-    state.terminalMounts = 0;
-    state.composer = null;
+    line.onChangeText = null;
     state.imeDp = 0;
     useConsoleTabStore.getState().reset();
     release = terminalSurfaceInput.register(
@@ -140,17 +143,17 @@ describe("bottom composer routing to a terminal", () => {
     state.layout = layout({ kind: "terminal", terminalId: "t" });
     await render();
     expect(node.querySelector('[data-testid="terminal-special-keys"]')).not.toBeNull();
-    expect(node.querySelector('[data-testid="terminal-editor"]')).not.toBeNull();
+    expect(node.querySelector('[data-testid="terminal-line-input"]')).not.toBeNull();
     expect(node.querySelector('[data-testid="editor"]')).toBeNull();
 
     await act(async () => {
       node.querySelector<HTMLElement>('[data-testid="terminal-key-tab"]')!.click();
     });
     await act(async () => {
-      state.composer!.onChangeText("make test");
+      line.onChangeText!("make test");
     });
     await act(async () => {
-      await state.composer!.onSubmitMessage({ text: "make test", attachments: [], cwd: "" });
+      node.querySelector<HTMLElement>('[data-testid="terminal-enter"]')!.click();
     });
     expect(sent).toEqual(["\t", "make test", "\r"]);
 
@@ -158,9 +161,8 @@ describe("bottom composer routing to a terminal", () => {
     state.layout = layout({ kind: "agent", agentId: "a" });
     await render();
     expect(node.querySelector('[data-testid="terminal-special-keys"]')).toBeNull();
-    expect(node.querySelector('[data-testid="terminal-editor"]')).toBeNull();
+    expect(node.querySelector('[data-testid="terminal-line-input"]')).toBeNull();
     expect(node.querySelector('[data-testid="editor"]')?.textContent).toBe("a");
-    expect(state.terminalMounts).toBe(1);
     expect(sent).toEqual(["\t", "make test", "\r"]);
 
     await act(async () => root.unmount());

@@ -11,6 +11,17 @@ import { PortalHost } from "@gorhom/portal";
 
 export const DEFAULT_FLOATING_PANEL_PORTAL_HOST = "content-floating-panels";
 
+/**
+ * THOR(ux-v2 R1-05): the lower Thor surface's own portal host.
+ *
+ * A native `Modal` opened on the lower surface presents on the Activity's display — the upper
+ * screen — so overlays there render into this surface's portal host instead. The name is the signal
+ * for "this tree is the lower surface"; the lower root provides it, and every other root keeps the
+ * default. `dual-screen/bottom-screen-providers` takes the name from here so the provider and the
+ * readers cannot drift apart.
+ */
+export const BOTTOM_SURFACE_PORTAL_HOST = "thor-bottom-floating-panels";
+
 const FloatingPanelPortalHostNameContext = createContext(DEFAULT_FLOATING_PANEL_PORTAL_HOST);
 
 interface Rect {

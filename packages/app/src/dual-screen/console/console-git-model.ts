@@ -20,6 +20,31 @@ export function findGitAction(gitActions: GitActions, id: ConsoleGitActionId): G
   return candidates.find((action) => action?.id === id) ?? null;
 }
 
+/**
+ * Commits a push would send: how far the branch is ahead of its upstream, or — when the status has
+ * no upstream to compare with — how far it is ahead of the base branch. Null when the status says
+ * neither, which is "unknown", not "none".
+ *
+ * UX-v2 card R1-11: the lower screen's push button follows this number, because the policy's
+ * "nothing to push" case only supplies an `unavailableMessage` (a toast on tap) and leaves the
+ * action enabled.
+ */
+export function resolveCommitsAhead(
+  status:
+    | {
+        aheadOfOrigin?: number | null;
+        aheadBehind?: { ahead?: number | null } | null;
+      }
+    | null
+    | undefined,
+): number | null {
+  if (!status) return null;
+  const { aheadOfOrigin, aheadBehind } = status;
+  if (typeof aheadOfOrigin === "number") return aheadOfOrigin;
+  if (typeof aheadBehind?.ahead === "number") return aheadBehind.ahead;
+  return null;
+}
+
 export interface GitConfirmTarget {
   repoName: string;
   branch: string;

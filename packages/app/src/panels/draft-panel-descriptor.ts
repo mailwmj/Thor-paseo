@@ -1,6 +1,9 @@
 import type { ComponentType } from "react";
 import { i18n } from "@/i18n/i18next";
-import { projectNameForWorkspace } from "@/hooks/sidebar-workspaces-view-model";
+import {
+  projectNameForWorkspace,
+  workspaceBranchLabel,
+} from "@/hooks/sidebar-workspaces-view-model";
 import type { PanelDescriptor, PanelIconProps } from "@/panels/panel-registry";
 import type { WorkspaceDescriptor } from "@/stores/session-store";
 
@@ -42,9 +45,13 @@ export function buildDraftPanelDescriptor(input: {
 /**
  * THOR(new-agent-draft): the `project/workspace` a draft names, from the same fields the sidebar
  * labels a workspace with. P2-UX D3: the "+" says where it is creating the agent.
+ *
+ * THOR(ux-v2 R1-17): the second half is the branch the agent will be created on, not the
+ * workspace's display name — that name is the branch at creation, so a checkout switched inside the
+ * directory leaves the tab naming a branch the agent will not land on (`workspaceBranchLabel`).
  */
 export function formatDraftWorkspaceIdentity(workspace: WorkspaceDescriptor): string {
-  return `${projectNameForWorkspace(workspace)}/${workspace.name}`;
+  return `${projectNameForWorkspace(workspace)}/${workspaceBranchLabel(workspace) ?? workspace.name}`;
 }
 
 /** "New agent", or "New agent @ project/workspace" when there is a workspace to name. */
