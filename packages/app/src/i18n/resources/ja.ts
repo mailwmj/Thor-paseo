@@ -43,6 +43,7 @@ export const ja: TranslationResources = {
       save: "保存",
       back: "戻る",
       cancel: "キャンセル",
+      confirm: "確認",
       close: "閉じる",
       copy: "コピー",
       copyLine: "行をコピー",

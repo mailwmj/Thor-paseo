@@ -142,6 +142,7 @@ import { useAppSettings } from "@/hooks/use-settings";
 import { RenderProfile } from "@/utils/render-profiler";
 import { AfterPaintPublication } from "@/composer/after-paint-publication";
 import { isWeb, isNative } from "@/constants/platform";
+import { resolveOverlayCompactLayout, runWithPickerFocus } from "@/dual-overlays";
 import type { ForgeSearchItem } from "@getpaseo/protocol/messages";
 import type {
   AttachmentMetadata,
@@ -306,14 +307,22 @@ interface RenderLeftContentArgs {
   serverId: string;
   focusInput: () => void;
   isCompactLayout: boolean;
+  overlayCompactLayout: boolean | undefined;
   showAgentControls: boolean;
 }
 
 function renderLeftContent(args: RenderLeftContentArgs): ReactElement | null {
-  const { agentControls, agentId, serverId, focusInput, isCompactLayout } = args;
+  const { agentControls, agentId, serverId, focusInput, isCompactLayout, overlayCompactLayout } =
+    args;
   if (!args.showAgentControls) return null;
   if (resolveAgentControlsMode(agentControls) === "draft" && agentControls) {
-    return <DraftAgentControls {...agentControls} isCompactLayout={isCompactLayout} />;
+    return (
+      <DraftAgentControls
+        {...agentControls}
+        isCompactLayout={isCompactLayout}
+        overlayCompactLayout={overlayCompactLayout}
+      />
+    );
   }
   return (
     <AgentControls
@@ -321,6 +330,7 @@ function renderLeftContent(args: RenderLeftContentArgs): ReactElement | null {
       serverId={serverId}
       onDropdownClose={focusInput}
       isCompactLayout={isCompactLayout}
+      overlayCompactLayout={overlayCompactLayout}
     />
   );
 }
@@ -1325,6 +1335,9 @@ function ComposerContentImpl({
 
   const isCompactFormFactor = useIsCompactFormFactor();
   const isCompactLayout = resolveCompactLayout(isCompactLayoutOverride, isCompactFormFactor);
+  // THOR(bottom-overlays): the lower surface's overlays are always sheets, whatever it measures;
+  // its layout keeps the measured value (`isCompactLayout`) above.
+  const overlayCompactLayout = resolveOverlayCompactLayout(isBottomSurface);
   // THOR(bottom-composer): Size controls from the lower surface, not the upper window.
   const controlSizing = controlSizingForLayout(
     isBottomSurface ? isCompactLayout : isCompactFormFactor,
@@ -1418,6 +1431,8 @@ function ComposerContentImpl({
     attachments,
     onChangeAttachments: setSelectedAttachments,
     anchorRef: attachButtonRef,
+    // THOR(bottom-overlays): the picker resolves its sheet from this surface, not the window.
+    overlayCompactLayout,
   });
   const pluginClientSlashCommands = usePluginClientSlashCommands({
     serverId,
@@ -1782,13 +1797,17 @@ function ComposerContentImpl({
   );
 
   const handlePickImage = useCallback(async () => {
-    const newImages = await pickAndPersistImages({
-      pickImages,
-      persister: composerImageAttachmentPersister,
-    });
+    // THOR(bottom-overlays): a chosen image, a cancelled picker and a failed persist all come back
+    // from a system picker, so all three put focus back here (O5).
+    const newImages = await runWithPickerFocus({ isBottomSurface, messageInputRef }, () =>
+      pickAndPersistImages({
+        pickImages,
+        persister: composerImageAttachmentPersister,
+      }),
+    );
     if (newImages.length === 0) return;
     addImages(newImages);
-  }, [addImages, pickImages]);
+  }, [addImages, isBottomSurface, pickImages]);
 
   const handlePasteImage = useCallback(async () => {
     try {
@@ -1865,7 +1884,9 @@ function ComposerContentImpl({
       return;
     }
     try {
-      const files = await pickFiles();
+      // THOR(bottom-overlays): the document picker is a top-display activity; focus comes back
+      // here whether it returns files, is cancelled or throws.
+      const files = await runWithPickerFocus({ isBottomSurface, messageInputRef }, pickFiles);
       if (!files) return;
       await uploadSelectedFiles(files);
     } catch (error) {
@@ -1874,7 +1895,7 @@ function ComposerContentImpl({
         error instanceof Error ? error.message : t("composer.errors.uploadFailed"),
       );
     }
-  }, [client, pickFiles, t, uploadSelectedFiles]);
+  }, [client, isBottomSurface, pickFiles, t, uploadSelectedFiles]);
 
   const handleGenericFilesDropped = useCallback(
     async (items: DroppedItem[]) => {
@@ -2269,9 +2290,18 @@ function ComposerContentImpl({
         serverId,
         focusInput,
         isCompactLayout,
+        overlayCompactLayout,
         showAgentControls: mode.showAgentControls,
       }),
-    [agentControls, agentId, focusInput, isCompactLayout, mode.showAgentControls, serverId],
+    [
+      agentControls,
+      agentId,
+      focusInput,
+      isCompactLayout,
+      mode.showAgentControls,
+      overlayCompactLayout,
+      serverId,
+    ],
   );
 
   const handleAttachButtonRef = useCallback((node: View | null) => {
@@ -2502,6 +2532,7 @@ function ComposerContentImpl({
                   ref={messageInputRef}
                   editingSession={editingSession}
                   compactLayout={isBottomSurface ? isCompactLayout : undefined}
+                  overlayCompactLayout={overlayCompactLayout}
                   surfaceHeight={surfaceHeight}
                   submissionError={sendErrorNode}
                   value={textSource.getSnapshot()}
@@ -2569,6 +2600,7 @@ function ComposerContentImpl({
                 anchorRef={attachButtonRef}
                 emptyText={githubEmptyText}
                 renderOption={renderGithubPickerOption}
+                isCompactLayout={overlayCompactLayout}
               />
               {pluginAttachments.picker}
             </ComposerAutocompleteBinding>

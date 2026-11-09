@@ -35,14 +35,17 @@ export function MenuRoot({
   defaultOpen,
   onOpenChange,
   compactMode,
+  isCompactLayout,
   children,
 }: PropsWithChildren<{
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
   compactMode?: MenuCompactMode;
+  /** Form factor of the surface this menu belongs to; defaults to the window breakpoint. */
+  isCompactLayout?: boolean;
 }>): ReactElement {
-  const value = useMenuState({ open, defaultOpen, onOpenChange, compactMode });
+  const value = useMenuState({ open, defaultOpen, onOpenChange, compactMode, isCompactLayout });
   return <MenuContextProvider value={value}>{children}</MenuContextProvider>;
 }
 

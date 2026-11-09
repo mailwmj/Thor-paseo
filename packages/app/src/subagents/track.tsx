@@ -49,6 +49,8 @@ export interface SubagentsTrackProps {
   onArchiveFinished?: () => void;
   archiveFinishedStatus?: ArchiveFinishedStatus;
   onDetachSubagent?: (address: AgentAddress) => void;
+  /** Overlay form factor of the surface this track lives on; see `ComposerTrackPillProps`. */
+  overlayCompactLayout?: boolean;
 }
 
 const IDLE_ARCHIVE_FINISHED_STATUS: ArchiveFinishedStatus = { kind: "idle" };
@@ -87,6 +89,7 @@ function SubagentsTrackContent({
   onArchiveFinished,
   archiveFinishedStatus = IDLE_ARCHIVE_FINISHED_STATUS,
   onDetachSubagent,
+  overlayCompactLayout,
   sheetPanePage,
 }: SubagentsTrackProps & {
   sheetPanePage: ReturnType<typeof useSheetPanePage> | null;
@@ -114,6 +117,8 @@ function SubagentsTrackContent({
       segments={pill.segments}
       accessibilityLabel={pill.accessibilityLabel}
       panelTitle={t("subagents.title")}
+      // THOR(bottom-overlays): the lower screen's list is a sheet in its own window.
+      overlayCompactLayout={overlayCompactLayout}
     >
       {showArchiveFinished && onArchiveFinished ? (
         <ComposerTrackActions divided={rows.length > 0}>

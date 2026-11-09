@@ -20,6 +20,9 @@ import { ParentAgentPill } from "@/subagents/parent";
 import { BottomSubagentsTrack, SubagentsTrack } from "@/subagents/track";
 import type { TodoEntry } from "@/types/stream";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
+// THOR(bottom-overlays): confirmations raised by the lower surface stay on the lower screen (O4).
+// The switch-off build gets `undefined` here and keeps the upstream `confirmDialog`.
+import { confirmBottomDialog } from "@/dual-overlays";
 import { buildWorkspaceTabPersistenceKey, type WorkspaceTabTarget } from "@/workspace-tabs/model";
 import { openPreferredWorkspaceTarget } from "@/workspace-tabs/open-beside";
 import { openComposerChanges } from "@/workspace-tabs/open-supporting-view";
@@ -38,6 +41,8 @@ export const AgentTracks = memo(function AgentTracks({
   parentAgentId,
   trailingContent,
   isBottomSurface = false,
+  compactLayout,
+  overlayCompactLayout,
 }: {
   serverId: string;
   workspaceId: string;
@@ -46,6 +51,17 @@ export const AgentTracks = memo(function AgentTracks({
   // THOR(bottom-composer): Send feedback shares the existing pill rail.
   trailingContent?: ReactNode;
   isBottomSurface?: boolean;
+  /**
+   * Layout form factor of this surface: the lower screen passes its composer's measured width, so
+   * the plugin pills are laid out for the window they are actually in. Omitted (the upper screen
+   * and single-screen mode) keeps the window breakpoint.
+   */
+  compactLayout?: boolean;
+  /**
+   * Overlay form factor for this surface's panels, from `resolveOverlayCompactLayout`. Every panel
+   * on this rail takes it; omitted (the upper screen) keeps the window breakpoint.
+   */
+  overlayCompactLayout?: boolean;
 }): ReactElement {
   const subagentRows = useSubagentsForParent({ serverId, parentAgentId: agentId });
   const tasks = useSessionStore((state): TodoEntry[] | undefined =>
@@ -66,14 +82,18 @@ export const AgentTracks = memo(function AgentTracks({
     () => createHostBackgroundWorkModel(serverId, agentId),
     [serverId, agentId],
   );
-  const isCompact = useIsCompactFormFactor();
+  const windowCompact = useIsCompactFormFactor();
+  // Which layout the pills and the changes view use. The lower screen's window is not the shared
+  // one, so its composer hands over the width it measured.
+  const isCompact = compactLayout ?? windowCompact;
   const openInSidePane = useSettings((settings) => settings.openInSidePane);
   const workspaceKey = buildWorkspaceTabPersistenceKey({ serverId, workspaceId });
   const canDetachSubagents = useSessionStore(
     (state) => state.sessions[serverId]?.serverInfo?.features?.agentDetach === true,
   );
-  const archiveSubagent = useArchiveSubagent();
-  const detachSubagent = useDetachSubagent();
+  const confirm = isBottomSurface ? confirmBottomDialog : undefined;
+  const archiveSubagent = useArchiveSubagent(confirm);
+  const detachSubagent = useDetachSubagent(confirm);
   const openSubagentTarget = useCallback(
     (target: WorkspaceTabTarget) => {
       openPreferredWorkspaceTarget({
@@ -128,9 +148,13 @@ export const AgentTracks = memo(function AgentTracks({
   const TrackComponent = isBottomSurface ? BottomSubagentsTrack : SubagentsTrack;
   return (
     <ComposerTrackBar>
-      <BackgroundWorkTrack model={backgroundModel} count={backgroundWorkCount} />
+      <BackgroundWorkTrack
+        model={backgroundModel}
+        count={backgroundWorkCount}
+        overlayCompactLayout={overlayCompactLayout}
+      />
       {parentAgentId ? <ParentAgentPill serverId={serverId} parentAgentId={parentAgentId} /> : null}
-      <AgentTaskList tasks={tasks} />
+      <AgentTaskList tasks={tasks} overlayCompactLayout={overlayCompactLayout} />
       <TrackComponent
         serverId={serverId}
         rows={subagentRows}
@@ -141,12 +165,14 @@ export const AgentTracks = memo(function AgentTracks({
         onArchiveFinished={archiveFinishedSubagents.archiveFinished}
         archiveFinishedStatus={archiveFinishedSubagents.status}
         onDetachSubagent={canDetachSubagents ? detachSubagent : undefined}
+        overlayCompactLayout={overlayCompactLayout}
       />
       <PluginComposerPills
         serverId={serverId}
         workspaceId={workspaceId}
         agentId={agentId}
         compact={isCompact}
+        overlayCompactLayout={overlayCompactLayout}
       />
       <WorkspaceDiffStatPill
         serverId={serverId}

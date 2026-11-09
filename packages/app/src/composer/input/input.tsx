@@ -153,6 +153,11 @@ export interface MessageInputProps {
   editingSession?: ComposerEditingSession;
   // THOR(bottom-composer): Input sizing follows the Presentation window.
   compactLayout?: boolean;
+  /**
+   * Form factor for the menus this input opens. The lower screen fixes it to a sheet whatever the
+   * surface measures (`surface-compact.ts`), while `compactLayout` above keeps sizing by width.
+   */
+  overlayCompactLayout?: boolean;
   surfaceHeight?: number;
   submissionError?: React.ReactNode;
   value: string;
@@ -322,6 +327,7 @@ function AttachmentDropdown({
   renderAttachButtonIcon,
   attachmentMenuItems,
   addAttachmentLabel,
+  overlayCompactLayout,
 }: {
   visible: boolean;
   isConnected: boolean;
@@ -330,11 +336,14 @@ function AttachmentDropdown({
   renderAttachButtonIcon: (input: { hovered?: boolean }) => React.ReactElement;
   attachmentMenuItems: AttachmentMenuItem[];
   addAttachmentLabel: string;
+  /** Surface form factor for the menu only; omitted falls back to the window breakpoint. */
+  overlayCompactLayout?: boolean;
 }) {
   const isButtonDisabled = !isConnected || disabled;
   if (!visible) return null;
   return (
-    <DropdownMenu compactMode="sheet">
+    // THOR(bottom-overlays): the attachment menu opens on the surface this input lives on.
+    <DropdownMenu compactMode="sheet" isCompactLayout={overlayCompactLayout}>
       <Tooltip delayDuration={0} enabledOnDesktop enabledOnMobile={false}>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger
@@ -2225,6 +2234,8 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
               renderAttachButtonIcon={renderAttachButtonIcon}
               attachmentMenuItems={attachmentMenuItems}
               addAttachmentLabel={t("composer.input.addAttachment")}
+              // THOR(bottom-overlays): the attach menu opens on the surface this input lives on.
+              overlayCompactLayout={props.overlayCompactLayout}
             />
             {leftContent}
           </View>
@@ -2257,6 +2268,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
         attachButtonStyle,
         renderAttachButtonIcon,
         attachmentMenuItems,
+        props.overlayCompactLayout,
         t,
         leftContent,
         beforeVoiceContent,

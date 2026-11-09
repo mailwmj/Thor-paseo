@@ -560,6 +560,12 @@ export interface AdaptiveModalSheetProps {
   contentStyle?: StyleProp<ViewStyle>;
   /** Re-establishes caller-owned contexts inside the native or compact sheet portal. */
   contextBridge?: ContextBridge | null;
+  /**
+   * Form factor of the surface this sheet belongs to. A second RN window of the lower screen is
+   * wide by the shared runtime's breakpoint even though the surface is a phone-sized 538dp, so the
+   * lower screen passes its own measure here. Omitted: the window breakpoint, as upstream.
+   */
+  isCompactLayout?: boolean;
 }
 
 /**
@@ -649,9 +655,12 @@ export function AdaptiveModalSheet({
   contentStyle,
   bodyStyle,
   contextBridge = null,
+  isCompactLayout,
 }: AdaptiveModalSheetProps) {
   const { t } = useTranslation();
-  const isMobile = useIsCompactFormFactor();
+  const windowCompact = useIsCompactFormFactor();
+  // THOR(bottom-overlays): a surface may be compact while the shared window measures wide.
+  const isMobile = isCompactLayout ?? windowCompact;
   const isKeyboardVisible = useKeyboardVisibility(visible);
   const resolvedSnapPoints = useMemo(() => snapPoints ?? ["65%", "90%"], [snapPoints]);
   const footerView = useMemo(

@@ -103,16 +103,21 @@ export function useMenuState({
   defaultOpen,
   onOpenChange,
   compactMode = "popover",
+  isCompactLayout,
 }: {
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
   compactMode?: MenuCompactMode;
+  /** Form factor of the surface this menu belongs to; defaults to the window breakpoint. */
+  isCompactLayout?: boolean;
 }): MenuContextValue {
   const triggerRef = useRef<View>(null);
   const [anchorRect, setAnchorRect] = useState<Rect | null>(null);
   const [path, setPath] = useState<MenuPath>(MENU_ROOT_PATH);
-  const isCompact = useIsCompactFormFactor();
+  const windowCompact = useIsCompactFormFactor();
+  // THOR(bottom-overlays): a surface may be compact while the shared window measures wide.
+  const isCompact = isCompactLayout ?? windowCompact;
   const presentation: MenuPresentation = isCompact && compactMode === "sheet" ? "sheet" : "popover";
 
   const [isOpen, setIsOpenState] = useControllableOpenState({ open, defaultOpen, onOpenChange });

@@ -144,6 +144,8 @@ interface ControlledAgentControlsProps {
   modeControl?: AgentModeControlValue | null;
   modelSelectorServerId?: string | null;
   isCompactLayout?: boolean;
+  /** Overlay form factor; the lower screen fixes it to a sheet. See `surface-compact.ts`. */
+  overlayCompactLayout?: boolean;
 }
 
 export interface DraftAgentControlsProps {
@@ -172,6 +174,8 @@ export interface DraftAgentControlsProps {
   disabled?: boolean;
   modelSelectorServerId?: string | null;
   isCompactLayout?: boolean;
+  /** Overlay form factor; the lower screen fixes it to a sheet. See `surface-compact.ts`. */
+  overlayCompactLayout?: boolean;
 }
 
 interface AgentControlsProps {
@@ -179,6 +183,8 @@ interface AgentControlsProps {
   serverId: string;
   onDropdownClose?: () => void;
   isCompactLayout?: boolean;
+  /** Overlay form factor; the lower screen fixes it to a sheet. See `surface-compact.ts`. */
+  overlayCompactLayout?: boolean;
 }
 
 function AgentControlCommandCenterRegistration({
@@ -519,10 +525,14 @@ function ControlledAgentControls({
   modeControl,
   modelSelectorServerId = null,
   isCompactLayout,
+  overlayCompactLayout,
 }: ControlledAgentControlsProps) {
   const { t } = useTranslation();
   const isCompactFormFactor = useIsCompactFormFactor();
   const isCompact = isCompactLayout ?? isCompactFormFactor;
+  // THOR(bottom-overlays): panels follow this surface's form factor, which the lower screen fixes
+  // to a sheet; `isCompact` above stays the layout/density decision.
+  const overlayCompact = overlayCompactLayout ?? isCompact;
   // Control sizes follow the window layout, as the toolbar's stylesheet does. A narrow pane in a
   // wide window (`isCompactLayout`) changes which labels show, never how large a control is.
   const toolbarSizing = controlSizingForLayout(isCompactFormFactor);
@@ -854,6 +864,7 @@ function ControlledAgentControls({
             showLabels={presentation.showModelLabel}
             modelSelectorServerId={modelSelectorServerId}
             canSwitchProvider={Boolean(onSelectProviderAndModel)}
+            overlayCompactLayout={overlayCompact}
           />
         )}
       </View>
@@ -1182,6 +1193,7 @@ interface SheetAgentControlsContentProps {
   showLabels: boolean;
   modelSelectorServerId: string | null;
   canSwitchProvider: boolean;
+  overlayCompactLayout?: boolean;
 }
 
 function SheetAgentControlsContent(props: SheetAgentControlsContentProps) {
@@ -1222,6 +1234,7 @@ function SheetAgentControlsContent(props: SheetAgentControlsContentProps) {
     showLabels,
     modelSelectorServerId,
     canSwitchProvider,
+    overlayCompactLayout,
   } = props;
 
   const thinkingAnchorRef = useRef<View | null>(null);
@@ -1269,11 +1282,14 @@ function SheetAgentControlsContent(props: SheetAgentControlsContentProps) {
             anchorRef={thinkingAnchorRef}
             renderOption={renderThinkingOption}
             presentation="push"
+            isCompactLayout={overlayCompactLayout}
           />
         </>
       ) : null}
 
-      {modeControl ? <AgentModeControl {...modeControl} surface="sheet" /> : null}
+      {modeControl ? (
+        <AgentModeControl {...modeControl} surface="sheet" isCompactLayout={overlayCompactLayout} />
+      ) : null}
 
       {(features ?? []).map((feature) => (
         <SheetFeatureItem
@@ -1283,6 +1299,7 @@ function SheetAgentControlsContent(props: SheetAgentControlsContentProps) {
           openSelector={openSelector}
           handleOpenChange={handleOpenChange}
           onSetFeature={onSetFeature}
+          overlayCompactLayout={overlayCompactLayout}
         />
       ))}
     </View>
@@ -1310,6 +1327,7 @@ function SheetAgentControlsContent(props: SheetAgentControlsContentProps) {
       glyphs={glyphs}
       showLabels={showLabels}
       canSwitchProvider={canSwitchProvider}
+      isCompactLayout={overlayCompactLayout}
     >
       {sheetControls}
     </CompactModelSheet>
@@ -1443,12 +1461,14 @@ function SheetFeatureItem({
   openSelector,
   handleOpenChange,
   onSetFeature,
+  overlayCompactLayout,
 }: {
   feature: AgentFeature;
   disabled: boolean;
   openSelector: AgentControlSelector | null;
   handleOpenChange: (selector: AgentControlSelector) => (nextOpen: boolean) => void;
   onSetFeature?: (featureId: string, value: unknown) => void;
+  overlayCompactLayout?: boolean;
 }) {
   const { theme } = useUnistyles();
   const { t } = useTranslation();
@@ -1512,6 +1532,7 @@ function SheetFeatureItem({
           presentation="push"
           searchable={false}
           header={sheetHeader}
+          isCompactLayout={overlayCompactLayout}
         />
       </>
     );
@@ -1548,6 +1569,7 @@ function SheetFeatureItem({
           anchorRef={featureAnchorRef}
           presentation="push"
           header={sheetHeader}
+          isCompactLayout={overlayCompactLayout}
         />
       </>
     );
@@ -1587,6 +1609,7 @@ export const AgentControls = memo(function AgentControls({
   serverId,
   onDropdownClose,
   isCompactLayout,
+  overlayCompactLayout,
 }: AgentControlsProps) {
   const { updatePreferences } = useFormPreferences();
   const agent = useSessionStore(
@@ -1851,6 +1874,7 @@ export const AgentControls = memo(function AgentControls({
         modeControl={modeControl}
         modelSelectorServerId={serverId}
         isCompactLayout={isCompactLayout}
+        overlayCompactLayout={overlayCompactLayout}
       />
     </>
   );
@@ -1882,6 +1906,7 @@ export function DraftAgentControls({
   disabled = false,
   modelSelectorServerId = null,
   isCompactLayout,
+  overlayCompactLayout,
 }: DraftAgentControlsProps) {
   const mappedThinkingOptions = useMemo<AgentControlOption[]>(() => {
     return toThinkingControlOptions(thinkingOptions);
@@ -1970,6 +1995,7 @@ export function DraftAgentControls({
         modeControl={modeControl}
         modelSelectorServerId={modelSelectorServerId}
         isCompactLayout={isCompactLayout}
+        overlayCompactLayout={overlayCompactLayout}
       />
     </>
   );

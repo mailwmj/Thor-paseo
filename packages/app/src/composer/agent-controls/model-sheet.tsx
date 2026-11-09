@@ -61,6 +61,8 @@ interface CompactModelSheetProps {
   /** False when the toolbar is too narrow for labels: the trigger shows the provider glyph only. */
   showLabels: boolean;
   canSwitchProvider: boolean;
+  /** Form factor of the surface that opened the sheet; defaults to the window breakpoint. */
+  isCompactLayout?: boolean;
   children: ReactNode;
 }
 
@@ -151,10 +153,12 @@ export function CompactModelSheet({
   glyphs,
   showLabels,
   canSwitchProvider,
+  isCompactLayout,
   children,
 }: CompactModelSheetProps) {
   const { t } = useTranslation();
-  const usesBottomSheet = useIsCompactFormFactor();
+  const windowCompact = useIsCompactFormFactor();
+  const usesBottomSheet = isCompactLayout ?? windowCompact;
   const modelBrowserScrolling = resolveModelBrowserScrolling({
     isNative,
     isCompact: usesBottomSheet,
@@ -331,6 +335,7 @@ export function CompactModelSheet({
         snapPoints={SNAP_POINTS}
         scrollable={false}
         contentStyle={styles.sheetBody}
+        isCompactLayout={usesBottomSheet}
         testID="agent-controls-model-sheet"
       >
         <View
@@ -379,6 +384,7 @@ export function CompactModelSheet({
           scrollable={false}
           presentation="push"
           contentStyle={styles.sheetBody}
+          isCompactLayout={usesBottomSheet}
           testID="agent-controls-model-browser-sheet"
         >
           <View

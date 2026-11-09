@@ -37,6 +37,7 @@ import { buildDraftStoreKey } from "@/stores/draft-keys";
 import { buildWorkspaceTabPersistenceKey, type WorkspaceTab } from "@/workspace-tabs/model";
 import { ConsoleShell } from "@/dual-screen/console";
 import { useBottomSurfaceMetrics, useDualActive } from "@/dual-screen/dual-screen-store";
+import { resolveOverlayCompactLayout } from "@/dual-screen/overlays/surface-compact";
 import { useVisibleWorkspace } from "@/dual-screen/shared/visible-workspace";
 import { sendFeedback, useSendFeedback } from "./feedback";
 import { topComposerActions } from "@/composer/top-surface-actions";
@@ -48,6 +49,12 @@ import {
 } from "@/workspace-tabs/bottom-composer-target";
 
 const noop = () => {};
+/**
+ * The overlay form factor for this screen's panels. Fixed, not measured: a `Modal` opened here
+ * lands on the upper display, so overlays are always sheets however wide this surface is. The
+ * composer's own layout keeps the measured `compact` value (`surface-compact.ts`).
+ */
+const OVERLAY_COMPACT_LAYOUT = resolveOverlayCompactLayout(true);
 const emptyText: ComposerTextSource = { getSnapshot: () => "", subscribe: () => noop };
 const emptyReplacement: TextReplacement = { kind: "initial", key: "disabled", text: "" };
 const emptyAttachments: UserComposerAttachment[] = [];
@@ -317,6 +324,9 @@ function AgentComposer({
           agentId={agentId}
           parentAgentId={parentAgentId}
           isBottomSurface
+          // THOR(bottom-overlays): layout follows this surface's measured width, panels are sheets.
+          compactLayout={compact}
+          overlayCompactLayout={OVERLAY_COMPACT_LAYOUT}
           trailingContent={feedbackContent}
         />
       </View>
