@@ -8,6 +8,7 @@ import {
   resolveComposerSurfaceText,
   resolveGlyphRailOffset,
   resolveMessageInputEnterAction,
+  resolvePresentationSendDisabled,
   resolveRetainedSelection,
   resolveAlternateSendAction,
   runAlternateSendAction,
@@ -59,6 +60,47 @@ describe("composer surface presentation", () => {
       input: { opacity: 0, pointerEvents: "none" },
       overlay: { opacity: 1, pointerEvents: "auto" },
     });
+  });
+});
+
+describe("presented send", () => {
+  const empty = { hasText: false, attachments: [], hasExternalContent: false };
+
+  it("disables the disc that stands in for Send while there is nothing to send", () => {
+    expect(
+      resolvePresentationSendDisabled({
+        ...empty,
+        standsIn: true,
+        disabled: false,
+        allowEmpty: false,
+        readOnly: false,
+      }),
+    ).toBe(true);
+    expect(
+      resolvePresentationSendDisabled({
+        ...empty,
+        hasText: true,
+        standsIn: true,
+        disabled: false,
+        allowEmpty: false,
+        readOnly: false,
+      }),
+    ).toBe(false);
+  });
+
+  it("never leaves the disc pressable on a read-only composer", () => {
+    // UX-v2 R1-06: the lower screen's empty dock says "没有回复对象" through this composer. The
+    // label counts as text, so the disc used to show as a solid, pressable Send with no recipient.
+    expect(
+      resolvePresentationSendDisabled({
+        ...empty,
+        hasText: true,
+        standsIn: false,
+        disabled: false,
+        allowEmpty: false,
+        readOnly: true,
+      }),
+    ).toBe(true);
   });
 });
 

@@ -97,6 +97,8 @@ import {
 } from "@/components/ui/text-input";
 
 const ComposerTextInput = withUnistyles(EditingTextInput, (theme) => ({
+  // THOR(ux-v2) R1-06: keep in sync with `styles.readOnlyText` — the read-only label reads as a
+  // placeholder, so both empty states share one colour.
   placeholderTextColor: theme.colors.surface4,
 }));
 import {
@@ -109,10 +111,12 @@ import {
 import {
   applyDictationTranscript,
   computeCanStartDictation,
+  hasSendableComposerContent,
   resolveAlternateSendAction,
   resolveComposerSurfacePresentation,
   resolveComposerSurfaceText,
   resolveMessageInputEnterAction,
+  resolvePresentationSendDisabled,
   resolveRetainedSelection,
   runAlternateSendAction,
   runDefaultSendAction,
@@ -917,14 +921,6 @@ function SendButtonTooltip({
 
 type PrimaryActionKind = "send" | "active" | "none";
 
-function hasSendableComposerContent(input: {
-  hasText: boolean;
-  attachments: readonly ComposerAttachment[];
-  hasExternalContent: boolean;
-}): boolean {
-  return input.hasText || input.attachments.length > 0 || input.hasExternalContent;
-}
-
 function resolvePrimaryActionKind(input: {
   hasSendableContent: boolean;
   allowEmptySubmit: boolean;
@@ -1273,23 +1269,6 @@ function extractErrorMessage(error: unknown): string | null {
   if (error instanceof Error) return error.message;
   if (typeof error === "string") return error;
   return null;
-}
-
-/**
- * Send that stands in for the trailing disc, in fullscreen or while there is nothing to send, is
- * disabled until there is content.
- */
-function resolvePresentationSendDisabled(input: {
-  standsIn: boolean;
-  disabled: boolean;
-  hasText: boolean;
-  attachments: ComposerAttachment[];
-  hasExternalContent: boolean;
-  allowEmpty: boolean;
-}): boolean {
-  return (
-    input.disabled || (input.standsIn && !input.allowEmpty && !hasSendableComposerContent(input))
-  );
 }
 
 function shouldShowFullscreenControl(
@@ -2063,6 +2042,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
       attachments,
       hasExternalContent,
       allowEmpty: allowEmptySubmit,
+      readOnly,
     });
     const sendButtonCombinedStyle = useCallback(
       ({ pressed }: { pressed?: boolean }) => [
@@ -2480,7 +2460,9 @@ const styles = StyleSheet.create((theme: Theme) => ({
   },
   readOnlyText: {
     minHeight: MIN_INPUT_HEIGHT,
-    color: theme.colors.foregroundMuted,
+    // THOR(ux-v2) R1-06: the read-only label is a placeholder, not content. It used to be
+    // `foregroundMuted`, which read darker than the "回复 …" placeholder beside it.
+    color: theme.colors.surface4,
   },
   // The row keeps a full touch target's height; its disc-sized controls centre in it.
   buttonRow: {

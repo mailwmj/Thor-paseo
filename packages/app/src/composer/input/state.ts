@@ -1,6 +1,7 @@
 import type { SendShortcut } from "@/hooks/use-settings";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import type { ActiveTurnBehavior } from "@getpaseo/protocol/messages";
+import type { ComposerAttachment } from "@/attachments/types";
 import type { MessagePayload, TextReplacement } from "@/composer/types";
 import type { MessageInputKeyboardActionKind } from "@/keyboard/actions";
 
@@ -37,6 +38,35 @@ export function resolveComposerSurfacePresentation(
   showOverlay: boolean,
 ): ComposerSurfacePresentation {
   return showOverlay ? OVERLAY_PRESENTATION : INPUT_PRESENTATION;
+}
+
+/**
+ * Send that stands in for the trailing disc, in fullscreen or while there is nothing to send, is
+ * disabled until there is content.
+ */
+export function resolvePresentationSendDisabled(input: {
+  standsIn: boolean;
+  disabled: boolean;
+  hasText: boolean;
+  attachments: readonly ComposerAttachment[];
+  hasExternalContent: boolean;
+  allowEmpty: boolean;
+  readOnly: boolean;
+}): boolean {
+  // THOR(ux-v2) R1-06: a read-only composer has no recipient, so its disc must never look
+  // pressable. The lower screen's empty dock is the only caller that passes `readOnly`.
+  if (input.readOnly) return true;
+  return (
+    input.disabled || (input.standsIn && !input.allowEmpty && !hasSendableComposerContent(input))
+  );
+}
+
+export function hasSendableComposerContent(input: {
+  hasText: boolean;
+  attachments: readonly ComposerAttachment[];
+  hasExternalContent: boolean;
+}): boolean {
+  return input.hasText || input.attachments.length > 0 || input.hasExternalContent;
 }
 
 interface StopRealtimeVoiceContext {
