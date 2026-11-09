@@ -7,7 +7,7 @@ import {
   useMemo,
   useRef,
   useSyncExternalStore,
-  type ReactNode,
+  type ReactElement,
   type RefObject,
 } from "react";
 import {
@@ -16,13 +16,13 @@ import {
   Pressable,
   type GestureResponderEvent,
   type PressableStateCallbackType,
-  type StyleProp,
-  type ViewStyle,
 } from "react-native";
 import { StyleSheet, useUnistyles } from "react-native-unistyles";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { Check, X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { Button } from "@/components/ui/button";
+import { StatusBadge } from "@/components/ui/status-badge";
 import type { PendingPermission } from "@/types/shared";
 import type { AgentPermissionResponse } from "@getpaseo/protocol/agent-types";
 import { isWeb } from "@/constants/platform";
@@ -56,12 +56,10 @@ interface QuestionFormCardProps {
   permission: PendingPermission;
   serverId?: string;
   layout?: "takeover";
-  /**
-   * THOR(approval-takeover): bound the scrolling question body instead of letting it flex inside
-   * the card. The lower screen's card passes its own height budget so the question and its options
-   * scroll while the pinned actions stay visible.
-   */
-  bodyMaxHeight?: number;
+  /** THOR(ux-v2/F-02): where this request sits in the queue, printed as "1/2". */
+  queue?: { position: number; total: number };
+  /** THOR(ux-v2/F-02): gamepad discs for the action bar's two ends. */
+  takeoverBadges?: { deny: ReactElement; primary: ReactElement };
   onRespond: (response: AgentPermissionResponse) => void;
   isResponding: boolean;
   responseError: string | null;
@@ -104,6 +102,8 @@ interface QuestionOptionRowProps {
   isSelected: boolean;
   multiSelect: boolean;
   isResponding: boolean;
+  /** THOR(ux-v2/F-02): the lower screen's roomier row and its larger label. */
+  takeover: boolean;
   onToggle: (qIndex: number, optIndex: number, multiSelect: boolean) => void;
 }
 
@@ -114,6 +114,7 @@ function QuestionOptionRow({
   isSelected,
   multiSelect,
   isResponding,
+  takeover,
   onToggle,
 }: QuestionOptionRowProps) {
   const { theme } = useUnistyles();
@@ -129,12 +130,13 @@ function QuestionOptionRow({
   const pressableStyle = useCallback(
     ({ pressed, hovered }: PressableStateCallbackType & { hovered?: boolean }) => [
       styles.optionItem,
+      takeover && styles.optionItemTakeover,
       (Boolean(hovered) || isSelected) && {
         backgroundColor: theme.colors.surface2,
       },
       pressed && styles.optionItemPressed,
     ],
-    [isSelected, theme.colors.surface2],
+    [isSelected, takeover, theme.colors.surface2],
   );
 
   const accessibilityState = useMemo(() => ({ checked: isSelected }), [isSelected]);
@@ -144,13 +146,14 @@ function QuestionOptionRow({
   const controlStyle = useMemo(
     () => [
       styles.selectionControl,
+      takeover && styles.selectionControlTakeover,
       multiSelect ? styles.selectionControlCheckbox : styles.selectionControlRadio,
       {
         borderColor: isSelected ? theme.colors.accent : theme.colors.foregroundExtraMuted,
         backgroundColor: isSelected && multiSelect ? theme.colors.accent : "transparent",
       },
     ],
-    [isSelected, multiSelect, theme.colors.accent, theme.colors.foregroundExtraMuted],
+    [isSelected, multiSelect, takeover, theme.colors.accent, theme.colors.foregroundExtraMuted],
   );
   const radioDotStyle = useMemo(
     () => [styles.selectionRadioDot, { backgroundColor: theme.colors.accent }],
@@ -175,7 +178,12 @@ function QuestionOptionRow({
           {isSelected && !multiSelect ? <View style={radioDotStyle} /> : null}
         </View>
         <View style={styles.optionTextBlock}>
-          <MarkdownRenderer text={option.label} compact muted={!isSelected} selectable={false} />
+          <MarkdownRenderer
+            text={option.label}
+            compact={!takeover}
+            muted={!isSelected}
+            selectable={false}
+          />
           {option.description ? (
             <View testID="question-form-option-description">
               <MarkdownRenderer text={option.description} compact muted />
@@ -282,6 +290,8 @@ interface QuestionNavProps {
   activeIndex: number;
   isAnswered: (qIndex: number) => boolean;
   isResponding: boolean;
+  /** THOR(ux-v2/F-02): one row of pills that scrolls sideways inside the pagination row. */
+  takeover?: boolean;
   onSelect: (index: number) => void;
 }
 
@@ -292,10 +302,39 @@ function QuestionNav({
   activeIndex,
   isAnswered,
   isResponding,
+  takeover = false,
   onSelect,
 }: QuestionNavProps) {
   if (questions.length <= 1) {
     return null;
+  }
+  const pills = questions.map((question, qIndex) => (
+    <QuestionNavButton
+      key={question.header}
+      index={qIndex}
+      total={questions.length}
+      header={question.header}
+      isActive={qIndex === activeIndex}
+      isAnswered={isAnswered(qIndex)}
+      isResponding={isResponding}
+      onSelect={onSelect}
+    />
+  ));
+  // THOR(ux-v2/F-02): the lower screen's pagination row is one fixed-height line, so the pills
+  // scroll sideways rather than wrapping and pushing the badge off the row.
+  if (takeover) {
+    return (
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        accessibilityRole="tablist"
+        style={styles.takeoverNavScroll}
+        contentContainerStyle={styles.takeoverNavContent}
+        testID="question-form-question-nav"
+      >
+        {pills}
+      </ScrollView>
+    );
   }
   return (
     <View
@@ -303,18 +342,7 @@ function QuestionNav({
       testID="question-form-question-nav"
       accessibilityRole="tablist"
     >
-      {questions.map((question, qIndex) => (
-        <QuestionNavButton
-          key={question.header}
-          index={qIndex}
-          total={questions.length}
-          header={question.header}
-          isActive={qIndex === activeIndex}
-          isAnswered={isAnswered(qIndex)}
-          isResponding={isResponding}
-          onSelect={onSelect}
-        />
-      ))}
+      {pills}
     </View>
   );
 }
@@ -332,48 +360,6 @@ interface QuestionOtherInputProps {
 
 function questionInputKey(readOnly: boolean, index: number, text: string): string {
   return readOnly ? `view:${index}:${text}` : `edit:${index}`;
-}
-
-function QuestionContentScroll({
-  layout,
-  bodyMaxHeight,
-  children,
-}: {
-  layout?: "takeover";
-  bodyMaxHeight?: number;
-  children: ReactNode;
-}) {
-  // Content-sized up to the budget: a plain ScrollView also shrinks and grows inside a bounded
-  // card (the flex it carries by default), which resolves to nothing without a defined height.
-  const boundedStyle = useMemo<StyleProp<ViewStyle>>(
-    () => ({ maxHeight: bodyMaxHeight, flexGrow: 0, flexShrink: 0, flexBasis: "auto" }),
-    [bodyMaxHeight],
-  );
-  if (layout !== "takeover") return children;
-  return (
-    <ScrollView
-      style={bodyMaxHeight === undefined ? styles.pinnedScroll : boundedStyle}
-      contentContainerStyle={styles.pinnedScrollContent}
-      keyboardShouldPersistTaps="handled"
-      testID="question-form-scroll"
-    >
-      {children}
-    </ScrollView>
-  );
-}
-
-function questionContainerStyle(
-  layout: "takeover" | undefined,
-  baseStyle: StyleProp<ViewStyle>,
-  bodyMaxHeight: number | undefined,
-): StyleProp<ViewStyle> {
-  if (layout !== "takeover") return baseStyle;
-  // A bounded body makes the card content-sized, so the container must not claim a share of an
-  // indeterminate parent height (it would resolve to zero).
-  return [
-    baseStyle,
-    bodyMaxHeight === undefined ? styles.pinnedContainer : styles.pinnedContainerBounded,
-  ];
 }
 
 function QuestionOtherInput({
@@ -494,19 +480,52 @@ function useQuestionDraft(serverId: string | undefined, key: string, readOnly: b
   };
 }
 
-export function QuestionFormCard({
+interface QuestionFormViewProps {
+  permission: PendingPermission;
+  serverId?: string;
+  onRespond: (response: AgentPermissionResponse) => void;
+  isResponding: boolean;
+  responseError: string | null;
+  readOnly: boolean;
+}
+
+/**
+ * Everything the two question-card layouts share: the draft answers, what the active question
+ * allows, and the actions that submit or dismiss them. The layouts below only decide where the
+ * pieces go, so the lower screen's card and the timeline's card answer questions identically.
+ */
+interface QuestionFormView {
+  questions: QuestionFormQuestion[];
+  activeIndex: number;
+  activeQuestion: QuestionFormQuestion | undefined;
+  selected: Set<number>;
+  otherText: string;
+  showTextInput: boolean;
+  otherInputRef: RefObject<EditingTextInputHandle | null>;
+  readOnly: boolean;
+  isInteractionLocked: boolean;
+  pendingAction: "submit" | "dismiss" | null;
+  primaryDisabled: boolean;
+  primaryActionLabel: string;
+  dismissLabel: string;
+  responseError: string | null;
+  navIsAnswered: (qIndex: number) => boolean;
+  onToggleOption: (qIndex: number, optIndex: number, multiSelect: boolean) => void;
+  onChangeOtherText: (qIndex: number, text: string) => void;
+  onSelectQuestion: (index: number) => void;
+  onDismiss: () => void;
+  onPrimaryAction: () => void;
+}
+
+function useQuestionFormView({
   permission,
   serverId,
-  layout,
-  bodyMaxHeight,
   onRespond,
   isResponding,
   responseError,
-  readOnly = false,
-}: QuestionFormCardProps) {
-  const { theme } = useUnistyles();
+  readOnly,
+}: QuestionFormViewProps): QuestionFormView | null {
   const { t } = useTranslation();
-  const isMobile = useIsCompactFormFactor();
   const questions = useMemo(
     () => parseQuestionFormQuestions(permission.request.input),
     [permission.request.input],
@@ -648,66 +667,258 @@ export function QuestionFormCard({
     setActiveQuestionIndex,
   ]);
 
+  if (!questions) {
+    return null;
+  }
+
+  return {
+    questions,
+    activeIndex: resolvedActiveQuestionIndex,
+    activeQuestion,
+    selected: selections[resolvedActiveQuestionIndex] ?? new Set<number>(),
+    otherText: otherTexts[resolvedActiveQuestionIndex] ?? "",
+    showTextInput: questionShowsTextInput(questions[resolvedActiveQuestionIndex]),
+    otherInputRef,
+    readOnly,
+    isInteractionLocked: isResponding || readOnly,
+    pendingAction: isResponding ? respondingAction : null,
+    primaryDisabled: isResponding || (isLastQuestion ? !allAnswered : !activeQuestionAnswered),
+    primaryActionLabel: isLastQuestion ? t("message.question.submit") : t("message.question.next"),
+    dismissLabel: resolveDismissLabel(questions, t("common.actions.dismiss")),
+    responseError,
+    navIsAnswered,
+    onToggleOption: toggleOption,
+    onChangeOtherText: setOtherText,
+    onSelectQuestion: handleSelectQuestion,
+    onDismiss: handleDeny,
+    onPrimaryAction: handlePrimaryAction,
+  };
+}
+
+export function QuestionFormCard({
+  permission,
+  serverId,
+  layout,
+  queue,
+  takeoverBadges,
+  onRespond,
+  isResponding,
+  responseError,
+  readOnly = false,
+}: QuestionFormCardProps) {
+  const view = useQuestionFormView({
+    permission,
+    serverId,
+    onRespond,
+    isResponding,
+    responseError,
+    readOnly,
+  });
+  if (!view) {
+    return null;
+  }
+  if (layout === "takeover") {
+    return <TakeoverQuestionCard view={view} queue={queue} badges={takeoverBadges} />;
+  }
+  return <InlineQuestionCard view={view} />;
+}
+
+/** The pagination pills. The lower screen puts them on one row that scrolls sideways. */
+function QuestionNavRow({ view, takeover }: { view: QuestionFormView; takeover: boolean }) {
+  return (
+    <QuestionNav
+      questions={view.questions}
+      activeIndex={view.activeIndex}
+      isAnswered={view.navIsAnswered}
+      isResponding={view.isInteractionLocked}
+      takeover={takeover}
+      onSelect={view.onSelectQuestion}
+    />
+  );
+}
+
+function QuestionPrompt({ view, takeover }: { view: QuestionFormView; takeover: boolean }) {
+  return (
+    <View testID="question-form-current-question" style={styles.questionText}>
+      {/* The lower screen has room for the regular step, not the compact one. */}
+      <MarkdownRenderer text={view.questions[view.activeIndex].question} compact={!takeover} />
+    </View>
+  );
+}
+
+/** The active question's option rows and its "other" input. */
+function QuestionAnswers({ view, takeover }: { view: QuestionFormView; takeover: boolean }) {
+  const { t } = useTranslation();
+  const activeQuestion = view.activeQuestion;
+  if (!activeQuestion) {
+    return null;
+  }
+  // Single-select radios need a group; checkboxes are valid standalone.
+  const groupAccessibility = activeQuestion.multiSelect
+    ? {}
+    : ({
+        accessibilityRole: "radiogroup",
+        accessibilityLabel: activeQuestion.question,
+      } as const);
+  return (
+    <View key={activeQuestion.question} style={styles.questionBlock}>
+      {activeQuestion.options.length > 0 ? (
+        <View style={styles.optionsWrap} {...groupAccessibility}>
+          {activeQuestion.options.map((option, optIndex) => (
+            <QuestionOptionRow
+              key={option.label}
+              qIndex={view.activeIndex}
+              optIndex={optIndex}
+              option={option}
+              isSelected={view.selected.has(optIndex)}
+              multiSelect={activeQuestion.multiSelect}
+              isResponding={view.isInteractionLocked}
+              takeover={takeover}
+              onToggle={view.onToggleOption}
+            />
+          ))}
+        </View>
+      ) : null}
+      {view.showTextInput ? (
+        <QuestionOtherInput
+          key={questionInputKey(view.readOnly, view.activeIndex, view.otherText)}
+          qIndex={view.activeIndex}
+          inputRef={view.otherInputRef}
+          accessibilityLabel={activeQuestion.question}
+          value={view.otherText}
+          placeholder={getQuestionInputPlaceholder({
+            question: activeQuestion,
+            answerPlaceholder: t("message.question.answerPlaceholder"),
+            otherPlaceholder: t("message.question.otherPlaceholder"),
+          })}
+          isResponding={view.isInteractionLocked}
+          onChange={view.onChangeOtherText}
+          onSubmit={view.onPrimaryAction}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * THOR(ux-v2/F-02): the lower screen's question card. Three fixed bands — an optional pagination
+ * row with the queue position, the body that takes whatever is left, and the action bar — so the
+ * question and its options get the room the transcript had (16: a page of text, not a sliver).
+ *
+ * Layout only: `useQuestionFormView` owns the answers and the two actions.
+ */
+function TakeoverQuestionCard({
+  view,
+  queue,
+  badges,
+}: {
+  view: QuestionFormView;
+  queue?: { position: number; total: number };
+  badges?: { deny: ReactElement; primary: ReactElement };
+}) {
+  const paginated = view.questions.length > 1;
+  // THOR(ux-v2/F-02): the queue position replaces the card's own title row, which repeated the
+  // agent name the page header already carries. With several questions it sits on the pagination
+  // row; with one there is no such row, so it moves left of the action bar's dismiss button.
+  const queueBadge =
+    queue && queue.total > 1 ? (
+      <View testID="approval-takeover-queue-badge">
+        <StatusBadge variant="warning" size="sm" label={`${queue.position}/${queue.total}`} />
+      </View>
+    ) : null;
+  return (
+    <View style={styles.takeoverCard} testID="question-form-card">
+      {paginated ? (
+        <View style={styles.takeoverNavRow} testID="question-form-nav-row">
+          <QuestionNavRow view={view} takeover />
+          {queueBadge}
+        </View>
+      ) : null}
+
+      <ScrollView
+        style={styles.takeoverBody}
+        contentContainerStyle={styles.takeoverBodyContent}
+        keyboardShouldPersistTaps="handled"
+        testID="question-form-scroll"
+      >
+        <QuestionPrompt view={view} takeover />
+        <QuestionAnswers view={view} takeover />
+      </ScrollView>
+
+      {view.responseError ? (
+        <Alert variant="error" description={view.responseError} size="sm" />
+      ) : null}
+
+      {view.readOnly ? null : (
+        <View style={styles.takeoverActions} testID="question-form-actions">
+          {paginated ? null : queueBadge}
+          <Button
+            variant="secondary"
+            leftIcon={badges?.deny}
+            onPress={view.onDismiss}
+            disabled={view.pendingAction === "dismiss"}
+            loading={view.pendingAction === "dismiss"}
+            accessibilityLabel={view.dismissLabel}
+            testID="question-form-dismiss"
+            style={styles.takeoverAction}
+          >
+            {view.dismissLabel}
+          </Button>
+          <Button
+            variant="default"
+            leftIcon={badges?.primary}
+            onPress={view.onPrimaryAction}
+            disabled={view.primaryDisabled}
+            loading={view.pendingAction === "submit"}
+            accessibilityLabel={view.primaryActionLabel}
+            testID="question-form-primary-action"
+            style={styles.takeoverAction}
+          >
+            {view.primaryActionLabel}
+          </Button>
+        </View>
+      )}
+    </View>
+  );
+}
+
+/** The timeline's card: a padded box with the actions directly under the answers. */
+function InlineQuestionCard({ view }: { view: QuestionFormView }) {
+  const { theme } = useUnistyles();
+  const isMobile = useIsCompactFormFactor();
   const dismissButtonStyle = useCallback(
     ({ pressed, hovered }: PressableStateCallbackType & { hovered?: boolean }) => [
       styles.actionButton,
-      layout === "takeover" && styles.takeoverAction,
       {
         backgroundColor: hovered ? theme.colors.surface2 : theme.colors.surface1,
         borderColor: theme.colors.borderAccent,
       },
       pressed && styles.optionItemPressed,
     ],
-    [layout, theme.colors.surface2, theme.colors.surface1, theme.colors.borderAccent],
+    [theme.colors.surface2, theme.colors.surface1, theme.colors.borderAccent],
   );
-
-  const pendingAction = isResponding ? respondingAction : null;
-  const isInteractionLocked = isResponding || readOnly;
-  const primaryDisabled = isResponding || (isLastQuestion ? !allAnswered : !activeQuestionAnswered);
-  const primaryActionLabel = isLastQuestion
-    ? t("message.question.submit")
-    : t("message.question.next");
   const submitButtonStyle = useCallback(
     ({ pressed }: PressableStateCallbackType & { hovered?: boolean }) => [
       styles.actionButton,
-      layout === "takeover" && styles.takeoverAction,
       {
         backgroundColor: theme.colors.accent,
         borderColor: theme.colors.accent,
-        opacity: primaryDisabled ? 0.5 : 1,
+        opacity: view.primaryDisabled ? 0.5 : 1,
       },
-      pressed && !primaryDisabled ? styles.optionItemPressed : null,
+      pressed && !view.primaryDisabled ? styles.optionItemPressed : null,
     ],
-    [layout, primaryDisabled, theme.colors.accent],
+    [view.primaryDisabled, theme.colors.accent],
   );
-
   const containerStyle = useMemo(
     () => [
       styles.container,
-      {
-        backgroundColor: theme.colors.surface1,
-        borderColor: theme.colors.border,
-      },
+      { backgroundColor: theme.colors.surface1, borderColor: theme.colors.border },
     ],
     [theme.colors.surface1, theme.colors.border],
   );
-  // Single-select radios need a group; checkboxes are valid standalone.
-  const optionsGroupAccessibility = useMemo(
-    () =>
-      activeQuestion && !activeQuestion.multiSelect
-        ? ({
-            accessibilityRole: "radiogroup",
-            accessibilityLabel: activeQuestion.question,
-          } as const)
-        : {},
-    [activeQuestion],
-  );
   const actionsContainerStyle = useMemo(
-    () => [
-      styles.actionsContainer,
-      (!isMobile || layout === "takeover") && styles.actionsContainerDesktop,
-    ],
-    [isMobile, layout],
+    () => [styles.actionsContainer, !isMobile && styles.actionsContainerDesktop],
+    [isMobile],
   );
   const dismissActionTextStyle = useMemo(
     () => [styles.actionText, { color: theme.colors.foregroundMuted }],
@@ -718,117 +929,52 @@ export function QuestionFormCard({
     () => [styles.actionText, { color: submitActionTextColor }],
     [submitActionTextColor],
   );
-
-  if (!questions) {
-    return null;
-  }
-
-  const dismissLabel = resolveDismissLabel(questions, t("common.actions.dismiss"));
-  const selected = selections[resolvedActiveQuestionIndex] ?? new Set<number>();
-  const otherText = otherTexts[resolvedActiveQuestionIndex] ?? "";
-  const showTextInput = questionShowsTextInput(questions[resolvedActiveQuestionIndex]);
-
-  // THOR(approval-takeover): on the lower screen the questions scroll and the actions stay pinned
-  // below them, so Submit is always inside the viewport.
-  const questionsContent = (
-    <>
-      <QuestionNav
-        questions={questions}
-        activeIndex={resolvedActiveQuestionIndex}
-        isAnswered={navIsAnswered}
-        isResponding={isInteractionLocked}
-        onSelect={handleSelectQuestion}
-      />
-      <View style={styles.questionHeader}>
-        <View testID="question-form-current-question" style={styles.questionText}>
-          <MarkdownRenderer text={questions[resolvedActiveQuestionIndex].question} compact />
-        </View>
-      </View>
-
-      {activeQuestion ? (
-        <View key={activeQuestion.question} style={styles.questionBlock}>
-          {activeQuestion.options.length > 0 ? (
-            <View style={styles.optionsWrap} {...optionsGroupAccessibility}>
-              {activeQuestion.options.map((opt, optIndex) => (
-                <QuestionOptionRow
-                  key={opt.label}
-                  qIndex={resolvedActiveQuestionIndex}
-                  optIndex={optIndex}
-                  option={opt}
-                  isSelected={selected.has(optIndex)}
-                  multiSelect={activeQuestion.multiSelect}
-                  isResponding={isInteractionLocked}
-                  onToggle={toggleOption}
-                />
-              ))}
-            </View>
-          ) : null}
-          {showTextInput ? (
-            <QuestionOtherInput
-              key={questionInputKey(readOnly, resolvedActiveQuestionIndex, otherText)}
-              qIndex={resolvedActiveQuestionIndex}
-              inputRef={otherInputRef}
-              accessibilityLabel={activeQuestion.question}
-              value={otherText}
-              placeholder={getQuestionInputPlaceholder({
-                question: activeQuestion,
-                answerPlaceholder: t("message.question.answerPlaceholder"),
-                otherPlaceholder: t("message.question.otherPlaceholder"),
-              })}
-              isResponding={isInteractionLocked}
-              onChange={setOtherText}
-              onSubmit={handlePrimaryAction}
-            />
-          ) : null}
-        </View>
-      ) : null}
-    </>
-  );
   return (
-    <View
-      style={questionContainerStyle(layout, containerStyle, bodyMaxHeight)}
-      testID="question-form-card"
-    >
-      <QuestionContentScroll layout={layout} bodyMaxHeight={bodyMaxHeight}>
-        {questionsContent}
-      </QuestionContentScroll>
+    <View style={containerStyle} testID="question-form-card">
+      <QuestionNavRow view={view} takeover={false} />
+      <View style={styles.questionHeader}>
+        <QuestionPrompt view={view} takeover={false} />
+      </View>
+      <QuestionAnswers view={view} takeover={false} />
 
-      {responseError ? <Alert variant="error" description={responseError} size="sm" /> : null}
+      {view.responseError ? (
+        <Alert variant="error" description={view.responseError} size="sm" />
+      ) : null}
 
-      {!readOnly && (
+      {view.readOnly ? null : (
         <View style={actionsContainerStyle}>
           <Pressable
             style={dismissButtonStyle}
-            onPress={handleDeny}
-            disabled={isResponding}
+            onPress={view.onDismiss}
+            disabled={view.pendingAction === "dismiss"}
             accessibilityRole="button"
-            accessibilityLabel={dismissLabel}
+            accessibilityLabel={view.dismissLabel}
             testID="question-form-dismiss"
           >
-            {pendingAction === "dismiss" ? (
+            {view.pendingAction === "dismiss" ? (
               <LoadingSpinner size="small" color={theme.colors.foregroundMuted} />
             ) : (
               <View style={styles.actionContent}>
                 <X size={14} color={theme.colors.foregroundMuted} />
-                <Text style={dismissActionTextStyle}>{dismissLabel}</Text>
+                <Text style={dismissActionTextStyle}>{view.dismissLabel}</Text>
               </View>
             )}
           </Pressable>
 
           <Pressable
             style={submitButtonStyle}
-            onPress={handlePrimaryAction}
-            disabled={primaryDisabled}
+            onPress={view.onPrimaryAction}
+            disabled={view.primaryDisabled}
             accessibilityRole="button"
-            accessibilityLabel={primaryActionLabel}
+            accessibilityLabel={view.primaryActionLabel}
             testID="question-form-primary-action"
           >
-            {pendingAction === "submit" ? (
+            {view.pendingAction === "submit" ? (
               <LoadingSpinner size="small" color={theme.colors.accentForeground} />
             ) : (
               <View style={styles.actionContent}>
                 <Check size={14} color={submitActionTextColor} />
-                <Text style={submitActionTextStyle}>{primaryActionLabel}</Text>
+                <Text style={submitActionTextStyle}>{view.primaryActionLabel}</Text>
               </View>
             )}
           </Pressable>
@@ -853,6 +999,53 @@ const styles = StyleSheet.create((theme) => ({
   // nothing defines.
   pinnedContainerBounded: {
     minHeight: 0,
+  },
+  // THOR(ux-v2/F-02): the lower screen's card owns the page, so the body takes what the
+  // pagination row and the action bar leave over, and only it scrolls.
+  takeoverCard: {
+    flex: 1,
+    minHeight: 0,
+  },
+  takeoverNavRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.spacing[2],
+    height: 48,
+    paddingHorizontal: theme.spacing[3],
+  },
+  takeoverNavScroll: {
+    flex: 1,
+    minWidth: 0,
+  },
+  takeoverNavContent: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.spacing[1],
+    paddingRight: theme.spacing[2],
+  },
+  takeoverBody: {
+    flex: 1,
+    minHeight: 0,
+  },
+  takeoverBodyContent: {
+    gap: theme.spacing[3],
+    paddingHorizontal: theme.spacing[3],
+    paddingVertical: theme.spacing[3],
+  },
+  takeoverActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.spacing[2],
+    height: 64,
+    paddingHorizontal: theme.spacing[3],
+    borderTopWidth: theme.borderWidth[1],
+    borderTopColor: theme.colors.border,
+  },
+  takeoverAction: {
+    flexGrow: 1,
+    flexBasis: 0,
+    minWidth: 0,
+    height: 48,
   },
   pinnedScroll: {
     flex: 1,
@@ -906,6 +1099,11 @@ const styles = StyleSheet.create((theme) => ({
     paddingVertical: theme.spacing[2],
     borderRadius: theme.borderRadius.md,
   },
+  // THOR(ux-v2/F-02): the lower screen's option rows are at least one 48dp target tall.
+  optionItemTakeover: {
+    minHeight: 48,
+    paddingVertical: theme.spacing[1.5],
+  },
   optionItemPressed: {
     opacity: 0.9,
   },
@@ -930,6 +1128,12 @@ const styles = StyleSheet.create((theme) => ({
     justifyContent: "center",
     borderWidth: theme.borderWidth[1],
     marginTop: 2, // optical-align 18px control to the 22px label first line
+  },
+  // THOR(ux-v2/F-02): 20dp on the lower screen, where the label is a step larger.
+  selectionControlTakeover: {
+    width: 20,
+    height: 20,
+    marginTop: 2,
   },
   selectionControlCheckbox: {
     borderRadius: theme.borderRadius.base,
@@ -963,12 +1167,6 @@ const styles = StyleSheet.create((theme) => ({
     borderRadius: theme.borderRadius.md,
     alignItems: "center",
     borderWidth: theme.borderWidth[1],
-  },
-  takeoverAction: {
-    minHeight: theme.spacing[12],
-    flexGrow: 1,
-    flexBasis: "40%",
-    justifyContent: "center",
   },
   actionContent: {
     flexDirection: "row",
