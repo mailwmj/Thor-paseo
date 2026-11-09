@@ -22,7 +22,7 @@ import type { TodoEntry } from "@/types/stream";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
 // THOR(bottom-overlays): confirmations raised by the lower surface stay on the lower screen (O4).
 // The switch-off build gets `undefined` here and keeps the upstream `confirmDialog`.
-import { confirmBottomDialog, recordBottomUserNavigation } from "@/dual-overlays";
+import { confirmBottomDialog, recordBottomUserNavigation, showBottomGitTab } from "@/dual-overlays";
 import { buildWorkspaceTabPersistenceKey, type WorkspaceTabTarget } from "@/workspace-tabs/model";
 import { openPreferredWorkspaceTarget } from "@/workspace-tabs/open-beside";
 import { openComposerChanges } from "@/workspace-tabs/open-supporting-view";
@@ -142,6 +142,11 @@ export const AgentTracks = memo(function AgentTracks({
     }
     // THOR(approval-takeover): a user opening Changes overrides the captured target.
     if (isBottomSurface) recordBottomUserNavigation();
+    // THOR(git-console): the lower pill shows the changes on the lower Git tab.
+    if (isBottomSurface) {
+      showBottomGitTab();
+      return;
+    }
     openComposerChanges({
       isCompact,
       workspaceKey,

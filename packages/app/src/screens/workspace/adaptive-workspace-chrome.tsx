@@ -1,23 +1,29 @@
 import { useCallback, useState, type ReactNode } from "react";
-import { View, type LayoutChangeEvent } from "react-native";
-import { selectWorkspaceChrome } from "./workspace-tab-layout";
+import { View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native";
+import { selectWorkspaceChrome, shouldUseCompactWorkspaceHeader } from "./workspace-tab-layout";
 import { WorkspaceTabMeasurementScope } from "./workspace-desktop-tabs-row";
 
 export function AdaptiveWorkspaceChrome({
   compactHeader,
   children,
+  // THOR(top-clean): 外部传入的顶部 safe area 样式（双屏桌面端在状态栏下保留 inset）
+  style,
 }: {
   compactHeader: ReactNode;
   children: ReactNode;
+  // THOR(top-clean): 外部传入的顶部 safe area 样式
+  style?: StyleProp<ViewStyle>;
 }) {
   const [width, setWidth] = useState<number | null>(null);
   const measure = useCallback((event: LayoutChangeEvent) => {
     const measured = event.nativeEvent.layout.width;
     if (measured > 0) setWidth(measured);
   }, []);
+  const isCompact = width !== null && shouldUseCompactWorkspaceHeader(width);
   return (
     <WorkspaceTabMeasurementScope>
-      <View onLayout={measure}>
+      {/* THOR(top-clean): 紧凑头部自己处理 inset，所以紧凑时不加 padding */}
+      <View onLayout={measure} style={isCompact ? undefined : style}>
         {selectWorkspaceChrome({ width, compact: compactHeader, full: children })}
       </View>
     </WorkspaceTabMeasurementScope>

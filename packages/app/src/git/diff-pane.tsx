@@ -61,7 +61,7 @@ import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip
 import { GitActionsSplitButton } from "@/git/actions-split-button";
 import type { GitActions } from "@/git/policy";
 import { BranchSwitcher } from "@/components/branch-switcher";
-import { useGitActions } from "@/git/use-actions";
+import { useGitActionsController } from "@/git/use-actions";
 import { WorkspaceBaseBranchPicker } from "@/git/workspace-base-branch-picker";
 import { GIT_ACTION_ICONS } from "@/git/action-icons";
 import { buildForgeSignInCommand, getForgePresentation, type Forge } from "@/git/forge";
@@ -70,6 +70,10 @@ import type { ForgeAuthState } from "@getpaseo/protocol/messages";
 import { useCheckoutGitActionsStore } from "@/git/actions-store";
 import { useToast } from "@/contexts/toast-context";
 import { useSessionStore } from "@/stores/session-store";
+import {
+  useActiveWorkspaceSelection,
+  type ActiveWorkspaceSelection,
+} from "@/stores/navigation-active-workspace-store";
 import { confirmDialog } from "@/utils/confirm-dialog";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { Button } from "@/components/ui/button";
@@ -387,7 +391,7 @@ interface ChangesToolbarDiffOptions {
 type ChangesToolbarMode =
   | {
       kind: "tree";
-      onOpenDiff: () => void;
+      onOpenDiff?: (() => void) | null;
       inlineDiff: ChangesToolbarInlineDiffToggle | null;
       refresh: ChangesToolbarRefreshAction | null;
     }
@@ -415,7 +419,7 @@ function buildChangesToolbarMode(input: {
   hideWhitespace: boolean;
   wrapLines: boolean;
   treeVisible: boolean;
-  onOpenDiff: () => void;
+  onOpenDiff?: (() => void) | null;
   inlineDiff: ChangesToolbarInlineDiffToggle | null;
   onRefresh: () => void;
   onCollapseAll: () => void;
@@ -432,7 +436,7 @@ function buildChangesToolbarMode(input: {
   if (input.presentation === "tree") {
     return {
       kind: "tree",
-      onOpenDiff: input.onOpenDiff,
+      onOpenDiff: input.onOpenDiff ?? null,
       inlineDiff: input.inlineDiff,
       refresh,
     };
@@ -508,7 +512,7 @@ interface BuildChangesHeaderModelInput {
   compact: boolean;
   cwd: string;
   diffMode: "uncommitted" | "base" | "all";
-  gitActions: GitActions;
+  gitActions: GitActions | null;
   mode: ChangesToolbarMode;
   onOpenPullRequest: () => void;
   onSelectBase: () => void;
@@ -794,10 +798,11 @@ function ChangesComparisonToolbar({
 
 function ChangesToolbarActions({ mode, compact }: { mode: ChangesToolbarMode; compact: boolean }) {
   if (mode.kind === "tree") {
+    const hasOptions = Boolean(mode.onOpenDiff || mode.inlineDiff);
     return (
       <>
         {mode.refresh ? <ChangesRefreshButton refresh={mode.refresh} compact={compact} /> : null}
-        <ChangesOptionsMenu mode={mode} compact={compact} />
+        {hasOptions ? <ChangesOptionsMenu mode={mode} compact={compact} /> : null}
       </>
     );
   }
@@ -979,22 +984,24 @@ function ChangesTreeOptions({
   onOpenDiff,
   inlineDiff,
 }: {
-  onOpenDiff: () => void;
+  onOpenDiff?: (() => void) | null;
   inlineDiff: ChangesToolbarInlineDiffToggle | null;
 }) {
   const { t } = useTranslation();
   return (
     <>
-      <DropdownMenuItem
-        leading={DIFF_OPTIONS_CHANGES_TAB_ICON}
-        testID="changes-open-tab"
-        onSelect={onOpenDiff}
-      >
-        {t("workspace.git.diff.openDiffTab")}
-      </DropdownMenuItem>
+      {onOpenDiff ? (
+        <DropdownMenuItem
+          leading={DIFF_OPTIONS_CHANGES_TAB_ICON}
+          testID="changes-open-tab"
+          onSelect={onOpenDiff}
+        >
+          {t("workspace.git.diff.openDiffTab")}
+        </DropdownMenuItem>
+      ) : null}
       {inlineDiff ? (
         <>
-          <DropdownMenuSeparator />
+          {onOpenDiff ? <DropdownMenuSeparator /> : null}
           <ChangesInlineDiffOption toggle={inlineDiff} />
         </>
       ) : null}
@@ -1430,12 +1437,18 @@ function useDiffTabNavigation({
   cwd,
   isMobile,
   pullRequestOpenLocation,
+  allowOpenDiff = true,
+  showCommits = true,
+  allowOpenPullRequest = true,
 }: {
   serverId: string;
   workspaceId?: string | null;
   cwd: string;
   isMobile: boolean;
   pullRequestOpenLocation: PullRequestOpenLocation;
+  allowOpenDiff?: boolean;
+  showCommits?: boolean;
+  allowOpenPullRequest?: boolean;
 }) {
   const openTab = useWorkspaceLayoutStore((state) => state.openTab);
   const openWorkspaceTab = useCallback(
@@ -1448,27 +1461,30 @@ function useDiffTabNavigation({
     [cwd, serverId, workspaceId],
   );
   const openDiff = useCallback(() => {
-    if (!persistenceKey || isMobile) {
+    if (!allowOpenDiff || !persistenceKey || isMobile) {
       return;
     }
     openWorkspaceTab(persistenceKey, { kind: "working_diff" }, FOCUSED_PANE_PLACEMENT);
-  }, [isMobile, openWorkspaceTab, persistenceKey]);
+  }, [allowOpenDiff, isMobile, openWorkspaceTab, persistenceKey]);
   const openCommit = useCallback(
     (sha: string) => {
+      if (!showCommits) {
+        return;
+      }
       if (persistenceKey) {
         openWorkspaceTab(persistenceKey, { kind: "commit_diff", sha }, FOCUSED_PANE_PLACEMENT);
       }
     },
-    [openWorkspaceTab, persistenceKey],
+    [openWorkspaceTab, persistenceKey, showCommits],
   );
   const openPullRequest = useCallback(() => {
-    if (!persistenceKey) return;
+    if (!allowOpenPullRequest || !persistenceKey) return;
     openWorkspacePullRequest({
       isCompact: isMobile,
       workspaceKey: persistenceKey,
       destination: pullRequestOpenLocation,
     });
-  }, [isMobile, persistenceKey, pullRequestOpenLocation]);
+  }, [allowOpenPullRequest, isMobile, persistenceKey, pullRequestOpenLocation]);
   return {
     openDiff,
     openCommit,
@@ -1476,7 +1492,64 @@ function useDiffTabNavigation({
   };
 }
 
-export function ChangesSurface({
+// THOR(git-console): the surface body takes the active selection as a prop. `ChangesSurface`
+// keeps the route read; the lower screen has no Router and uses `ControlledChangesSurface`.
+// Read-only capability flags prevent the lower screen from opening upper-screen diff/commit/PR tabs.
+interface ControlledChangesSurfaceProps extends ChangesSurfaceProps {
+  activeWorkspaceSelection: ActiveWorkspaceSelection | null;
+  /** The lower console renders its own confirmed commit/push/pull row. */
+  hideGitActions?: boolean;
+  /** Whether the surface may open the upper-screen working_diff tab. Defaults to true. */
+  allowOpenDiff?: boolean;
+  /** Whether the surface renders the CommitsSection and allows opening commit_diff tabs. Defaults to true. */
+  showCommits?: boolean;
+  /** Whether opening a PR tab from the toolbar is allowed. Defaults to true. */
+  allowOpenPullRequest?: boolean;
+}
+
+// THOR(git-console): capability resolution stays outside the surface so its own branches stay flat.
+function resolveOpenDiff(allow: boolean | undefined, open: () => void): (() => void) | null {
+  return allow === false ? null : open;
+}
+
+function OptionalChangesCommits({
+  visible,
+  presentation,
+  serverId,
+  cwd,
+  onCommitPress,
+  collapsed,
+  onCollapsedChange,
+}: {
+  visible: boolean | undefined;
+  presentation: ChangesPresentation;
+  serverId: string;
+  cwd: string;
+  onCommitPress: (sha: string) => void;
+  collapsed: boolean;
+  onCollapsedChange: (collapsed: boolean) => void;
+}) {
+  if (visible === false) return null;
+  return (
+    <ChangesCommits
+      presentation={presentation}
+      serverId={serverId}
+      cwd={cwd}
+      onCommitPress={onCommitPress}
+      collapsed={collapsed}
+      onCollapsedChange={onCollapsedChange}
+    />
+  );
+}
+
+export function ChangesSurface(props: ChangesSurfaceProps) {
+  const activeWorkspaceSelection = useActiveWorkspaceSelection();
+  return (
+    <ControlledChangesSurface {...props} activeWorkspaceSelection={activeWorkspaceSelection} />
+  );
+}
+
+export function ControlledChangesSurface({
   serverId,
   workspaceId,
   cwd,
@@ -1490,7 +1563,12 @@ export function ChangesSurface({
   onAddToChat,
   state: changesState,
   onStateChange,
-}: ChangesSurfaceProps) {
+  activeWorkspaceSelection,
+  hideGitActions,
+  allowOpenDiff,
+  showCommits,
+  allowOpenPullRequest,
+}: ControlledChangesSurfaceProps) {
   const { settings: appSettings } = useAppSettings();
   const { preferences, updatePreferences } = useChangesPreferences();
   const { t } = useTranslation();
@@ -1549,6 +1627,9 @@ export function ChangesSurface({
     cwd,
     isMobile,
     pullRequestOpenLocation: appSettings.pullRequestOpenLocation,
+    allowOpenDiff,
+    showCommits,
+    allowOpenPullRequest,
   });
   const refreshSupported = useSessionStore(
     (s) => s.sessions[serverId]?.serverInfo?.features?.checkoutRefresh === true,
@@ -1802,10 +1883,11 @@ export function ChangesSurface({
     () => computeBaseRefLabel(baseRef, t("workspace.git.diff.base")),
     [baseRef, t],
   );
-  const { gitActions, branchLabel } = useGitActions({
+  const { gitActions, branchLabel } = useGitActionsController({
     serverId,
     cwd,
     icons: GIT_ACTION_ICONS,
+    activeWorkspaceSelection,
   });
   const committedDiffDescription = useMemo(
     () => computeCommittedDiffDescription(branchLabel, baseRefLabel),
@@ -1888,7 +1970,7 @@ export function ChangesSurface({
         hideWhitespace: preferences.hideWhitespace,
         wrapLines,
         treeVisible: desktopTreeVisible,
-        onOpenDiff: handleOpenDiff,
+        onOpenDiff: resolveOpenDiff(allowOpenDiff, handleOpenDiff),
         inlineDiff: !isMobile
           ? { value: preferences.inlineDiff, onToggle: handleToggleInlineDiff }
           : null,
@@ -1903,6 +1985,7 @@ export function ChangesSurface({
       }),
     [
       allFilesCollapsed,
+      allowOpenDiff,
       canUseSplitLayout,
       desktopTreeVisible,
       handleCollapseAllFiles,
@@ -1935,7 +2018,7 @@ export function ChangesSurface({
         compact: isMobile,
         cwd,
         diffMode,
-        gitActions,
+        gitActions: hideGitActions ? null : gitActions,
         mode: toolbarMode,
         onOpenPullRequest: handleOpenPullRequest,
         onSelectBase: handleSelectBase,
@@ -1954,6 +2037,7 @@ export function ChangesSurface({
       cwd,
       diffMode,
       gitActions,
+      hideGitActions,
       handleOpenPullRequest,
       handleSelectBase,
       handleSelectAll,
@@ -2006,7 +2090,8 @@ export function ChangesSurface({
         onChangeBody={reviewActions.onChangeEditorBody}
       />
 
-      <ChangesCommits
+      <OptionalChangesCommits
+        visible={showCommits}
         presentation={presentation}
         serverId={serverId}
         cwd={cwd}

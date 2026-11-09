@@ -34,6 +34,10 @@ export const ptBR: TranslationResources = {
       newAgent: "Novo agente",
       git: "Git",
     },
+    git: {
+      filesChanged: "{{count}} arquivos alterados",
+      commitMessageAuto: "A mensagem do commit é gerada automaticamente",
+    },
   },
   common: {
     bottomSheetBackdrop: "Fundo do painel inferior",

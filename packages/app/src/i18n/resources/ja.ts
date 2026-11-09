@@ -34,6 +34,10 @@ export const ja: TranslationResources = {
       newAgent: "新規エージェント",
       git: "Git",
     },
+    git: {
+      filesChanged: "{{count}} 件のファイルを変更",
+      commitMessageAuto: "コミットメッセージは自動生成されます",
+    },
   },
   common: {
     bottomSheetBackdrop: "ボトムシートの背景",

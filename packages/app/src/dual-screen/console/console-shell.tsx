@@ -11,6 +11,7 @@ import { ApprovalTakeoverHost } from "./approval/approval-takeover-host";
 import { HomeReminderRow } from "./home-reminder-row";
 import { useConsoleReminders } from "./reminders-model";
 import { ConsoleWorkspacesTab } from "./console-workspaces-tab";
+import { ConsoleGitTab } from "./console-git-tab";
 
 /**
  * Reserved height for the persistent composer dock introduced in P2-06.
@@ -72,6 +73,9 @@ export function ConsoleShell({
     }
     if (activeTab === "workspaces") {
       return <ConsoleWorkspacesTab />;
+    }
+    if (activeTab === "git") {
+      return <ConsoleGitTab />;
     }
     return <View style={styles.tabContentEmpty} testID={`console-tab-content-${activeTab}`} />;
   };

@@ -88,6 +88,7 @@ import {
   resolveThorCleanExplorerVisible,
   resolveThorCleanFocusModeEnabled,
   resolveThorCleanShowScreenHeader,
+  resolveThorCleanTopInset,
   shouldPreventSidebarToggle,
   useIsThorDualActive,
   resolveTopComposerFullscreen,
@@ -1046,7 +1047,7 @@ function WorkspaceScreenContent({
   isRouteFocused,
 }: WorkspaceScreenContentProps) {
   const { t } = useTranslation();
-  const _insets = useSafeAreaInsets();
+  const insets = useSafeAreaInsets();
   const workspaceActionsInBar =
     resolveWorkspaceActionPlacement(useWindowLayout()) === "vertical-bar";
   const toast = useToast();
@@ -1063,6 +1064,19 @@ function WorkspaceScreenContent({
   const toggleFocusMode = usePanelStore((state) => state.toggleFocusMode);
   // THOR(top-clean): Reactive indicator for Thor active dual-screen mode
   const isThorDualActive = useIsThorDualActive();
+  // THOR(top-clean): In dual-screen mode, ScreenHeader is hidden, so top safe area inset
+  // is preserved on the tab chrome container to keep tabs below the system status bar.
+  const thorCleanTopInset = resolveThorCleanTopInset({
+    isDualActive: isThorDualActive,
+    topInset: insets.top,
+  });
+  const adaptiveChromeStyle = useMemo(
+    () =>
+      thorCleanTopInset > 0
+        ? [styles.thorCleanTopBar, { paddingTop: thorCleanTopInset }]
+        : undefined,
+    [thorCleanTopInset],
+  );
 
   const normalizedServerId = useMemo(() => trimNonEmpty(decodeSegment(serverId)) ?? "", [serverId]);
 
@@ -3733,7 +3747,7 @@ function WorkspaceScreenContent({
   ) : (
     <View style={styles.centerColumn}>
       {rendersDesktopSplitContent ? null : (
-        <AdaptiveWorkspaceChrome compactHeader={compactWorkspaceHeader}>
+        <AdaptiveWorkspaceChrome compactHeader={compactWorkspaceHeader} style={adaptiveChromeStyle}>
           {fullWorkspaceActions}
           {renderWorkspaceScreenHeader()}
 
@@ -4018,6 +4032,9 @@ const styles = StyleSheet.create((theme) => ({
   centerColumn: {
     flex: 1,
     minHeight: 0,
+  },
+  thorCleanTopBar: {
+    backgroundColor: theme.colors.surface0,
   },
   headerTitleContainer: {
     flex: 1,

@@ -320,6 +320,7 @@ function AgentComposer({
     [serverId, agentId],
   );
   const { onSendStart, feedbackContent } = useFeedback(serverId, tabId, agentId, compact);
+  const recipientName = agent?.title || t("agentList.fallbackTitle");
   if (!agent || agent.archivedAt)
     return <DisabledComposer serverId={serverId} workspaceId={workspaceId} compact={compact} />;
   return (
@@ -353,9 +354,7 @@ function AgentComposer({
         isBottomSurface
         compactLayout={compact}
         surfaceHeight={surfaceHeight}
-        placeholder={t("composer.bottom.reply", {
-          agent: agent.title || t("agentList.fallbackTitle"),
-        })}
+        placeholder={t("composer.bottom.reply", { agent: recipientName })}
       />
     </View>
   );

@@ -19,6 +19,8 @@ internal class BottomPresentation(
     super.onCreate(savedInstanceState)
     setCancelable(false)
     window?.apply {
+      // THOR(bottom-ime): The dock owns the IME lift; Android must not pan or resize it too.
+      setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
       addFlags(
         WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
           WindowManager.LayoutParams.FLAG_FULLSCREEN,

@@ -41,6 +41,7 @@ import {
   resolveThorCleanFocusModeEnabled,
   resolveThorCleanGestureEnabled,
   resolveThorCleanShowScreenHeader,
+  resolveThorCleanTopInset,
   resolveThorCleanSidebarControlsEnabled,
   resolveThorCleanSidebarMount,
   resolveThorCleanSidebarPresentation,
@@ -142,6 +143,13 @@ describe("P2-04 Thor clean overrides depend strictly on isDualActive", () => {
       }),
     ).toBe(true);
 
+    expect(
+      resolveThorCleanTopInset({
+        isDualActive: false,
+        topInset: 24,
+      }),
+    ).toBe(0);
+
     expect(shouldPreventSidebarToggle(false)).toBe(false);
   });
 
@@ -209,6 +217,13 @@ describe("P2-04 Thor clean overrides depend strictly on isDualActive", () => {
       }),
     ).toBe(false);
 
+    expect(
+      resolveThorCleanTopInset({
+        isDualActive: true,
+        topInset: 24,
+      }),
+    ).toBe(24);
+
     expect(shouldPreventSidebarToggle(true)).toBe(true);
   });
 });
@@ -245,6 +260,12 @@ describe("P2-04 Thor clean fallback to single screen restores user preferences",
         standardShowHeader: initialPreferences.showHeader,
       }),
     ).toBe(true);
+    expect(
+      resolveThorCleanTopInset({
+        isDualActive,
+        topInset: 24,
+      }),
+    ).toBe(0);
 
     // 2. Dual screen active: overrides applied
     isDualActive = true;
@@ -266,6 +287,12 @@ describe("P2-04 Thor clean fallback to single screen restores user preferences",
         standardShowHeader: initialPreferences.showHeader,
       }),
     ).toBe(false);
+    expect(
+      resolveThorCleanTopInset({
+        isDualActive,
+        topInset: 24,
+      }),
+    ).toBe(24);
 
     // 3. Dual screen deactivated (back to single screen): preferences restored
     isDualActive = false;
@@ -287,6 +314,12 @@ describe("P2-04 Thor clean fallback to single screen restores user preferences",
         standardShowHeader: initialPreferences.showHeader,
       }),
     ).toBe(true);
+    expect(
+      resolveThorCleanTopInset({
+        isDualActive,
+        topInset: 24,
+      }),
+    ).toBe(0);
   });
 });
 
@@ -636,10 +669,11 @@ describe("P2-04 Dual-screen active wiring regression", () => {
     );
     expect(resolveThorCleanGestureEnabled({ isDualActive, gestureEnabled: true })).toBe(false);
 
-    // 4. Screen header is hidden
+    // 4. Screen header is hidden, but top inset is preserved for chrome below status bar
     expect(resolveThorCleanShowScreenHeader({ isDualActive, standardShowHeader: true })).toBe(
       false,
     );
+    expect(resolveThorCleanTopInset({ isDualActive, topInset: 24 })).toBe(24);
 
     // 5. Explorer dock is closed
     expect(resolveThorCleanExplorerIsOpen({ isDualActive, standardIsOpen: true })).toBe(false);
@@ -669,8 +703,27 @@ describe("P2-04 Dual-screen active wiring regression", () => {
     expect(
       resolveThorCleanShowScreenHeader({ isDualActive: isDualActiveOff, standardShowHeader: true }),
     ).toBe(true);
+    expect(resolveThorCleanTopInset({ isDualActive: isDualActiveOff, topInset: 24 })).toBe(0);
     expect(
       resolveThorCleanExplorerIsOpen({ isDualActive: isDualActiveOff, standardIsOpen: true }),
     ).toBe(true);
+  });
+});
+
+describe("B3 Thor clean top inset under Android status bar", () => {
+  it("when isDualActive is true, returns topInset from safe area insets", () => {
+    expect(resolveThorCleanTopInset({ isDualActive: true, topInset: 24 })).toBe(24);
+    expect(resolveThorCleanTopInset({ isDualActive: true, topInset: 32.5 })).toBe(32.5);
+    expect(resolveThorCleanTopInset({ isDualActive: true, topInset: 0 })).toBe(0);
+  });
+
+  it("when isDualActive is true, clamps negative insets to 0", () => {
+    expect(resolveThorCleanTopInset({ isDualActive: true, topInset: -10 })).toBe(0);
+  });
+
+  it("when isDualActive is false, always returns 0 regardless of topInset", () => {
+    expect(resolveThorCleanTopInset({ isDualActive: false, topInset: 24 })).toBe(0);
+    expect(resolveThorCleanTopInset({ isDualActive: false, topInset: 48 })).toBe(0);
+    expect(resolveThorCleanTopInset({ isDualActive: false, topInset: 0 })).toBe(0);
   });
 });

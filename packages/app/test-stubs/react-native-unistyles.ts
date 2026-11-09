@@ -46,6 +46,7 @@ const testTheme = {
     sm: 14,
     base: 16,
   },
+  lineHeight: lightTheme.lineHeight,
   fontFamily: {
     ui: "sans-serif",
     mono: "monospace",

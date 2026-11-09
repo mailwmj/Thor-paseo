@@ -29,6 +29,10 @@ export const en = {
       newAgent: "New agent",
       git: "Git",
     },
+    git: {
+      filesChanged: "{{count}} files changed",
+      commitMessageAuto: "Commit message is generated automatically",
+    },
   },
   common: {
     bottomSheetBackdrop: "Bottom sheet backdrop",
