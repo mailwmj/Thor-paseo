@@ -42,6 +42,7 @@ function ConsoleStatusTabBody() {
       onToggleWorkspacePin={model.onToggleWorkspacePin}
       onPinnedWorkspaceReorder={model.onPinnedWorkspaceReorder}
       sidebarFilterEmpty={model.filterEmpty}
+      handlerScope="console"
     />
   );
 }

@@ -166,6 +166,20 @@ describe("buildSidebarProjection", () => {
     ]);
   });
 
+  // THOR(status-tab): 置顶行的条目由投影拍平，侧边栏和下屏“状态”标签渲染同一份。
+  it("flattens the pinned placements into entries once, skipping ones with no entry", () => {
+    const input = projectionInput({ groupMode: "status" });
+    // A pinned chat can outrun its entry while the directory is still hydrating.
+    input.workspaceEntriesByKey.delete("srv:pinned");
+
+    expect(buildSidebarProjection(input).pinnedWorkspaceEntries).toEqual([]);
+    expect(
+      buildSidebarProjection(projectionInput({ groupMode: "status" })).pinnedWorkspaceEntries.map(
+        (entry) => entry.workspaceId,
+      ),
+    ).toEqual(["pinned"]);
+  });
+
   it("does not number pinned chats while the pinned section is collapsed", () => {
     const projection = buildSidebarProjection(
       projectionInput({ groupMode: "status", pinnedCollapsed: true }),

@@ -71,6 +71,36 @@ vi.mock("react-native-draggable-flatlist", () => ({
   useDraggableFlatListContext: () => ({ activeKey: null }),
 }));
 
+// The real trigger paints selection through unistyles, which the jsdom theme leaves empty. This
+// stub keeps the row's behaviour (press) and exposes what the row decided about selection.
+vi.mock("@/components/sidebar/sidebar-workspace-menu", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/components/sidebar/sidebar-workspace-menu")>();
+  return {
+    ...actual,
+    SidebarWorkspaceContextMenu: ({
+      testID,
+      accessibilityState,
+      onPress,
+      children,
+    }: {
+      testID?: string;
+      accessibilityState?: { selected?: boolean };
+      onPress?: () => void;
+      children?: React.ReactNode;
+    }) => (
+      <button
+        type="button"
+        data-testid={testID}
+        data-selected={String(accessibilityState?.selected ?? false)}
+        onClick={onPress}
+      >
+        {children}
+      </button>
+    ),
+  };
+});
+
 vi.mock("react-i18next", async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
   return {
@@ -92,9 +122,18 @@ vi.mock("react-i18next", async (importOriginal) => {
 });
 
 // The provider itself is part of the sidebar's route-free data layer; the tab's own model is what
-// this suite pins down, so the model hook is injected below.
+// this suite pins down, so the model hook is injected below. The provider's props are recorded so a
+// tab that stopped asking for the status projection would fail rather than silently follow the
+// sidebar's own grouping preference.
+const providerProps = vi.hoisted(() => ({
+  current: null as { groupModeOverride?: string } | null,
+}));
+
 vi.mock("@/components/sidebar/sidebar-model", () => ({
-  SidebarModelProvider: ({ children }: { children: React.ReactNode }) => children,
+  SidebarModelProvider: (props: { children: React.ReactNode; groupModeOverride?: string }) => {
+    providerProps.current = props;
+    return props.children;
+  },
   useSidebarModel: () => {
     throw new Error("the tab reads the model through useConsoleStatusModel");
   },
@@ -111,6 +150,8 @@ interface MockStatusModel {
   projectIconByProjectViewKey: ReadonlyMap<string, string | null>;
   hostBadgeByServerId: ReadonlyMap<string, HostBadgeModel>;
   supportsPinningByServerId: ReadonlyMap<string, boolean>;
+  serverIds: string[];
+  supportsMultiplicityByServerId: ReadonlyMap<string, boolean>;
   onToggleWorkspacePin: () => void;
   onPinnedWorkspaceReorder: () => void;
   isEmpty: boolean;
@@ -173,6 +214,8 @@ function baseModel(overrides: Partial<MockStatusModel> = {}): MockStatusModel {
     projectIconByProjectViewKey: new Map(),
     hostBadgeByServerId: new Map(),
     supportsPinningByServerId: new Map(),
+    serverIds: [],
+    supportsMultiplicityByServerId: new Map(),
     onToggleWorkspacePin: () => {},
     onPinnedWorkspaceReorder: () => {},
     isEmpty: false,
@@ -372,6 +415,49 @@ describe("ConsoleStatusTab", () => {
     expect(
       container?.querySelector('[data-testid="sidebar-workspace-row-srv-1:ws-1"]'),
     ).not.toBeNull();
+  });
+
+  it("marks exactly the row whose workspace the upper screen shows as selected", () => {
+    const running = mockWorkspace("ws-running", "feature", "running");
+    const other = mockWorkspace("ws-other", "side-quest", "running");
+    mockModel.current = baseModel({
+      groups: [
+        {
+          key: "running",
+          label: "运行中",
+          rows: [running, other],
+          leading: { kind: "status", bucket: "running" },
+        },
+      ],
+    });
+    mockVisibleWorkspace.current = {
+      ready: true,
+      selection: { serverId: "srv-1", workspaceId: "ws-running" },
+    };
+
+    act(() => {
+      root?.render(<ConsoleStatusTab />);
+    });
+
+    const selectedRowIds = Array.from(
+      container?.querySelectorAll('[data-selected="true"]') ?? [],
+    ).map((element) => element.getAttribute("data-testid"));
+    expect(selectedRowIds).toEqual(["sidebar-workspace-row-srv-1:ws-running"]);
+    expect(
+      container
+        ?.querySelector('[data-testid="sidebar-workspace-row-srv-1:ws-other"]')
+        ?.getAttribute("data-selected"),
+    ).toBe("false");
+  });
+
+  it("projects in status mode whatever the sidebar's own grouping preference is", () => {
+    mockModel.current = baseModel();
+
+    act(() => {
+      root?.render(<ConsoleStatusTab />);
+    });
+
+    expect(providerProps.current?.groupModeOverride).toBe("status");
   });
 
   it("shows the sidebar's filter empty state when the sidebar's filters hide every project", () => {

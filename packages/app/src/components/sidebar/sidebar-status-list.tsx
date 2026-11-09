@@ -1,6 +1,8 @@
 import {
+  createContext,
   memo,
   useCallback,
+  useContext,
   useMemo,
   useState,
   type MutableRefObject,
@@ -129,7 +131,13 @@ interface StatusWorkspaceListProps {
   sidebarFilterEmpty?: boolean;
   parentGestureRef?: MutableRefObject<GestureType | undefined>;
   dragGestureHostActive?: boolean;
+  // THOR(status-tab): 下屏是第二个 RN root，但按键 dispatcher 与上屏共享。行级 handlerId 需要
+  // 窗口前缀，否则同一个工作区的归档快捷键会在两个窗口之间互相覆盖。侧边栏不传，id 保持不变。
+  handlerScope?: string;
 }
+
+// THOR(status-tab): 行级按键 handler 的窗口作用域。侧边栏不提供（保持原有 handlerId），下屏传入自己的前缀。
+const StatusRowHandlerScopeContext = createContext<string | null>(null);
 
 export function SidebarStatusWorkspaceList(props: StatusWorkspaceListProps) {
   const activeWorkspaceSelection = useActiveWorkspaceSelection();
@@ -141,11 +149,9 @@ export function SidebarStatusWorkspaceList(props: StatusWorkspaceListProps) {
   );
 }
 
-/**
- * THOR(status-tab): 不读路由的版本——选中态由调用方注入，下屏没有 Router context，
- * 用不了 `useActiveWorkspaceSelection()`。做法同 P2-11 的 `ControlledChangesSurface`：
- * 原入口保留为读路由的 wrapper，行为不变。
- */
+// THOR(status-tab): 不读路由的版本——选中态由调用方注入，下屏没有 Router context，
+// 用不了 `useActiveWorkspaceSelection()`。做法同 P2-11 的 `ControlledChangesSurface`：
+// 原入口保留为读路由的 wrapper，行为不变。
 export function SidebarStatusWorkspaceListContent({
   groups,
   pinnedWorkspaces,
@@ -161,6 +167,7 @@ export function SidebarStatusWorkspaceListContent({
   sidebarFilterEmpty = false,
   parentGestureRef,
   dragGestureHostActive,
+  handlerScope,
   activeWorkspaceSelection,
 }: StatusWorkspaceListProps & {
   activeWorkspaceSelection: ActiveWorkspaceSelection | null;
@@ -295,27 +302,29 @@ export function SidebarStatusWorkspaceListContent({
   );
 
   return (
-    <View style={styles.container}>
-      {platformIsNative ? (
-        <NestableScrollContainer
-          style={styles.list}
-          contentContainerStyle={styles.listContent}
-          showsVerticalScrollIndicator={false}
-          testID="sidebar-status-list-scroll"
-        >
-          {content}
-        </NestableScrollContainer>
-      ) : (
-        <ScrollView
-          style={styles.list}
-          contentContainerStyle={styles.listContent}
-          showsVerticalScrollIndicator={false}
-          testID="sidebar-status-list-scroll"
-        >
-          {content}
-        </ScrollView>
-      )}
-    </View>
+    <StatusRowHandlerScopeContext.Provider value={handlerScope ?? null}>
+      <View style={styles.container}>
+        {platformIsNative ? (
+          <NestableScrollContainer
+            style={styles.list}
+            contentContainerStyle={styles.listContent}
+            showsVerticalScrollIndicator={false}
+            testID="sidebar-status-list-scroll"
+          >
+            {content}
+          </NestableScrollContainer>
+        ) : (
+          <ScrollView
+            style={styles.list}
+            contentContainerStyle={styles.listContent}
+            showsVerticalScrollIndicator={false}
+            testID="sidebar-status-list-scroll"
+          >
+            {content}
+          </ScrollView>
+        )}
+      </View>
+    </StatusRowHandlerScopeContext.Provider>
   );
 }
 
@@ -587,7 +596,7 @@ const StatusWorkspaceRow = memo(function StatusWorkspaceRow({
   hostBadge: HostBadgeModel | null;
   projectName: string;
   projectIconDataUri: string | null;
-  /** Injected so a surface without Router context can say what is selected. */
+  // THOR(status-tab): 选中态由调用方注入（下屏没有 Router context）。
   selected: boolean;
   shortcutNumber: number | null;
   showShortcutBadge: boolean;
@@ -732,8 +741,12 @@ function StatusWorkspaceRowWithMenu({
     });
   }, [markUnread, toast]);
 
+  const handlerScope = useContext(StatusRowHandlerScopeContext);
   useKeyboardActionHandler({
-    handlerId: `workspace-archive-${workspace.workspaceKey}`,
+    // THOR(status-tab): 带窗口前缀，避免和另一个窗口里同一工作区的行抢同一个 handlerId。
+    handlerId: handlerScope
+      ? `${handlerScope}-workspace-archive-${workspace.workspaceKey}`
+      : `workspace-archive-${workspace.workspaceKey}`,
     actions: ["workspace.archive"],
     enabled: selected && !isArchiving,
     priority: 0,

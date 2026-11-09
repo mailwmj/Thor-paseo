@@ -1,38 +1,23 @@
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
 import { useSidebarModel } from "@/components/sidebar/sidebar-model";
-import { useSidebarRowItems } from "@/components/sidebar/display-preferences/model";
+import {
+  useSidebarRowInputs,
+  type SidebarRowInputs,
+} from "@/components/sidebar/use-sidebar-row-inputs";
 import type { SidebarWorkspaceGroup } from "@/components/sidebar/sidebar-labels";
-import {
-  shouldShowSidebarHostLabels,
-  type SidebarWorkspaceEntry,
-} from "@/hooks/use-sidebar-workspaces-list";
-import {
-  useSidebarWorkspacePinController,
-  type ToggleSidebarWorkspacePin,
-} from "@/hooks/use-sidebar-workspace-pin";
-import type { HostBadgeModel } from "@/hosts/appearance";
-import { useHostBadges } from "@/hosts/use-host-badges";
-import { useProjectIcons } from "@/projects/icons";
-import { useHostFeatureMap } from "@/runtime/host-features";
-import { useHosts } from "@/runtime/host-runtime";
-import { useSidebarOrderStore } from "@/stores/sidebar-order-store";
-import { hasVisibleOrderChanged, mergeWithRemainder } from "@/utils/sidebar-reorder";
+import type { SidebarWorkspaceEntry } from "@/hooks/use-sidebar-workspaces-list";
 
 /**
  * Everything the console's status tab hands to the sidebar's status list.
  *
- * The grouping, the pinned section and the rows all come from the sidebar: this hook only reads
- * the sidebar model (already projected in status mode) and wires the same inputs the sidebar's
- * grouped-mode list wires. Nothing here re-derives a status bucket or an ordering.
+ * The grouping, the pinned rows and the row inputs all come from the sidebar: the groups are the
+ * projection's status-mode groups, the pinned rows are the projection's flattened entries, and the
+ * row inputs are the same `useSidebarRowInputs` the sidebar itself uses. Nothing here re-derives a
+ * status bucket, an ordering or an icon map.
  */
-export interface ConsoleStatusModel {
+export interface ConsoleStatusModel extends SidebarRowInputs {
   groups: SidebarWorkspaceGroup[];
   pinnedWorkspaces: SidebarWorkspaceEntry[];
-  projectIconByProjectViewKey: ReadonlyMap<string, string | null>;
-  hostBadgeByServerId: ReadonlyMap<string, HostBadgeModel>;
-  supportsPinningByServerId: ReadonlyMap<string, boolean>;
-  onToggleWorkspacePin: ToggleSidebarWorkspacePin;
-  onPinnedWorkspaceReorder: (workspaces: SidebarWorkspaceEntry[]) => void;
   /** No project at all: the tab has nothing to group. */
   isEmpty: boolean;
   /** Projects exist, the sidebar's filters hide them all — same empty state the sidebar shows. */
@@ -41,63 +26,25 @@ export interface ConsoleStatusModel {
 
 export function useConsoleStatusModel(): ConsoleStatusModel {
   const model = useSidebarModel();
-  const hosts = useHosts();
-  const serverIds = useMemo(() => hosts.map((host) => host.serverId), [hosts]);
-  const supportsPinningByServerId = useHostFeatureMap(serverIds, "workspacePinning");
-  const rowItems = useSidebarRowItems();
-  const hostBadgeByServerId = useHostBadges({
-    enabled: rowItems.host && shouldShowSidebarHostLabels(model.projects),
+  const rowInputs = useSidebarRowInputs({
+    projects: model.projects,
+    projectIconTargets: model.projectIconTargets,
   });
-  const projectIconByProjectViewKey = useProjectIcons({ projects: model.projectIconTargets });
-  const onToggleWorkspacePin = useSidebarWorkspacePinController();
-
-  const getPinnedWorkspaceOrder = useSidebarOrderStore((state) => state.getPinnedWorkspaceOrder);
-  const setPinnedWorkspaceOrder = useSidebarOrderStore((state) => state.setPinnedWorkspaceOrder);
-  const onPinnedWorkspaceReorder = useCallback(
-    (reorderedWorkspaces: SidebarWorkspaceEntry[]) => {
-      const reorderedWorkspaceKeys = reorderedWorkspaces.map((workspace) => workspace.workspaceKey);
-      const currentOrder = getPinnedWorkspaceOrder();
-      if (!hasVisibleOrderChanged({ currentOrder, reorderedVisibleKeys: reorderedWorkspaceKeys })) {
-        return;
-      }
-      setPinnedWorkspaceOrder(
-        mergeWithRemainder({ currentOrder, reorderedVisibleKeys: reorderedWorkspaceKeys }),
-      );
-    },
-    [getPinnedWorkspaceOrder, setPinnedWorkspaceOrder],
-  );
-
-  const pinnedWorkspaces = useMemo(
-    () =>
-      model.pinnedGroups.pinnedChats.flatMap((placement) => {
-        const entry = model.workspaceEntriesByKey.get(placement.workspaceKey);
-        return entry ? [entry] : [];
-      }),
-    [model.pinnedGroups, model.workspaceEntriesByKey],
-  );
 
   return useMemo(
     () => ({
+      ...rowInputs,
       groups: model.workspaceGroups,
-      pinnedWorkspaces,
-      projectIconByProjectViewKey,
-      hostBadgeByServerId,
-      supportsPinningByServerId,
-      onToggleWorkspacePin,
-      onPinnedWorkspaceReorder,
+      pinnedWorkspaces: model.pinnedWorkspaceEntries,
       isEmpty: !model.hasProjectsBeforeFilter,
       filterEmpty: model.hasProjectsBeforeFilter && model.projects.length === 0,
     }),
     [
-      hostBadgeByServerId,
       model.hasProjectsBeforeFilter,
+      model.pinnedWorkspaceEntries,
       model.projects.length,
       model.workspaceGroups,
-      onPinnedWorkspaceReorder,
-      onToggleWorkspacePin,
-      pinnedWorkspaces,
-      projectIconByProjectViewKey,
-      supportsPinningByServerId,
+      rowInputs,
     ],
   );
 }

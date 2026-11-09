@@ -23,6 +23,9 @@ import { statusWorkspaceGroups, type SidebarWorkspaceGroup } from "./sidebar-lab
 
 export interface SidebarProjection {
   pinnedGroups: PinnedSidebarGroups;
+  // THOR(status-tab): 置顶行拍平后的条目。侧边栏的 grouped-mode 列表和下屏“状态”标签渲染同一批
+  // 置顶行，所以在这里算一次，而不是每个调用方各自从 `pinnedChats` 里再查一遍。
+  pinnedWorkspaceEntries: SidebarWorkspaceEntry[];
   workspaceGroups: SidebarWorkspaceGroup[];
   /**
    * The project icons this projection needs fetched, keyed by `projectViewKey` — one per project,
@@ -86,6 +89,10 @@ export function buildSidebarProjection(input: SidebarProjectionInput): SidebarPr
 
   return {
     pinnedGroups,
+    pinnedWorkspaceEntries: pinnedGroups.pinnedChats.flatMap((placement) => {
+      const entry = input.workspaceEntriesByKey.get(placement.workspaceKey);
+      return entry ? [entry] : [];
+    }),
     workspaceGroups,
     projectIconTargets: resolveSidebarProjectIconTargets(input.projects),
     shortcutModel: buildSidebarShortcutSections({ sections }),

@@ -103,6 +103,7 @@ interface SidebarSharedProps {
   workspaceGroups: SidebarWorkspaceGroup[];
   projectIconTargets: SidebarProjectIconTarget[];
   pinnedGroups: PinnedSidebarGroups;
+  pinnedWorkspaceEntries: SidebarWorkspaceEntry[];
   projects: SidebarProjectEntry[];
   hasProjectsBeforeFilter: boolean;
   hasActiveProjectFilter: boolean;
@@ -169,6 +170,7 @@ export const LeftSidebar = memo(function LeftSidebar({
     workspaceGroups,
     projectIconTargets,
     pinnedGroups,
+    pinnedWorkspaceEntries,
     collapsedProjectKeys,
     toggleProjectCollapsed,
     groupMode,
@@ -230,6 +232,7 @@ export const LeftSidebar = memo(function LeftSidebar({
     workspaceGroups,
     projectIconTargets,
     pinnedGroups,
+    pinnedWorkspaceEntries,
     projects,
     hasProjectsBeforeFilter,
     hasActiveProjectFilter: resolvedProjectFilters.length > 0,
@@ -551,6 +554,7 @@ function MobileSidebar({
   workspaceGroups,
   projectIconTargets,
   pinnedGroups,
+  pinnedWorkspaceEntries,
   projects,
   hasProjectsBeforeFilter,
   hasActiveProjectFilter,
@@ -655,6 +659,7 @@ function MobileSidebar({
               workspaceGroups={workspaceGroups}
               projectIconTargets={projectIconTargets}
               pinnedGroups={pinnedGroups}
+              pinnedWorkspaceEntries={pinnedWorkspaceEntries}
               projects={projects}
               hasProjectsBeforeFilter={hasProjectsBeforeFilter}
               hasActiveProjectFilter={hasActiveProjectFilter}
@@ -689,6 +694,7 @@ function DesktopSidebar({
   workspaceGroups,
   projectIconTargets,
   pinnedGroups,
+  pinnedWorkspaceEntries,
   projects,
   hasProjectsBeforeFilter,
   hasActiveProjectFilter,
@@ -853,6 +859,7 @@ function DesktopSidebar({
                 workspaceGroups={workspaceGroups}
                 projectIconTargets={projectIconTargets}
                 pinnedGroups={pinnedGroups}
+                pinnedWorkspaceEntries={pinnedWorkspaceEntries}
                 projects={projects}
                 hasProjectsBeforeFilter={hasProjectsBeforeFilter}
                 hasActiveProjectFilter={hasActiveProjectFilter}

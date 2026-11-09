@@ -41,6 +41,8 @@ interface SidebarModel extends SidebarWorkspacesListResult {
   workspaceGroups: SidebarWorkspaceGroup[];
   projectIconTargets: SidebarProjectIconTarget[];
   pinnedGroups: PinnedSidebarGroups;
+  // THOR(status-tab): 置顶行的条目，由投影拍平一次，下屏也会用。
+  pinnedWorkspaceEntries: SidebarWorkspaceEntry[];
   collapsedProjectKeys: ReadonlySet<string>;
   toggleProjectCollapsed: (projectViewKey: string) => void;
   shortcutModel: SidebarShortcutModel;
@@ -57,10 +59,8 @@ export function SidebarModelProvider({
   active?: boolean;
   keyboardNavigationActive?: boolean;
   children: ReactNode;
-  /**
-   * THOR(status-tab): 下屏“状态”标签固定要按状态分组的投影，不管侧边栏当前选的哪种分组方式。
-   * 不传时读用户设置，侧边栏行为不变。
-   */
+  // THOR(status-tab): 下屏“状态”标签固定要按状态分组的投影，不管侧边栏当前选的哪种分组方式。
+  // 不传时读用户设置，侧边栏行为不变。
   groupModeOverride?: SidebarGroupMode;
 }) {
   const { t } = useTranslation();
@@ -198,6 +198,7 @@ export function SidebarModelProvider({
       workspaceGroups: projection.workspaceGroups,
       projectIconTargets: projection.projectIconTargets,
       pinnedGroups: projection.pinnedGroups,
+      pinnedWorkspaceEntries: projection.pinnedWorkspaceEntries,
       collapsedProjectKeys,
       toggleProjectCollapsed,
       shortcutModel: projection.shortcutModel,
