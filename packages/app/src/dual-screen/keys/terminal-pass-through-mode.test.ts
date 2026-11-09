@@ -28,4 +28,24 @@ describe("L3's terminal pass-through switch", () => {
     expect(first.getEnabled()).toBe(false);
     expect(second.getEnabled()).toBe(true);
   });
+
+  it("tells the lower editor when the switch flips, and stops when it unsubscribes", () => {
+    const mode = createTerminalPassThroughMode();
+    let notified = 0;
+    const unsubscribe = mode.subscribe(() => {
+      notified += 1;
+    });
+
+    mode.toggle();
+    expect(notified).toBe(1);
+    mode.reset();
+    expect(notified).toBe(2);
+    // Resetting an already-enabled switch changes nothing, so it says nothing.
+    mode.reset();
+    expect(notified).toBe(2);
+
+    unsubscribe();
+    mode.toggle();
+    expect(notified).toBe(2);
+  });
 });

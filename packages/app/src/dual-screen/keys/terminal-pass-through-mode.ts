@@ -13,17 +13,35 @@ export interface TerminalPassThroughMode {
   toggle(): void;
   /** Back to the default, for when the upper screen stops showing the terminal being typed into. */
   reset(): void;
+  /**
+   * THOR(ux-v2) S-11: the lower editor paints the switch's state, so it has to hear about it.
+   */
+  subscribe(listener: () => void): () => void;
 }
 
 export function createTerminalPassThroughMode(): TerminalPassThroughMode {
   let enabled = true;
+  const listeners = new Set<() => void>();
+  const notify = () => {
+    for (const listener of listeners) listener();
+  };
   return {
     getEnabled: () => enabled,
     toggle: () => {
       enabled = !enabled;
+      notify();
     },
     reset: () => {
-      enabled = true;
+      if (!enabled) {
+        enabled = true;
+        notify();
+      }
+    },
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
     },
   };
 }
