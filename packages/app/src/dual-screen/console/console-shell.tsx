@@ -10,6 +10,8 @@ import { useConsoleTabStore } from "./console-tab-store";
 import { ApprovalTakeoverHost } from "./approval/approval-takeover-host";
 import { BottomConversationPage } from "./conversation/bottom-conversation";
 import { openBottomConversation } from "./conversation/open-conversation";
+import { ConsoleNewAgentPicker } from "./new-agent-picker";
+import { startNewAgentDraft } from "./open-new-agent-draft";
 import { HomeReminderRow } from "./home-reminder-row";
 import { useConsoleReminders, type ConsoleReminder } from "./reminders-model";
 import { ConsoleWorkspacesTab } from "./console-workspaces-tab";
@@ -33,6 +35,8 @@ export function ConsoleShell({
 
   const activeTab = useConsoleTabStore((state) => state.activeTab);
   const conversation = useConsoleTabStore((state) => state.conversation);
+  const newAgentPicker = useConsoleTabStore((state) => state.newAgentPicker);
+  const closeNewAgentPicker = useConsoleTabStore((state) => state.closeNewAgentPicker);
   const remindersResult = useConsoleReminders();
 
   useEffect(() => {
@@ -84,6 +88,11 @@ export function ConsoleShell({
   const renderTabContent = () => {
     if (conversation) {
       return <BottomConversationPage conversation={conversation} />;
+    }
+    if (newAgentPicker) {
+      // P2-UX D5: the workspace picked here is where the draft goes, and `startNewAgentDraft` also
+      // leaves the lower editor on the tab that first instruction is typed into.
+      return <ConsoleNewAgentPicker onSelect={startNewAgentDraft} onClose={closeNewAgentPicker} />;
     }
     if (activeTab === "input") {
       return renderInputTab();

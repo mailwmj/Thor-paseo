@@ -36,6 +36,9 @@ export const en = {
       filesChanged: "{{count}} files changed",
       commitMessageAuto: "Commit message is generated automatically",
     },
+    newAgent: {
+      chooseWorkspace: "Choose workspace",
+    },
     conversation: {
       openOnTop: "Open on top",
     },

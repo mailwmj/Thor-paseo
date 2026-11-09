@@ -1,5 +1,6 @@
 import type { ActiveWorkspaceSelection } from "@/stores/last-workspace-selection";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
+import { useConsoleTabStore } from "./console-tab-store";
 
 /**
  * `prepareWorkspaceTab` turns the "new" placeholder into a fresh draft id, so every press gets its
@@ -18,4 +19,14 @@ export function openNewAgentDraft(selection: ActiveWorkspaceSelection): void {
     workspaceId: selection.workspaceId,
     target: { kind: "draft", draftId: NEW_DRAFT_PLACEHOLDER },
   });
+}
+
+/**
+ * Everything the lower screen does once a workspace is known: the draft tab in the upper screen,
+ * and the lower editor parked on the tab that first instruction is typed into (P2-UX D5). Selecting
+ * the tab also drops the page that asked for it — the picker or the conversation (P2-UX §3c).
+ */
+export function startNewAgentDraft(selection: ActiveWorkspaceSelection): void {
+  openNewAgentDraft(selection);
+  useConsoleTabStore.getState().setActiveTab("input");
 }
