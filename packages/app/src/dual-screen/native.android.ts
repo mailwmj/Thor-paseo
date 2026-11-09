@@ -7,6 +7,9 @@ import {
   type GamepadKeyEvent,
 } from "./native-contract";
 
+/** Callers import the contract from `./native`, so both platform modules re-export it. */
+export * from "./native-contract";
+
 interface PaseoDualDisplayNativeModule {
   enable(): void;
   getDisplays(): DisplayInfo[];

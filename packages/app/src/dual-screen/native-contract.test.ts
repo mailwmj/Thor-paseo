@@ -26,4 +26,13 @@ describe("dual-screen native contract", () => {
       expect(platformSpecifiers).toStrictEqual([]);
     }
   });
+
+  it("re-exports the contract from every platform module", () => {
+    // Callers import from "./native", which is native.android.ts on Android: that file has to
+    // re-export the constants too, not just import them for its own use.
+    for (const file of ["./native.ts", "./native.android.ts"]) {
+      const source = readFileSync(new URL(file, import.meta.url), "utf8");
+      expect(source).toContain('export * from "./native-contract"');
+    }
+  });
 });
