@@ -161,9 +161,13 @@ const styles = StyleSheet.create((theme) => ({
     minHeight: 0,
   },
   // The tab bar's band is exactly as tall as the bar; the cursor scope must not stretch.
+  // `flexBasis: "auto"` is load-bearing: `ThorFocusScope`'s own style would otherwise leave the
+  // shorthand's 0 basis in place, and a 0 basis with `flexGrow: 0` collapses the band to nothing —
+  // the page then starts at the top of the surface and draws over the tab bar.
   tabBand: {
     flexGrow: 0,
     flexShrink: 0,
+    flexBasis: "auto",
   },
   scrollView: {
     flex: 1,

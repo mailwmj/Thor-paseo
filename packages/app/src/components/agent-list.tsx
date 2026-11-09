@@ -24,6 +24,8 @@ import { useArchiveAgent } from "@/hooks/use-archive-agent";
 import { HighlightedText } from "@/components/ui/highlighted-text";
 import { StatusBadge, type StatusBadgeVariant } from "@/components/ui/status-badge";
 import { findHighlightRanges } from "@/components/ui/highlighted-text-segments";
+// THOR(ux-v2): the stacked history layout takes its row height from the lower surface's sizes.
+import { THOR_BOTTOM } from "@/dual-screen/shared/thor-ui";
 
 export type AgentListLayout = "columns" | "stacked";
 
@@ -735,9 +737,10 @@ const styles = StyleSheet.create((theme) => ({
       md: 0,
     },
   },
-  // THOR(ux-v2): two-line history row for the lower screen; 64dp is THOR_BOTTOM.rowHeightTwoLine.
+  // THOR(ux-v2): two-line history row for the lower screen, same height as every other
+  // two-line row on that surface.
   rowStacked: {
-    minHeight: 64,
+    minHeight: THOR_BOTTOM.rowHeightTwoLine,
     justifyContent: "center",
   },
   rowContent: {

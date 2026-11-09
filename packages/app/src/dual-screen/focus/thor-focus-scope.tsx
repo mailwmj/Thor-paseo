@@ -254,7 +254,10 @@ function ThorFocusRing({ origin }: { origin: ThorFocusRect }) {
 }
 
 const styles = StyleSheet.create((theme) => ({
-  scope: { flex: 1 },
+  // Written as the three longhands rather than `flex: 1`: a scope that overrides its own sizing
+  // (`ConsoleShell`'s non-stretching tab band) has to be able to win, and the `flex` shorthand is
+  // applied by Yoga after the longhands, silently resetting a `flexBasis: "auto"` back to 0.
+  scope: { flexGrow: 1, flexShrink: 1, flexBasis: 0 },
   overlay: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0 },
   highlight: { position: "absolute", backgroundColor: theme.colors.interactionHighlight },
   ring: {

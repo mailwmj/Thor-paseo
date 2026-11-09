@@ -568,6 +568,23 @@ describe("ConsoleShell", () => {
     );
   });
 
+  it("keeps the tab bar's band out of the flexed scope's zero basis", () => {
+    setSessionStoreState([], []);
+
+    act(() => {
+      root?.render(<ConsoleShell />);
+    });
+
+    // UX-v2 card T-04 wrapped the tab bar in a `ThorFocusScope`, whose own style is `flex: 1`.
+    // Yoga applies that shorthand after the longhands, so the band has to name `flexBasis: auto`
+    // or it resolves to the shorthand's 0 basis: the band collapses to no height and the page
+    // draws from the top of the surface, over the tab bar. This asserts the band, not the bar.
+    const bar = container?.querySelector<HTMLElement>('[data-testid="console-tabbar-container"]');
+    const band = bar?.parentElement;
+    expect(band?.style.flexBasis).toBe("auto");
+    expect(band?.style.flexGrow).toBe("0");
+  });
+
   it("renders an empty input tab with no placeholder text when no reminders exist", () => {
     setSessionStoreState([], []);
 

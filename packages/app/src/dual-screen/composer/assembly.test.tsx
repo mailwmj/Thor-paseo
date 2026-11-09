@@ -622,7 +622,7 @@ describe("bottom composer assembly", () => {
       __setThorDualActiveForTest(null);
     }
   }, 30000);
-  it("leaves no attachment button on the lower composer", async () => {
+  it("keeps the attachment button on the lower composer", async () => {
     const serverId = "attach-host";
     const workspaceId = "attach-workspace";
     const agent = {
@@ -744,8 +744,11 @@ describe("bottom composer assembly", () => {
           `[placeholder="${i18n.t("composer.bottom.reply", { agent: agent.title })}"]`,
         ),
       ).not.toBeNull();
-      // F-05: the attach menu never draws in this window, so the "+" is not there to press at all.
-      expect(node.querySelector('[data-testid="message-input-attach-button"]')).toBeNull();
+      // UX-v2 card F-05: the "+" stays on the lower composer. It was withheld for a while on the
+      // belief that its sheet could not draw in that window; the device shows the sheet drawing
+      // (the press dismisses the keyboard and the attachment rows come up from the bottom), so the
+      // control is back and this test fails if it is dropped again.
+      expect(node.querySelector('[data-testid="message-input-attach-button"]')).not.toBeNull();
     } finally {
       await act(async () => root.unmount());
       release();
