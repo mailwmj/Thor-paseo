@@ -1,0 +1,55 @@
+# 第 2 项：上屏能不能接收 adb 点击 / 状态栏与标签栏重叠
+
+## 结论
+上屏**能**接收 adb 注入的点击，双屏包并没有丢触摸。第 2 轮"A5/A8 上屏点不了"的结论作废，
+原因是我用错了 `input -d` 参数（传 SurfaceFlinger 的 display id 字符串而不是数字 0/4），
+以及点在了标签条可视位置上方 ~18px 处。
+
+## 证据
+`dumpsys input`（`build/dumpsys-input.txt`，摘录）：
+
+```
+Input Dispatcher State:
+  DispatchEnabled: true
+  FocusedDisplayId: 0
+  FocusedApplications:
+    displayId=4, name='ActivityRecord{… com.android.launcher3/.secondarydisplay.SecondaryDisplayLauncher}'
+    displayId=0, name='ActivityRecord{… sh.paseo.debug/.MainActivity}'
+  FocusedWindows:
+    displayId=0, name='a131a25 sh.paseo.debug/sh.paseo.debug.MainActivity'
+    displayId=4, name='88df268 sh.paseo.debug'
+  FocusRequests:
+    displayId=4, name='88df268 sh.paseo.debug' result='OK'
+    displayId=0, name='a131a25 sh.paseo.debug/sh.paseo.debug.MainActivity' result='OK'
+```
+
+两个 display 各有一个 Paseo 窗口持有焦点。实测：
+
+- 双屏包：`input -d 0 tap 420 52`（标签条可视中心）→ 无反应；
+  `input -d 0 tap 420 70` → 标签切到 GA6 chat（`run3/DUAL-top-after-tap-y70.png`）。
+  也就是标签条的**命中区比画出来的位置低约 18px**，与"标签条被状态栏压住"是同一个现象：
+  标签条被画在了状态栏下面，手指/注入点击的可视位置与真实命中区错开。
+- 对照包（开关关闭，`8950c34d8`）：`input -d 0 tap 815 203` → 标签切到 GA2 question
+  （`run3/CTL-top-after-tap.png`），单屏布局下标签条在 y≈203，状态栏另有自己的横条，
+  不重叠（`run3/CTL-single-screen-top.png`）。
+
+## 窗口 flags（`build/dumpsys-window-windows.txt`）
+
+上屏 MainActivity：
+
+```
+mAttrs={(0,0)(fillxfill) sim={adjust=resize} layoutInDisplayCutoutMode=always ty=BASE_APPLICATION …
+   fl=LAYOUT_IN_SCREEN LAYOUT_INSET_DECOR SPLIT_TOUCH HARDWARE_ACCELERATED DRAWS_SYSTEM_BAR_BACKGROUNDS
+   pfl=… FIT_INSETS_CONTROLLED
+```
+
+下屏 Presentation（display 4）：
+
+```
+mDisplayId=4 … mAttrs={(0,0)(fillxfill) gr=FILL CENTER sim={adjust=pan forwardNavigation} ty=PRESENTATION …
+   fl=NOT_TOUCH_MODAL LAYOUT_IN_SCREEN FULLSCREEN LAYOUT_INSET_DECOR SPLIT_TOUCH HARDWARE_ACCELERATED DRAWS_SYSTEM_BAR_BACKGROUNDS
+```
+
+两个窗口都带 `LAYOUT_IN_SCREEN` + `LAYOUT_INSET_DECOR` + `FIT_INSETS_CONTROLLED`。
+单看 flags 判断不出 inset 具体给了多少，所以这里只记现象（上屏标签条与状态栏重叠、命中区偏下
+约 18px；对照包单屏布局不重叠），不推断实现原因。

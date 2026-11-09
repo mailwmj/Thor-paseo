@@ -1,0 +1,32 @@
+# 第 1 项：下屏截图可靠性验证（2026-11-09 10:44–10:46）
+
+方法：`adb shell screencap -p -d <SurfaceFlinger display id> /data/local/tmp/x.png` + `adb pull`，
+display id 取自 `adb shell dumpsys SurfaceFlinger --display-id`：
+
+  Display 4630946441858561667 (HWC display 0)   -> 上屏
+  Display 4630946482288158084 (HWC display 3)   -> 下屏（Screen-2）
+
+注意：`screencap -d` 要的是上面这个 **display id 字符串**；`input -d` 要的是**数字 id**
+（0 或 4）。第 2 轮里我用 `input -d 4630946441858561667 tap` 是非法参数（会抛
+IllegalArgumentException），那几次"上屏点了没反应"因此不作数。
+
+验证：在下屏做必然可见的切换，每次立刻截图、比 md5（md5 依次为 top/bottom）：
+
+  baseline            3a25d659… / 0af26e10…   下屏=首页(空)
+  tap Git   (1020,66) 133293e0… / 6ed4b101…   下屏=Git 页
+  tap 首页  (125,66)  71f50e98… / f57df12e…   下屏=首页
+  tap 工作区(380,66)  71f50e98… / fabe15fa…   下屏=工作区列表
+
+每次下屏 hash 都变 → 截图方法可靠；同时说明下屏界面本身在刷新。
+
+另一个佐证：把下屏面板关掉（`settings put system dual_screen_display_mode 1`）后，下屏截图
+变成 **7952 字节的全黑**（md5 195179bc…），不是上一帧的冻结画面；再打开时回到与关之前
+**完全相同的 hash**（371baa84…）。所以"截到旧帧"不成立。
+
+第 2 轮里出现 7 张/5 张/4 张同 hash 的原因：
+- A6 那几次点的 y=1023 落在了 composer 的 pill 行下方（正确行在 y≈985），点击没命中；
+- A8「不抢占」那两次确实没有可见变化（下屏既没换标签也没弹审批卡）；
+- A10 那两次是 `input keyevent KEYCODE_HOME` 在双屏下没生效（见 A10 证据），画面自然不变。
+
+上屏截图注意：上屏有时间/耗时文字每秒变化，**同画面 hash 也会变**，所以上屏不能用 hash
+相同与否判断"有没有反应"，要看图。

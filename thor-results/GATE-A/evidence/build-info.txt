@@ -1,16 +1,13 @@
-# 本轮 APK
+# 本轮用的 APK
 
-修复分支 `gate-a-hotfix`，合并 `origin/thor`（`1854a73a7`，含审批接管修复）后的提交：`a3876ef4f`
+验收包（双屏）与第 2 轮相同：修复分支 `gate-a-hotfix`，合并 `origin/thor` 后的提交 `a3876ef4f`。
 
 - 路径（仓库内，`artifacts/` 被 git 忽略，未提交）：`artifacts/GATE-A-hotfix-a3876ef4f.apk`
 - sha256：`9cb803451ee4b1e9b9b328359cf1b652cd30256ab19fb234f909608950af05fc`
-- 大小：166,746,831 字节；构建：`scripts/thor/build-poc.ps1`（`EXPO_PUBLIC_THOR_DUAL=1`），367.2s
-- 装到 Thor 后把 `/data/app` 里的 `base.apk` 拉回来核对，sha256 与上表一致。
+- 装到 Thor 后拉回 `/data/app` 里的 `base.apk` 核对过 sha256，一致。
 
-第一轮的两个 APK（提交 `8950c34d8`）见 `attempts/round1/SUMMARY.md`：
+对照包（开关关闭）：`artifacts/GATE-A-nodual-8950c34d8.apk`，提交 `8950c34d8`，
+sha256 `8f12cd923faeebb07f6c9a9a902e1d92a97496e52b4c8f25fd06c39ccd2d5cd0`。
+本轮只用它做两件对照：上屏点击、状态栏与标签栏是否重叠（见 `top-tap-and-status-bar.txt`）。
 
-- 双屏包 `2d448c3a280d2286981ae684a0ed379a8d173be6d2efd8111b610d7c9fe259f3`（冷启动崩溃）
-- 对照包 `8f12cd923faeebb07f6c9a9a902e1d92a97496e52b4c8f25fd06c39ccd2d5cd0`
-
-热修过程中还编过一个中间包 `9b46a9c7f4bd1a5504a3695701b8c6b3ef446e3d2585e479faca3f2a3fe13b27`
-（只改导入、没补 re-export），设备实测仍崩，未作为验收包使用。
+第 1 轮两个包（提交 `8950c34d8`）见 `attempts/round1/SUMMARY.md`；第 2 轮结果见 `attempts/round2/`。

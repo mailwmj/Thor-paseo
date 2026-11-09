@@ -1,0 +1,21 @@
+600:    displayId=0, name='ActivityRecord{1784b53 u0 sh.paseo.debug/.MainActivity} t293}', dispatchingTimeout=5000ms
+602:    displayId=0, name='a131a25 sh.paseo.debug/sh.paseo.debug.MainActivity'
+603:    displayId=4, name='88df268 sh.paseo.debug'
+605:    displayId=4, name='88df268 sh.paseo.debug' result='OK'
+606:    displayId=0, name='a131a25 sh.paseo.debug/sh.paseo.debug.MainActivity' result='OK'
+622:      1: name='88df268 sh.paseo.debug', id=5150, displayId=4, inputConfig=0x0, alpha=1.00, frame=[0,0][1080,1240], globalScale=1.000000, applicationInfo.name=, applicationInfo.token=<null>, touchableRegion=[0,0][1080,1240], ownerPid=2941, ownerUid=10128, dispatchingTimeout=5000ms, hasToken=true, touchOcclusionMode=BLOCK_UNTRUSTED
+  InputFilterEnabled: false
+  FocusedDisplayId: 0
+  FocusedApplications:
+    displayId=4, name='ActivityRecord{1323043 u0 com.android.launcher3/.secondarydisplay.SecondaryDisplayLauncher} t227}', dispatchingTimeout=5000ms
+    displayId=0, name='ActivityRecord{1784b53 u0 sh.paseo.debug/.MainActivity} t293}', dispatchingTimeout=5000ms
+  FocusedWindows:
+    displayId=0, name='a131a25 sh.paseo.debug/sh.paseo.debug.MainActivity'
+    displayId=4, name='88df268 sh.paseo.debug'
+  FocusRequests:
+    displayId=4, name='88df268 sh.paseo.debug' result='OK'
+    displayId=0, name='a131a25 sh.paseo.debug/sh.paseo.debug.MainActivity' result='OK'
+  Pointer Capture Requested: false
+  Current Window with Pointer Capture: None
+  TouchStates: <no displays touched>
+  Display: 4

@@ -1,0 +1,16 @@
+# 第 5 项②：去掉 adb reverse 后 app 能不能经 relay 连上
+
+- `adb reverse --list` 为空（无转发规则）时重启 app：界面只显示配对时的旧快照（列表停在旧的
+  `peach` 两个 agent，新建的 fixture 工作区不出现），说明没有拿到实时数据。
+- 同一时段 app 日志反复打印（原文，地址已省略）：
+
+```
+W ReactNativeJS: 'relay_e2ee_channel_error', { err:
+W ReactNativeJS:    { name: 'Error',
+W ReactNativeJS:      message: 'WebSocket not open (readyState=2)',
+W ReactNativeJS:      stack: 'Error: WebSocket not open (readyState=2)\n    at send (address at index.android.bundle:…)… } }
+```
+
+- 加上 `adb reverse tcp:6767 tcp:6767` 后重启 app，`[HostRuntime] bootstrap probe failed` 不再出现，
+  数据变活（新 fixture 立刻可见）。收尾时已 `adb reverse --remove-all`。
+- 按要求没有进一步排查网络；这里只记"没有 reverse 时经 relay 连不上、被 relay 报错卡住"。

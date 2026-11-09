@@ -1,0 +1,20 @@
+# 第 4 项：A4 下屏键盘数据（2026-11-09 10:55，a3876ef4f）
+
+日志（`build/logcat-r3.txt`，同一秒内）：
+
+```
+PaseoDual: ime client claimed field=PasteInputEditText
+PaseoDual: ime inset generation=1 bottom=603 densityDpi=369
+PaseoDual: state reason=ime mounted=true visible=true displayOn=true foreground=true generation=1 sequence=41
+ReactNativeJS: PaseoDual: state reason=ime seq=41 active=true mounted=true visible=true displayOn=true
+               foreground=true displayId=4 epoch=1 surface=537.7x468.3dp ime=26…
+ReactNativeJS: PaseoDual: bottom metrics hook epoch=1 537.7x468.3dp @369dpi
+ReactNativeJS: PaseoDual: bottom ime hook 261.5dp
+```
+
+- 下屏 surface：537.7 × 468.3 dp（1240 × 1080 px @369dpi），键盘弹出前后不变（presentation 尺寸固定）。
+- IME 高度：603 px = 261.5 dp，占 surface 高度的 55.8%。
+- 键盘打开后下屏可用高度应为 468.3 − 261.5 = 206.8 dp，composer 约 40 dp，本应放得下；
+  实际 composer 与标签栏都被推到屏幕上方之外，只剩白底 + 键盘
+  （`run3/A4-ime-bottom.png`；键盘关闭后输入框立刻回到原位，见第 2 轮 `run2/A4-after-ime-dismiss-bottom.png`）。
+- 上屏在该状态下不变（`run3/A4-ime-top.png`）。
