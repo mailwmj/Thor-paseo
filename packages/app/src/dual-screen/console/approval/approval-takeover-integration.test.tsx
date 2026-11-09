@@ -11,6 +11,7 @@ import { __setThorDualActiveForTest } from "@/dual-top-clean";
 import { PendingPermissionCards } from "@/agent-stream/pending-permission-cards";
 import { ConsoleShell } from "../console-shell";
 import { useConsoleTabStore } from "../console-tab-store";
+import { thorFocus } from "../../focus/focus-store";
 import { visibleWorkspaceStore } from "../../shared/visible-workspace";
 import {
   createAgentFixture,
@@ -210,6 +211,7 @@ describe("approval in the lower conversation page", () => {
     bottomRoot = createRoot(bottom);
     useDualScreenStore.getState().reset();
     useConsoleTabStore.getState().reset();
+    thorFocus.reset();
     useWorkspaceLayoutStore.setState({ layoutByWorkspace: {} });
     // The upper screen: one workspace with one tab, nothing to do with the requests.
     const store = useWorkspaceLayoutStore.getState();
@@ -232,6 +234,7 @@ describe("approval in the lower conversation page", () => {
       bottomRoot.unmount();
       useSessionStore.setState({ sessions: {} });
       useDualScreenStore.getState().reset();
+      thorFocus.reset();
     });
     unpublish();
     top.remove();
@@ -401,6 +404,25 @@ describe("approval in the lower conversation page", () => {
     arrive(PERMISSION_A, PERMISSION_B);
     expect(preempted.calls).toBe(2);
     expect(useConsoleTabStore.getState().conversation?.agentId).toBe("agent-a");
+  });
+
+  it("gives the card the cross, and A is the card's own action (card R1-02: 26b)", async () => {
+    const client = {
+      respondToPermissionAndWait: vi.fn(async () => ({ status: "ok" })),
+    } as unknown as DaemonClient;
+    mount(client);
+    arrive(PERMISSION_A);
+
+    expect(thorFocus.hasTrap()).toBe(true);
+    act(() => thorFocus.move("down"));
+    // jsdom never reports a layout, so the ring itself cannot be asserted here; the stop the
+    // cursor lands on is what the card owns, and the screenshot 26b is what shows the ring.
+    expect(thorFocus.getSnapshot().focusedId).toMatch(/^permission-action-focus-/);
+    await act(async () => {
+      thorFocus.activate();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(client.respondToPermissionAndWait).toHaveBeenCalledTimes(1);
   });
 
   it("keeps upstream behaviour when dual mode is off", () => {

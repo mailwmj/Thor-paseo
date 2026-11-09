@@ -202,6 +202,10 @@ describe("BottomConfirmDialogHost", () => {
     expect(thorFocus.hasTrap()).toBe(true);
     act(() => thorFocus.move("down"));
     expect(thorFocus.getSnapshot().focusedId).toBe("bottom-confirm-accept-focus");
+    // The ring is drawn by a layer inside the sheet, above the sheet's own panel (card R1-02: 27e).
+    // The root scope's layer is behind the sheet, so nothing the sheet draws may be the only ring.
+    const dialog = screen.getByTestId("bottom-confirm-dialog");
+    expect(dialog.querySelector('[data-testid="thor-focus-ring-layer"]')).not.toBeNull();
     act(() => thorFocus.activate());
     expect(getBottomConfirmSnapshot().active).toBeNull();
 

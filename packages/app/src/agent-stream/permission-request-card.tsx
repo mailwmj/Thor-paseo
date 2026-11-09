@@ -646,6 +646,8 @@ function TakeoverActionButton({
       onActivate: handlePress,
       initial: button.isPrimary,
       stretch: true,
+      // THOR(ux-v2) R1-04: a `Button` is drawn as a pill, so the ring is one too.
+      shape: "pill",
     },
     <Button
       variant={button.isPrimary ? "default" : "secondary"}

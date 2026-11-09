@@ -87,6 +87,7 @@ function useFocusSlot(): FocusSlot {
         onActivate={spec.onActivate}
         initial={spec.initial}
         radius={FOCUS_RADIUS}
+        shape={spec.shape}
         style={spec.stretch ? styles.stretch : undefined}
       >
         {node}

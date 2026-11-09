@@ -6,23 +6,15 @@ import {
   useId,
   useMemo,
   useRef,
-  useState,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import {
-  Animated,
-  View,
-  type LayoutChangeEvent,
-  type StyleProp,
-  type ViewStyle,
-} from "react-native";
+import { View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
-import { useReducedMotion } from "react-native-reanimated";
 
-import { THOR_BOTTOM } from "../shared/thor-ui";
 import type { ThorFocusRect } from "./focus-geometry";
-import { thorFocus, type ThorFocusGroup } from "./focus-store";
+import { thorFocus, type ThorFocusGroup, type ThorFocusShape } from "./focus-store";
+import { ThorFocusRingLayer } from "./thor-focus-ring";
 
 /**
  * THOR(ux-v2): the cross's visible cursor (card T-04).
@@ -31,16 +23,10 @@ import { thorFocus, type ThorFocusGroup } from "./focus-store";
  * and the page — and `root` marks the scope that draws the ring. `useThorFocusable` registers one
  * element and hands back the props to attach to it.
  *
- * The ring is drawn by the root scope's overlay, positioned from the element's own measured rect, so
- * a rounded card or a clipped list cannot cut it off. Movement itself lives in `focus-store.ts`; the
- * key table only decides when to call it.
+ * The ring is drawn by the root scope's overlay layer, positioned from the element's own measured
+ * rect, so a rounded card or a clipped list cannot cut it off. Movement itself lives in
+ * `focus-store.ts`; the key table only decides when to call it.
  */
-
-const ZERO_ORIGIN: ThorFocusRect = { x: 0, y: 0, width: 0, height: 0 };
-
-/** How far the ring's box sits outside the element, and how much room its stroke needs. */
-const RING_INSET = THOR_BOTTOM.focusRingOffset;
-const RING_RADIUS_GROWTH = 4;
 
 interface ThorFocusScopeValue {
   group: ThorFocusGroup;
@@ -58,6 +44,8 @@ export interface ThorFocusableOptions {
   onFocus?: () => void;
   /** The element's own corner radius; the ring grows it by 4. */
   radius?: number;
+  /** `pill` for a control drawn as a pill: the ring takes the same full corners (card R1-04). */
+  shape?: ThorFocusShape;
   /**
    * The band's first stop (UX-v2 card S-12): where the cross lands when it enters the band or when
    * its page comes back. Only one element per band should set it.
@@ -87,6 +75,7 @@ export function useThorFocusRegistration(options: ThorFocusableOptions): {
   focused: boolean;
 } {
   const { id, radius = 0, initial = false } = options;
+  const shape = options.shape ?? "rect";
   const scope = useContext(ThorFocusScopeContext);
   const callbacksRef = useRef(options);
   callbacksRef.current = options;
@@ -102,12 +91,13 @@ export function useThorFocusRegistration(options: ThorFocusableOptions): {
       trapId,
       initial,
       radius,
+      shape,
       onActivate: () => callbacksRef.current.onActivate?.(),
       onFocus: () => callbacksRef.current.onFocus?.(),
       scrollIntoView: () => callbacksRef.current.scrollIntoView?.(),
     });
     return () => thorFocus.unregister(id);
-  }, [group, id, initial, radius, trapId]);
+  }, [group, id, initial, radius, shape, trapId]);
 
   const setRect = useCallback(
     (rect: ThorFocusRect | null) => {
@@ -196,7 +186,11 @@ export function ThorFocusScope({
   const { trapId, value } = useTrapScope(trap, group, scopeId);
 
   useEffect(() => {
+    // A page scope declares the band's first stop; leaving it behind would leave a stale id in
+    // place for the next page (`focus-store` ignores ids that are no longer registered).
+    if (!initialFocusId) return undefined;
     thorFocus.declareInitial(group, initialFocusId);
+    return () => thorFocus.clearInitial(group, initialFocusId);
   }, [group, initialFocusId]);
 
   // A card takes the cursor with it: effects run bottom-up, so the card's own elements have
@@ -209,26 +203,16 @@ export function ThorFocusScope({
     return () => thorFocus.closeTrap(trapped);
   }, [initialFocusId, trapped]);
 
-  const [origin, setOrigin] = useState<ThorFocusRect>(ZERO_ORIGIN);
-  const originRef = useRef<View | null>(null);
-  const handleLayout = useCallback(() => {
-    originRef.current?.measureInWindow((x, y, width, height) => {
-      setOrigin({ x, y, width, height });
-    });
-  }, []);
-
   return (
     <ThorFocusScopeContext.Provider value={value}>
       <View
         style={[styles.scope, style]}
-        ref={root ? originRef : undefined}
-        onLayout={root ? handleLayout : undefined}
         // Capture phase, so a press a row claims still hides the ring, and never steals the touch.
         onStartShouldSetResponderCapture={hideRingOnTouch}
         testID={root ? "thor-focus-root" : undefined}
       >
         {children}
-        {root ? <ThorFocusRing origin={origin} /> : null}
+        {root ? <ThorFocusRingLayer /> : null}
       </View>
     </ThorFocusScopeContext.Provider>
   );
@@ -256,73 +240,9 @@ function hideRingOnTouch(): boolean {
   return false;
 }
 
-function ThorFocusRing({ origin }: { origin: ThorFocusRect }) {
-  const snapshot = useSyncExternalStore(
-    thorFocus.subscribe,
-    thorFocus.getSnapshot,
-    thorFocus.getSnapshot,
-  );
-  const reduceMotion = useReducedMotion();
-  const appeared = useRef(false);
-  const opacity = useRef(new Animated.Value(0)).current;
-  const ring = snapshot.visible ? snapshot.ring : null;
-
-  useEffect(() => {
-    if (!ring) {
-      appeared.current = false;
-      opacity.setValue(0);
-      return;
-    }
-    if (appeared.current) return;
-    appeared.current = true;
-    if (reduceMotion) {
-      opacity.setValue(1);
-      return;
-    }
-    // Only the first appearance fades: a cursor that animated on every press would lag the pad.
-    Animated.timing(opacity, { toValue: 1, duration: 80, useNativeDriver: true }).start();
-  }, [opacity, reduceMotion, ring]);
-
-  if (!ring) return null;
-  const { rect, radius } = ring;
-  const left = rect.x - origin.x;
-  const top = rect.y - origin.y;
-  return (
-    <View pointerEvents="none" style={styles.overlay} testID="thor-focus-ring">
-      <Animated.View style={[styles.overlay, { opacity }]}>
-        <View
-          style={[
-            styles.highlight,
-            { left, top, width: rect.width, height: rect.height, borderRadius: radius },
-          ]}
-        />
-        <View
-          style={[
-            styles.ring,
-            {
-              left: left - RING_INSET,
-              top: top - RING_INSET,
-              width: rect.width + RING_INSET * 2,
-              height: rect.height + RING_INSET * 2,
-              borderRadius: radius + RING_RADIUS_GROWTH,
-            },
-          ]}
-        />
-      </Animated.View>
-    </View>
-  );
-}
-
-const styles = StyleSheet.create((theme) => ({
+const styles = StyleSheet.create(() => ({
   // Written as the three longhands rather than `flex: 1`: a scope that overrides its own sizing
   // (`ConsoleShell`'s non-stretching tab band) has to be able to win, and the `flex` shorthand is
   // applied by Yoga after the longhands, silently resetting a `flexBasis: "auto"` back to 0.
   scope: { flexGrow: 1, flexShrink: 1, flexBasis: 0 },
-  overlay: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0 },
-  highlight: { position: "absolute", backgroundColor: theme.colors.interactionHighlight },
-  ring: {
-    position: "absolute",
-    borderWidth: THOR_BOTTOM.focusRingWidth,
-    borderColor: theme.colors.foreground,
-  },
 }));

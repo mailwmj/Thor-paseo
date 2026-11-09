@@ -9,6 +9,7 @@ import { useBottomImeInset, useBottomSurfaceMetrics, useDualActive } from "../du
 import { ThorFocusScope, useThorFocusable } from "../focus/thor-focus-scope";
 import { THOR_BOTTOM } from "../shared/thor-ui";
 import { ConsoleTabBar } from "./console-tabbar";
+import { useConsoleFocusPage } from "./console-focus-page";
 import { useConsoleTabStore } from "./console-tab-store";
 import { ApprovalTakeoverHost } from "./approval/approval-takeover-host";
 import { BottomConversationPage } from "./conversation/bottom-conversation";
@@ -41,6 +42,9 @@ export function ConsoleShell({
   const newAgentPicker = useConsoleTabStore((state) => state.newAgentPicker);
   const closeNewAgentPicker = useConsoleTabStore((state) => state.closeNewAgentPicker);
   const remindersResult = useConsoleReminders();
+
+  // UX-v2 card R1-01: the cursor's remembered position belongs to this page; a switch drops it.
+  useConsoleFocusPage();
 
   // UX-v2 card T-02: the count badge only turns amber while something is actually waiting on the
   // user (a question or an approval) or has failed. Finished agents asking to be looked at are a

@@ -18,10 +18,21 @@ import {
  *
  * Nothing here measures. Elements hand in surface-relative rects from `onLayout` + `measureInWindow`;
  * an element that has not been measured yet is not a candidate.
+ *
+ * The remembered position belongs to one page (UX-v2 card R1-01): the host names what the lower
+ * screen is showing with `setPage`, and a change forgets where the cursor was. Without that, a
+ * cursor left on the old page would jump back to it on the next press — a tab segment would even
+ * pull the page back with it.
  */
 
 /** The two bands the cursor moves between: the tab bar above, the page below. */
 export type ThorFocusGroup = "tabbar" | "content";
+
+/**
+ * What the ring takes its corners from (UX-v2 card R1-04): the element's own radius, or a full
+ * pill for the controls that are drawn as pills (a `Button`, a tab segment, the branch capsule).
+ */
+export type ThorFocusShape = "rect" | "pill";
 
 interface ThorFocusRegistration {
   id: string;
@@ -35,6 +46,7 @@ interface ThorFocusRegistration {
    */
   initial?: boolean;
   radius: number;
+  shape: ThorFocusShape;
   rect: ThorFocusRect | null;
   onActivate: (() => void) | undefined;
   /** Runs when the cursor lands here; a tab segment uses it to switch tabs. */
@@ -43,13 +55,18 @@ interface ThorFocusRegistration {
   scrollIntoView: (() => void) | undefined;
 }
 
+/** A registration without the fields the store owns; `shape` falls back to the element's rect. */
+type ThorFocusRegistrationInput = Omit<ThorFocusRegistration, "id" | "rect" | "shape"> & {
+  shape?: ThorFocusShape;
+};
+
 export interface ThorFocusSnapshot {
   /** The element holding the cursor, showing or hidden. */
   focusedId: string | null;
   /** Whether the ring is drawn. A touch hides it without forgetting where it was. */
   visible: boolean;
   /** Surface-relative geometry of the focused element, for the ring. */
-  ring: { rect: ThorFocusRect; radius: number } | null;
+  ring: { rect: ThorFocusRect; radius: number; shape: ThorFocusShape } | null;
 }
 
 const EMPTY: ThorFocusSnapshot = { focusedId: null, visible: false, ring: null };
@@ -61,21 +78,15 @@ export function createThorFocusStore() {
   const listeners = new Set<() => void>();
   let snapshot: ThorFocusSnapshot = EMPTY;
   /**
-   * Set when the cursor's band emptied out because its page went away: the next element that band
-   * registers becomes the cursor, which is what makes a page switch start at the new page's first
-   * stop instead of leaving the ring nowhere.
+   * The page the remembered position belongs to, as the host last named it. `null` until the first
+   * page reports itself.
    */
-  let pendingRestart: ThorFocusGroup | null = null;
+  let pageKey: string | null = null;
   /**
    * The traps on screen. Movement stays inside one of them, and the key table has to know a card or
    * a sheet is holding the cross (S-12 opens the limit T-04 left here).
    */
   const traps = new Set<string>();
-  /**
-   * Whether the cursor is where the store put it rather than where the user moved it. A declared
-   * first stop that mounts after its siblings therefore still takes the cursor.
-   */
-  let autoPicked = false;
   /**
    * Whether the cursor should be showing, independent of whether the element has been measured yet.
    * A row that mounts before its first layout pass would otherwise show up only after the next
@@ -99,7 +110,7 @@ export function createThorFocusStore() {
     if (!id) return null;
     const registration = registrations.get(id);
     if (!registration?.rect) return null;
-    return { rect: registration.rect, radius: registration.radius };
+    return { rect: registration.rect, radius: registration.radius, shape: registration.shape };
   }
 
   function publishFocus(id: string | null, visible: boolean) {
@@ -107,26 +118,29 @@ export function createThorFocusStore() {
     publish({ focusedId: id, visible: visible && ringFor(id) !== null, ring: ringFor(id) });
   }
 
-  /** The first element that declares itself the start of `matches`, else the first registered. */
+  /**
+   * The first element that declares itself the start of `matches`, else the first registered. A
+   * measured element wins over an unmeasured one of the same rank: the ring has to be able to draw
+   * where the cursor lands.
+   */
   function firstMatching(matches: (registration: ThorFocusRegistration) => boolean): string | null {
-    let fallback: string | null = null;
+    let initialMeasured: string | null = null;
+    let anyMeasured: string | null = null;
+    let initialUnmeasured: string | null = null;
+    let anyUnmeasured: string | null = null;
     for (const registration of registrations.values()) {
       if (!matches(registration)) continue;
-      if (registration.initial) return registration.id;
-      fallback ??= registration.id;
+      const measured = registration.rect !== null;
+      if (registration.initial) {
+        if (measured) initialMeasured ??= registration.id;
+        else initialUnmeasured ??= registration.id;
+      } else if (measured) {
+        anyMeasured ??= registration.id;
+      } else {
+        anyUnmeasured ??= registration.id;
+      }
     }
-    return fallback;
-  }
-
-  function groupOf(id: string | null): ThorFocusGroup | null {
-    return id ? (registrations.get(id)?.group ?? null) : null;
-  }
-
-  function hasInitialInGroup(group: ThorFocusGroup): boolean {
-    for (const registration of registrations.values()) {
-      if (registration.group === group && registration.initial) return true;
-    }
-    return false;
+    return initialMeasured ?? anyMeasured ?? initialUnmeasured ?? anyUnmeasured;
   }
 
   /** The next group's first button, used when the cursor falls back to a band. */
@@ -136,9 +150,11 @@ export function createThorFocusStore() {
     return firstMatching((registration) => registration.group === group);
   }
 
-  /** The first element inside any trap — the card that is holding the lower screen. */
+  /** The first element inside an open trap — the card or sheet holding the lower screen. */
   function firstTrapped(): string | null {
-    return firstMatching((registration) => registration.trapId !== null);
+    return firstMatching(
+      (registration) => registration.trapId !== null && traps.has(registration.trapId),
+    );
   }
 
   /** The first element of one trap, which is the stop a card's cursor arrives on. */
@@ -180,40 +196,25 @@ export function createThorFocusStore() {
       };
     },
 
-    /** An element joined a page. Registering does not move the cursor, except after a page switch. */
-    register(id: string, registration: Omit<ThorFocusRegistration, "id" | "rect">) {
-      registrations.set(id, { ...registration, id, rect: null });
-      // A page's declared first stop may mount after the siblings it starts ahead of, so it takes
-      // a cursor the store placed itself; a cursor the user has moved is never pulled away.
-      if (
-        registration.initial &&
-        autoPicked &&
-        groupOf(snapshot.focusedId) === registration.group
-      ) {
-        publishFocus(id, true);
-        return;
-      }
-      if (pendingRestart !== registration.group) return;
-      if (!registration.initial && hasInitialInGroup(registration.group)) return;
-      pendingRestart = null;
-      autoPicked = true;
-      // Its rect arrives with the first layout pass, so the ring shows once it is measured.
-      publishFocus(id, true);
+    /** An element joined a page. Registering never moves the cursor: only a press does. */
+    register(id: string, registration: ThorFocusRegistrationInput) {
+      registrations.set(id, {
+        ...registration,
+        id,
+        shape: registration.shape ?? "rect",
+        rect: null,
+      });
     },
 
     /**
-     * An element left. Losing the focused element (a page switch) drops the cursor back to the
-     * new page's first button — but never yanks it out of the tab bar, which is what keeps the
-     * cursor on the segment that caused the switch.
+     * An element left. The element holding the cursor is gone, so its position goes with it: the
+     * next press starts at the page's first stop (`move`). Nothing is guessed in between, so the
+     * ring never points at an element that is no longer on screen (card R1-01).
      */
     unregister(id: string) {
-      const registration = registrations.get(id);
-      if (!registration) return;
-      registrations.delete(id);
+      if (!registrations.delete(id)) return;
       if (snapshot.focusedId !== id) return;
-      const fallback = firstInGroup(registration.group);
-      if (!fallback) pendingRestart = registration.group;
-      publishFocus(fallback, snapshot.visible && fallback !== null);
+      publishFocus(null, false);
     },
 
     setRect(id: string, rect: ThorFocusRect | null) {
@@ -224,24 +225,45 @@ export function createThorFocusStore() {
     },
 
     /** The page's declared first button for a band; the first registered one is the fallback. */
-    declareInitial(group: ThorFocusGroup, id: string | null) {
+    declareInitial(group: ThorFocusGroup, id: string) {
       initialIdByGroup[group] = id;
     },
 
-    /** The cross. The first press shows the cursor where the page says it starts. */
+    /** The scope that declared the band's first stop is leaving; only its own id is dropped. */
+    clearInitial(group: ThorFocusGroup, id: string) {
+      if (initialIdByGroup[group] === id) initialIdByGroup[group] = null;
+    },
+
+    /**
+     * The page changed. The remembered position belonged to the page that left, so it is dropped:
+     * the next press starts at the new page's first stop (card R1-01).
+     *
+     * The exception is the segment that caused the switch — a ring showing on a tab segment is the
+     * one cursor that still points at something on screen, and clearing it would kill T-04's
+     * "← → switch tabs and the ring follows". A touch-driven switch already hid the ring, so it
+     * never reaches this branch.
+     */
+    setPage(key: string) {
+      if (key === pageKey) return;
+      pageKey = key;
+      const current = snapshot.focusedId ? registrations.get(snapshot.focusedId) : undefined;
+      if (showing && current?.group === "tabbar") return;
+      publishFocus(null, false);
+    },
+
+    /**
+     * The cross. The first press shows the cursor where the page says it starts, and a card that
+     * has taken the lower screen gets it first.
+     */
     move(direction: ThorFocusDirection) {
       const current = snapshot.focusedId ? registrations.get(snapshot.focusedId) : undefined;
       if (!current) {
-        const start = firstInGroup("content") ?? firstInGroup("tabbar");
-        if (start) {
-          autoPicked = true;
-          focus(start);
-        }
+        const start = firstTrapped() ?? firstInGroup("content") ?? firstInGroup("tabbar");
+        if (start) focus(start);
         return;
       }
       // Hidden after a touch: show where the user left it rather than skipping a row.
       if (!snapshot.visible) {
-        autoPicked = false;
         focus(current.id);
         return;
       }
@@ -249,13 +271,9 @@ export function createThorFocusStore() {
       // the lower screen now, so the press goes into the card.
       if (current.trapId === null && traps.size > 0) {
         const trapped = firstTrapped();
-        if (trapped) {
-          autoPicked = true;
-          focus(trapped);
-        }
+        if (trapped) focus(trapped);
         return;
       }
-      autoPicked = false;
       const next = moveWithinGroup(current, direction);
       if (next) {
         focus(next);
@@ -286,10 +304,7 @@ export function createThorFocusStore() {
         initialId && registrations.get(initialId)?.trapId === trapId
           ? initialId
           : firstInTrap(trapId);
-      if (target) {
-        autoPicked = true;
-        focus(target);
-      }
+      if (target) focus(target);
     },
 
     /** A trap scope mounted; `move` reads it, and so does the key table. */
@@ -320,9 +335,8 @@ export function createThorFocusStore() {
     reset() {
       registrations.clear();
       traps.clear();
-      pendingRestart = null;
+      pageKey = null;
       showing = false;
-      autoPicked = false;
       initialIdByGroup.tabbar = null;
       initialIdByGroup.content = null;
       publish(EMPTY);

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createThorFocusStore } from "./focus-store";
+import { createThorFocusStore, type ThorFocusGroup } from "./focus-store";
 
 /** One 40x40 element, from its centre, so the numbers read like the layout they describe. */
 function rect(centerX: number, centerY: number, size = 40) {
@@ -164,6 +164,9 @@ describe("the lower screen's focus cursor", () => {
     store.unregister("r1");
     store.unregister("r2");
     store.unregister("r3");
+    // The position went with the element; nothing is guessed in between.
+    expect(store.getSnapshot().focusedId).toBeNull();
+    expect(store.getSnapshot().visible).toBe(false);
     store.register("n1", {
       group: "content",
       trapId: null,
@@ -173,7 +176,10 @@ describe("the lower screen's focus cursor", () => {
       scrollIntoView: undefined,
     });
     store.setRect("n1", rect(270, 120, 490));
+    expect(store.getSnapshot().focusedId).toBeNull();
+    store.move("down");
     expect(store.getSnapshot().focusedId).toBe("n1");
+    expect(store.getSnapshot().visible).toBe(true);
   });
 
   it("keeps the cursor in the tab bar while the page below it changes", () => {
@@ -292,6 +298,7 @@ describe("the lower screen's focus cursor", () => {
 
   it("lands on the first stop a page declares even when it mounts after its siblings", () => {
     const store = setup();
+    store.setPage("projects");
     store.move("down");
     store.move("down");
     expect(store.getSnapshot().focusedId).toBe("r2");
@@ -299,6 +306,7 @@ describe("the lower screen's focus cursor", () => {
     // A page switch: the old page goes away, then the new one registers a workspace row before the
     // agent row that is its first stop.
     for (const id of ["r1", "r2", "r3"]) store.unregister(id);
+    store.setPage("status");
     store.register("page-workspace", {
       group: "content",
       trapId: null,
@@ -318,7 +326,199 @@ describe("the lower screen's focus cursor", () => {
       scrollIntoView: undefined,
     });
     store.setRect("page-agent", rect(270, 200, 490));
+    store.move("down");
     expect(store.getSnapshot().focusedId).toBe("page-agent");
+  });
+
+  it("forgets the position when the page changes, so the next press starts on the new page", () => {
+    const store = setup();
+    store.setPage("status");
+    store.move("down");
+    store.move("down");
+    expect(store.getSnapshot().focusedId).toBe("r2");
+
+    // A finger switched the tab: the ring is gone, and the row it was on belongs to the old page.
+    store.hide();
+    for (const id of ["r1", "r2", "r3"]) store.unregister(id);
+    store.setPage("more");
+    store.register("git-tile", {
+      group: "content",
+      trapId: null,
+      initial: true,
+      radius: 12,
+      onActivate: undefined,
+      onFocus: undefined,
+      scrollIntoView: undefined,
+    });
+    store.setRect("git-tile", rect(270, 150, 240));
+
+    store.move("down");
+    expect(store.getSnapshot().focusedId).toBe("git-tile");
+  });
+
+  it("keeps the ring on the segment that switched the page, and drops the page beneath it", () => {
+    const store = setup();
+    const switched: string[] = [];
+    for (const id of ["input", "projects", "status", "usage", "more"]) {
+      store.register(`tab-${id}`, {
+        group: "tabbar",
+        trapId: null,
+        radius: 22,
+        onActivate: undefined,
+        onFocus: () => switched.push(id),
+        scrollIntoView: undefined,
+      });
+      store.setRect(
+        `tab-${id}`,
+        rect(70 + ["input", "projects", "status", "usage", "more"].indexOf(id) * 90, 26),
+      );
+    }
+    store.declareInitial("tabbar", "tab-input");
+    store.move("down");
+    store.move("up");
+    store.move("right");
+    expect(store.getSnapshot().focusedId).toBe("tab-projects");
+
+    // Selecting the tab swaps the page under the ring; the ring itself stays on the segment.
+    store.setPage("projects");
+    expect(store.getSnapshot().focusedId).toBe("tab-projects");
+    expect(store.getSnapshot().visible).toBe(true);
+    store.move("down");
+    expect(store.getSnapshot().focusedId).toBe("r1");
+  });
+
+  it("puts the cross inside a card that took the screen, with no cursor yet", () => {
+    const store = setup();
+    store.register("card-option", {
+      group: "content",
+      trapId: "card",
+      initial: true,
+      radius: 8,
+      onActivate: undefined,
+      onFocus: undefined,
+      scrollIntoView: undefined,
+    });
+    store.setRect("card-option", rect(270, 300, 490));
+    store.openTrap("card");
+
+    // The page's own rows are still registered above the card; the press belongs to the card.
+    store.move("down");
+    expect(store.getSnapshot().focusedId).toBe("card-option");
+    expect(store.getSnapshot().ring).not.toBeNull();
+  });
+
+  it("always puts the ring somewhere after each page's mount and unmount sequence", () => {
+    // The four paths the review found the cross dead on (card R1-01): the pages themselves, the
+    // "more" subpage after B, a conversation, and a card holding one of them.
+    const pages = [
+      "input",
+      "projects",
+      "status",
+      "usage",
+      "more",
+      "more|subpage:history",
+      "conversation:a1",
+    ];
+    const store = setup();
+    for (const page of pages) {
+      store.setPage(page);
+      store.register(`page-${page}-first`, {
+        group: "content",
+        trapId: null,
+        initial: true,
+        radius: 8,
+        onActivate: undefined,
+        onFocus: undefined,
+        scrollIntoView: undefined,
+      });
+      store.setRect(`page-${page}-first`, rect(270, 150, 490));
+      store.move("down");
+      expect(store.getSnapshot().focusedId, page).toBe(`page-${page}-first`);
+      expect(store.getSnapshot().ring, page).not.toBeNull();
+      store.unregister(`page-${page}-first`);
+      for (const id of ["r1", "r2", "r3"]) store.unregister(id);
+    }
+
+    // A card arriving on the page it replaced still takes the first press. The page has no stop
+    // registered yet, so the press lands on the tab bar first — a ring either way.
+    store.openTrap("card");
+    store.move("down");
+    expect(store.getSnapshot().focusedId).not.toBeNull();
+    expect(store.getSnapshot().ring).not.toBeNull();
+    store.register("card-option", {
+      group: "content",
+      trapId: "card",
+      initial: true,
+      radius: 8,
+      onActivate: undefined,
+      onFocus: undefined,
+      scrollIntoView: undefined,
+    });
+    store.setRect("card-option", rect(270, 300, 490));
+    store.move("down");
+    expect(store.getSnapshot().focusedId).toBe("card-option");
+  });
+
+  it("lets a card keep the cursor while the page below it switches", () => {
+    const store = setup();
+    store.register("card-option", {
+      group: "content",
+      trapId: "card",
+      initial: true,
+      radius: 8,
+      onActivate: undefined,
+      onFocus: undefined,
+      scrollIntoView: undefined,
+    });
+    store.setRect("card-option", rect(270, 300, 490));
+    store.openTrap("card");
+    store.move("down");
+    expect(store.getSnapshot().focusedId).toBe("card-option");
+
+    // The conversation page the card lives on re-renders as its own page; the cursor stays put.
+    store.setPage("conversation:a1");
+    store.move("right");
+    expect(store.getSnapshot().focusedId).toBe("card-option");
+    expect(store.getSnapshot().ring).not.toBeNull();
+  });
+
+  it("starts a conversation page on its input area and walks up into the header (card R1-02)", () => {
+    const store = createThorFocusStore();
+    const add = (
+      id: string,
+      group: ThorFocusGroup,
+      area: ReturnType<typeof rect>,
+      initial = false,
+    ) => {
+      store.register(id, {
+        group,
+        trapId: null,
+        initial,
+        radius: 8,
+        onActivate: undefined,
+        onFocus: undefined,
+        scrollIntoView: undefined,
+      });
+      store.setRect(id, area);
+    };
+
+    // The tab bar, the conversation page's header row and the dock along the bottom.
+    add("tab-input", "tabbar", rect(35, 26, 70), true);
+    add("header-back", "content", rect(36, 82, 48));
+    add("header-open-on-top", "content", rect(470, 82, 100));
+    add("composer", "content", rect(267, 760, 510));
+    store.declareInitial("content", "composer");
+
+    store.move("down");
+    expect(store.getSnapshot().focusedId).toBe("composer");
+    // The dock spans the width, so the nearest control above it is the one at its right end.
+    store.move("up");
+    expect(store.getSnapshot().focusedId).toBe("header-open-on-top");
+    store.move("left");
+    expect(store.getSnapshot().focusedId).toBe("header-back");
+    store.move("up");
+    expect(store.getSnapshot().focusedId).toBe("tab-input");
+    expect(store.getSnapshot().ring).not.toBeNull();
   });
 
   it("publishes one snapshot per change, so a list of rows does not re-render on noise", () => {

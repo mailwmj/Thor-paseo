@@ -159,8 +159,9 @@ function ThorTabSegment({ id, select }: { id: string; select: () => void }) {
     onActivate: select,
     // Moving onto a segment selects its tab, which is what makes ← → switch tabs.
     onFocus: select,
-    // A segment is a full pill; the ring's radius grows it by 4.
+    // A segment is a full pill; the ring takes the same shape (card R1-04).
     radius: THOR_BOTTOM.tabSegmentHeight / 2,
+    shape: "pill",
   });
   return null;
 }
