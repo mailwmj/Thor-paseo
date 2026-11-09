@@ -28,7 +28,7 @@
 - 新文件 `dual-screen/console/tabs/files-page.tsx`：`MoreFilesPage` 自己画页头（标题「文件」、返回键 `console-more-back-files`、trailing 一个 44dp「⋯」按钮），下面是服务行（`FilesServices`）和文件树。页头不再由 `more-tab` 的 `MorePage` 画（新增 `pageOwnsHeader` 判定，files/git 自己画）。
 - 「⋯」打开 `DropdownMenu`（下屏 Portal，`BOTTOM_PORTAL_HOST` 由 `BottomScreenProviders` 提供）：排序方式（子菜单：名称 / 修改时间 / 大小，当前项带勾，root 行显示当前值）、新建文件、新建文件夹、显示隐藏文件（带勾）、刷新。图标沿用 Explorer 工具行的同一组字形。
 - C 改动 `packages/app/src/components/file-explorer-pane.tsx`，两个带 `THOR(ux-v2)` 注释的可选参数：
-  - `toolbar?: "inline" | "hidden"`（默认 `inline`）：`hidden` 时不渲染那条 43dp 工具行。
+  - `toolbar?: "inline" | "hidden"`（默认 `inline`）：`hidden` 时那条 43dp 工具行不占位置（`display: "none"`，只加一条样式，不重排那上百行 JSX）。
   - `onToolbarCommandsChange?`：把工具栏本来要画的命令（排序、新建文件/文件夹、隐藏文件切换、刷新、刷新中、是否有新建能力）发布给调用方。必须由 pane 发布，因为新建条目的草稿行、刷新、隐藏文件时的展开目录还原都只在它内部；页面自己重写一套会分叉。
 - 新 i18n 键 `console.files.sortBy`（排序方式 / Sort by）和 `console.files.moreActions`（文件操作 / File actions），9 个语言资源都补了。
 
@@ -95,12 +95,13 @@ S-07（重拍 08）：sheet 顶边在 y≈570px 以下、第一行有「→ orig
 1. **S-04 的块顺序按卡片重排，改了一条既有断言**：`more-tab.test.tsx` 原来断言一列顺序（文件、Git、主机、历史、搜索、计划、设置），现在是行优先顺序（Git、文件、历史、搜索、计划、主机、设置）。这是卡片要求的顺序，不是回归。
 2. **S-06 分支胶囊的字号是上游的 `fontSize.sm`，不是卡片写的 `base`**：胶囊复用上游 `BranchSwitcher`（卡片说「现有分支切换器的触发器」），它的触发器 `ToolbarLabelSelectTrigger` 字号写死 `sm`，要 `base` 就得给上游组件加参数、并影响上屏工具行。用一个 Thor 外壳提供 32dp 高、`surface2` 底、`radius.full` 的胶囊形状，字形仍是上游的。截图时如果觉得太小，需要一张卡去给 `BranchSwitcher` 加尺寸参数。
 3. **S-06 没有做「没有可推送的提交时推送禁用」的新逻辑**：按钮的 `disabled` 完全来自 git policy（`action.disabled`），policy 已经按 `aheadCount/aheadOfOrigin` 判定推送是否可用。卡片这句的意图是「按状态禁用」，沿用 policy 比在下屏再算一遍安全。
-4. **S-05 的 44dp 页头按钮用了局部常量**：`THOR_BOTTOM` 里没有 44（`minTarget` 是 48，页头返回键用的就是它）。为了不改 T-01 的共享常量表，在 `files-page.tsx` 里留了带注释的 `HEADER_BUTTON_SIZE = 44`。如果之后要统一，应该给 `THOR_BOTTOM` 加一个 `headerButtonHeight: 44` 并由 T-01 的持有人改。
-5. **S-07 的 sheet 高度是算出来的，不是真正的内容自适应**：`AdaptiveModalSheet` 的 compact 分支把 `enableDynamicSizing` 关掉了（固定 snap 点），打开它要改上游并且对所有 sheet 生效，本卡不动上游。所以由正文行数算出 dp 高度再换算成 snap 百分比；行数变化时高度跟着变，但正文换行（长仓库名）不会让它再长高，超出部分滚动。
-6. **S-07 推送确认是两行**：卡片写「第三行换成『N 个提交』」，但推送确认没有「文件数」「自动生成提交信息」这两行，实际是「项目 · 分支 → 远端」+「N 个提交」。如果设计上要固定三行（例如中间放一条别的信息），需要卡片补一句。
-7. **S-05 的「显示隐藏文件」用了固定文案 + 勾**：上游工具栏的同一按钮在打开时会换成「隐藏隐藏文件」（`hideHiddenFiles`），卡片要求的是「显示隐藏文件（带勾）」，所以菜单里文案固定为 `showHiddenFiles`、用 `selected` 表示当前状态。也就是说这一项**不会**像上游那样把文案反过来。
-8. **表格里 `sortBy` 的 root 行带当前值**：卡片只写了「排序方式（子菜单：名称、修改时间…）」，按仓库的菜单约定（docs/menus.md：「root 行读起来就是答案」）把当前排序值挂在行尾，和侧边栏「Grouping Project ›」一致。
-9. **本机环境的两件事**（不是代码问题，但会影响别人复现）：worktree 里 `packages/*/node_modules` 需要各自指向主工作区的 junction，否则 `npm run typecheck` 会在 `packages/cli` 报 commander 类型冲突（两处解析到不同副本）；`oxfmt`（不是 prettier）才是仓库的格式化工具，`npx prettier --write` 会把数组对象展开成多行且 `oxfmt` 不会折回去。
+4. **S-05 改上游 `file-explorer-pane.tsx` 的方式收敛过**：第一版把整块 `PaneContentToolbar` JSX 包进一个条件、多出约 100 行纯缩进的改动，对后续同步上游不利。改成给这个容器加一条 `display: "none"` 样式后，整个文件只剩 73 行**新增**、0 行删除。代价是隐藏时工具栏子元素仍挂载（只是不参与布局），本卡没有副作用。这个 `display` 开关本身没有单测（上游这个组件没有渲染测试），被覆盖的是调用方的契约（`toolbar: "hidden"` + 命令回调）。
+5. **S-05 的 44dp 页头按钮用了局部常量**：`THOR_BOTTOM` 里没有 44（`minTarget` 是 48，页头返回键用的就是它）。为了不改 T-01 的共享常量表，在 `files-page.tsx` 里留了带注释的 `HEADER_BUTTON_SIZE = 44`。如果之后要统一，应该给 `THOR_BOTTOM` 加一个 `headerButtonHeight: 44` 并由 T-01 的持有人改。
+6. **S-07 的 sheet 高度是算出来的，不是真正的内容自适应**：`AdaptiveModalSheet` 的 compact 分支把 `enableDynamicSizing` 关掉了（固定 snap 点），打开它要改上游并且对所有 sheet 生效，本卡不动上游。所以由正文行数算出 dp 高度再换算成 snap 百分比；行数变化时高度跟着变，但正文换行（长仓库名）不会让它再长高，超出部分滚动。
+7. **S-07 推送确认是两行**：卡片写「第三行换成『N 个提交』」，但推送确认没有「文件数」「自动生成提交信息」这两行，实际是「项目 · 分支 → 远端」+「N 个提交」。如果设计上要固定三行（例如中间放一条别的信息），需要卡片补一句。
+8. **S-05 的「显示隐藏文件」用了固定文案 + 勾**：上游工具栏的同一按钮在打开时会换成「隐藏隐藏文件」（`hideHiddenFiles`），卡片要求的是「显示隐藏文件（带勾）」，所以菜单里文案固定为 `showHiddenFiles`、用 `selected` 表示当前状态。也就是说这一项**不会**像上游那样把文案反过来。
+9. **表格里 `sortBy` 的 root 行带当前值**：卡片只写了「排序方式（子菜单：名称、修改时间…）」，按仓库的菜单约定（docs/menus.md：「root 行读起来就是答案」）把当前排序值挂在行尾，和侧边栏「Grouping Project ›」一致。
+10. **本机环境的两件事**（不是代码问题，但会影响别人复现）：worktree 里 `packages/*/node_modules` 需要各自指向主工作区的 junction，否则 `npm run typecheck` 会在 `packages/cli` 报 commander 类型冲突（两处解析到不同副本）；`oxfmt`（不是 prettier）才是仓库的格式化工具，`npx prettier --write` 会把数组对象展开成多行且 `oxfmt` 不会折回去。
 
 ## 5. 需要别人决定的事
 

@@ -1301,102 +1301,101 @@ function FileExplorerPaneContent(props: FileExplorerPaneContentProps) {
 
   return (
     <View style={[styles.treePane, styles.treePaneFill]}>
-      {showToolbar ? (
-        <PaneContentToolbar
-          style={[
-            styles.paneHeader,
-            { paddingRight: paneContentToolbarTrailingPadding(isCompact, "glyph") },
-          ]}
-          testID="files-pane-header"
+      <PaneContentToolbar
+        style={[
+          styles.paneHeader,
+          { paddingRight: paneContentToolbarTrailingPadding(isCompact, "glyph") },
+          showToolbar ? null : styles.toolbarHidden,
+        ]}
+        testID="files-pane-header"
+      >
+        <Pressable
+          onPress={handleSortCycle}
+          style={sortTriggerStyleProp}
+          testID="files-sort-trigger"
         >
-          <Pressable
-            onPress={handleSortCycle}
-            style={sortTriggerStyleProp}
-            testID="files-sort-trigger"
+          <Text style={styles.sortTriggerText} testID="files-sort-label">
+            {currentSortLabel}
+          </Text>
+          <ChevronDown size={12} color={theme.colors.foregroundMuted} />
+        </Pressable>
+        <ToolbarControls style={styles.headerActions}>
+          {onNewEntryAtRoot ? (
+            <>
+              <ToolbarButton
+                label={t("workspace.fileActions.newFile")}
+                compact={isCompact}
+                hitSlop={8}
+                testID="files-new-file"
+                onPress={handleNewFileAtRoot}
+              >
+                <FilePlus
+                  size={paneContentToolbarIconSize(isCompact)}
+                  color={theme.colors.foregroundExtraMuted}
+                />
+              </ToolbarButton>
+              <ToolbarButton
+                label={t("workspace.fileActions.newFolder")}
+                compact={isCompact}
+                hitSlop={8}
+                testID="files-new-folder"
+                onPress={handleNewFolderAtRoot}
+              >
+                <FolderPlus
+                  size={paneContentToolbarIconSize(isCompact)}
+                  color={theme.colors.foregroundExtraMuted}
+                />
+              </ToolbarButton>
+            </>
+          ) : null}
+          <ToolbarButton
+            label={hiddenFilesToggleAccessibilityLabel}
+            selected={!showHiddenFiles}
+            compact={isCompact}
+            hitSlop={8}
+            testID="files-hidden-toggle"
+            onPress={handleToggleHiddenFiles}
           >
-            <Text style={styles.sortTriggerText} testID="files-sort-label">
-              {currentSortLabel}
-            </Text>
-            <ChevronDown size={12} color={theme.colors.foregroundMuted} />
-          </Pressable>
-          <ToolbarControls style={styles.headerActions}>
-            {onNewEntryAtRoot ? (
-              <>
-                <ToolbarButton
-                  label={t("workspace.fileActions.newFile")}
-                  compact={isCompact}
-                  hitSlop={8}
-                  testID="files-new-file"
-                  onPress={handleNewFileAtRoot}
-                >
-                  <FilePlus
-                    size={paneContentToolbarIconSize(isCompact)}
-                    color={theme.colors.foregroundExtraMuted}
-                  />
-                </ToolbarButton>
-                <ToolbarButton
-                  label={t("workspace.fileActions.newFolder")}
-                  compact={isCompact}
-                  hitSlop={8}
-                  testID="files-new-folder"
-                  onPress={handleNewFolderAtRoot}
-                >
-                  <FolderPlus
-                    size={paneContentToolbarIconSize(isCompact)}
-                    color={theme.colors.foregroundExtraMuted}
-                  />
-                </ToolbarButton>
-              </>
-            ) : null}
-            <ToolbarButton
-              label={hiddenFilesToggleAccessibilityLabel}
-              selected={!showHiddenFiles}
-              compact={isCompact}
-              hitSlop={8}
-              testID="files-hidden-toggle"
-              onPress={handleToggleHiddenFiles}
-            >
-              {showHiddenFiles ? (
-                <Eye
+            {showHiddenFiles ? (
+              <Eye
+                size={paneContentToolbarIconSize(isCompact)}
+                color={theme.colors.foregroundExtraMuted}
+              />
+            ) : (
+              <EyeOff
+                size={paneContentToolbarIconSize(isCompact)}
+                color={theme.colors.foregroundExtraMuted}
+              />
+            )}
+          </ToolbarButton>
+          <ToolbarButton
+            label={
+              isRefreshFetching
+                ? t("workspace.fileExplorer.actions.refreshing")
+                : t("workspace.fileExplorer.actions.refresh")
+            }
+            compact={isCompact}
+            disabled={isRefreshFetching}
+            hitSlop={8}
+            testID="files-refresh"
+            onPress={handleRefresh}
+          >
+            <View style={styles.refreshIcon}>
+              {isRefreshFetching ? (
+                <LoadingSpinner
                   size={paneContentToolbarIconSize(isCompact)}
                   color={theme.colors.foregroundExtraMuted}
                 />
               ) : (
-                <EyeOff
+                <RotateCw
                   size={paneContentToolbarIconSize(isCompact)}
                   color={theme.colors.foregroundExtraMuted}
                 />
               )}
-            </ToolbarButton>
-            <ToolbarButton
-              label={
-                isRefreshFetching
-                  ? t("workspace.fileExplorer.actions.refreshing")
-                  : t("workspace.fileExplorer.actions.refresh")
-              }
-              compact={isCompact}
-              disabled={isRefreshFetching}
-              hitSlop={8}
-              testID="files-refresh"
-              onPress={handleRefresh}
-            >
-              <View style={styles.refreshIcon}>
-                {isRefreshFetching ? (
-                  <LoadingSpinner
-                    size={paneContentToolbarIconSize(isCompact)}
-                    color={theme.colors.foregroundExtraMuted}
-                  />
-                ) : (
-                  <RotateCw
-                    size={paneContentToolbarIconSize(isCompact)}
-                    color={theme.colors.foregroundExtraMuted}
-                  />
-                )}
-              </View>
-            </ToolbarButton>
-          </ToolbarControls>
-        </PaneContentToolbar>
-      ) : null}
+            </View>
+          </ToolbarButton>
+        </ToolbarControls>
+      </PaneContentToolbar>
       <ContextMenu>
         <RootCreationContextTarget enabled={Boolean(onNewEntryAtRoot)}>
           {listRows.length === 0 ? (
@@ -1739,6 +1738,11 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: "center",
     justifyContent: "space-between",
     backgroundColor: theme.colors.surfaceSidebar,
+  },
+  // Card S-05: hidden, not unmounted — the row is a caller-owned menu there, and this keeps the
+  // change to one style entry instead of a re-indented branch around a hundred lines of JSX.
+  toolbarHidden: {
+    display: "none",
   },
   sortTrigger: {
     flexDirection: "row",
