@@ -25,7 +25,7 @@
 | `tileHeight`            | 64  | `gutter`             | 12  |
 | `trackRailHeightFilled` | 40  | `statusDiscSize`     | 28  |
 
-**下屏升一级**：Thor 自有的下屏组件，主文字 `theme.fontSize.lg`，次文字 `theme.fontSize.base`，分组标题和计数 `theme.fontSize.sm` + `fontWeight.medium`；图标 `iconSize.lg`(20) 做行首、`iconSize.md`(16) 做行尾。不新增字号 token。
+**下屏升一级**：Thor 自有的下屏组件，主文字 `theme.fontSize.lg`，次文字 `theme.fontSize.base`，分组标题和计数 `theme.fontSize.sm` + `fontWeight.medium`；图标 `iconSize.lg`(20) 做行首、`iconSize.md`(16) 做行尾。不新增字号 token。（第一轮验收后已收回，现行规则见 [review-round1.md](review-round1.md) §2 和卡 R1-08。）
 
 **颜色**：只用 `theme.colors` 里已有的 token（见每张卡）。描边只给焦点环；行、入口块、卡片不加 `borderWidth`。错误文字用 `statusDanger`。
 
