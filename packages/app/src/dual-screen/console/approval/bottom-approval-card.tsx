@@ -1,0 +1,41 @@
+import { useHostRuntimeClient } from "@/runtime/host-runtime";
+import { usePermissionRequestController } from "@/agent-stream/permission-request-controller";
+import { ApprovalCardBoundary } from "./approval-card-boundary";
+import { ApprovalTakeoverCard } from "./approval-takeover-card";
+import { useBottomApprovalStore, type BottomApproval } from "./bottom-approval-store";
+import { useBottomOwnsRequest } from "./use-bottom-owns-request";
+
+/**
+ * The approval card inside the conversation page of the agent it belongs to (P2-28).
+ *
+ * THOR(approval-takeover): the page renders this below its message list. The card only appears on
+ * the page of the request the controller is currently on, so a queued request never shows next to
+ * another agent's transcript.
+ */
+export function BottomApprovalCard({ serverId, agentId }: { serverId: string; agentId: string }) {
+  const current = useBottomApprovalStore((state) => state.current);
+  if (!current || current.item.serverId !== serverId || current.item.agentId !== agentId) {
+    return null;
+  }
+  return (
+    <ApprovalCardBoundary key={current.item.key}>
+      <CurrentApproval card={current} />
+    </ApprovalCardBoundary>
+  );
+}
+
+function CurrentApproval({ card }: { card: BottomApproval }) {
+  const { item, position, total } = card;
+  const client = useHostRuntimeClient(item.serverId);
+  const controller = usePermissionRequestController({
+    permission: item.permission,
+    client,
+    serverId: item.serverId,
+    surface: "bottom",
+  });
+  // THOR(approval-takeover): the upper card turns read-only only after this card has mounted.
+  useBottomOwnsRequest(item.serverId, item.permission.key);
+  return (
+    <ApprovalTakeoverCard item={item} controller={controller} position={position} total={total} />
+  );
+}

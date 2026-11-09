@@ -6,8 +6,6 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { within } from "@testing-library/dom";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import type { PendingPermission } from "@/types/shared";
@@ -250,13 +248,9 @@ describe("approval takeover cards", () => {
     expect(actionRow.style.gap).toBe("8px");
   });
 
-  it("covers the console content area instead of shrinking to its own content", () => {
-    // Gate A, A8: the overlay used to spread `StyleSheet.absoluteFillObject`. React Native 0.86
-    // dropped that property, so it is `undefined` at runtime (unistyles copies RN's value), and the
-    // card became an ordinary flex child, ~55dp tall at the bottom of the content area. Assert the
-    // positioning explicitly, and that the source does not depend on that property again — the
-    // test-time unistyles stub only provides `create`, so spreading the property is a silent no-op
-    // there and a style-only assertion would not catch a regression.
+  it("sits after the message list instead of covering the screen", () => {
+    // P2-28 moved the card out of the takeover overlay and into the request's conversation page,
+    // under its transcript, so it must stay in flow and be able to shrink for its own scrolling.
     render(
       <ApprovalTakeoverCard
         item={createItem(QUESTION_PERMISSION)}
@@ -266,19 +260,9 @@ describe("approval takeover cards", () => {
       />,
     );
     const takeover = container.querySelector('[data-testid="approval-takeover"]') as HTMLElement;
-    expect(takeover.style.position).toBe("absolute");
-    expect(takeover.style.top).toBe("0px");
-    expect(takeover.style.right).toBe("0px");
-    expect(takeover.style.bottom).toBe("0px");
-    expect(takeover.style.left).toBe("0px");
-    const cardSourcePath = [
-      "src/dual-screen/console/approval/approval-takeover-card.tsx",
-      "packages/app/src/dual-screen/console/approval/approval-takeover-card.tsx",
-    ]
-      .map((relative) => join(process.cwd(), relative))
-      .find((absolute) => existsSync(absolute));
-    expect(cardSourcePath).toBeDefined();
-    expect(readFileSync(cardSourcePath!, "utf8")).not.toContain("...StyleSheet.absoluteFillObject");
+    expect(takeover.style.position).not.toBe("absolute");
+    expect(takeover.style.flexShrink).toBe("1");
+    expect(takeover.style.borderTopWidth).toBe("1px");
   });
 
   it("pins question actions below a scrollable question body", () => {

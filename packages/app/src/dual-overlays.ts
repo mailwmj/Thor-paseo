@@ -1,5 +1,4 @@
 import { THOR_DUAL_ENABLED } from "./dual-build-flag";
-import { useApprovalTakeoverSelection } from "./agent-stream/approval-takeover-selection";
 
 /**
  * The lower screen's overlay helpers, for upstream files.
@@ -66,12 +65,6 @@ export function showBottomGitTab(): void {
   ).useConsoleTabStore
     .getState()
     .openMoreSubpage("git");
-}
-
-// THOR(approval-takeover): callers use this only for user navigation on the lower surface.
-export function recordBottomUserNavigation(): void {
-  if (!THOR_DUAL_ENABLED) return;
-  useApprovalTakeoverSelection.getState().recordUserNavigation();
 }
 
 // THOR(bottom-conversation): the lower screen asked an upper tab it already shows to flash.

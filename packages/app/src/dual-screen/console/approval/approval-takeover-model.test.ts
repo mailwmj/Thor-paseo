@@ -1,19 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { shallow } from "zustand/shallow";
 import type { SessionState } from "@/stores/session-store";
 import { selectApprovalFields } from "./approval-takeover-selector";
 import type { Agent, WorkspaceDescriptor } from "@/stores/session-store";
-import type { ActiveWorkspaceSelection } from "@/stores/last-workspace-selection";
-import type { WorkspaceTabTarget } from "@/workspace-tabs/model";
 import type { PendingPermission } from "@/types/shared";
 import { permissionIdentity } from "@/agent-stream/permission-request-controller";
 import { createApprovalArrivalOrder } from "./approval-arrival-order";
+import type { ConsoleConversation } from "../console-tab-store";
 import {
+  applyApprovalTakeoverEffects,
   createApprovalTakeoverState,
   syncApprovalTakeover,
   type ApprovalQueueItem,
   type ApprovalTakeoverState,
-  type ApprovalTakeoverSyncInput,
 } from "./approval-takeover-model";
 
 function createPermission(
@@ -119,32 +118,22 @@ function createWorkspace(overrides: Partial<WorkspaceDescriptor>): WorkspaceDesc
   };
 }
 
-const TOP_SELECTION: ActiveWorkspaceSelection = { serverId: "srv-1", workspaceId: "ws-1" };
-const TOP_SELECTION_B: ActiveWorkspaceSelection = { serverId: "srv-1", workspaceId: "ws-2" };
-const INITIAL_TARGET: WorkspaceTabTarget = { kind: "agent", agentId: "agent-initial" };
-const INITIAL_TAB_ID = "tab-initial";
+const CONVERSATION_BEFORE_ARRIVAL: ConsoleConversation = {
+  serverId: "srv-1",
+  workspaceId: "ws-9",
+  agentId: "agent-before",
+};
+
+function conversationOf(agentId: string, workspaceId = "ws-1"): ConsoleConversation {
+  return { serverId: "srv-1", workspaceId, agentId };
+}
 
 function sync(
   state: ApprovalTakeoverState,
   items: Map<string, ApprovalQueueItem>,
-  overrides: Partial<ApprovalTakeoverSyncInput> = {},
+  conversation: ConsoleConversation | null = null,
 ) {
-  return syncApprovalTakeover(state, {
-    items,
-    bottomTab: "input",
-    topSelection: TOP_SELECTION,
-    topTarget: INITIAL_TARGET,
-    topTabId: INITIAL_TAB_ID,
-    ...overrides,
-  });
-}
-
-function onAgent(agentId: string, workspaceId = "ws-1") {
-  return {
-    topSelection: { serverId: "srv-1", workspaceId } as ActiveWorkspaceSelection,
-    topTarget: { kind: "agent", agentId } as WorkspaceTabTarget,
-    topTabId: `tab-${agentId}`,
-  };
+  return syncApprovalTakeover(state, { items, conversation });
 }
 
 describe("cross-host arrival order", () => {
@@ -203,7 +192,7 @@ describe("approval selector", () => {
       pendingPermissions: new Map([[permission.key, permission]]),
       agents: new Map([
         ["target", createAgent({ id: "target", workspaceId: "ws-1" })],
-        ["other", createAgent({ id: "other", title: "Old" })],
+        ["other", createAgent({ id: "other", title: "Old", workspaceId: "ws-1" })],
       ]),
       agentDetails: new Map(),
       workspaces: new Map([["ws-1", createWorkspace({})]]),
@@ -215,245 +204,123 @@ describe("approval selector", () => {
           ...session,
           agents: new Map(session.agents).set(
             "other",
-            createAgent({ id: "other", title: "Updated" }),
+            createAgent({ id: "other", title: "Updated", workspaceId: "ws-1" }),
           ),
         },
       },
     });
     expect(shallow(before, after)).toBe(true);
   });
+
+  it("skips a request whose agent has no workspace to show a conversation for", () => {
+    const permission = createPermission("p", "homeless");
+    const session = {
+      pendingPermissions: new Map([[permission.key, permission]]),
+      agents: new Map([["homeless", createAgent({ id: "homeless", workspaceId: undefined })]]),
+      agentDetails: new Map(),
+      workspaces: new Map(),
+    } as unknown as SessionState;
+    expect(selectApprovalFields({ sessions: { srv: session } })).toEqual([]);
+  });
 });
 
 describe("syncApprovalTakeover", () => {
-  it("does not displace the current request while later requests arrive", () => {
-    const itemA = createItem("perm-A", "agent-A");
-    const itemB = createItem("perm-B", "agent-B");
-    let state = createApprovalTakeoverState();
+  it("opens the requesting agent's conversation page and leaves the rest alone", () => {
+    const item = createItem("perm-A", "agent-A");
+    const entered = sync(createApprovalTakeoverState(), new Map([[item.key, item]]));
 
-    const entered = sync(state, new Map([["perm-A", itemA]]));
-    state = entered.state;
-    expect(entered.effects.navigateToAgent).toEqual({
-      serverId: "srv-1",
-      agentId: "agent-A",
-      workspaceId: "ws-1",
-    });
-    expect(state.currentKey).toBe("perm-A");
-
-    const second = sync(
-      state,
-      new Map([
-        ["perm-A", itemA],
-        ["perm-B", itemB],
-      ]),
-      onAgent("agent-A"),
-    );
-    state = second.state;
-    expect(second.effects.navigateToAgent).toBeUndefined();
-    expect(state.currentKey).toBe("perm-A");
-    expect(state.queue).toEqual(["perm-A", "perm-B"]);
-
-    // A resolves; the next request in arrival order takes over.
-    const advanced = sync(state, new Map([["perm-B", itemB]]), onAgent("agent-A"));
-    state = advanced.state;
-    expect(advanced.effects.navigateToAgent).toEqual({
-      serverId: "srv-1",
-      agentId: "agent-B",
-      workspaceId: "ws-1",
-    });
-    expect(state.currentKey).toBe("perm-B");
-    expect(state.queue).toEqual(["perm-B"]);
+    expect(entered.effects.openConversation).toEqual(conversationOf("agent-A"));
+    expect(entered.effects.restore).toBeUndefined();
+    expect(entered.state.currentKey).toBe("perm-A");
+    expect(entered.state.queue).toEqual(["perm-A"]);
+    expect(entered.state.baseline).toEqual({ conversation: null });
   });
 
-  it("restores the original selection after consecutive requests", () => {
-    const first = createItem("first", "agent-first");
-    const second = createItem("second", "agent-second");
+  it("keeps the page that is already open when it is the request's own agent", () => {
+    const item = createItem("perm-A", "agent-A");
+    const entered = sync(
+      createApprovalTakeoverState(),
+      new Map([[item.key, item]]),
+      conversationOf("agent-A"),
+    );
+    expect(entered.effects.openConversation).toBeUndefined();
+    expect(entered.state.currentKey).toBe("perm-A");
+  });
+
+  it("returns to the lower page that was open before the first request", () => {
+    const item = createItem("perm-A", "agent-A");
+    const entered = sync(
+      createApprovalTakeoverState(),
+      new Map([[item.key, item]]),
+      CONVERSATION_BEFORE_ARRIVAL,
+    );
+    const finished = sync(entered.state, new Map());
+    expect(finished.effects.restore).toEqual({ conversation: CONVERSATION_BEFORE_ARRIVAL });
+    expect(finished.state).toEqual({ queue: [], currentKey: null, baseline: null });
+  });
+
+  it("does not displace the current request when a second one arrives", () => {
+    const itemA = createItem("perm-A", "agent-A");
+    const itemB = createItem("perm-B", "agent-B");
+    const entered = sync(createApprovalTakeoverState(), new Map([[itemA.key, itemA]]));
+    const second = sync(
+      entered.state,
+      new Map([
+        [itemA.key, itemA],
+        [itemB.key, itemB],
+      ]),
+      conversationOf("agent-A"),
+    );
+
+    expect(second.effects.openConversation).toBeUndefined();
+    expect(second.state.currentKey).toBe("perm-A");
+    expect(second.state.queue).toEqual(["perm-A", "perm-B"]);
+  });
+
+  it("moves to the next request's page when the current one is answered", () => {
+    const itemA = createItem("perm-A", "agent-A");
+    const itemB = createItem("perm-B", "agent-B");
     const entered = sync(
       createApprovalTakeoverState(),
       new Map([
-        [first.key, first],
-        [second.key, second],
+        [itemA.key, itemA],
+        [itemB.key, itemB],
       ]),
     );
-    const landed = sync(
-      entered.state,
-      new Map([
-        [first.key, first],
-        [second.key, second],
-      ]),
-      onAgent("agent-first"),
-    );
-    const advanced = sync(landed.state, new Map([[second.key, second]]), onAgent("agent-first"));
-    const nextLanded = sync(
-      advanced.state,
-      new Map([[second.key, second]]),
-      onAgent("agent-second"),
-    );
-    const finished = sync(nextLanded.state, new Map(), onAgent("agent-second"));
-    expect(finished.effects.restoreTop).toEqual({
-      selection: TOP_SELECTION,
-      target: INITIAL_TARGET,
-      tabId: INITIAL_TAB_ID,
-      paneId: null,
-    });
+    const advanced = sync(entered.state, new Map([[itemB.key, itemB]]), conversationOf("agent-A"));
+
+    expect(advanced.state.currentKey).toBe("perm-B");
+    expect(advanced.state.queue).toEqual(["perm-B"]);
+    expect(advanced.effects.openConversation).toEqual(conversationOf("agent-B"));
+    expect(advanced.effects.restore).toBeUndefined();
   });
 
-  it("restores the previous bottom tab and upper tab after the last request", () => {
-    const item = createItem("perm-1", "agent-target");
-    let state = createApprovalTakeoverState();
+  it("restores the entry page once the last request is answered", () => {
+    const itemA = createItem("perm-A", "agent-A");
+    const itemB = createItem("perm-B", "agent-B");
+    const entered = sync(
+      createApprovalTakeoverState(),
+      new Map([
+        [itemA.key, itemA],
+        [itemB.key, itemB],
+      ]),
+      CONVERSATION_BEFORE_ARRIVAL,
+    );
+    const advanced = sync(entered.state, new Map([[itemB.key, itemB]]), conversationOf("agent-A"));
+    const finished = sync(advanced.state, new Map(), conversationOf("agent-B"));
 
-    const entered = sync(state, new Map([["perm-1", item]]), { bottomTab: "usage" });
-    state = entered.state;
-    expect(entered.effects.navigateToAgent?.agentId).toBe("agent-target");
-
-    const landed = sync(state, new Map([["perm-1", item]]), {
-      bottomTab: "usage",
-      ...onAgent("agent-target"),
-    });
-    state = landed.state;
-    expect(landed.effects.navigateToAgent).toBeUndefined();
-
-    const finished = sync(state, new Map(), {
-      bottomTab: "usage",
-      ...onAgent("agent-target"),
-    });
-    expect(finished.effects.restoreBottomTab).toBe("usage");
-    expect(finished.effects.restoreTop).toEqual({
-      selection: TOP_SELECTION,
-      target: INITIAL_TARGET,
-      tabId: INITIAL_TAB_ID,
-      paneId: null,
-    });
-    expect(finished.state.currentKey).toBeNull();
+    expect(finished.effects.openConversation).toBeUndefined();
+    expect(finished.effects.restore).toEqual({ conversation: CONVERSATION_BEFORE_ARRIVAL });
     expect(finished.state.baseline).toBeNull();
   });
 
-  it("does not restore the bottom tab after the user switches it during preemption", () => {
-    const item = createItem("perm-1", "agent-target");
-    const entered = sync(createApprovalTakeoverState(), new Map([["perm-1", item]]));
-    const switched = sync(entered.state, new Map([["perm-1", item]]), {
-      bottomTab: "more",
-      ...onAgent("agent-target"),
-    });
-    const finished = sync(switched.state, new Map(), {
-      bottomTab: "more",
-      ...onAgent("agent-target"),
-    });
+  it("brings the page back when the lower screen leaves it while the request is pending", () => {
+    const item = createItem("perm-A", "agent-A");
+    const entered = sync(createApprovalTakeoverState(), new Map([[item.key, item]]));
+    const left = sync(entered.state, new Map([[item.key, item]]), null);
 
-    expect(finished.effects.restoreBottomTab).toBeUndefined();
-    expect(finished.effects.restoreTop).toEqual({
-      selection: TOP_SELECTION,
-      target: INITIAL_TARGET,
-      tabId: INITIAL_TAB_ID,
-      paneId: null,
-    });
-  });
-
-  it("records a user selection before its tab state is observed", () => {
-    const item = createItem("perm-1", "agent-target");
-    const entered = sync(createApprovalTakeoverState(), new Map([["perm-1", item]]));
-    const clicked = sync(entered.state, new Map([["perm-1", item]]), { userNavigationRevision: 1 });
-    const finished = sync(clicked.state, new Map(), { userNavigationRevision: 1 });
-    expect(finished.effects.restoreTop).toBeUndefined();
-  });
-
-  it("does not restore when the user changes tabs before navigation lands", () => {
-    const item = createItem("perm-1", "agent-target");
-    const entered = sync(createApprovalTakeoverState(), new Map([["perm-1", item]]));
-    const moved = sync(entered.state, new Map([["perm-1", item]]), {
-      ...onAgent("agent-other"),
-      userNavigationRevision: 1,
-    });
-    const finished = sync(moved.state, new Map(), {
-      ...onAgent("agent-other"),
-      userNavigationRevision: 1,
-    });
-    expect(finished.effects.restoreTop).toBeUndefined();
-  });
-
-  it.each([
-    { topSelection: null, topReady: false, topTarget: null, topTabId: null },
-    {
-      topSelection: { serverId: "srv-1", workspaceId: "ws-1" },
-      topReady: false,
-      topTarget: null,
-      topTabId: "old",
-    },
-    {
-      topSelection: { serverId: "srv-1", workspaceId: "ws-1" },
-      topReady: true,
-      topTarget: null,
-      topTabId: "old",
-    },
-  ])("restores after a programmatic navigation gap %#", (gap) => {
-    const item = createItem("perm-1", "agent-target");
-    const items = new Map([["perm-1", item]]);
-    const entered = sync(createApprovalTakeoverState(), items);
-    const waiting = sync(entered.state, items, gap);
-    const landed = sync(waiting.state, items, onAgent("agent-target"));
-    expect(sync(landed.state, new Map(), onAgent("agent-target")).effects.restoreTop).toBeDefined();
-  });
-
-  it.each([
-    { ...onAgent("agent-other"), topReady: true },
-    { ...onAgent("agent-target"), topTarget: null, topTabId: null, topReady: true },
-  ])("restores after a programmatic change following navigation landing %#", (gap) => {
-    const item = createItem("perm-1", "agent-target");
-    const items = new Map([["perm-1", item]]);
-    const entered = sync(createApprovalTakeoverState(), items);
-    const landed = sync(entered.state, items, { ...onAgent("agent-target"), topReady: true });
-    const waiting = sync(landed.state, items, gap);
-    const returned = sync(waiting.state, items, { ...onAgent("agent-target"), topReady: true });
-    expect(sync(returned.state, new Map(), onAgent("agent-target")).effects.restoreTop).toEqual({
-      selection: TOP_SELECTION,
-      target: INITIAL_TARGET,
-      tabId: INITIAL_TAB_ID,
-      paneId: null,
-    });
-  });
-
-  it("does not restore the upper tab after the user moves it during preemption", () => {
-    const item = createItem("perm-1", "agent-target");
-    const entered = sync(createApprovalTakeoverState(), new Map([["perm-1", item]]));
-    const landed = sync(entered.state, new Map([["perm-1", item]]), onAgent("agent-target"));
-    const moved = sync(landed.state, new Map([["perm-1", item]]), {
-      ...onAgent("agent-other"),
-      userNavigationRevision: 1,
-    });
-    const finished = sync(moved.state, new Map(), {
-      ...onAgent("agent-other"),
-      userNavigationRevision: 1,
-    });
-
-    expect(finished.effects.restoreTop).toBeUndefined();
-    expect(finished.effects.restoreBottomTab).toBe("input");
-  });
-
-  it("does not yank the upper screen to the next request after the user moved it", () => {
-    const itemA = createItem("perm-A", "agent-A");
-    const itemB = createItem("perm-B", "agent-B");
-    const entered = sync(createApprovalTakeoverState(), new Map([["perm-A", itemA]]));
-    const landed = sync(entered.state, new Map([["perm-A", itemA]]), onAgent("agent-A"));
-    const moved = sync(landed.state, new Map([["perm-A", itemA]]), {
-      ...onAgent("agent-other"),
-      userNavigationRevision: 1,
-    });
-
-    const advanced = sync(
-      moved.state,
-      new Map([
-        ["perm-A", itemA],
-        ["perm-B", itemB],
-      ]),
-      { ...onAgent("agent-other"), userNavigationRevision: 1 },
-    );
-    expect(advanced.effects.navigateToAgent).toBeUndefined();
-
-    const next = sync(advanced.state, new Map([["perm-B", itemB]]), {
-      ...onAgent("agent-other"),
-      userNavigationRevision: 1,
-    });
-    expect(next.effects.navigateToAgent).toBeUndefined();
-    expect(next.state.currentKey).toBe("perm-B");
+    expect(left.effects.openConversation).toEqual(conversationOf("agent-A"));
+    expect(left.state.baseline).toEqual({ conversation: null });
   });
 
   it("advances when the current request is resolved elsewhere", () => {
@@ -462,92 +329,46 @@ describe("syncApprovalTakeover", () => {
     const entered = sync(
       createApprovalTakeoverState(),
       new Map([
-        ["perm-A", itemA],
-        ["perm-B", itemB],
+        [itemA.key, itemA],
+        [itemB.key, itemB],
       ]),
     );
-    expect(entered.state.currentKey).toBe("perm-A");
+    const advanced = sync(entered.state, new Map([[itemB.key, itemB]]), conversationOf("agent-A"));
 
-    const advanced = sync(entered.state, new Map([["perm-B", itemB]]), onAgent("agent-A"));
     expect(advanced.state.currentKey).toBe("perm-B");
-    expect(advanced.state.queue).toEqual(["perm-B"]);
-    expect(advanced.effects.navigateToAgent?.agentId).toBe("agent-B");
+    expect(advanced.effects.openConversation).toEqual(conversationOf("agent-B"));
+  });
+});
+
+describe("applyApprovalTakeoverEffects", () => {
+  it("opens the request's page and closes it again when nothing is left", () => {
+    const openConversation = vi.fn();
+    const closeConversation = vi.fn();
+    const deps = { openConversation, closeConversation };
+    const item = createItem("perm-A", "agent-A");
+
+    const entered = sync(createApprovalTakeoverState(), new Map([[item.key, item]]));
+    applyApprovalTakeoverEffects(entered.effects, deps);
+    expect(openConversation).toHaveBeenCalledWith(conversationOf("agent-A"));
+
+    const finished = sync(entered.state, new Map());
+    applyApprovalTakeoverEffects(finished.effects, deps);
+    expect(closeConversation).toHaveBeenCalledTimes(1);
   });
 
-  it("restores across a workspace change", () => {
-    const item = createItem("perm-1", "agent-target", "ws-2");
-    const entered = sync(createApprovalTakeoverState(), new Map([["perm-1", item]]));
-    expect(entered.effects.navigateToAgent?.workspaceId).toBe("ws-2");
-    const landed = sync(entered.state, new Map([["perm-1", item]]), {
-      ...onAgent("agent-target", "ws-2"),
-      topSelection: TOP_SELECTION_B,
-    });
-    const finished = sync(landed.state, new Map(), {
-      ...onAgent("agent-target", "ws-2"),
-      topSelection: TOP_SELECTION_B,
-    });
-    expect(finished.effects.restoreTop).toEqual({
-      selection: TOP_SELECTION,
-      target: INITIAL_TARGET,
-      tabId: INITIAL_TAB_ID,
-      paneId: null,
-    });
-  });
-  it("waits for readiness, then restores only if the last approval target is still focused", () => {
-    const item = createItem("p", "agent-target", "ws-2");
-    const entered = sync(createApprovalTakeoverState(), new Map([[item.key, item]]));
-    const waiting = sync(entered.state, new Map(), {
-      topReady: false,
-      topSelection: null,
-      topTarget: null,
-      topTabId: null,
-    });
-    expect(waiting.effects.restoreTop).toBeUndefined();
-    expect(waiting.state.baseline).not.toBeNull();
-    const landed = sync(waiting.state, new Map(), {
-      ...onAgent("agent-target", "ws-2"),
-      topReady: true,
-    });
-    expect(landed.effects.restoreTop?.selection).toEqual(TOP_SELECTION);
-    const other = sync(waiting.state, new Map(), {
-      ...onAgent("agent-other", "ws-2"),
-      topReady: true,
-    });
-    expect(other.effects.restoreTop).toBeUndefined();
-    expect(other.state.baseline).toBeNull();
-    const timeout = sync(waiting.state, new Map(), { topReady: false, restoreTimedOut: true });
-    expect(timeout.effects.restoreTop).toBeUndefined();
-    expect(timeout.state.baseline).toBeNull();
-  });
-  it("preserves the original baseline when a new approval arrives while restore waits for readiness", () => {
-    const first = createItem("first", "agent-first", "ws-2");
-    const second = createItem("second", "agent-second", "ws-3");
-    const initial = sync(createApprovalTakeoverState(), new Map([[first.key, first]]));
-    const gap = { topReady: false, topSelection: TOP_SELECTION_B, topTarget: null, topTabId: null };
-    const waiting = sync(initial.state, new Map(), gap);
-    const resumed = sync(waiting.state, new Map([[second.key, second]]), {
-      ...gap,
-      bottomTab: "usage",
-    });
-    expect(resumed.state.baseline?.topSelection).toEqual(TOP_SELECTION);
-    expect(resumed.state.baseline?.userChangedBottomTab).toBe(true);
-    expect(resumed.state.baseline?.expectedAgentId).toBe("agent-second");
-    expect(resumed.effects.navigateToAgent?.agentId).toBe("agent-second");
-    const waitingAgain = sync(resumed.state, new Map(), { ...gap, bottomTab: "usage" });
-    const done = sync(waitingAgain.state, new Map(), {
-      ...onAgent("agent-second", "ws-3"),
-      topReady: true,
-      bottomTab: "usage",
-    });
-    expect(done.effects.restoreTop?.selection).toEqual(TOP_SELECTION);
-    expect(done.effects.restoreBottomTab).toBeUndefined();
-    const userMoved = sync(waiting.state, new Map([[second.key, second]]), {
-      ...gap,
-      bottomTab: "usage",
-      userNavigationRevision: 1,
-    });
-    expect(userMoved.state.baseline?.userMovedTop).toBe(true);
-    expect(userMoved.state.baseline?.userChangedBottomTab).toBe(true);
-    expect(userMoved.effects.navigateToAgent).toBeUndefined();
+  it("reopens the page that was open before the request arrived", () => {
+    const openConversation = vi.fn();
+    const closeConversation = vi.fn();
+    const item = createItem("perm-A", "agent-A");
+    const entered = sync(
+      createApprovalTakeoverState(),
+      new Map([[item.key, item]]),
+      CONVERSATION_BEFORE_ARRIVAL,
+    );
+    const finished = sync(entered.state, new Map());
+    applyApprovalTakeoverEffects(finished.effects, { openConversation, closeConversation });
+
+    expect(openConversation).toHaveBeenCalledWith(CONVERSATION_BEFORE_ARRIVAL);
+    expect(closeConversation).not.toHaveBeenCalled();
   });
 });

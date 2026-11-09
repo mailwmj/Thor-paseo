@@ -21,12 +21,9 @@ const foregroundColorMapping = (theme: Theme) => ({ color: theme.colors.foregrou
 export function ParentAgentPill({
   serverId,
   parentAgentId,
-  onNavigate,
 }: {
   serverId: string;
   parentAgentId: string;
-  // THOR(approval-takeover): the lower surface records user navigation before opening.
-  onNavigate?: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const parent = useParentAgent(serverId, parentAgentId);
@@ -43,9 +40,8 @@ export function ParentAgentPill({
   );
   const openParent = parent.open;
   const open = useCallback(() => {
-    onNavigate?.();
     openParent();
-  }, [onNavigate, openParent]);
+  }, [openParent]);
   const label = parent.label ?? t("subagents.parent.backToParent");
 
   return (

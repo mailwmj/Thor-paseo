@@ -120,8 +120,6 @@ const navigation = vi.hoisted(() => ({
   agent: vi.fn(),
   workspace: vi.fn(),
   dismissAll: vi.fn(),
-  mounts: 0,
-  unmounts: 0,
 }));
 vi.mock("@gorhom/bottom-sheet", async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
@@ -176,31 +174,50 @@ vi.mock("@gorhom/bottom-sheet", async (importOriginal) => {
     }),
   };
 });
-vi.mock("../console/approval/approval-takeover-host", async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import("../console/approval/approval-takeover-host")>();
+vi.mock("@/agent-stream/view", async () => {
+  const { forwardRef, useImperativeHandle } = await import("react");
   return {
-    ApprovalTakeoverHost: (props: { active: boolean }) => {
-      React.useEffect(() => {
-        navigation.mounts++;
-        return () => {
-          navigation.unmounts++;
-        };
-      }, []);
-      return <actual.ApprovalTakeoverHost {...props} />;
-    },
+    AgentStreamView: forwardRef(function StreamViewMock(
+      props: Record<string, unknown>,
+      ref: React.Ref<unknown>,
+    ) {
+      useImperativeHandle(ref, () => ({
+        scrollToBottom: () => {},
+        prepareForViewportChange: () => {},
+      }));
+      return <div data-testid="stream-view" data-agent={String(props.agentId)} />;
+    }),
   };
 });
+vi.mock("@/dual-screen/console/conversation/use-viewed-conversation", () => ({
+  useViewedConversationAgent: () => {},
+}));
 // The unit runner cannot execute Metro's conditional require with the build flag on.
 // Retain the production helper's enabled branch while testing the real track callbacks.
 vi.mock("@/dual-overlays", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/dual-overlays")>();
-  const { useApprovalTakeoverSelection } =
-    await import("@/agent-stream/approval-takeover-selection");
+  const { useConsoleTabStore } = await import("../console/console-tab-store");
   return {
     ...actual,
-    recordBottomUserNavigation: () =>
-      useApprovalTakeoverSelection.getState().recordUserNavigation(),
+    showBottomGitTab: () => useConsoleTabStore.getState().openMoreSubpage("git"),
+  };
+});
+// The switch-off build resolves the dual state through a conditional `require`; in the unit
+// runner that loads a second copy of the store, so the lower card would never see itself as the
+// owner. Read the same store this file uses.
+vi.mock("@/dual-top-clean", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/dual-top-clean")>();
+  const { useDualScreenStore } = await import("../dual-screen-store");
+  return {
+    ...actual,
+    getIsThorDualActive: () => {
+      const dual = useDualScreenStore.getState().dual;
+      return dual.surfaceVisible && dual.displayOn && dual.foreground;
+    },
+    useIsThorDualActive: () =>
+      useDualScreenStore(
+        (state) => state.dual.surfaceVisible && state.dual.displayOn && state.dual.foreground,
+      ),
   };
 });
 vi.mock("@/utils/navigate-to-agent", () => ({ navigateToAgent: navigation.agent }));
@@ -215,7 +232,6 @@ import { visibleWorkspaceStore } from "../shared/visible-workspace";
 import { useWorkspaceLayoutStore, findPaneById } from "@/stores/workspace-layout-store";
 import { useSessionStore, type Agent, type SessionState } from "@/stores/session-store";
 import type { PendingPermission } from "@/types/shared";
-import { useApprovalTakeoverSelection } from "@/agent-stream/approval-takeover-selection";
 import { confirmBottomDialog } from "../overlays/bottom-confirm-dialog";
 import { useConsoleTabStore } from "../console/console-tab-store";
 
@@ -316,21 +332,43 @@ function focused(workspace: string) {
   const layout = useWorkspaceLayoutStore.getState().layoutByWorkspace[`host:${workspace}`];
   return findPaneById(layout.root, layout.focusedPaneId)?.focusedTabId;
 }
-describe("approval takeover in bottom screen", () => {
-  it("keeps the host and restores the original tab through a ready gap and consecutive approvals", async () => {
-    const { store, a, b, node, root, release } = setup();
+function setPending(map: Map<string, PendingPermission>) {
+  useSessionStore.getState().setPendingPermissions("host", map);
+}
+
+function secondRequest(): PendingPermission {
+  return {
+    ...permission,
+    key: "c:req",
+    agentId: "c",
+    request: { ...permission.request, id: "c-request" },
+  };
+}
+
+function withAgentC(): void {
+  const session = useSessionStore.getState().sessions.host;
+  useSessionStore.setState({
+    sessions: {
+      host: { ...session, agents: new Map([...session.agents, ["c", agent("c", "three")]]) },
+    },
+  });
+}
+
+function cardIn(node: HTMLElement) {
+  return node.querySelector(
+    '[data-testid="console-conversation"] [data-testid="approval-takeover"]',
+  );
+}
+
+describe("approval in the lower conversation page", () => {
+  it("walks consecutive requests through their pages and returns to the tab", async () => {
+    const { node, root, release } = setup();
+    withAgentC();
     useConsoleTabStore.getState().setActiveTab("usage");
-    navigation.agent.mockReset();
-    navigation.workspace.mockReset();
+    const topTab = focused("one");
+    request.respond.mockReset();
+    request.respond.mockResolvedValue({ status: "ok" });
     navigation.dismissAll.mockReset();
-    navigation.mounts = 0;
-    navigation.unmounts = 0;
-    navigation.agent.mockImplementation(() => {
-      visibleWorkspaceStore.publish({
-        selection: { serverId: "host", workspaceId: "two" },
-        ready: false,
-      });
-    });
     try {
       await act(async () =>
         root.render(
@@ -339,60 +377,72 @@ describe("approval takeover in bottom screen", () => {
           </BottomScreenProviders>,
         ),
       );
-      await act(async () =>
-        useSessionStore
-          .getState()
-          .setPendingPermissions("host", new Map([[permission.key, permission]])),
-      );
-      expect(navigation.agent).toHaveBeenCalledTimes(1);
-      expect(node.querySelector('[data-testid="bottom-composer-disabled"]')).not.toBeNull();
-      await act(async () => {
-        visibleWorkspaceStore.publish({
-          selection: { serverId: "host", workspaceId: "two" },
-          ready: true,
-        });
-        store.focusTab("host:two", b);
+      await act(async () => setPending(new Map([[permission.key, permission]])));
+
+      expect(useConsoleTabStore.getState().conversation).toEqual({
+        serverId: "host",
+        workspaceId: "two",
+        agentId: "b",
       });
-      const second = {
-        ...permission,
-        key: "b:req2",
-        request: { ...permission.request, id: "req2" },
-      };
+      expect(cardIn(node)).not.toBeNull();
+      expect(node.querySelector('[data-testid="console-conversation-title"]')?.textContent).toBe(
+        "b",
+      );
+      expect(useConsoleTabStore.getState().activeTab).toBe("usage");
+      expect(focused("one")).toBe(topTab);
+
+      const second = secondRequest();
       await act(async () =>
-        useSessionStore.getState().setPendingPermissions(
-          "host",
+        setPending(
           new Map([
             [permission.key, permission],
             [second.key, second],
           ]),
         ),
       );
-      await act(async () =>
-        useSessionStore.getState().setPendingPermissions("host", new Map([[second.key, second]])),
+      expect(node.querySelector('[data-testid="approval-takeover-queue-badge"]')?.textContent).toBe(
+        "1/2",
       );
-      await act(async () => useSessionStore.getState().setPendingPermissions("host", new Map()));
-      expect(navigation.workspace).not.toHaveBeenCalled();
-      await act(async () =>
-        visibleWorkspaceStore.publish({
-          selection: { serverId: "host", workspaceId: "two" },
-          ready: true,
-        }),
+
+      await act(async () => {
+        (
+          node.querySelector('[data-testid="permission-request-action-allow"]') as HTMLElement
+        ).click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      await act(async () => setPending(new Map([[second.key, second]])));
+
+      expect(useConsoleTabStore.getState().conversation?.agentId).toBe("c");
+      expect(node.querySelector('[data-testid="console-conversation-title"]')?.textContent).toBe(
+        "c",
       );
-      expect(navigation.workspace).toHaveBeenCalledWith({ serverId: "host", workspaceId: "one" });
-      expect(focused("one")).toBe(a);
-      expect(navigation.dismissAll).toHaveBeenCalledTimes(1);
-      expect(navigation.mounts).toBe(1);
-      expect(navigation.unmounts).toBe(0);
+      expect(request.respond).toHaveBeenCalledTimes(1);
+      expect(navigation.dismissAll).toHaveBeenCalledTimes(2);
+
+      await act(async () => {
+        (
+          node.querySelector('[data-testid="permission-request-action-allow"]') as HTMLElement
+        ).click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      await act(async () => setPending(new Map()));
+
+      expect(request.respond).toHaveBeenCalledTimes(2);
+      expect(useConsoleTabStore.getState().conversation).toBeNull();
       expect(useConsoleTabStore.getState().activeTab).toBe("usage");
+      expect(cardIn(node)).toBeNull();
+      expect(focused("one")).toBe(topTab);
     } finally {
       await act(async () => root.unmount());
       release();
       useDualScreenStore.getState().reset();
+      useConsoleTabStore.getState().reset();
       useSessionStore.setState({ sessions: {} });
     }
   }, 30000);
-  it("mounts the question card in the real bottom composer assembly", async () => {
-    const { store, b, node, root, release } = setup();
+
+  it("mounts the question card inside the request's conversation page", async () => {
+    const { node, root, release } = setup();
     const question: PendingPermission = {
       key: "b:question",
       agentId: "b",
@@ -423,21 +473,10 @@ describe("approval takeover in bottom screen", () => {
           </BottomScreenProviders>,
         ),
       );
-      await act(async () =>
-        useSessionStore
-          .getState()
-          .setPendingPermissions("host", new Map([[question.key, question]])),
-      );
+      await act(async () => setPending(new Map([[question.key, question]])));
 
-      expect(node.querySelector('[data-testid="approval-takeover"]')).not.toBeNull();
-      await act(async () => {
-        visibleWorkspaceStore.publish({
-          selection: { serverId: "host", workspaceId: "two" },
-          ready: true,
-        });
-        store.focusTab("host:two", b);
-      });
-      expect(node.querySelector('[data-testid="approval-takeover"]')).not.toBeNull();
+      expect(useConsoleTabStore.getState().conversation?.agentId).toBe("b");
+      expect(cardIn(node)).not.toBeNull();
       expect(node.querySelector('[data-testid="question-form-card"]')).not.toBeNull();
       const fast = node.querySelector('[aria-label="Fast"]') as HTMLElement;
       expect(fast).not.toBeNull();
@@ -448,36 +487,15 @@ describe("approval takeover in bottom screen", () => {
       await act(async () => root.unmount());
       release();
       useDualScreenStore.getState().reset();
+      useConsoleTabStore.getState().reset();
       useSessionStore.setState({ sessions: {} });
     }
   }, 30000);
-  it("restores the original tab after same-workspace navigation and cancels all confirmations", async () => {
-    const { store, a, node, root, release } = setup();
-    const session = useSessionStore.getState().sessions.host;
-    useSessionStore.setState({
-      sessions: {
-        host: {
-          ...session,
-          agents: new Map([
-            ["a", agent("a", "one")],
-            ["b", agent("b", "one")],
-          ]),
-        },
-      },
-    });
-    const b = store.openTab({
-      workspaceKey: "host:one",
-      target: { kind: "agent", agentId: "b" },
-      intent: "reveal",
-    })!;
-    store.focusTab("host:one", a);
-    navigation.agent.mockReset();
-    navigation.workspace.mockReset();
-    navigation.dismissAll.mockReset();
-    navigation.mounts = 0;
-    navigation.unmounts = 0;
-    navigation.agent.mockImplementation(() => store.focusTab("host:one", b));
+
+  it("cancels the lower confirmations before the request's page opens", async () => {
+    const { node, root, release } = setup();
     const action = vi.fn();
+    navigation.dismissAll.mockReset();
     try {
       await act(async () =>
         root.render(
@@ -493,95 +511,32 @@ describe("approval takeover in bottom screen", () => {
         second = confirmBottomDialog({ title: "Detach?", message: "Confirm" });
       });
       expect(node.querySelector('[data-testid="bottom-confirm-dialog"]')).not.toBeNull();
-      await act(async () =>
-        useSessionStore
-          .getState()
-          .setPendingPermissions("host", new Map([[permission.key, permission]])),
-      );
+      await act(async () => setPending(new Map([[permission.key, permission]])));
       await act(async () => {
         if (await first) action();
         expect(await second).toBe(false);
       });
+
       expect(action).not.toHaveBeenCalled();
       expect(node.querySelector('[data-testid="bottom-confirm-dialog"]')).toBeNull();
-      expect(focused("one")).toBe(b);
-      await act(async () => useSessionStore.getState().setPendingPermissions("host", new Map()));
-      expect(focused("one")).toBe(a);
-      expect(navigation.mounts).toBe(1);
-      expect(navigation.unmounts).toBe(0);
+      expect(useConsoleTabStore.getState().conversation?.agentId).toBe("b");
+      expect(cardIn(node)).not.toBeNull();
       expect(navigation.dismissAll).toHaveBeenCalledTimes(1);
-      expect(node.querySelector('[data-testid="approval-takeover"]')).toBeNull();
     } finally {
       await act(async () => root.unmount());
       release();
       useDualScreenStore.getState().reset();
+      useConsoleTabStore.getState().reset();
       useSessionStore.setState({ sessions: {} });
     }
   }, 30000);
-  it.each(["two", "three"])(
-    "respects a track choice in workspace %s",
-    async (childWorkspace) => {
-      const { store, b, node, root, release } = setup();
-      const session = useSessionStore.getState().sessions.host;
-      const child = { ...agent("child", childWorkspace), labels: { "paseo.parent-agent-id": "b" } };
-      useSessionStore.setState({
-        sessions: { host: { ...session, agents: new Map([...session.agents, ["child", child]]) } },
-      });
-      navigation.agent.mockReset();
-      navigation.workspace.mockReset();
-      navigation.agent.mockImplementation(({ agentId }: { agentId: string }) => {
-        if (agentId === "b") {
-          visibleWorkspaceStore.publish({
-            selection: { serverId: "host", workspaceId: "two" },
-            ready: true,
-          });
-          store.focusTab("host:two", b);
-        } else
-          visibleWorkspaceStore.publish({
-            selection: { serverId: "host", workspaceId: childWorkspace },
-            ready: true,
-          });
-      });
-      try {
-        await act(async () =>
-          root.render(
-            <BottomScreenProviders>
-              <BottomComposerScreen />
-            </BottomScreenProviders>,
-          ),
-        );
-        await act(async () =>
-          useSessionStore
-            .getState()
-            .setPendingPermissions("host", new Map([[permission.key, permission]])),
-        );
-        const header = node.querySelector<HTMLElement>('[data-testid="subagents-track-header"]');
-        expect(header).not.toBeNull();
-        await act(async () => header!.click());
-        const row = node.querySelector<HTMLElement>('[data-testid="subagents-track-row-child"]');
-        expect(row).not.toBeNull();
-        const revision = useApprovalTakeoverSelection.getState().userNavigationRevision;
-        await act(async () => row!.click());
-        expect(useApprovalTakeoverSelection.getState().userNavigationRevision).toBe(revision + 1);
-        await act(async () => useSessionStore.getState().setPendingPermissions("host", new Map()));
-        expect(navigation.workspace).not.toHaveBeenCalled();
-      } finally {
-        await act(async () => root.unmount());
-        release();
-        useDualScreenStore.getState().reset();
-        useSessionStore.setState({ sessions: {} });
-      }
-    },
-    30000,
-  );
-  it("dismisses an open model sheet when approval starts", async () => {
+
+  it("dismisses an open model sheet when the request arrives", async () => {
     const { node, root, release } = setup();
     const session = useSessionStore.getState().sessions.host;
     useSessionStore.setState({
       sessions: { host: { ...session, client: {} as SessionState["client"] } },
     });
-    navigation.agent.mockReset();
-    navigation.workspace.mockReset();
     navigation.dismissAll.mockReset();
     try {
       await act(async () =>
@@ -595,190 +550,19 @@ describe("approval takeover in bottom screen", () => {
         node.querySelector<HTMLElement>('[data-testid="combined-model-selector"]')!.click(),
       );
       expect(node.querySelector('[data-testid="agent-controls-model-sheet"]')).not.toBeNull();
-      await act(async () =>
-        useSessionStore
-          .getState()
-          .setPendingPermissions("host", new Map([[permission.key, permission]])),
-      );
+      await act(async () => setPending(new Map([[permission.key, permission]])));
+
       expect(navigation.dismissAll).toHaveBeenCalledTimes(1);
       expect(node.querySelector('[data-testid="agent-controls-model-sheet"]')).toBeNull();
-      await act(async () => useSessionStore.getState().setPendingPermissions("host", new Map()));
+      expect(useConsoleTabStore.getState().conversation?.agentId).toBe("b");
+      expect(cardIn(node)).not.toBeNull();
+      await act(async () => setPending(new Map()));
       expect(node.querySelector('[data-testid="agent-controls-model-sheet"]')).toBeNull();
     } finally {
       await act(async () => root.unmount());
       release();
       useDualScreenStore.getState().reset();
-      useSessionStore.setState({ sessions: {} });
-    }
-  }, 30000);
-  it.each(["new", "close"])(
-    "does not restore after a user %s changes the focused tab",
-    async (action) => {
-      const { store, b, root, release } = setup();
-      navigation.agent.mockReset();
-      navigation.workspace.mockReset();
-      navigation.agent.mockImplementation(() => {
-        visibleWorkspaceStore.publish({
-          selection: { serverId: "host", workspaceId: "two" },
-          ready: true,
-        });
-        store.focusTab("host:two", b);
-      });
-      try {
-        await act(async () =>
-          root.render(
-            <BottomScreenProviders>
-              <BottomComposerScreen />
-            </BottomScreenProviders>,
-          ),
-        );
-        await act(async () =>
-          useSessionStore
-            .getState()
-            .setPendingPermissions("host", new Map([[permission.key, permission]])),
-        );
-        const revision = useApprovalTakeoverSelection.getState().userNavigationRevision;
-        let other: string | null = null;
-        if (action === "close") {
-          await act(async () => {
-            other = store.openTab({
-              workspaceKey: "host:two",
-              target: { kind: "new_tab" },
-              intent: "new",
-            });
-            store.focusTab("host:two", b);
-          });
-          await act(async () => store.closeTab("host:two", b));
-        } else {
-          await act(async () => {
-            other = store.openTab({
-              workspaceKey: "host:two",
-              target: { kind: "new_tab" },
-              intent: "new",
-            });
-          });
-        }
-        const chosen = focused("two");
-        expect(useApprovalTakeoverSelection.getState().userNavigationRevision).toBe(revision);
-        expect(chosen).not.toBe(b);
-        if (action === "new") expect(chosen).toBe(other);
-        await act(async () => useSessionStore.getState().setPendingPermissions("host", new Map()));
-        expect(navigation.workspace).not.toHaveBeenCalled();
-        expect(focused("two")).toBe(chosen);
-      } finally {
-        await act(async () => root.unmount());
-        release();
-        useDualScreenStore.getState().reset();
-        useSessionStore.setState({ sessions: {} });
-      }
-    },
-    30000,
-  );
-  it("abandons a pending restore when the route never becomes ready before the deadline", async () => {
-    const { root, release } = setup();
-    navigation.agent.mockReset();
-    navigation.workspace.mockReset();
-    navigation.agent.mockImplementation(() =>
-      visibleWorkspaceStore.publish({
-        selection: { serverId: "host", workspaceId: "two" },
-        ready: false,
-      }),
-    );
-    try {
-      await act(async () =>
-        root.render(
-          <BottomScreenProviders>
-            <BottomComposerScreen />
-          </BottomScreenProviders>,
-        ),
-      );
-      vi.useFakeTimers();
-      await act(async () =>
-        useSessionStore
-          .getState()
-          .setPendingPermissions("host", new Map([[permission.key, permission]])),
-      );
-      await act(async () => useSessionStore.getState().setPendingPermissions("host", new Map()));
-      expect(navigation.workspace).not.toHaveBeenCalled();
-      await act(async () => vi.advanceTimersByTime(10_000));
-      await act(async () =>
-        visibleWorkspaceStore.publish({
-          selection: { serverId: "host", workspaceId: "two" },
-          ready: true,
-        }),
-      );
-      expect(navigation.workspace).not.toHaveBeenCalled();
-    } finally {
-      vi.useRealTimers();
-      await act(async () => root.unmount());
-      release();
-      useDualScreenStore.getState().reset();
-      useSessionStore.setState({ sessions: {} });
-    }
-  }, 30000);
-  it("keeps the original workspace when another approval arrives during the ready gap", async () => {
-    const { store, a, root, release } = setup();
-    const session = useSessionStore.getState().sessions.host;
-    useSessionStore.setState({
-      sessions: {
-        host: { ...session, agents: new Map([...session.agents, ["c", agent("c", "three")]]) },
-      },
-    });
-    const c = store.openTab({
-      workspaceKey: "host:three",
-      target: { kind: "agent", agentId: "c" },
-      intent: "reveal",
-    })!;
-    const second: PendingPermission = {
-      ...permission,
-      key: "c:req",
-      agentId: "c",
-      request: { ...permission.request, id: "c-request" },
-    };
-    navigation.agent.mockReset();
-    navigation.workspace.mockReset();
-    navigation.dismissAll.mockReset();
-    navigation.agent.mockImplementation(({ agentId }: { agentId: string }) => {
-      visibleWorkspaceStore.publish({
-        selection: { serverId: "host", workspaceId: agentId === "b" ? "two" : "three" },
-        ready: false,
-      });
-    });
-    try {
-      await act(async () =>
-        root.render(
-          <BottomScreenProviders>
-            <BottomComposerScreen />
-          </BottomScreenProviders>,
-        ),
-      );
-      await act(async () =>
-        useSessionStore
-          .getState()
-          .setPendingPermissions("host", new Map([[permission.key, permission]])),
-      );
-      await act(async () => useSessionStore.getState().setPendingPermissions("host", new Map()));
-      expect(navigation.workspace).not.toHaveBeenCalled();
-      await act(async () =>
-        useSessionStore.getState().setPendingPermissions("host", new Map([[second.key, second]])),
-      );
-      expect(navigation.agent).toHaveBeenCalledTimes(2);
-      await act(async () => useSessionStore.getState().setPendingPermissions("host", new Map()));
-      expect(navigation.workspace).not.toHaveBeenCalled();
-      await act(async () => {
-        store.focusTab("host:three", c);
-        visibleWorkspaceStore.publish({
-          selection: { serverId: "host", workspaceId: "three" },
-          ready: true,
-        });
-      });
-      expect(navigation.workspace).toHaveBeenCalledWith({ serverId: "host", workspaceId: "one" });
-      expect(focused("one")).toBe(a);
-      expect(navigation.dismissAll).toHaveBeenCalledTimes(2);
-    } finally {
-      await act(async () => root.unmount());
-      release();
-      useDualScreenStore.getState().reset();
+      useConsoleTabStore.getState().reset();
       useSessionStore.setState({ sessions: {} });
     }
   }, 30000);

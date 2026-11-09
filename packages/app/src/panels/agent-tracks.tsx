@@ -22,7 +22,7 @@ import type { TodoEntry } from "@/types/stream";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
 // THOR(bottom-overlays): confirmations raised by the lower surface stay on the lower screen (O4).
 // The switch-off build gets `undefined` here and keeps the upstream `confirmDialog`.
-import { confirmBottomDialog, recordBottomUserNavigation, showBottomGitTab } from "@/dual-overlays";
+import { confirmBottomDialog, showBottomGitTab } from "@/dual-overlays";
 import { buildWorkspaceTabPersistenceKey, type WorkspaceTabTarget } from "@/workspace-tabs/model";
 import { openPreferredWorkspaceTarget } from "@/workspace-tabs/open-beside";
 import { openComposerChanges } from "@/workspace-tabs/open-supporting-view";
@@ -96,8 +96,6 @@ export const AgentTracks = memo(function AgentTracks({
   const detachSubagent = useDetachSubagent(confirm);
   const openSubagentTarget = useCallback(
     (target: WorkspaceTabTarget) => {
-      // THOR(approval-takeover): user navigation takes precedence over restoration.
-      if (isBottomSurface) recordBottomUserNavigation();
       openPreferredWorkspaceTarget({
         workspaceKey,
         target,
@@ -106,7 +104,7 @@ export const AgentTracks = memo(function AgentTracks({
         parentTabId: tabId,
       });
     },
-    [isBottomSurface, openInSidePane, tabId, workspaceKey],
+    [openInSidePane, tabId, workspaceKey],
   );
   const handleOpenSubagent = useCallback(
     ({ serverId: targetServerId, agentId: subagentId }: AgentAddress) => {
@@ -117,13 +115,12 @@ export const AgentTracks = memo(function AgentTracks({
         targetServerId !== serverId ||
         (agent?.workspaceId && agent.workspaceId !== workspaceId)
       ) {
-        if (isBottomSurface) recordBottomUserNavigation();
         navigateToAgent({ serverId: targetServerId, agentId: subagentId });
         return;
       }
       openSubagentTarget({ kind: "agent", agentId: subagentId });
     },
-    [isBottomSurface, openSubagentTarget, serverId, workspaceId],
+    [openSubagentTarget, serverId, workspaceId],
   );
   const handleOpenProviderSubagent = useCallback(
     (ownerAgentId: string, subagentId: string) => {
@@ -140,8 +137,6 @@ export const AgentTracks = memo(function AgentTracks({
     if (!workspaceKey) {
       return;
     }
-    // THOR(approval-takeover): a user opening Changes overrides the captured target.
-    if (isBottomSurface) recordBottomUserNavigation();
     // THOR(git-console): the lower pill shows the changes on the lower Git tab.
     if (isBottomSurface) {
       showBottomGitTab();
@@ -163,13 +158,7 @@ export const AgentTracks = memo(function AgentTracks({
         count={backgroundWorkCount}
         overlayCompactLayout={overlayCompactLayout}
       />
-      {parentAgentId ? (
-        <ParentAgentPill
-          serverId={serverId}
-          parentAgentId={parentAgentId}
-          onNavigate={isBottomSurface ? recordBottomUserNavigation : undefined}
-        />
-      ) : null}
+      {parentAgentId ? <ParentAgentPill serverId={serverId} parentAgentId={parentAgentId} /> : null}
       <AgentTaskList tasks={tasks} overlayCompactLayout={overlayCompactLayout} />
       <TrackComponent
         serverId={serverId}

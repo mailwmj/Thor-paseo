@@ -105,7 +105,7 @@ export function ConsoleShell({
       <ConsoleTabBar alertCount={remindersResult.totalCount} activeTab={activeTab} />
       <View style={styles.contentArea} testID="console-content-area">
         {renderTabContent()}
-        {/* THOR(approval-takeover): covers the tab content while a permission request is pending. */}
+        {/* THOR(approval-takeover): drives the lower conversation and its card; renders nothing. */}
         <ApprovalTakeoverHost active={dualActive} />
       </View>
       {showReservedInputArea ? (

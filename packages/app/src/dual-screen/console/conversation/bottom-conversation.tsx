@@ -13,6 +13,8 @@ import { navigateToAgent } from "@/utils/navigate-to-agent";
 import { density } from "@/styles/density";
 import type { PendingPermission } from "@/types/shared";
 import { useConsoleTabStore, type ConsoleConversation } from "../console-tab-store";
+// THOR(approval-takeover): the pending request's card lives in this page (P2-28).
+import { BottomApprovalCard } from "../approval/bottom-approval-card";
 import {
   buildConversationTabId,
   selectConversationAgent,
@@ -22,7 +24,7 @@ import {
 } from "./conversation-model";
 import { useViewedConversationAgent } from "./use-viewed-conversation";
 
-/** Approval cards on the lower timeline are P2-28's card; this page only reads the transcript. */
+/** The request card is rendered below the transcript; the timeline itself gets none. */
 const NO_PENDING_PERMISSIONS: Map<string, PendingPermission> = new Map();
 
 /**
@@ -109,6 +111,7 @@ export function BottomConversationPage({ conversation }: { conversation: Console
           />
         ) : null}
       </View>
+      <BottomApprovalCard serverId={serverId} agentId={agentId} />
     </View>
   );
 }

@@ -90,9 +90,7 @@ describe("upstream overlay imports", () => {
       expect(overlays.confirmBottomDialog).toBeUndefined();
       const { useApprovalTakeoverSelection } =
         await import("@/agent-stream/approval-takeover-selection");
-      const revision = useApprovalTakeoverSelection.getState().userNavigationRevision;
-      overlays.recordBottomUserNavigation();
-      expect(useApprovalTakeoverSelection.getState().userNavigationRevision).toBe(revision);
+      expect(useApprovalTakeoverSelection.getState().identity).toBeNull();
       // THOR(git-console): the Git-tab switch is a no-op that never evaluates the console store.
       overlays.showBottomGitTab();
       const target = { isBottomSurface: true, messageInputRef: { current: null } };

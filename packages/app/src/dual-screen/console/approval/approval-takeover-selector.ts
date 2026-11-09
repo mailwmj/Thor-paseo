@@ -16,12 +16,16 @@ export function selectApprovalFields(state: { sessions: Record<string, SessionSt
       const agent =
         session.agents.get(permission.agentId) ?? session.agentDetails.get(permission.agentId);
       if (agent?.archivedAt || agent?.background) continue;
-      const workspace = agent?.workspaceId ? session.workspaces.get(agent.workspaceId) : undefined;
+      // P2-28: the card lives in the agent's own conversation page, and that page belongs to a
+      // workspace. A request whose agent has no workspace yet stays answerable on the upper screen.
+      const workspaceId = agent?.workspaceId;
+      if (!workspaceId) continue;
+      const workspace = session.workspaces.get(workspaceId);
       fields.push(
         serverId,
         permission,
         agent?.title?.trim() ?? "",
-        agent?.workspaceId ?? "",
+        workspaceId,
         workspace ? projectNameForWorkspace(workspace) : "",
       );
     }
@@ -37,7 +41,7 @@ export function approvalItemsFromFields(
     const serverId = fields[i] as string;
     const permission = fields[i + 1] as PendingPermission;
     const agentName = (fields[i + 2] as string) || fallbackAgentTitle;
-    const workspaceId = (fields[i + 3] as string) || undefined;
+    const workspaceId = fields[i + 3] as string;
     const projectName = fields[i + 4] as string;
     items.push({
       key: permissionIdentity(serverId, permission.key),

@@ -3,20 +3,20 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
-import type { Agent, SessionState } from "@/stores/session-store";
 import type { PendingPermission } from "@/types/shared";
 import { useSessionStore } from "@/stores/session-store";
+import { useWorkspaceLayoutStore, findPaneById } from "@/stores/workspace-layout-store";
 import { useDualScreenStore } from "@/dual-screen/dual-screen-store";
-import { permissionIdentity } from "@/agent-stream/permission-request-controller";
-import { getQuestionFormDraft } from "@/components/question-form-card-draft-cache";
+import { __setThorDualActiveForTest } from "@/dual-top-clean";
 import { PendingPermissionCards } from "@/agent-stream/pending-permission-cards";
 import { ConsoleShell } from "../console-shell";
-import { findPaneById, useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
-import { restoreApprovalTab } from "./approval-takeover-navigation";
+import { useConsoleTabStore } from "../console-tab-store";
 import { visibleWorkspaceStore } from "../../shared/visible-workspace";
-import { useApprovalTakeoverSelection } from "@/agent-stream/approval-takeover-selection";
+import {
+  createAgentFixture,
+  createSessionFixture,
+} from "../conversation/conversation-test-fixtures";
 
-const navigation = vi.hoisted(() => ({ agent: vi.fn(), workspace: vi.fn() }));
 vi.stubGlobal("React", React);
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 // The Git tab behind the shell has its own suite; the real Changes surface needs a full theme.
@@ -24,7 +24,16 @@ vi.mock("@/git/diff-pane", () => ({ ControlledChangesSurface: () => null }));
 
 vi.mock("react-i18next", () => ({
   initReactI18next: { type: "3rdParty", init: () => {} },
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({
+    t: (key: string, options?: Record<string, string>) =>
+      ({
+        "console.conversation.openOnTop": "Open on top",
+        "common.actions.back": "Back",
+        "agentList.fallbackTitle": "New session",
+      })[key] ??
+      options?.agent ??
+      key,
+  }),
 }));
 vi.mock("@/dual-top-clean", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/dual-top-clean")>()),
@@ -45,12 +54,32 @@ vi.mock("react-native-draggable-flatlist", () => ({
   ShadowDecorator: ({ children }: { children?: React.ReactNode }) => children,
   useDraggableFlatListContext: () => ({ activeKey: null }),
 }));
-// Each tab content has its own suite. Mounting them here would drag the upstream screens (and the
-// packages their comboboxes need) into this graph, which the unit environment cannot parse; the
-// takeover only needs the shell around the content.
+// Each tab content has its own suite; only the shell and its approval state matter here.
 vi.mock("@/dual-screen/console/tabs/status-tab", () => ({ ConsoleStatusTab: () => null }));
 vi.mock("@/dual-screen/console/tabs/usage-tab", () => ({ ConsoleUsageTab: () => null }));
 vi.mock("@/dual-screen/console/tabs/more-tab", () => ({ ConsoleMoreTab: () => null }));
+vi.mock("@/dual-screen/console/console-workspaces-tab", () => ({
+  ConsoleWorkspacesTab: () => null,
+}));
+// The upstream timeline is its own suite's subject; this one is about which page the card is on.
+vi.mock("@/agent-stream/view", async () => {
+  const { forwardRef, useImperativeHandle } = await import("react");
+  return {
+    AgentStreamView: forwardRef(function StreamViewMock(
+      props: Record<string, unknown>,
+      ref: React.Ref<unknown>,
+    ) {
+      useImperativeHandle(ref, () => ({
+        scrollToBottom: () => {},
+        prepareForViewportChange: () => {},
+      }));
+      return <div data-testid="stream-view" data-agent={String(props.agentId)} />;
+    }),
+  };
+});
+vi.mock("@/dual-screen/console/conversation/use-viewed-conversation", () => ({
+  useViewedConversationAgent: () => {},
+}));
 vi.mock("@/runtime/host-runtime", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/runtime/host-runtime")>()),
   useHostRuntimeClient: (serverId: string) =>
@@ -59,47 +88,82 @@ vi.mock("@/runtime/host-runtime", async (importOriginal) => ({
 vi.mock("@/components/markdown/renderer", () => ({
   MarkdownRenderer: ({ text }: { text: string }) => <span>{text}</span>,
 }));
-vi.mock("@/utils/navigate-to-agent", () => ({ navigateToAgent: navigation.agent }));
-vi.mock("@/stores/navigation-active-workspace-store", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/stores/navigation-active-workspace-store")>()),
-  navigateToWorkspace: navigation.workspace,
-}));
 
-const permission: PendingPermission = {
-  key: "agent:request",
-  agentId: "agent",
-  request: {
-    id: "request",
-    provider: "claude",
-    kind: "tool",
-    name: "bash",
-    title: "Run command",
-    actions: [{ id: "allow", label: "Allow", behavior: "allow" }],
-  },
-};
-const agent = {
-  id: "agent",
-  serverId: "server",
-  title: "Agent",
-  status: "running",
-  pendingPermissions: [permission.request],
-  attentionReason: "permission",
-  requiresAttention: true,
-  updatedAt: new Date(),
-  lastActivityAt: null,
-} as unknown as Agent;
-const EMPTY: PendingPermission[] = [];
-function Upper({ serverId = "server" }: { serverId?: string }) {
-  const session = useSessionStore((state) => state.sessions[serverId]);
-  const permissions = session ? [...session.pendingPermissions.values()] : EMPTY;
+const allowAction = { id: "allow", label: "Allow", behavior: "allow" as const };
+
+function createPermission(key: string, agentId: string): PendingPermission {
+  return {
+    key,
+    agentId,
+    request: {
+      id: key,
+      provider: "claude",
+      kind: "tool",
+      name: "bash",
+      title: "Run command",
+      actions: [allowAction],
+    },
+  };
+}
+
+const PERMISSION_A = createPermission("agent-a:request", "agent-a");
+const PERMISSION_B = createPermission("agent-b:request", "agent-b");
+
+function installSession(
+  client: DaemonClient,
+  permissions: PendingPermission[],
+  background = false,
+): void {
+  const session = createSessionFixture({
+    agents: [
+      createAgentFixture({
+        id: "agent-a",
+        serverId: "server",
+        workspaceId: "ws-a",
+        title: "Agent A",
+        background,
+      }),
+      createAgentFixture({
+        id: "agent-b",
+        serverId: "server",
+        workspaceId: "ws-b",
+        title: "Agent B",
+      }),
+    ],
+  });
+  useSessionStore.setState({
+    sessions: {
+      server: {
+        ...session,
+        serverId: "server",
+        client,
+        pendingPermissions: new Map(permissions.map((permission) => [permission.key, permission])),
+        workspaces: new Map(),
+      },
+    },
+  });
+}
+
+function Upper() {
+  const session = useSessionStore((state) => state.sessions.server);
+  const permissions = session ? [...session.pendingPermissions.values()] : [];
   return (
     <PendingPermissionCards
       permissions={permissions}
       client={session?.client ?? null}
-      serverId={serverId}
+      serverId="server"
     />
   );
 }
+
+function arrive(...permissions: PendingPermission[]) {
+  act(() =>
+    useSessionStore
+      .getState()
+      .setPendingPermissions("server", new Map(permissions.map((item) => [item.key, item]))),
+  );
+}
+
 function toggle(sequence: number, active: boolean) {
   useDualScreenStore.getState().applySnapshot({
     sequence,
@@ -117,24 +181,18 @@ function toggle(sequence: number, active: boolean) {
     ime: { generation: 1, bottomPx: 0, densityDpi: 160 },
   });
 }
-function installSession(client: DaemonClient, background = false) {
-  const currentAgent = { ...agent, background };
-  const session = {
-    serverId: "server",
-    client,
-    pendingPermissions: new Map([[permission.key, permission]]),
-    agents: new Map([[agent.id, currentAgent]]),
-    agentDetails: new Map(),
-    workspaces: new Map(),
-  } as unknown as SessionState;
-  useSessionStore.setState({ sessions: { server: session } });
+
+function allowIn(container: HTMLElement) {
+  return container.querySelector('[data-testid="permission-request-action-allow"]') as HTMLElement;
 }
 
-describe("approval takeover lifecycle", () => {
+describe("approval in the lower conversation page", () => {
   let top: HTMLDivElement;
   let bottom: HTMLDivElement;
   let topRoot: Root;
   let bottomRoot: Root;
+  let unpublish: () => void;
+
   beforeEach(() => {
     top = document.createElement("div");
     bottom = document.createElement("div");
@@ -142,9 +200,23 @@ describe("approval takeover lifecycle", () => {
     topRoot = createRoot(top);
     bottomRoot = createRoot(bottom);
     useDualScreenStore.getState().reset();
-    navigation.agent.mockReset();
-    navigation.workspace.mockReset();
+    useConsoleTabStore.getState().reset();
+    useWorkspaceLayoutStore.setState({ layoutByWorkspace: {} });
+    // The upper screen: one workspace with one tab, nothing to do with the requests.
+    const store = useWorkspaceLayoutStore.getState();
+    const tabId = store.openTab({
+      workspaceKey: "server:ws-top",
+      target: { kind: "agent", agentId: "agent-top" },
+      intent: "reveal",
+    });
+    if (tabId) store.focusTab("server:ws-top", tabId);
+    unpublish = visibleWorkspaceStore.publish({
+      selection: { serverId: "server", workspaceId: "ws-top" },
+      ready: true,
+    });
+    useConsoleTabStore.getState().setActiveTab("status");
   });
+
   afterEach(() => {
     act(() => {
       topRoot.unmount();
@@ -152,299 +224,159 @@ describe("approval takeover lifecycle", () => {
       useSessionStore.setState({ sessions: {} });
       useDualScreenStore.getState().reset();
     });
+    unpublish();
     top.remove();
     bottom.remove();
   });
-  it("shares a submission through suspension, exposes its failure, retries, and removes the reminder", async () => {
-    let reject: (error: Error) => void = () => {};
+
+  function mount(client: DaemonClient, permissions: PendingPermission[] = []) {
+    installSession(client, permissions);
+    act(() => {
+      topRoot.render(<Upper />);
+      bottomRoot.render(<ConsoleShell />);
+      toggle(1, true);
+    });
+  }
+
+  function topFocusedTab() {
+    const layout = useWorkspaceLayoutStore.getState().layoutByWorkspace["server:ws-top"];
+    return findPaneById(layout.root, layout.focusedPaneId)?.focusedTabId;
+  }
+
+  it("opens the requesting agent's conversation with the card inside and leaves the upper screen alone", () => {
+    mount({} as DaemonClient);
+    const topTabBefore = topFocusedTab();
+
+    arrive(PERMISSION_A);
+
+    expect(visibleWorkspaceStore.getSnapshot().selection).toEqual({
+      serverId: "server",
+      workspaceId: "ws-top",
+    });
+    expect(topFocusedTab()).toBe(topTabBefore);
+    expect(useConsoleTabStore.getState().activeTab).toBe("status");
+    expect(useConsoleTabStore.getState().conversation).toEqual({
+      serverId: "server",
+      workspaceId: "ws-a",
+      agentId: "agent-a",
+    });
+    const page = bottom.querySelector('[data-testid="console-conversation"]');
+    expect(page?.querySelector('[data-testid="approval-takeover"]')).not.toBeNull();
+    expect(page?.querySelector('[data-testid="approval-takeover-title"]')?.textContent).toBe(
+      "Agent A",
+    );
+    expect(bottom.querySelector('[data-testid="console-conversation-title"]')?.textContent).toBe(
+      "Agent A",
+    );
+  });
+
+  it("shows the queue position and walks the requests, then returns to the tab", async () => {
     const client = {
-      respondToPermissionAndWait: vi
-        .fn()
-        .mockImplementationOnce(
-          () =>
-            new Promise((_, fail) => {
-              reject = fail;
-            }),
-        )
-        .mockImplementationOnce(async () => {
-          useSessionStore.getState().setPendingPermissions("server", new Map());
-        }),
+      respondToPermissionAndWait: vi.fn(async () => ({
+        status: "ok",
+      })),
     } as unknown as DaemonClient;
-    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    installSession(client);
-    act(() => {
-      topRoot.render(<Upper />);
-      bottomRoot.render(<ConsoleShell />);
-    });
-    expect(top.querySelector('[data-testid="permission-request-action-allow"]')).not.toBeNull();
-    expect(bottom.querySelector('[data-testid="home-reminder-row-server:agent"]')).not.toBeNull();
-    act(() => toggle(1, true));
-    expect(top.querySelector('[data-testid="permission-request-action-allow"]')).toBeNull();
-    const allow = bottom.querySelector(
-      '[data-testid="permission-request-action-allow"]',
-    ) as HTMLElement;
-    expect(allow).not.toBeNull();
+    mount(client);
+    arrive(PERMISSION_A);
+    arrive(PERMISSION_A, PERMISSION_B);
+
+    expect(bottom.querySelector('[data-testid="approval-takeover-queue-badge"]')?.textContent).toBe(
+      "1/2",
+    );
+    expect(useConsoleTabStore.getState().conversation?.agentId).toBe("agent-a");
+
     await act(async () => {
-      allow.click();
-      await Promise.resolve();
-    });
-    act(() => toggle(2, false));
-    const upperAllow = top.querySelector(
-      '[data-testid="permission-request-action-allow"]',
-    ) as HTMLButtonElement;
-    expect(upperAllow.disabled).toBe(true);
-    act(() => upperAllow.click());
-    expect(client.respondToPermissionAndWait).toHaveBeenCalledTimes(1);
-    await act(async () => {
-      reject(new Error("offline"));
+      allowIn(bottom).click();
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
-    expect(top.querySelector('[data-testid="permission-response-error"]')).not.toBeNull();
-    act(() => toggle(3, true));
-    expect(bottom.querySelector('[data-testid="permission-response-error"]')).not.toBeNull();
-    expect(top.querySelector('[data-testid="permission-response-error"]')).not.toBeNull();
+    act(() =>
+      useSessionStore
+        .getState()
+        .setPendingPermissions("server", new Map([[PERMISSION_B.key, PERMISSION_B]])),
+    );
+    expect(useConsoleTabStore.getState().conversation?.agentId).toBe("agent-b");
+    expect(bottom.querySelector('[data-testid="approval-takeover-title"]')?.textContent).toBe(
+      "Agent B",
+    );
+
     await act(async () => {
-      (
-        bottom.querySelector('[data-testid="permission-request-action-allow"]') as HTMLElement
-      ).click();
+      allowIn(bottom).click();
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
+    act(() => useSessionStore.getState().setPendingPermissions("server", new Map()));
+
+    expect(useConsoleTabStore.getState().conversation).toBeNull();
+    expect(useConsoleTabStore.getState().activeTab).toBe("status");
+    expect(bottom.querySelector('[data-testid="approval-takeover"]')).toBeNull();
     expect(client.respondToPermissionAndWait).toHaveBeenCalledTimes(2);
-    expect(bottom.querySelector('[data-testid="approval-takeover"]')).toBeNull();
-    expect(bottom.querySelector('[data-testid="home-reminder-row-server:agent"]')).toBeNull();
-    errorSpy.mockRestore();
-  });
-  it("leaves a background agent request actionable only on the upper screen", () => {
-    installSession({} as DaemonClient, true);
-    act(() => {
-      topRoot.render(<Upper />);
-      bottomRoot.render(<ConsoleShell />);
-      toggle(1, true);
-    });
-    expect(top.querySelectorAll('[data-testid="permission-request-action-allow"]')).toHaveLength(1);
-    expect(bottom.querySelector('[data-testid="approval-takeover"]')).toBeNull();
-  });
-  it("queues identical keys from two hosts without displacing the current request", async () => {
-    const first = {
-      respondToPermissionAndWait: vi.fn(async () =>
-        useSessionStore.getState().setPendingPermissions("server", new Map()),
-      ),
-    } as unknown as DaemonClient;
-    const second = {
-      respondToPermissionAndWait: vi.fn(async () =>
-        useSessionStore.getState().setPendingPermissions("server2", new Map()),
-      ),
-    } as unknown as DaemonClient;
-    installSession(first);
-    act(() => {
-      topRoot.render(
-        <>
-          <Upper />
-          <Upper serverId="server2" />
-        </>,
-      );
-      bottomRoot.render(<ConsoleShell />);
-      toggle(1, true);
-    });
-    const firstSession = useSessionStore.getState().sessions.server;
-    const secondAgent = { ...agent, serverId: "server2", title: "Second agent" };
-    act(() =>
-      useSessionStore.setState({
-        sessions: {
-          ...useSessionStore.getState().sessions,
-          server2: {
-            ...firstSession,
-            serverId: "server2",
-            client: second,
-            agents: new Map([[agent.id, secondAgent]]),
-            pendingPermissions: new Map([[permission.key, permission]]),
-          },
-        },
-      }),
-    );
-    expect(bottom.querySelector('[data-testid="approval-takeover-title"]')?.textContent).toBe(
-      "Agent",
-    );
-    expect(top.querySelectorAll('[data-testid="permission-request-action-allow"]')).toHaveLength(1);
-    await act(async () => {
-      (
-        bottom.querySelector('[data-testid="permission-request-action-allow"]') as HTMLElement
-      ).click();
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
-    expect(bottom.querySelector('[data-testid="approval-takeover-title"]')?.textContent).toBe(
-      "Second agent",
-    );
-    await act(async () => {
-      (
-        bottom.querySelector('[data-testid="permission-request-action-allow"]') as HTMLElement
-      ).click();
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
-    expect(first.respondToPermissionAndWait).toHaveBeenCalledTimes(1);
-    expect(second.respondToPermissionAndWait).toHaveBeenCalledTimes(1);
   });
 
-  it("preserves the question answer when the real surface switches screens", () => {
-    const question: PendingPermission = {
-      key: "agent:question",
-      agentId: "agent",
-      request: {
-        id: "question",
-        provider: "claude",
-        name: "AskUserQuestion",
-        kind: "question",
-        input: {
-          questions: [
-            {
-              question: "Pick one",
-              header: "Pick",
-              options: [{ label: "Alpha" }, { label: "Beta" }],
-              multiSelect: false,
-            },
-          ],
-        },
-      },
-    };
-    installSession({} as DaemonClient);
-    useSessionStore.getState().setPendingPermissions("server", new Map([[question.key, question]]));
+  it("returns to the conversation page that was open before the request arrived", async () => {
+    const client = { respondToPermissionAndWait: vi.fn() } as unknown as DaemonClient;
+    const before = { serverId: "server", workspaceId: "ws-b", agentId: "agent-b" };
+    mount(client);
+    act(() => useConsoleTabStore.getState().openConversation(before));
+
+    arrive(PERMISSION_A);
+    expect(useConsoleTabStore.getState().conversation?.agentId).toBe("agent-a");
+
+    act(() => useSessionStore.getState().setPendingPermissions("server", new Map()));
+    expect(useConsoleTabStore.getState().conversation).toEqual(before);
+    expect(useConsoleTabStore.getState().activeTab).toBe("status");
+  });
+
+  it("keeps the upper card read-only while the lower card is the one that submits", async () => {
+    const client = { respondToPermissionAndWait: vi.fn() } as unknown as DaemonClient;
+    mount(client);
+    arrive(PERMISSION_A);
+
+    // The same request is on both screens; only the lower page offers its actions.
+    expect(allowIn(top)).toBeNull();
+    expect(allowIn(bottom)).not.toBeNull();
+    await act(async () => {
+      allowIn(bottom).click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(client.respondToPermissionAndWait).toHaveBeenCalledTimes(1);
+    expect(client.respondToPermissionAndWait).toHaveBeenCalledWith(
+      "agent-a",
+      "agent-a:request",
+      { behavior: "allow", selectedActionId: "allow" },
+      15000,
+    );
+  });
+
+  it("leaves a background agent's request answerable on the upper screen only", () => {
+    installSession({} as DaemonClient, [PERMISSION_A], true);
     act(() => {
       topRoot.render(<Upper />);
       bottomRoot.render(<ConsoleShell />);
       toggle(1, true);
     });
-    const bottomAlpha = bottom.querySelector('[aria-label="Alpha"]') as HTMLElement;
-    expect(bottomAlpha).not.toBeNull();
-    act(() => bottomAlpha.click());
-    act(() => toggle(2, false));
-    expect(top.querySelector('[aria-label="Alpha"]')?.getAttribute("aria-checked")).toBe("true");
-    act(() => (top.querySelector('[aria-label="Beta"]') as HTMLElement).click());
-    act(() => toggle(3, true));
-    expect(bottom.querySelector('[aria-label="Beta"]')?.getAttribute("aria-checked")).toBe("true");
-    act(() => useSessionStore.getState().setPendingPermissions("server", new Map()));
-    expect(getQuestionFormDraft(permissionIdentity("server", question.key)).selections).toEqual({});
+    arrive(PERMISSION_A);
+
+    expect(top.querySelectorAll('[data-testid="permission-request-action-allow"]')).toHaveLength(1);
+    expect(useConsoleTabStore.getState().conversation).toBeNull();
+    expect(bottom.querySelector('[data-testid="approval-takeover"]')).toBeNull();
   });
-  it("restores the captured tab in its pane and leaves the current tab when it was closed", () => {
-    const workspaceKey = "server:restore-test";
-    const selection = { serverId: "server", workspaceId: "restore-test" };
-    const store = useWorkspaceLayoutStore.getState();
-    const first = store.openTab({ workspaceKey, target: { kind: "pull_request" }, intent: "new" })!;
-    const second = store.openTab({
-      workspaceKey,
-      target: { kind: "pull_request" },
-      intent: "new",
-    })!;
-    expect(first).not.toBe(second);
-    const paneId = useWorkspaceLayoutStore.getState().layoutByWorkspace[workspaceKey].focusedPaneId;
-    store.focusTab(workspaceKey, second);
-    restoreApprovalTab(selection, first, paneId);
-    let layout = useWorkspaceLayoutStore.getState().layoutByWorkspace[workspaceKey];
-    expect(findPaneById(layout.root, paneId)?.focusedTabId).toBe(first);
-    store.closeTab(workspaceKey, first);
-    store.focusTab(workspaceKey, second);
-    restoreApprovalTab(selection, first, paneId);
-    layout = useWorkspaceLayoutStore.getState().layoutByWorkspace[workspaceKey];
-    expect(findPaneById(layout.root, paneId)?.focusedTabId).toBe(second);
-  });
-  it("restores the original tab after consecutive approvals using the real host and layout store", () => {
-    const workspaceKey = "server:integration-restore";
-    const store = useWorkspaceLayoutStore.getState();
-    const original = store.openTab({
-      workspaceKey,
-      target: { kind: "pull_request" },
-      intent: "new",
-    })!;
-    store.focusTab(workspaceKey, original);
-    installSession({} as DaemonClient);
-    const session = useSessionStore.getState().sessions.server;
-    act(() =>
-      useSessionStore.setState({
-        sessions: {
-          server: {
-            ...session,
-            agents: new Map([[agent.id, { ...agent, workspaceId: "integration-restore" }]]),
-          },
-        },
-      }),
-    );
-    const unpublish = visibleWorkspaceStore.publish({
-      selection: { serverId: "server", workspaceId: "integration-restore" },
-      ready: true,
-    });
-    navigation.agent.mockImplementation(({ agentId }: { agentId: string }) => {
-      const tabId = store.openTab({
-        workspaceKey,
-        target: { kind: "agent", agentId },
-        intent: "reveal",
+
+  it("keeps upstream behaviour when dual mode is off", () => {
+    __setThorDualActiveForTest(false);
+    try {
+      installSession({} as DaemonClient, []);
+      act(() => {
+        topRoot.render(<Upper />);
+        bottomRoot.render(<ConsoleShell />);
+        toggle(1, false);
       });
-      if (tabId) store.focusTab(workspaceKey, tabId);
-    });
-    act(() => {
-      topRoot.render(<Upper />);
-      bottomRoot.render(<ConsoleShell />);
-      toggle(1, true);
-    });
-    const second: PendingPermission = {
-      ...permission,
-      key: "agent:second",
-      request: { ...permission.request, id: "second" },
-    };
-    act(() =>
-      useSessionStore.getState().setPendingPermissions(
-        "server",
-        new Map([
-          [permission.key, permission],
-          [second.key, second],
-        ]),
-      ),
-    );
-    act(() => toggle(2, false));
-    act(() =>
-      useSessionStore.getState().setPendingPermissions("server", new Map([[second.key, second]])),
-    );
-    expect(navigation.agent).toHaveBeenCalledTimes(1);
-    expect(navigation.workspace).not.toHaveBeenCalled();
-    act(() => toggle(3, true));
-    expect(navigation.agent).toHaveBeenCalledTimes(2);
-    act(() => useSessionStore.getState().setPendingPermissions("server", new Map()));
-    const layout = useWorkspaceLayoutStore.getState().layoutByWorkspace[workspaceKey];
-    expect(findPaneById(layout.root, layout.focusedPaneId)?.focusedTabId).toBe(original);
-    expect(navigation.workspace).toHaveBeenCalled();
-    act(unpublish);
-  });
+      arrive(PERMISSION_A);
 
-  it("does not restore after the user selects a tab before navigation lands", () => {
-    const workspaceKey = "server:integration-user-choice";
-    const store = useWorkspaceLayoutStore.getState();
-    const original = store.openTab({
-      workspaceKey,
-      target: { kind: "pull_request" },
-      intent: "new",
-    })!;
-    const userTab = store.openTab({
-      workspaceKey,
-      target: { kind: "pull_request" },
-      intent: "new",
-    })!;
-    store.focusTab(workspaceKey, original);
-    installSession({} as DaemonClient);
-    const unpublish = visibleWorkspaceStore.publish({
-      selection: { serverId: "server", workspaceId: "integration-user-choice" },
-      ready: true,
-    });
-    act(() => {
-      topRoot.render(<Upper />);
-      bottomRoot.render(<ConsoleShell />);
-      toggle(1, true);
-    });
-    act(() => {
-      useApprovalTakeoverSelection.getState().recordUserNavigation();
-      store.focusTab(workspaceKey, userTab);
-    });
-    act(() => useSessionStore.getState().setPendingPermissions("server", new Map()));
-    const layout = useWorkspaceLayoutStore.getState().layoutByWorkspace[workspaceKey];
-    expect(findPaneById(layout.root, layout.focusedPaneId)?.focusedTabId).toBe(userTab);
-    expect(navigation.workspace).not.toHaveBeenCalled();
-    act(unpublish);
+      expect(top.querySelectorAll('[data-testid="permission-request-action-allow"]')).toHaveLength(
+        1,
+      );
+      expect(useConsoleTabStore.getState().conversation).toBeNull();
+    } finally {
+      __setThorDualActiveForTest(null);
+    }
   });
 });
