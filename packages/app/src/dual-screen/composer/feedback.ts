@@ -1,14 +1,20 @@
 import { useSyncExternalStore } from "react";
+import type { ComposerRetryPayload } from "@/composer/submit";
 
 interface Feedback {
   status: "sending" | "sent" | "failed";
-  retry?: () => void;
+  payload?: ComposerRetryPayload;
   ticket: symbol;
+  target: string;
 }
 
 export function createSendFeedbackStore() {
   const entries = new Map<string, Feedback>();
   const listeners = new Set<() => void>();
+  const handlers = new Map<
+    string,
+    { owner: symbol; target: string; retry: (payload: ComposerRetryPayload) => void }
+  >();
   const notify = () => {
     for (const listener of listeners) listener();
   };
@@ -20,15 +26,34 @@ export function createSendFeedbackStore() {
         listeners.delete(listener);
       };
     },
-    start(key: string) {
+    register(key: string, target: string, retry: (payload: ComposerRetryPayload) => void) {
+      const owner = Symbol();
+      handlers.set(key, { owner, target, retry });
+      return () => {
+        if (handlers.get(key)?.owner === owner) handlers.delete(key);
+      };
+    },
+    retry(key: string) {
+      const entry = entries.get(key);
+      const handler = handlers.get(key);
+      if (entry?.status === "failed" && entry.payload && handler?.target === entry.target)
+        handler.retry(entry.payload);
+    },
+    start(key: string, target: string) {
       const ticket = Symbol();
-      entries.set(key, { status: "sending", ticket });
+      entries.set(key, { status: "sending", ticket, target });
       notify();
       return ticket;
     },
-    finish(key: string, ticket: symbol, status: "sent" | "failed", retry?: () => void) {
-      if (entries.get(key)?.ticket !== ticket) return;
-      entries.set(key, { status, ticket, retry });
+    finish(key: string, ticket: symbol, status: "sent" | "failed", payload: ComposerRetryPayload) {
+      const entry = entries.get(key);
+      if (entry?.ticket !== ticket) return;
+      entries.set(key, {
+        status,
+        ticket,
+        target: entry.target,
+        ...(status === "failed" ? { payload } : {}),
+      });
       notify();
       if (status === "sent")
         setTimeout(() => {

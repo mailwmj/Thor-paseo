@@ -1,3 +1,4 @@
+import type { ComposerSendFeedback } from "@/composer/submit";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { Keyboard, StyleSheet as RNStyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -260,7 +261,7 @@ interface WorkspaceDraftComposerProps {
   isBottomSurface?: boolean;
   compactLayout?: boolean;
   surfaceHeight?: number;
-  onSendStart?: () => (result: "submitted" | "failed", retry: () => void) => void;
+  onSendStart?: ComposerSendFeedback;
 }
 
 function resolveImportPillPress(
@@ -277,10 +278,6 @@ function resolveImportPillPress(
  * Creates the agent from the draft's first prompt. The conversation panel shows that prompt in
  * the timeline from the create-flow store while the agent is created.
  */
-function bottomDraftLabels(isBottomSurface: boolean) {
-  return isBottomSurface ? { placeholder: "新 agent 的第一条指令…", submitLabel: "启动" } : {};
-}
-
 export function WorkspaceDraftComposer({
   serverId,
   workspaceId,
@@ -581,6 +578,18 @@ export function WorkspaceDraftComposer({
     }),
     [composerState.agentControls, handleDropdownCloseFocus, isSubmitting],
   );
+  // THOR(bottom-composer): The lower surface names the draft's first instruction; the upper one
+  // keeps the composer's own placeholder and submit label.
+  const bottomDraftLabels = useMemo(
+    () =>
+      isBottomSurface
+        ? {
+            placeholder: t("composer.bottom.draftPlaceholder"),
+            submitLabel: t("composer.bottom.start"),
+          }
+        : {},
+    [isBottomSurface, t],
+  );
   return (
     <View style={animatedStaticStyles.inputAreaWrapper} onLayout={onInputAreaLayout}>
       {formErrorMessage ? (
@@ -604,7 +613,8 @@ export function WorkspaceDraftComposer({
         isPaneFocused={isPaneFocused}
         isBottomSurface={isBottomSurface}
         surfaceHeight={surfaceHeight}
-        {...bottomDraftLabels(isBottomSurface)}
+        // THOR(bottom-composer): The lower surface names the draft's first instruction.
+        {...bottomDraftLabels}
         onSubmitMessage={handleCreateFromInput}
         onSendStart={onSendStart}
         isSubmitLoading={isSubmitting}

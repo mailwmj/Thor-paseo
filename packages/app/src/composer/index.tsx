@@ -1,3 +1,4 @@
+import type { ComposerSendFeedback } from "@/composer/submit";
 import {
   useComposerEditingSession,
   useComposerFullscreen,
@@ -986,7 +987,7 @@ interface ComposerProps {
   /** Called when a message is about to be sent (any path: keyboard, dictation, queued). */
   onMessageSent?: () => void;
   // THOR(bottom-composer): Observe the existing submit path for lower-screen feedback.
-  onSendStart?: () => (result: "submitted" | "failed", retry: () => void) => void;
+  onSendStart?: ComposerSendFeedback;
   onComposerHeightChange?: (height: number) => void;
   onAttentionInputFocus?: () => void;
   onAttentionPromptSend?: () => void;
@@ -1734,12 +1735,7 @@ function ComposerContentImpl({
         outgoingAttachments,
       });
       if (report && (result === "submitted" || result === "failed")) {
-        let retried = false;
-        report(result, () => {
-          if (retried) return;
-          retried = true;
-          void sendMessageWithContent(outgoingMessage, outgoingAttachments, true);
-        });
+        report(result, { text: outgoingMessage, attachments: outgoingAttachments });
       }
     },
     [
@@ -1757,6 +1753,15 @@ function ComposerContentImpl({
       submitMessage,
       t,
     ],
+  );
+
+  // THOR(bottom-composer): Retry through the currently mounted editor and submit path.
+  useEffect(
+    () =>
+      onSendStart?.register(({ text, attachments: retryAttachments }) => {
+        void sendMessageWithContent(text, retryAttachments, true);
+      }),
+    [onSendStart, sendMessageWithContent],
   );
 
   const handleSubmit = useCallback(

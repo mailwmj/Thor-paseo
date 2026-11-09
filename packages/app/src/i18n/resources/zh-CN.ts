@@ -126,6 +126,14 @@ export const zhCN: TranslationResources = {
     },
   },
   composer: {
+    bottom: {
+      reply: "回复 {{agent}}",
+      sending: "发送中",
+      sent: "已送达 ✓",
+      failed: "失败，点击重试",
+      draftPlaceholder: "新 agent 的第一条指令…",
+      start: "启动",
+    },
     placeholders: {
       desktop: "给 Agent 发消息，标记 @files，或使用 /commands 和 /skills",
       mobile: "发消息，@files，/commands",

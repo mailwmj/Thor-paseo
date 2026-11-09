@@ -1,5 +1,11 @@
 /** @vitest-environment jsdom */
 import React, { act, useCallback, useEffect } from "react";
+import { i18n } from "@/i18n/i18next";
+import {
+  COMPOSER_PILL_MIN_HEIGHT,
+  resolveComposerPillClearance,
+  resolveComposerTrackControlClearance,
+} from "@/composer/pill-styles";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -16,7 +22,12 @@ const state = vi.hoisted(() => ({
   active: true,
   layout: undefined as unknown,
   text: "",
-  finish: undefined as undefined | ((result: "submitted" | "failed", retry: () => void) => void),
+  finish: undefined as
+    | undefined
+    | ((
+        result: "submitted" | "failed",
+        payload: import("@/composer/submit").ComposerRetryPayload,
+      ) => void),
 }));
 vi.stubGlobal("React", React);
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -72,7 +83,7 @@ vi.mock("@/panels/agent-panel", () => ({
     onSendStart,
   }: {
     agentId: string;
-    onSendStart: () => (result: "submitted" | "failed", retry: () => void) => void;
+    onSendStart: import("@/composer/submit").ComposerSendFeedback;
     editingSession: import("@/composer/editing-session").ComposerEditingSession;
   }) => {
     useEffect(
@@ -98,7 +109,7 @@ vi.mock("@/panels/agent-panel", () => ({
   DraftComposerSection: ({
     onSendStart,
   }: {
-    onSendStart: () => (result: "submitted" | "failed", retry: () => void) => void;
+    onSendStart: import("@/composer/submit").ComposerSendFeedback;
   }) => {
     const send = useCallback(() => {
       state.finish = onSendStart();
@@ -170,17 +181,25 @@ describe("bottom composer screen", () => {
     await act(async () => {
       node.querySelector<HTMLElement>('[data-testid="editor"]')!.click();
     });
-    expect(node.textContent).toContain("发送中");
+    expect(node.textContent).toContain(i18n.t("composer.bottom.sending"));
     state.layout = layout("agent", "b");
     await render();
-    const retry = vi.fn();
     await act(async () => {
-      state.finish!("failed", retry);
+      state.finish!("failed", { text: "hello", attachments: [] });
     });
-    expect(node.textContent).not.toContain("失败，点击重试");
+    expect(node.textContent).not.toContain(i18n.t("composer.bottom.failed"));
     state.layout = layout("agent", "a");
     await render();
-    expect(node.textContent).toContain("失败，点击重试");
+    expect(node.textContent).toContain(i18n.t("composer.bottom.failed"));
+    // The rail reserves the shared pill geometry, and the failed send is a full touch target.
+    const rail = node.querySelector<HTMLElement>('[data-testid="track-rail"]')!;
+    expect(parseFloat(rail.style.height)).toBe(resolveComposerTrackControlClearance(true));
+    const failedButton = Array.from(node.querySelectorAll<HTMLElement>('[role="button"]')).find(
+      (button) => button.textContent?.includes(i18n.t("composer.bottom.failed")),
+    )!;
+    const retryHitHeight = COMPOSER_PILL_MIN_HEIGHT + resolveComposerPillClearance(true);
+    expect(retryHitHeight).toBeGreaterThanOrEqual(40);
+    expect(parseFloat(failedButton.style.minHeight)).toBe(retryHitHeight);
     state.layout = layout("agent", "b");
     await render();
     expect(node.querySelectorAll('[data-testid="editor"]')).toHaveLength(1);
@@ -215,14 +234,13 @@ describe("bottom composer screen", () => {
     await act(async () => {
       node.querySelector<HTMLButtonElement>('[data-testid="draft-editor"]')!.click();
     });
-    expect(node.textContent).toContain("发送中");
+    expect(node.textContent).toContain(i18n.t("composer.bottom.sending"));
     state.layout = layout("agent", "a");
     await render();
-    const retry = vi.fn();
     await act(async () => {
-      state.finish!("submitted", retry);
+      state.finish!("submitted", { text: "hello", attachments: [] });
     });
-    expect(node.textContent).toContain("已送达 ✓");
+    expect(node.textContent).toContain(i18n.t("composer.bottom.sent"));
     await act(async () => root.unmount());
   });
 });

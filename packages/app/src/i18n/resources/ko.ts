@@ -126,6 +126,14 @@ export const ko: TranslationResources = {
     },
   },
   composer: {
+    bottom: {
+      reply: "{{agent}}에게 답장",
+      sending: "보내는 중",
+      sent: "전달됨 ✓",
+      failed: "실패, 눌러서 다시 시도",
+      draftPlaceholder: "새 에이전트의 첫 번째 지시…",
+      start: "시작",
+    },
     placeholders: {
       desktop: "에이전트에게 메시지를 보내거나 @files 태그, /commands, /skills를 사용하세요",
       mobile: "메시지, @files, /commands",
