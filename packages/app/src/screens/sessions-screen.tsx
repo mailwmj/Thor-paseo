@@ -62,15 +62,24 @@ function resolveEmptyText(input: {
 
 export function SessionsScreen() {
   const isFocused = useIsFocused();
+  const { t } = useTranslation();
 
   if (!isFocused) {
     return <View style={styles.container} />;
   }
 
-  return <SessionsScreenContent />;
+  return (
+    // THOR(more-tab): the route header moved out of the content, so the lower screen can reuse the
+    // list without a Router; that page draws its own back header.
+    <View style={styles.container}>
+      <MenuHeader title={t("sessions.title")} />
+      <SessionsScreenContent />
+    </View>
+  );
 }
 
-function SessionsScreenContent() {
+// THOR(more-tab): exported for the lower screen's "More → History" page, which has no Router.
+export function SessionsScreenContent() {
   const { theme } = useUnistyles();
   const { t } = useTranslation();
   const importSession = useImportSession();
@@ -152,7 +161,6 @@ function SessionsScreenContent() {
 
   return (
     <View style={styles.container}>
-      <MenuHeader title={t("sessions.title")} />
       {showFilterRow ? (
         <View style={styles.filterContainer}>
           {isSearchSupported ? (

@@ -1,0 +1,264 @@
+/**
+ * @vitest-environment jsdom
+ */
+import React, { act } from "react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const LABELS: Record<string, string> = {
+  "console.tabs.files": "文件",
+  "console.tabs.git": "Git",
+  "sidebar.actions.hosts": "主机",
+  "sidebar.sections.sessions": "历史",
+  "sidebar.sections.search": "搜索",
+  "sidebar.sections.schedules": "定时任务",
+  "sidebar.actions.settings": "设置",
+  "common.actions.back": "返回",
+};
+
+const HOSTS = [
+  { serverId: "host-a", label: "Home" },
+  { serverId: "host-b", label: "Office" },
+];
+
+const spies = vi.hoisted(() => ({
+  openWorkspaceTargetAtLocation: vi.fn(),
+  openHostOverview: vi.fn(),
+  openSettingsRoot: vi.fn(),
+  fileExplorer: [] as {
+    serverId: string;
+    workspaceId?: string | null;
+    workspaceRoot: string;
+    onOpenFile?: (path: string) => void;
+  }[],
+}));
+
+vi.mock("@/workspace-tabs/open-beside", () => ({
+  openWorkspaceTargetAtLocation: (input: unknown) => spies.openWorkspaceTargetAtLocation(input),
+}));
+
+vi.mock("@/navigation/settings-navigation", () => ({
+  openHostOverview: (serverId: string) => spies.openHostOverview(serverId),
+  openSettingsRoot: () => spies.openSettingsRoot(),
+}));
+
+vi.mock("@/components/file-explorer-pane", () => ({
+  FileExplorerPane: (props: {
+    serverId: string;
+    workspaceId?: string | null;
+    workspaceRoot: string;
+    onOpenFile?: (path: string) => void;
+  }) => {
+    spies.fileExplorer.push(props);
+    return (
+      <div
+        data-testid="file-explorer-pane"
+        data-server={props.serverId}
+        data-workspace={props.workspaceId ?? ""}
+        data-root={props.workspaceRoot}
+      />
+    );
+  },
+}));
+
+vi.mock("../console-git-tab", () => ({
+  ConsoleGitTab: () => <div data-testid="console-git-tab" />,
+}));
+
+vi.mock("@/screens/sessions-screen", () => ({
+  SessionsScreenContent: () => <div data-testid="sessions-content" />,
+}));
+
+vi.mock("@/screens/schedules-screen", () => ({
+  SchedulesScreenContent: () => <div data-testid="schedules-content" />,
+}));
+
+vi.mock("@/stores/session-store-hooks", () => ({
+  useWorkspaceDirectory: (serverId: string | null) => (serverId ? "/work/thor" : null),
+}));
+
+vi.mock("@/runtime/host-runtime", () => ({
+  useHosts: () => HOSTS,
+  useHostRuntimeConnectionStatus: () => "online",
+}));
+
+vi.mock("react-i18next", async (importOriginal) => {
+  const actual = (await importOriginal()) as Record<string, unknown>;
+  return {
+    ...actual,
+    useTranslation: () => ({ t: (key: string) => LABELS[key] ?? key }),
+  };
+});
+
+import { useKeyboardShortcutsStore } from "@/stores/keyboard-shortcuts-store";
+import { useConsoleTabStore } from "../console-tab-store";
+import { visibleWorkspaceStore } from "../../shared/visible-workspace";
+import { ConsoleMoreTab } from "./more-tab";
+
+let unpublish: (() => void) | null = null;
+
+beforeEach(() => {
+  spies.openWorkspaceTargetAtLocation.mockClear();
+  spies.openHostOverview.mockClear();
+  spies.openSettingsRoot.mockClear();
+  spies.fileExplorer.length = 0;
+  useConsoleTabStore.getState().reset();
+  useConsoleTabStore.getState().setActiveTab("more");
+  useKeyboardShortcutsStore.getState().setCommandCenterOpen(false);
+  unpublish = visibleWorkspaceStore.publish({
+    selection: { serverId: "host", workspaceId: "ws" },
+    ready: true,
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  unpublish?.();
+  unpublish = null;
+});
+
+function press(testID: string) {
+  fireEvent.click(screen.getByTestId(testID));
+}
+
+function expectEntryList() {
+  expect(screen.getByTestId("console-more-entries")).toBeTruthy();
+}
+
+describe("ConsoleMoreTab entry list", () => {
+  it("lists files, git, hosts, history, search, schedules and settings in that order", () => {
+    render(<ConsoleMoreTab />);
+    const rows = screen.getAllByRole("button");
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "文件",
+      "Git",
+      "主机",
+      "历史",
+      "搜索",
+      "定时任务",
+      "设置",
+    ]);
+  });
+
+  it("opens search on the upper screen and stays on the entry list", () => {
+    render(<ConsoleMoreTab />);
+    press("console-more-entry-search");
+
+    expect(useKeyboardShortcutsStore.getState().commandCenterOpen).toBe(true);
+    expect(useConsoleTabStore.getState().moreSubpage).toBeNull();
+    expectEntryList();
+  });
+
+  it("opens settings on the upper screen through the navigation helper and stays on the list", () => {
+    render(<ConsoleMoreTab />);
+    press("console-more-entry-settings");
+
+    expect(spies.openSettingsRoot).toHaveBeenCalledTimes(1);
+    expect(useConsoleTabStore.getState().moreSubpage).toBeNull();
+    expectEntryList();
+  });
+});
+
+describe("ConsoleMoreTab pages", () => {
+  it("opens files for the visible workspace, records the page, and back returns to the list", () => {
+    render(<ConsoleMoreTab />);
+    press("console-more-entry-files");
+
+    expect(useConsoleTabStore.getState().moreSubpage).toBe("files");
+    const explorer = screen.getByTestId("file-explorer-pane");
+    expect(explorer.getAttribute("data-server")).toBe("host");
+    expect(explorer.getAttribute("data-workspace")).toBe("ws");
+    expect(explorer.getAttribute("data-root")).toBe("/work/thor");
+
+    // The page hands the explorer's file taps to the upper screen's main pane.
+    const openFile = spies.fileExplorer.at(-1)?.onOpenFile;
+    expect(openFile).toBeTypeOf("function");
+    act(() => openFile?.("src/a.ts"));
+    expect(spies.openWorkspaceTargetAtLocation).toHaveBeenCalledWith({
+      workspaceKey: "host:ws",
+      target: { kind: "file", path: "src/a.ts" },
+      location: "main",
+    });
+
+    press("console-more-back-files");
+    expect(useConsoleTabStore.getState().moreSubpage).toBeNull();
+    expectEntryList();
+  });
+
+  it("opens the Git page and back returns to the list", () => {
+    render(<ConsoleMoreTab />);
+    press("console-more-entry-git");
+
+    expect(screen.getByTestId("console-git-tab")).toBeTruthy();
+
+    press("console-more-back-git");
+    expectEntryList();
+  });
+
+  it("lists hosts and opens the chosen host's page on the upper screen", () => {
+    render(<ConsoleMoreTab />);
+    press("console-more-entry-hosts");
+
+    expect(screen.getByTestId("console-more-host-host-a").textContent).toBe("Home");
+    expect(screen.getByTestId("console-more-host-host-b").textContent).toBe("Office");
+
+    press("console-more-host-host-b");
+    expect(spies.openHostOverview).toHaveBeenCalledWith("host-b");
+  });
+
+  it("opens history and back returns to the list", () => {
+    render(<ConsoleMoreTab />);
+    press("console-more-entry-history");
+
+    expect(screen.getByTestId("sessions-content")).toBeTruthy();
+
+    press("console-more-back-history");
+    expectEntryList();
+    expect(screen.queryByTestId("sessions-content")).toBeNull();
+  });
+
+  it("opens schedules and back returns to the list", () => {
+    render(<ConsoleMoreTab />);
+    press("console-more-entry-schedules");
+
+    expect(screen.getByTestId("schedules-content")).toBeTruthy();
+
+    press("console-more-back-schedules");
+    expectEntryList();
+    expect(screen.queryByTestId("schedules-content")).toBeNull();
+  });
+});
+
+describe("ConsoleMoreTab page requested by the store", () => {
+  it("opens the requested page directly and clears the request on back", () => {
+    useConsoleTabStore.getState().setMoreSubpage("git");
+    render(<ConsoleMoreTab />);
+
+    expect(screen.getByTestId("console-git-tab")).toBeTruthy();
+    expect(screen.queryByTestId("console-more-entries")).toBeNull();
+
+    press("console-more-back-git");
+    expect(useConsoleTabStore.getState().moreSubpage).toBeNull();
+    expectEntryList();
+  });
+
+  it("entering the tab from the tab bar shows the list, not the last page", () => {
+    useConsoleTabStore.getState().setMoreSubpage("git");
+    act(() => useConsoleTabStore.getState().setActiveTab("more"));
+
+    render(<ConsoleMoreTab />);
+    expectEntryList();
+    expect(screen.queryByTestId("console-git-tab")).toBeNull();
+  });
+
+  it("renders the list, not an empty page, when the request names an upper-screen surface", () => {
+    for (const page of ["search", "settings"] as const) {
+      useConsoleTabStore.getState().setMoreSubpage(page);
+      render(<ConsoleMoreTab />);
+
+      expectEntryList();
+      expect(screen.queryByTestId(`console-more-page-${page}`)).toBeNull();
+      cleanup();
+    }
+  });
+});

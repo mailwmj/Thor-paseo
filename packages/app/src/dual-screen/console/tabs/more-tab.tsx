@@ -1,17 +1,334 @@
-import { View } from "react-native";
+import { useCallback, useMemo } from "react";
+import { ScrollView, Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
+import { useTranslation } from "react-i18next";
+import {
+  ArrowLeft,
+  CalendarClock,
+  FolderTree,
+  GitBranch,
+  History,
+  Search,
+  Server,
+  Settings,
+  type LucideIcon,
+} from "lucide-react-native";
+import { FileExplorerPane } from "@/components/file-explorer-pane";
+import { HostStatusDot } from "@/components/host-status-dot";
+import { DensityIcon } from "@/components/ui/density-icon";
+import { PressHighlight } from "@/components/ui/press-highlight";
+import { openHostOverview, openSettingsRoot } from "@/navigation/settings-navigation";
+import { useHosts } from "@/runtime/host-runtime";
+import { SchedulesScreenContent } from "@/screens/schedules-screen";
+import { SessionsScreenContent } from "@/screens/sessions-screen";
+import { useKeyboardShortcutsStore } from "@/stores/keyboard-shortcuts-store";
+import { useWorkspaceDirectory } from "@/stores/session-store-hooks";
+import { density } from "@/styles/density";
+import { buildWorkspaceTabPersistenceKey } from "@/workspace-tabs/model";
+import { openWorkspaceTargetAtLocation } from "@/workspace-tabs/open-beside";
+import { useVisibleWorkspace } from "../../shared/visible-workspace";
+import { useConsoleTabStore, type ConsoleMoreSubpage } from "../console-tab-store";
+import { ConsoleGitTab } from "../console-git-tab";
 
 /**
- * "More" tab placeholder (P2-23). P2-26 fills it with the entry list and the second-level pages,
- * reading `moreSubpage` from the console tab store; the component and its testID are the shared
- * contract, so this file stays a bare container.
+ * The pages this tab draws itself. `search` and `settings` are the upper screen's own surfaces and
+ * are listed as entries, but they are never a lower-screen page.
  */
-export function ConsoleMoreTab() {
-  return <View style={styles.container} testID="console-more-tab" />;
+const LOWER_PAGES = ["files", "git", "hosts", "history", "schedules"] as const;
+
+type LowerMorePage = (typeof LOWER_PAGES)[number];
+
+function isLowerPage(page: ConsoleMoreSubpage): page is LowerMorePage {
+  return (LOWER_PAGES as readonly string[]).includes(page);
 }
 
-const styles = StyleSheet.create(() => ({
-  container: {
+interface MoreEntryBase {
+  labelKey: string;
+  icon: LucideIcon;
+}
+
+type MoreEntry =
+  /** Opens a page under this list. */
+  | (MoreEntryBase & { id: LowerMorePage; opens: "subpage" })
+  /** Opens an upstream surface on the upper screen, which owns its route and its layout. */
+  | (MoreEntryBase & { id: "search" | "settings"; opens: "upper" });
+
+/**
+ * P2-UX 3b: the lower screen's "More" tab. Entries reuse the upstream i18n labels so the wording
+ * never drifts from the sidebar and the settings screens.
+ */
+const MORE_ENTRIES: readonly MoreEntry[] = [
+  { id: "files", labelKey: "console.tabs.files", icon: FolderTree, opens: "subpage" },
+  { id: "git", labelKey: "console.tabs.git", icon: GitBranch, opens: "subpage" },
+  { id: "hosts", labelKey: "sidebar.actions.hosts", icon: Server, opens: "subpage" },
+  { id: "history", labelKey: "sidebar.sections.sessions", icon: History, opens: "subpage" },
+  { id: "search", labelKey: "sidebar.sections.search", icon: Search, opens: "upper" },
+  {
+    id: "schedules",
+    labelKey: "sidebar.sections.schedules",
+    icon: CalendarClock,
+    opens: "subpage",
+  },
+  { id: "settings", labelKey: "sidebar.actions.settings", icon: Settings, opens: "upper" },
+] as const;
+
+function entryFor(page: LowerMorePage): MoreEntryBase {
+  const entry = MORE_ENTRIES.find((candidate) => candidate.id === page);
+  if (!entry) throw new Error(`unknown "more" entry: ${page}`);
+  return entry;
+}
+
+/**
+ * The lower screen's "More" tab: one list of entries, each opening its own page with a back
+ * button. The store holds which page is open, so another surface (the diff-stat pill) can land
+ * inside one; `setActiveTab` clears it, and going back clears it here.
+ */
+export function ConsoleMoreTab() {
+  const requestedPage = useConsoleTabStore((state) => state.moreSubpage);
+  const setMoreSubpage = useConsoleTabStore((state) => state.setMoreSubpage);
+  const setCommandCenterOpen = useKeyboardShortcutsStore((state) => state.setCommandCenterOpen);
+
+  // A request for an upper-screen page renders the list rather than an empty page: nothing sets
+  // one today, and this tab has no body for them.
+  const page = requestedPage && isLowerPage(requestedPage) ? requestedPage : null;
+
+  const handleSelect = useCallback(
+    (entry: MoreEntry) => {
+      if (entry.opens === "subpage") {
+        setMoreSubpage(entry.id);
+        return;
+      }
+      if (entry.id === "search") {
+        setCommandCenterOpen(true);
+        return;
+      }
+      openSettingsRoot();
+    },
+    [setCommandCenterOpen, setMoreSubpage],
+  );
+
+  const handleBack = useCallback(() => setMoreSubpage(null), [setMoreSubpage]);
+
+  if (page) {
+    return <MorePage id={page} onBack={handleBack} />;
+  }
+
+  return (
+    <ScrollView
+      contentContainerStyle={styles.listContent}
+      style={styles.scrollView}
+      testID="console-more-entries"
+    >
+      {MORE_ENTRIES.map((entry) => (
+        <MoreEntryRow key={entry.id} entry={entry} onSelect={handleSelect} />
+      ))}
+    </ScrollView>
+  );
+}
+
+function MoreEntryRow({
+  entry,
+  onSelect,
+}: {
+  entry: MoreEntry;
+  onSelect: (entry: MoreEntry) => void;
+}) {
+  const { t } = useTranslation();
+  const handlePress = useCallback(() => onSelect(entry), [entry, onSelect]);
+  return (
+    <PressHighlight
+      accessibilityRole="button"
+      accessibilityLabel={t(entry.labelKey)}
+      onPress={handlePress}
+      testID={`console-more-entry-${entry.id}`}
+      style={styles.entryRow}
+    >
+      <DensityIcon icon={entry.icon} size="md" color="foregroundMuted" />
+      <Text style={styles.entryLabel} numberOfLines={1}>
+        {t(entry.labelKey)}
+      </Text>
+    </PressHighlight>
+  );
+}
+
+function MorePage({ id, onBack }: { id: LowerMorePage; onBack: () => void }) {
+  const { t } = useTranslation();
+  const entry = entryFor(id);
+  return (
+    <View style={styles.page} testID={`console-more-page-${id}`}>
+      <View style={styles.pageHeader}>
+        <PressHighlight
+          accessibilityRole="button"
+          accessibilityLabel={t("common.actions.back")}
+          onPress={onBack}
+          testID={`console-more-back-${id}`}
+          style={styles.backButton}
+        >
+          <DensityIcon icon={ArrowLeft} size="md" color="foregroundMuted" />
+        </PressHighlight>
+        <Text style={styles.pageTitle} numberOfLines={1}>
+          {t(entry.labelKey)}
+        </Text>
+      </View>
+      <View style={styles.pageBody}>{renderPageBody(id)}</View>
+    </View>
+  );
+}
+
+function renderPageBody(id: LowerMorePage) {
+  switch (id) {
+    case "files":
+      return <MoreFilesPage />;
+    case "git":
+      return <ConsoleGitTab />;
+    case "hosts":
+      return <MoreHostsPage />;
+    case "history":
+      return <SessionsScreenContent />;
+    case "schedules":
+      return <SchedulesScreenContent />;
+  }
+}
+
+/**
+ * The active workspace's file tree. Poses the same props `FilesPanel` gives the explorer on the
+ * upper screen, and turns a file tap into a tab in the upper screen's main pane.
+ */
+function MoreFilesPage() {
+  const visible = useVisibleWorkspace();
+  const selection = visible.ready ? visible.selection : null;
+  const serverId = selection?.serverId ?? null;
+  const workspaceId = selection?.workspaceId ?? null;
+  const workspaceRoot = useWorkspaceDirectory(serverId, workspaceId);
+  const workspaceKey = useMemo(
+    () =>
+      serverId && workspaceId ? buildWorkspaceTabPersistenceKey({ serverId, workspaceId }) : null,
+    [serverId, workspaceId],
+  );
+
+  const handleOpenFile = useCallback(
+    (filePath: string) => {
+      openWorkspaceTargetAtLocation({
+        workspaceKey,
+        target: { kind: "file", path: filePath },
+        location: "main",
+      });
+    },
+    [workspaceKey],
+  );
+
+  if (!selection || !workspaceRoot || !workspaceKey) {
+    return <View style={styles.pageEmpty} testID="console-more-files-empty" />;
+  }
+
+  return (
+    <FileExplorerPane
+      serverId={selection.serverId}
+      workspaceId={selection.workspaceId}
+      workspaceRoot={workspaceRoot}
+      onOpenFile={handleOpenFile}
+    />
+  );
+}
+
+/**
+ * Registered hosts with their live connection dot. A host opens its settings page on the upper
+ * screen through the same helper the sidebar uses.
+ */
+function MoreHostsPage() {
+  const hosts = useHosts();
+  return (
+    <ScrollView
+      contentContainerStyle={styles.listContent}
+      style={styles.scrollView}
+      testID="console-more-hosts"
+    >
+      {hosts.map((host) => (
+        <MoreHostRow key={host.serverId} serverId={host.serverId} label={host.label} />
+      ))}
+    </ScrollView>
+  );
+}
+
+function MoreHostRow({ serverId, label }: { serverId: string; label: string }) {
+  const handlePress = useCallback(() => openHostOverview(serverId), [serverId]);
+  return (
+    <PressHighlight
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={handlePress}
+      testID={`console-more-host-${serverId}`}
+      style={styles.entryRow}
+    >
+      <HostStatusDot serverId={serverId} />
+      <Text style={styles.entryLabel} numberOfLines={1}>
+        {label}
+      </Text>
+    </PressHighlight>
+  );
+}
+
+const styles = StyleSheet.create((theme) => ({
+  scrollView: {
+    flex: 1,
+  },
+  listContent: {
+    flexGrow: 1,
+    flexDirection: "column",
+    // Interactive rows stay at least 8dp apart (P2-UX D6).
+    gap: theme.spacing[2],
+    paddingHorizontal: theme.spacing[4],
+    paddingVertical: theme.spacing[2],
+  },
+  entryRow: {
+    minHeight: density.rowHeight,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: theme.spacing[1.5],
+    paddingHorizontal: theme.spacing[3],
+    backgroundColor: theme.colors.surface1,
+    borderRadius: theme.borderRadius.md,
+    gap: theme.spacing[3],
+  },
+  entryLabel: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: "auto",
+    minWidth: 0,
+    fontSize: theme.fontSize.base,
+    color: theme.colors.foreground,
+    fontWeight: theme.fontWeight.medium,
+  },
+  page: {
+    flex: 1,
+    minHeight: 0,
+  },
+  pageHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.spacing[2],
+    paddingHorizontal: theme.spacing[3],
+    paddingVertical: theme.spacing[1.5],
+    flexShrink: 0,
+  },
+  backButton: {
+    width: density.iconButton,
+    height: density.iconButton,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: theme.borderRadius.lg,
+  },
+  pageTitle: {
+    flexShrink: 1,
+    fontSize: theme.fontSize.base,
+    color: theme.colors.foreground,
+    fontWeight: theme.fontWeight.semibold,
+  },
+  pageBody: {
+    flex: 1,
+    minHeight: 0,
+  },
+  pageEmpty: {
     flex: 1,
   },
 }));
