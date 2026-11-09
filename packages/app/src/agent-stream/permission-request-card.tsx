@@ -6,7 +6,9 @@ import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { Check, X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { Button } from "@/components/ui/button";
 import { PressHighlight } from "@/components/ui/press-highlight";
+import { ScrollableCodeSurface } from "@/components/ui/scrollable-code-surface";
 import { ScrollView } from "@/components/ui/scroll-view";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { PlanCard } from "@/components/plan-card";
@@ -48,7 +50,6 @@ interface PermissionActionButtonProps {
   isRespondingAction: boolean;
   isResponding: boolean;
   isPrimary: boolean;
-  takeoverLayout: boolean;
   Icon: typeof ThemedCheckIcon;
   testID: string;
   onPress: (action: AgentPermissionAction) => void;
@@ -59,19 +60,12 @@ function PermissionActionButton({
   isRespondingAction,
   isResponding,
   isPrimary,
-  takeoverLayout,
   Icon,
   testID,
   onPress,
 }: PermissionActionButtonProps) {
   const handlePress = useCallback(() => onPress(action), [onPress, action]);
-  const buttonStyle = useCallback(
-    (state: PressableStateCallbackType & { hovered?: boolean }) => [
-      pressableStyle(state),
-      takeoverLayout && permissionStyles.takeoverOption,
-    ],
-    [takeoverLayout],
-  );
+  const buttonStyle = useCallback(pressableStyle, []);
   const optionTextStyle = isPrimary
     ? [permissionStyles.optionText, permissionStyles.optionTextPrimary]
     : permissionStyles.optionText;
@@ -235,6 +229,12 @@ function PermissionRequestCardBody({
     ];
   }, [isPlanRequest, request, t]);
 
+  // THOR(ux-v2/F-03): the lower screen's body is the tool's name and its arguments, not the
+  // transcript's structured detail view.
+  const preview = useMemo(
+    () => (isPlanRequest ? null : formatPermissionPreview(request.input)),
+    [isPlanRequest, request.input],
+  );
   const planMarkdown = useMemo(() => {
     if (!request) {
       return undefined;
@@ -259,21 +259,11 @@ function PermissionRequestCardBody({
     [isMobile, layout],
   );
 
-  // THOR(ux-v2/F-02): the queue position the lower screen shows above the card's body. It replaces
-  // the card's own title row, which repeated the agent name the page header already carries.
-  const queueBadge =
-    queue && queue.total > 1 ? (
-      <View testID="approval-takeover-queue-badge">
-        <StatusBadge variant="warning" size="sm" label={`${queue.position}/${queue.total}`} />
-      </View>
-    ) : null;
-
-  const responseError = controller.isError ? (
-    <Alert
-      variant="error"
-      title={controller.errorMessage || t("message.question.responseFailed")}
-      testID="permission-response-error"
-    />
+  const errorMessage = controller.isError
+    ? controller.errorMessage || t("message.question.responseFailed")
+    : null;
+  const responseError = errorMessage ? (
+    <Alert variant="error" title={errorMessage} testID="permission-response-error" />
   ) : null;
 
   const actionButtons = resolvedActions.map((action) => {
@@ -293,7 +283,6 @@ function PermissionRequestCardBody({
         isRespondingAction={isRespondingAction}
         isResponding={isResponding}
         isPrimary={isPrimary}
-        takeoverLayout={layout === "takeover"}
         Icon={Icon}
         testID={testID}
         onPress={controller.respondToAction}
@@ -344,20 +333,6 @@ function PermissionRequestCardBody({
     );
   }
 
-  if (isPlanRequest && planMarkdown) {
-    return (
-      <PlanCard
-        title={title}
-        description={description}
-        text={planMarkdown}
-        outcome="pending"
-        footer={footer}
-        testID="permission-plan-card"
-        disableOuterSpacing
-      />
-    );
-  }
-
   const toolBody = (
     <>
       {description ? <Text style={permissionStyles.description}>{description}</Text> : null}
@@ -377,29 +352,38 @@ function PermissionRequestCardBody({
     </>
   );
 
-  // THOR(ux-v2/F-02): on the lower screen the tool request shares the question card's frame — the
-  // body scrolls, the provider's actions stay pinned under it. The card's own title row is gone:
-  // the page header already names the agent, so the queue position sits beside the tool name.
+  // THOR(ux-v2/F-02/F-03): on the lower screen a tool request shares the question card's frame —
+  // the body scrolls, the provider's own actions stay pinned under it as an action bar. That frame
+  // lives in its own component; everything above it is what both screens share.
   if (layout === "takeover" && !readOnly) {
     return (
-      <View style={permissionStyles.takeoverCard} testID="permission-takeover-card">
-        <ScrollView
-          style={permissionStyles.takeoverBody}
-          contentContainerStyle={permissionStyles.takeoverBodyContent}
-          keyboardShouldPersistTaps="handled"
-          testID="approval-takeover-scroll"
-        >
-          <View style={permissionStyles.takeoverTitleRow}>
-            <Text style={permissionStyles.takeoverTitle}>{title}</Text>
-            {queueBadge}
-          </View>
-          {toolBody}
-        </ScrollView>
-        <View style={permissionStyles.takeoverActions} testID="approval-takeover-actions">
-          {responseError}
-          {actionOptions}
-        </View>
-      </View>
+      <TakeoverPermissionCard
+        title={title}
+        description={description}
+        preview={preview}
+        queue={queue}
+        planMarkdown={isPlanRequest ? (planMarkdown ?? null) : null}
+        actions={resolvedActions}
+        badges={takeoverBadges}
+        isResponding={isResponding}
+        respondingActionId={respondingActionId}
+        errorMessage={errorMessage}
+        onRespond={controller.respondToAction}
+      />
+    );
+  }
+
+  if (isPlanRequest && planMarkdown) {
+    return (
+      <PlanCard
+        title={title}
+        description={description}
+        text={planMarkdown}
+        outcome="pending"
+        footer={footer}
+        testID="permission-plan-card"
+        disableOuterSpacing
+      />
     );
   }
 
@@ -411,6 +395,199 @@ function PermissionRequestCardBody({
 
       {footer}
     </View>
+  );
+}
+
+/** THOR(ux-v2/F-03): eight lines of `fontSize.code` text (line height 18) plus 12dp padding. */
+export const TAKEOVER_PREVIEW_MAX_HEIGHT = 8 * 18 + 24;
+
+/**
+ * THOR(ux-v2/F-03): the tool's arguments as the provider passed them, printed as text. A tool with
+ * no arguments has nothing to preview, and neither does an empty object.
+ */
+export function formatPermissionPreview(
+  input: Record<string, unknown> | null | undefined,
+): string | null {
+  if (input == null) return null;
+  const text = JSON.stringify(input, null, 2);
+  if (!text || text === "{}") return null;
+  return text;
+}
+
+interface TakeoverActionButton {
+  action: AgentPermissionAction;
+  testID: string;
+  /** The gamepad disc to print on this button, if the lower screen gave one. */
+  badge?: ReactElement;
+  /** The one filled button: the first allow-shaped action. */
+  isPrimary: boolean;
+}
+
+/**
+ * THOR(ux-v2/F-03): the action bar's order, left to right.
+ *
+ * Providers list their actions in their own order, and the card keeps that order — except for the
+ * two ends, which belong to the pad: the deny-shaped actions come first (Ⓑ is the leftmost), and
+ * the first allow-shaped one goes last (Ⓐ is the rightmost), so "dismiss" is never under the A
+ * thumb. Everything else keeps the provider's sequence between them.
+ */
+export function orderTakeoverActions(
+  actions: readonly AgentPermissionAction[],
+  badges?: ApprovalTakeoverBadges,
+): TakeoverActionButton[][] {
+  const deny = actions.filter((action) => action.behavior === "deny");
+  const allow = actions.filter((action) => action.behavior === "allow");
+  const other = actions.filter(
+    (action) => action.behavior !== "deny" && action.behavior !== "allow",
+  );
+  const primary = allow.find(() => true);
+  const firstDeny = deny.find(() => true);
+  const secondaryAllows = allow.filter((action) => action !== primary);
+  const ordered = [...deny, ...other, ...secondaryAllows, ...(primary ? [primary] : [])];
+  const buttons = ordered.map((action): TakeoverActionButton => {
+    const isPrimary = action === primary;
+    let testID: string;
+    if (action.behavior === "deny") testID = "permission-request-deny";
+    else if (action.id === "accept" || action.id === "implement") {
+      testID = "permission-request-accept";
+    } else testID = `permission-request-action-${action.id}`;
+    let badge: ReactElement | undefined;
+    if (isPrimary) badge = badges?.primary;
+    else if (action === firstDeny) badge = badges?.deny;
+    return { action, testID, badge, isPrimary };
+  });
+  // Up to two actions share one 64dp line; a third makes a second line instead of squeezing the
+  // labels.
+  if (buttons.length <= 2) return buttons.length > 0 ? [buttons] : [];
+  const rows: TakeoverActionButton[][] = [];
+  for (let index = 0; index < buttons.length; index += 2) {
+    rows.push(buttons.slice(index, index + 2));
+  }
+  return rows;
+}
+
+/**
+ * THOR(ux-v2/F-03): the lower screen's tool request. It shares the question card's frame — a title
+ * row with the queue position, a body that takes what is left, an action bar pinned under it — and
+ * prints the tool's arguments on a code surface instead of the transcript's detail view.
+ *
+ * The action bar keeps the provider's own actions; only their order and the pad's letters are the
+ * card's (see `orderTakeoverActions`).
+ */
+function TakeoverPermissionCard({
+  title,
+  description,
+  preview,
+  queue,
+  planMarkdown,
+  actions,
+  badges,
+  isResponding,
+  respondingActionId,
+  errorMessage,
+  onRespond,
+}: {
+  title: string;
+  description: string;
+  preview: string | null;
+  queue?: ApprovalQueuePosition;
+  planMarkdown: string | null;
+  actions: readonly AgentPermissionAction[];
+  badges?: ApprovalTakeoverBadges;
+  isResponding: boolean;
+  respondingActionId: string | null;
+  errorMessage: string | null;
+  onRespond: (action: AgentPermissionAction) => void;
+}) {
+  const rows = useMemo(() => orderTakeoverActions(actions, badges), [actions, badges]);
+  return (
+    <View style={permissionStyles.takeoverCard} testID="permission-takeover-card">
+      <ScrollView
+        style={permissionStyles.takeoverBody}
+        contentContainerStyle={permissionStyles.takeoverBodyContent}
+        keyboardShouldPersistTaps="handled"
+        testID="approval-takeover-scroll"
+      >
+        <View style={permissionStyles.takeoverTitleRow}>
+          <Text style={permissionStyles.takeoverTitle}>{title}</Text>
+          {queue && queue.total > 1 ? (
+            <View testID="approval-takeover-queue-badge">
+              <StatusBadge variant="warning" size="sm" label={`${queue.position}/${queue.total}`} />
+            </View>
+          ) : null}
+        </View>
+        {description ? <Text style={permissionStyles.description}>{description}</Text> : null}
+        {preview ? (
+          <ScrollableCodeSurface
+            tone="surface2"
+            bordered={false}
+            horizontal={false}
+            maxHeight={TAKEOVER_PREVIEW_MAX_HEIGHT}
+            contentContainerStyle={permissionStyles.takeoverPreviewContent}
+            testID="approval-takeover-preview"
+          >
+            {preview}
+          </ScrollableCodeSurface>
+        ) : null}
+        {planMarkdown ? (
+          <PlanCard
+            title={title}
+            text={planMarkdown}
+            outcome="pending"
+            testID="permission-plan-card"
+            disableOuterSpacing
+          />
+        ) : null}
+      </ScrollView>
+
+      <View style={permissionStyles.takeoverActions} testID="approval-takeover-actions">
+        {errorMessage ? (
+          <Alert variant="error" title={errorMessage} testID="permission-response-error" />
+        ) : null}
+        {rows.map((row) => (
+          <View key={row[0].action.id} style={permissionStyles.takeoverActionRow}>
+            {row.map((button) => (
+              <TakeoverActionButton
+                key={button.action.id}
+                button={button}
+                isResponding={isResponding}
+                respondingActionId={respondingActionId}
+                onRespond={onRespond}
+              />
+            ))}
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function TakeoverActionButton({
+  button,
+  isResponding,
+  respondingActionId,
+  onRespond,
+}: {
+  button: TakeoverActionButton;
+  isResponding: boolean;
+  respondingActionId: string | null;
+  onRespond: (action: AgentPermissionAction) => void;
+}) {
+  const { action } = button;
+  const handlePress = useCallback(() => onRespond(action), [onRespond, action]);
+  return (
+    <Button
+      variant={button.isPrimary ? "default" : "secondary"}
+      leftIcon={button.badge}
+      onPress={handlePress}
+      disabled={isResponding}
+      loading={respondingActionId === action.id}
+      accessibilityLabel={action.label}
+      testID={button.testID}
+      style={permissionStyles.takeoverAction}
+    >
+      {action.label}
+    </Button>
   );
 }
 
@@ -458,13 +635,29 @@ const permissionStyles = StyleSheet.create((theme) => ({
     fontWeight: theme.fontWeight.medium,
     color: theme.colors.foreground,
   },
+  // THOR(ux-v2/F-03): the action bar grows with its rows instead of squeezing a third action onto
+  // the first line: 8 + 48 + 8 = 64dp for one row, two rows add another 56.
   takeoverActions: {
     flexShrink: 0,
     gap: theme.spacing[2],
     paddingHorizontal: theme.spacing[3],
-    paddingVertical: theme.spacing[3],
+    paddingVertical: theme.spacing[2],
     borderTopWidth: theme.borderWidth[1],
     borderTopColor: theme.colors.border,
+  },
+  takeoverActionRow: {
+    flexDirection: "row",
+    alignItems: "stretch",
+    gap: theme.spacing[2],
+  },
+  takeoverAction: {
+    flexGrow: 1,
+    flexBasis: 0,
+    minWidth: 0,
+    minHeight: 48,
+  },
+  takeoverPreviewContent: {
+    padding: theme.spacing[3],
   },
   description: {
     fontSize: theme.fontSize.base,
@@ -501,12 +694,6 @@ const permissionStyles = StyleSheet.create((theme) => ({
     borderWidth: theme.borderWidth[1],
     backgroundColor: theme.colors.surface1,
     borderColor: theme.colors.borderAccent,
-  },
-  takeoverOption: {
-    minHeight: theme.spacing[12],
-    flexGrow: 1,
-    flexBasis: "40%",
-    justifyContent: "center",
   },
   optionButtonHovered: {
     backgroundColor: theme.colors.surface2,

@@ -327,6 +327,7 @@ function QuestionNav({
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
+        accessibilityRole="tablist"
         style={styles.takeoverNavScroll}
         contentContainerStyle={styles.takeoverNavContent}
         testID="question-form-question-nav"
