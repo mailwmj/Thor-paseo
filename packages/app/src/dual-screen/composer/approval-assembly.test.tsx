@@ -318,7 +318,7 @@ function focused(workspace: string) {
 describe("approval takeover in bottom screen", () => {
   it("keeps the host and restores the original tab through a ready gap and consecutive approvals", async () => {
     const { store, a, b, node, root, release } = setup();
-    useConsoleTabStore.getState().setActiveTab("files");
+    useConsoleTabStore.getState().setActiveTab("usage");
     navigation.agent.mockReset();
     navigation.workspace.mockReset();
     navigation.dismissAll.mockReset();
@@ -382,7 +382,7 @@ describe("approval takeover in bottom screen", () => {
       expect(navigation.dismissAll).toHaveBeenCalledTimes(1);
       expect(navigation.mounts).toBe(1);
       expect(navigation.unmounts).toBe(0);
-      expect(useConsoleTabStore.getState().activeTab).toBe("files");
+      expect(useConsoleTabStore.getState().activeTab).toBe("usage");
     } finally {
       await act(async () => root.unmount());
       release();

@@ -28,8 +28,11 @@ export const ja: TranslationResources = {
   },
   console: {
     tabs: {
-      home: "ホーム",
-      workspaces: "ワークスペース",
+      input: "入力",
+      projects: "プロジェクト",
+      status: "ステータス",
+      usage: "使用量",
+      more: "その他",
       files: "ファイル",
       newAgent: "新規エージェント",
       git: "Git",

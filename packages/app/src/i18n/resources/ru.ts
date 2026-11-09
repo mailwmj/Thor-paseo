@@ -28,8 +28,11 @@ export const ru: TranslationResources = {
   },
   console: {
     tabs: {
-      home: "Главная",
-      workspaces: "Рабочие пространства",
+      input: "Ввод",
+      projects: "Проекты",
+      status: "Статус",
+      usage: "Использование",
+      more: "Ещё",
       files: "Файлы",
       newAgent: "Новый агент",
       git: "Git",

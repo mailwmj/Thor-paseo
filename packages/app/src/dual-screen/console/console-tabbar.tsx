@@ -1,30 +1,47 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { View } from "react-native";
-import { StyleSheet } from "react-native-unistyles";
+import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
-import { FolderTree, GitBranch, Home, Layers, Plus, type LucideIcon } from "lucide-react-native";
+import {
+  Activity,
+  CircleGauge,
+  Ellipsis,
+  Layers,
+  MessageSquare,
+  Plus,
+  type LucideIcon,
+} from "lucide-react-native";
 import { SegmentedControl, type SegmentedControlOption } from "@/components/ui/segmented-control";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
+import {
+  iconButtonChromeGlyphSize,
+  mutedIconColorMapping,
+} from "@/components/ui/icon-button-chrome";
+import { useVisibleWorkspace } from "../shared/visible-workspace";
 import { useConsoleTabStore, type ConsoleTabId } from "./console-tab-store";
+import { openNewAgentDraft } from "./open-new-agent-draft";
 
 interface TabDescriptor {
   id: ConsoleTabId;
   labelKey:
-    | "console.tabs.home"
-    | "console.tabs.workspaces"
-    | "console.tabs.files"
-    | "console.tabs.newAgent"
-    | "console.tabs.git";
+    | "console.tabs.input"
+    | "console.tabs.projects"
+    | "console.tabs.status"
+    | "console.tabs.usage"
+    | "console.tabs.more";
   icon: LucideIcon;
 }
 
 const CONSOLE_TABS: readonly TabDescriptor[] = [
-  { id: "home", labelKey: "console.tabs.home", icon: Home },
-  { id: "workspaces", labelKey: "console.tabs.workspaces", icon: Layers },
-  { id: "files", labelKey: "console.tabs.files", icon: FolderTree },
-  { id: "new_agent", labelKey: "console.tabs.newAgent", icon: Plus },
-  { id: "git", labelKey: "console.tabs.git", icon: GitBranch },
+  { id: "input", labelKey: "console.tabs.input", icon: MessageSquare },
+  { id: "projects", labelKey: "console.tabs.projects", icon: Layers },
+  { id: "status", labelKey: "console.tabs.status", icon: Activity },
+  { id: "usage", labelKey: "console.tabs.usage", icon: CircleGauge },
+  { id: "more", labelKey: "console.tabs.more", icon: Ellipsis },
 ] as const;
+
+const ThemedPlus = withUnistyles(Plus);
 
 interface ConsoleTabBarProps {
   alertCount?: number;
@@ -48,13 +65,13 @@ export function ConsoleTabBar({
     () =>
       CONSOLE_TABS.map((tab) => {
         const Icon = tab.icon;
-        const isHome = tab.id === "home";
+        const isInput = tab.id === "input";
         return {
           value: tab.id,
           label: t(tab.labelKey),
           icon: ({ color, size }) => <Icon color={color} size={size} />,
           badge:
-            isHome && alertCount > 0 ? (
+            isInput && alertCount > 0 ? (
               <StatusBadge
                 variant="warning"
                 size="xs"
@@ -77,7 +94,40 @@ export function ConsoleTabBar({
         style={styles.segmentedOverride}
         testID="console-tabbar"
       />
+      <AddAgentButton />
     </View>
+  );
+}
+
+/**
+ * The "+" at the end of the tab bar. A new agent is an upper-screen draft tab (P2-UX D5), so this
+ * reuses the upstream "new agent" path and parks the lower screen on its input surface.
+ */
+function AddAgentButton() {
+  const { t } = useTranslation();
+  const selection = useVisibleWorkspace().selection;
+  const setActiveTab = useConsoleTabStore((state) => state.setActiveTab);
+  const label = t("console.tabs.newAgent");
+
+  const handlePress = useCallback(() => {
+    if (!selection) return;
+    openNewAgentDraft(selection);
+    setActiveTab("input");
+  }, [selection, setActiveTab]);
+
+  return (
+    <ToolbarButton
+      label={label}
+      onPress={handlePress}
+      disabled={!selection}
+      testID="console-tab-new-agent"
+    >
+      <ThemedPlus
+        size={iconButtonChromeGlyphSize("small")}
+        strokeWidth={1.5}
+        uniProps={mutedIconColorMapping}
+      />
+    </ToolbarButton>
   );
 }
 
@@ -90,9 +140,11 @@ const styles = StyleSheet.create((theme) => ({
     paddingHorizontal: theme.spacing[3],
     flexDirection: "row",
     alignItems: "center",
+    gap: theme.spacing[2],
     flexShrink: 0,
   },
   segmentedOverride: {
     gap: theme.spacing[2],
+    marginRight: "auto",
   },
 }));

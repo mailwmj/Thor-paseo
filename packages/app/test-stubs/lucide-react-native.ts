@@ -29,6 +29,9 @@ export const ChevronDown = StubIcon;
 export const ChevronLeft = StubIcon;
 export const ChevronRight = StubIcon;
 export const CircleAlert = StubIcon;
+// THOR(lower-tabs): the usage and "more" console tabs use the upstream sidebar icons.
+export const CircleGauge = StubIcon;
+export const Ellipsis = StubIcon;
 export const CircleCheck = StubIcon;
 export const CircleDot = StubIcon;
 export const CircleSlash = StubIcon;

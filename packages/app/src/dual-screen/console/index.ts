@@ -1,7 +1,17 @@
 export { ConsoleShell } from "./console-shell";
 export { ConsoleTabBar } from "./console-tabbar";
 export { HomeReminderRow } from "./home-reminder-row";
-export { useConsoleTabStore, type ConsoleTabId, type ConsoleTabState } from "./console-tab-store";
+export {
+  migrateConsoleTabId,
+  useConsoleTabStore,
+  type ConsoleMoreSubpage,
+  type ConsoleTabId,
+  type ConsoleTabIdInput,
+  type ConsoleTabState,
+} from "./console-tab-store";
+export { ConsoleStatusTab } from "./tabs/status-tab";
+export { ConsoleUsageTab } from "./tabs/usage-tab";
+export { ConsoleMoreTab } from "./tabs/more-tab";
 export {
   selectConsoleReminders,
   useConsoleReminders,

@@ -113,7 +113,7 @@ describe("upstream overlay imports", () => {
     vi.resetModules();
   }, 60000);
 
-  it("switches to the git tab via require when the switch is on", async () => {
+  it("opens the Git page of the lower 'more' tab via require when the switch is on", async () => {
     vi.resetModules();
     vi.stubEnv("EXPO_PUBLIC_THOR_DUAL", "1");
     const { createRequire } = await import("node:module");
@@ -131,7 +131,8 @@ describe("upstream overlay imports", () => {
       return origResolve(...args);
     };
 
-    let activeTab = "home";
+    let activeTab = "input";
+    let moreSubpage: string | null = null;
     const req = createRequire(import.meta.url);
     const cache = req.cache as unknown as Record<
       string,
@@ -160,8 +161,12 @@ describe("upstream overlay imports", () => {
             get activeTab() {
               return activeTab;
             },
-            setActiveTab: (tab: string) => {
-              activeTab = tab;
+            get moreSubpage() {
+              return moreSubpage;
+            },
+            openMoreSubpage: (subpage: string) => {
+              activeTab = "more";
+              moreSubpage = subpage;
             },
           }),
         },
@@ -173,7 +178,8 @@ describe("upstream overlay imports", () => {
       const overlays = await import("@/dual-overlays");
       expect(overlays.resolveOverlayCompactLayout(true)).toBe(true);
       overlays.showBottomGitTab();
-      expect(activeTab).toBe("git");
+      expect(activeTab).toBe("more");
+      expect(moreSubpage).toBe("git");
     } finally {
       moduleInstance._resolveFilename = origResolve;
       delete cache["mock-surface-compact"];
