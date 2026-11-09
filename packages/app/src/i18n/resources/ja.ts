@@ -2241,6 +2241,12 @@ export const ja: TranslationResources = {
       saveAccessibility: "レビューコメントを保存",
     },
   },
+  schedules: {
+    new: "新しいスケジュール",
+    empty: {
+      title: "有効なスケジュールはありません",
+    },
+  },
   providerUsage: {
     checkUsage: "使用状況を確認",
     checkUsageHint: "すべてのデバイスで {{host}} に適用",
@@ -2289,6 +2295,8 @@ export const ja: TranslationResources = {
       codeReview: "コードレビュー",
       credits: "クレジット",
       monthlyCredits: "月間クレジット",
+      balance: "残高",
+      granted: "付与分",
     },
     duration: {
       days: "{{value}}日",

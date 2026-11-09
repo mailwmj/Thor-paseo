@@ -2244,6 +2244,12 @@ export const en = {
       saveAccessibility: "Save review comment",
     },
   },
+  schedules: {
+    new: "New schedule",
+    empty: {
+      title: "No active schedules",
+    },
+  },
   providerUsage: {
     checkUsage: "Check usage",
     checkUsageHint: "Applies to {{host}} on every device",
@@ -2292,6 +2298,8 @@ export const en = {
       codeReview: "Code review",
       credits: "Credits",
       monthlyCredits: "Monthly credits",
+      balance: "Balance",
+      granted: "Granted",
     },
     duration: {
       days: "{{value}}d",

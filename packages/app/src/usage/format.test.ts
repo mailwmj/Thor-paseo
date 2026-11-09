@@ -93,6 +93,17 @@ describe("formatAmount", () => {
     expect(formatProviderUsageLabel("credits", "Credits")).toBe("크레딧");
     expect(formatProviderUsageLabel("custom_limit", "Custom limit")).toBe("Custom limit");
   });
+
+  it("translates the balance labels usage sources ship in English", async () => {
+    try {
+      await i18n.changeLanguage("zh-CN");
+      expect(formatProviderUsageLabel("balance", "Balance")).toBe("余额");
+      expect(formatProviderUsageLabel("granted_credits", "Granted")).toBe("赠送额度");
+      expect(formatProviderUsageLabel("granted_credits", "Other label")).toBe("Other label");
+    } finally {
+      await i18n.changeLanguage("en");
+    }
+  });
 });
 
 describe("reset countdown", () => {

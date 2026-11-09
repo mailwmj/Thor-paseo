@@ -2267,6 +2267,12 @@ export const es: TranslationResources = {
       saveAccessibility: "Guardar comentario de revisión",
     },
   },
+  schedules: {
+    new: "Nuevo plan",
+    empty: {
+      title: "No hay planes activos",
+    },
+  },
   providerUsage: {
     checkUsage: "Consultar uso",
     checkUsageHint: "Se aplica a {{host}} en todos los dispositivos",
@@ -2315,6 +2321,8 @@ export const es: TranslationResources = {
       codeReview: "Revisión de código",
       credits: "Créditos",
       monthlyCredits: "Créditos mensuales",
+      balance: "Saldo",
+      granted: "Concedido",
     },
     duration: {
       days: "{{value}} d",

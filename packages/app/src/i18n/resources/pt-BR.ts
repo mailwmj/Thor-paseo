@@ -2252,6 +2252,12 @@ export const ptBR: TranslationResources = {
       saveAccessibility: "Salvar comentário de revisão",
     },
   },
+  schedules: {
+    new: "Novo agendamento",
+    empty: {
+      title: "Nenhum agendamento ativo",
+    },
+  },
   providerUsage: {
     checkUsage: "Consultar uso",
     checkUsageHint: "Aplica-se a {{host}} em todos os dispositivos",
@@ -2300,6 +2306,8 @@ export const ptBR: TranslationResources = {
       codeReview: "Revisão de código",
       credits: "Créditos",
       monthlyCredits: "Créditos mensais",
+      balance: "Saldo",
+      granted: "Concedido",
     },
     duration: {
       days: "{{value}} d",

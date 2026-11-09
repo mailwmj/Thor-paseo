@@ -185,7 +185,7 @@ function renderPageBody(id: LowerMorePage) {
     case "hosts":
       return <MoreHostsPage />;
     case "history":
-      return <SessionsScreenContent />;
+      return <SessionsScreenContent listLayout="stacked" />;
     case "schedules":
       return <SchedulesScreenContent />;
   }

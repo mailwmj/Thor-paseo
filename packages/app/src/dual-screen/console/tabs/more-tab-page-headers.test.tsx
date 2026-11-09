@@ -159,7 +159,7 @@ describe("pages reused from the upper screen", () => {
     // their own is what proves the header is not part of them.
     render(
       <>
-        <SessionsScreenContent />
+        <SessionsScreenContent listLayout="columns" />
         <SchedulesScreenContent />
       </>,
     );

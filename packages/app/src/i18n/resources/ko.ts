@@ -2229,6 +2229,12 @@ export const ko: TranslationResources = {
       saveAccessibility: "리뷰 댓글 저장",
     },
   },
+  schedules: {
+    new: "새 일정",
+    empty: {
+      title: "활성 일정 없음",
+    },
+  },
   providerUsage: {
     checkUsage: "사용량 확인",
     checkUsageHint: "모든 기기에서 {{host}}에 적용",
@@ -2277,6 +2283,8 @@ export const ko: TranslationResources = {
       codeReview: "코드 검토",
       credits: "크레딧",
       monthlyCredits: "월간 크레딧",
+      balance: "잔액",
+      granted: "지급량",
     },
     duration: {
       days: "{{value}}일",

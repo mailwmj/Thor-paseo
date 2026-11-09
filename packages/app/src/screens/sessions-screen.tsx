@@ -9,7 +9,7 @@ import type { TFunction } from "i18next";
 import { MenuHeader } from "@/components/headers/menu-header";
 import { Button } from "@/components/ui/button";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
-import { AgentList } from "@/components/agent-list";
+import { AgentList, type AgentListLayout } from "@/components/agent-list";
 import { SearchField } from "@/components/ui/search-field";
 import { HostFilter } from "@/components/hosts/host-filter";
 import { ALL_HOSTS_OPTION_ID } from "@/components/hosts/host-picker";
@@ -60,6 +60,11 @@ function resolveEmptyText(input: {
   return "No sessions for this host";
 }
 
+/** THOR(ux-v2): the stacked row names the host only when there is more than one to pick from. */
+function resolveShowHostColumn(layout: AgentListLayout, hostCount: number): boolean {
+  return layout === "stacked" ? hostCount > 1 : true;
+}
+
 export function SessionsScreen() {
   const isFocused = useIsFocused();
   const { t } = useTranslation();
@@ -73,13 +78,15 @@ export function SessionsScreen() {
     // list without a Router; that page draws its own back header.
     <View style={styles.container}>
       <MenuHeader title={t("sessions.title")} />
-      <SessionsScreenContent />
+      <SessionsScreenContent listLayout="columns" />
     </View>
   );
 }
 
 // THOR(more-tab): exported for the lower screen's "More → History" page, which has no Router.
-export function SessionsScreenContent() {
+// THOR(ux-v2): that page asks for `listLayout="stacked"`; the upper screen and single-screen stay
+// on the three-column rows.
+export function SessionsScreenContent({ listLayout }: { listLayout: AgentListLayout }) {
   const { theme } = useUnistyles();
   const { t } = useTranslation();
   const importSession = useImportSession();
@@ -223,7 +230,8 @@ export function SessionsScreenContent() {
           onRefresh={handleRefresh}
           listFooterComponent={listFooterComponent}
           showAttentionIndicator={false}
-          showHostColumn
+          showHostColumn={resolveShowHostColumn(listLayout, hosts.length)}
+          layout={listLayout}
           search={isSearching ? search : undefined}
         />
       ) : null}
