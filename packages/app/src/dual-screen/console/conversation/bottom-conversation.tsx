@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { Text, View, type LayoutChangeEvent } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
@@ -13,8 +13,9 @@ import { navigateToAgent } from "@/utils/navigate-to-agent";
 import { density } from "@/styles/density";
 import type { PendingPermission } from "@/types/shared";
 import { useConsoleTabStore, type ConsoleConversation } from "../console-tab-store";
-// THOR(approval-takeover): the pending request's card lives in this page (P2-28).
-import { BottomApprovalCard } from "../approval/bottom-approval-card";
+// THOR(approval-takeover): the pending request's card lives in this page and takes its whole body
+// (F-02), so the page also reads it to step the message list aside.
+import { BottomApprovalCard, useApprovalCardFor } from "../approval/bottom-approval-card";
 import {
   buildConversationTabId,
   selectConversationAgent,
@@ -55,18 +56,18 @@ export function BottomConversationPage({ conversation }: { conversation: Console
   const streamItems = useMemo(() => sliceRecentConversationItems(tail ?? []), [tail]);
   const tabId = buildConversationTabId(conversation);
   const streamRef = useRef<AgentStreamViewHandle | null>(null);
-  // THOR(approval-takeover): the approval card's height budget comes from this page's own height,
-  // so the message list keeps a visible share of it (C9).
-  const [pageHeight, setPageHeight] = useState(0);
+  // THOR(ux-v2/F-02): the card owns everything below the page header while a request is pending, so
+  // the transcript is not rendered at all; it returns at its newest message when the queue empties.
+  const approval = useApprovalCardFor(serverId, agentId);
+  const cardWasShowing = useRef(false);
+  // The page's own height still matters: the keyboard shrinks it and the newest message must stay
+  // in view (THOR(bottom-keyboard)).
+  const pageHeight = useRef(0);
   const measurePage = useCallback((event: LayoutChangeEvent) => {
     const { height } = event.nativeEvent.layout;
-    setPageHeight((previous) => {
-      if (Math.abs(previous - height) < 0.5) return previous;
-      // THOR(bottom-keyboard): a shrinking page (the keyboard took the lower strip) would otherwise
-      // keep the old offset and cut the newest message; typing is about the end of the transcript.
-      if (previous > 0 && height < previous) streamRef.current?.scrollToBottom("jump-to-bottom");
-      return height;
-    });
+    const previous = pageHeight.current;
+    pageHeight.current = height;
+    if (previous > 0 && height < previous) streamRef.current?.scrollToBottom("jump-to-bottom");
   }, []);
 
   useViewedConversationAgent({ sourceId: tabId, serverId, agentId });
@@ -76,6 +77,14 @@ export function BottomConversationPage({ conversation }: { conversation: Console
   useEffect(() => {
     streamRef.current?.scrollToBottom("jump-to-bottom");
   }, [agentId]);
+
+  const showingCard = approval !== null;
+  useEffect(() => {
+    if (cardWasShowing.current && !showingCard) {
+      streamRef.current?.scrollToBottom("jump-to-bottom");
+    }
+    cardWasShowing.current = showingCard;
+  }, [showingCard]);
 
   // "↑ Open on top" is the only path that moves the upper screen from here.
   const handleOpenOnTop = useCallback(() => {
@@ -111,20 +120,22 @@ export function BottomConversationPage({ conversation }: { conversation: Console
           </Text>
         </PressHighlight>
       </View>
-      <View style={styles.stream} testID="console-conversation-stream">
-        {streamAgent ? (
-          <AgentStreamView
-            ref={streamRef}
-            agentId={agentId}
-            serverId={serverId}
-            context={streamAgent}
-            streamItems={streamItems}
-            pendingPermissions={NO_PENDING_PERMISSIONS}
-            turnPresentation={turnPresentation}
-          />
-        ) : null}
-      </View>
-      <BottomApprovalCard serverId={serverId} agentId={agentId} pageHeight={pageHeight} />
+      {showingCard ? null : (
+        <View style={styles.stream} testID="console-conversation-stream">
+          {streamAgent ? (
+            <AgentStreamView
+              ref={streamRef}
+              agentId={agentId}
+              serverId={serverId}
+              context={streamAgent}
+              streamItems={streamItems}
+              pendingPermissions={NO_PENDING_PERMISSIONS}
+              turnPresentation={turnPresentation}
+            />
+          ) : null}
+        </View>
+      )}
+      <BottomApprovalCard serverId={serverId} agentId={agentId} />
     </View>
   );
 }

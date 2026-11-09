@@ -10,7 +10,6 @@ import { useDualScreenStore } from "@/dual-screen/dual-screen-store";
 import { __setThorDualActiveForTest } from "@/dual-top-clean";
 import { PendingPermissionCards } from "@/agent-stream/pending-permission-cards";
 import { ConsoleShell } from "../console-shell";
-import { resolveQuestionBodyMaxHeight } from "./approval-takeover-card";
 import { useConsoleTabStore } from "../console-tab-store";
 import { visibleWorkspaceStore } from "../../shared/visible-workspace";
 import {
@@ -115,33 +114,6 @@ function createPermission(key: string, agentId: string): PendingPermission {
     },
   };
 }
-
-const QUESTION_PERMISSION: PendingPermission = {
-  key: "agent-a:question",
-  agentId: "agent-a",
-  request: {
-    id: "agent-a:question",
-    provider: "pi",
-    kind: "question",
-    name: "Pi ask_user_question",
-    title: "Which layer collapsed?",
-    input: {
-      questions: [
-        {
-          question: "Which layer collapsed?",
-          header: "Layer",
-          options: [
-            { label: "Card body", description: "The body inside the pinned question card." },
-            { label: "Message list", description: "The transcript above the card." },
-            { label: "Input area", description: "The composer docked under the card." },
-          ],
-          multiSelect: false,
-          allowOther: true,
-        },
-      ],
-    },
-  },
-};
 
 const PERMISSION_A = createPermission("agent-a:request", "agent-a");
 const PERMISSION_B = createPermission("agent-b:request", "agent-b");
@@ -299,9 +271,6 @@ describe("approval in the lower conversation page", () => {
     });
     const page = bottom.querySelector('[data-testid="console-conversation"]');
     expect(page?.querySelector('[data-testid="approval-takeover"]')).not.toBeNull();
-    expect(page?.querySelector('[data-testid="approval-takeover-title"]')?.textContent).toBe(
-      "Agent A",
-    );
     expect(bottom.querySelector('[data-testid="console-conversation-title"]')?.textContent).toBe(
       "Agent A",
     );
@@ -332,7 +301,7 @@ describe("approval in the lower conversation page", () => {
         .setPendingPermissions("server", new Map([[PERMISSION_B.key, PERMISSION_B]])),
     );
     expect(useConsoleTabStore.getState().conversation?.agentId).toBe("agent-b");
-    expect(bottom.querySelector('[data-testid="approval-takeover-title"]')?.textContent).toBe(
+    expect(bottom.querySelector('[data-testid="console-conversation-title"]')?.textContent).toBe(
       "Agent B",
     );
 
@@ -397,26 +366,27 @@ describe("approval in the lower conversation page", () => {
     expect(bottom.querySelector('[data-testid="approval-takeover"]')).toBeNull();
   });
 
-  it("bounds the lower card by the height the page measures for itself", () => {
-    mount({} as DaemonClient);
-    arrive(QUESTION_PERMISSION);
+  it("gives the card the page's whole body and hands the transcript back afterwards", () => {
+    const client = { respondToPermissionAndWait: vi.fn() } as unknown as DaemonClient;
+    const before = { serverId: "server", workspaceId: "ws-b", agentId: "agent-b" };
+    mount(client);
+    act(() => useConsoleTabStore.getState().openConversation(before));
+    expect(bottom.querySelector('[data-testid="stream-view"]')).not.toBeNull();
 
-    const page = bottom.querySelector('[data-testid="console-conversation"]') as HTMLElement & {
-      __reactLayoutHandler?: (event: unknown) => void;
-    };
-    expect(typeof page.__reactLayoutHandler).toBe("function");
-    act(() =>
-      page.__reactLayoutHandler?.({
-        nativeEvent: { layout: { height: 400, width: 500, x: 0, y: 0 } },
-      }),
-    );
+    arrive(PERMISSION_A);
 
-    const scroll = bottom.querySelector('[data-testid="question-form-scroll"]') as HTMLElement;
-    expect(scroll).not.toBeNull();
-    // The body keeps a height budget, so a tall question scrolls instead of collapsing to 0.
-    expect(scroll.style.maxHeight).toBe(`${resolveQuestionBodyMaxHeight(400)}px`);
-    expect(scroll.querySelector('[data-testid="question-form-primary-action"]')).toBeNull();
-    expect(bottom.querySelector('[data-testid="question-form-primary-action"]')).not.toBeNull();
+    // F-02: the card is the page below its header, so the message list steps aside entirely.
+    const card = bottom.querySelector('[data-testid="approval-takeover"]') as HTMLElement;
+    expect(card).not.toBeNull();
+    expect(card.style.flexGrow).toBe("1");
+    expect(bottom.querySelector('[data-testid="stream-view"]')).toBeNull();
+
+    act(() => useSessionStore.getState().setPendingPermissions("server", new Map()));
+
+    // Answered: the page that was open before comes back, transcript and all.
+    expect(useConsoleTabStore.getState().conversation).toEqual(before);
+    expect(bottom.querySelector('[data-testid="approval-takeover"]')).toBeNull();
+    expect(bottom.querySelector('[data-testid="stream-view"]')).not.toBeNull();
   });
 
   it("closes what the lower screen has open for every arrival, not only the first", () => {

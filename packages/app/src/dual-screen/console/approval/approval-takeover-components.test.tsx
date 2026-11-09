@@ -16,13 +16,7 @@ import {
   clearQuestionFormDraft,
   getQuestionFormDraft,
 } from "@/components/question-form-card";
-import {
-  APPROVAL_CARD_MAX_HEIGHT_RATIO,
-  ApprovalTakeoverCard,
-  QUESTION_CARD_CHROME_HEIGHT,
-  resolveApprovalCardMaxHeight,
-  resolveQuestionBodyMaxHeight,
-} from "./approval-takeover-card";
+import { ApprovalTakeoverCard } from "./approval-takeover-card";
 import type { ApprovalQueueItem } from "./approval-takeover-model";
 
 vi.stubGlobal("React", React);
@@ -182,10 +176,6 @@ describe("approval takeover cards", () => {
     expect(
       container.querySelectorAll('[data-testid="permission-request-action-allow"]'),
     ).toHaveLength(1);
-    expect(container.querySelector('[data-testid="approval-takeover-header"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="approval-takeover-title"]')?.textContent).toBe(
-      "ThorProject · Fixer",
-    );
     expect(
       container.querySelector('[data-testid="approval-takeover-queue-badge"]')?.textContent,
     ).toBe("1/2");
@@ -235,7 +225,7 @@ describe("approval takeover cards", () => {
     expect(actionRow.style.gap).toBe("8px");
   });
 
-  it("lays out the question form's actions in the takeover's two-column rows", () => {
+  it("gives the question form the action bar, with the pad's letters on its ends", () => {
     render(
       <ApprovalTakeoverCard
         item={createItem(QUESTION_PERMISSION)}
@@ -244,103 +234,127 @@ describe("approval takeover cards", () => {
         total={1}
       />,
     );
+    const actionBar = container.querySelector(
+      '[data-testid="question-form-actions"]',
+    ) as HTMLElement;
+    expect(actionBar).not.toBeNull();
+    // 64dp bar, one line above it, both buttons 48dp tall and split evenly.
+    expect(actionBar.style.height).toBe("64px");
+    expect(actionBar.style.borderTopWidth).toBe("1px");
+    expect(actionBar.style.paddingLeft).toBe("12px");
+    const dismiss = container.querySelector('[data-testid="question-form-dismiss"]') as HTMLElement;
     const submit = container.querySelector(
       '[data-testid="question-form-primary-action"]',
     ) as HTMLElement;
-    const actionRow = submit.parentElement as HTMLElement;
-    expect(submit.style.flexBasis).toBe("40%");
+    expect(dismiss.parentElement).toBe(actionBar);
+    expect(submit.parentElement).toBe(actionBar);
+    expect(dismiss.style.height).toBe("48px");
+    expect(submit.style.height).toBe("48px");
+    expect(dismiss.style.flexGrow).toBe("1");
     expect(submit.style.flexGrow).toBe("1");
-    expect(actionRow.style.flexDirection).toBe("row");
-    expect(actionRow.style.gap).toBe("8px");
+    // Ⓑ on the dismiss-shaped action, Ⓐ on the one the pad's A triggers.
+    expect(dismiss.querySelector('[data-testid="key-hint-B"]')).not.toBeNull();
+    expect(submit.querySelector('[data-testid="key-hint-A"]')).not.toBeNull();
   });
 
-  it("sits after the message list instead of covering the screen", () => {
-    // P2-28 moved the card out of the takeover overlay and into the request's conversation page,
-    // under its transcript, so it must stay in flow and be content-sized: C9's zero-height body
-    // came from flexing children inside a card whose height nothing had defined.
+  it("fills the page instead of taking a share of it", () => {
+    // F-02 drops the 60% cap and the 121dp chrome estimate: the card owns the conversation page
+    // below its header, and only its body scrolls.
     render(
       <ApprovalTakeoverCard
         item={createItem(QUESTION_PERMISSION)}
         controller={createController()}
         position={1}
         total={1}
-        pageHeight={400}
       />,
     );
     const takeover = container.querySelector('[data-testid="approval-takeover"]') as HTMLElement;
     expect(takeover.style.position).not.toBe("absolute");
-    expect(takeover.style.flexShrink).toBe("0");
-    expect(takeover.style.borderTopWidth).toBe("1px");
-    // Nothing in the chain claims a share of a height the parent does not define.
+    expect(takeover.style.flexGrow).toBe("1");
+    // No border of its own: the page header's line is the only one above the card.
+    expect(takeover.style.borderTopWidth).not.toBe("1px");
+
     const questionCard = container.querySelector(
       '[data-testid="question-form-card"]',
     ) as HTMLElement;
-    expect(questionCard.style.flexGrow).not.toBe("1");
-    expect(questionCard.style.flexBasis).not.toBe("0%");
+    expect(questionCard.style.flexGrow).toBe("1");
+    const questionScroll = container.querySelector(
+      '[data-testid="question-form-scroll"]',
+    ) as HTMLElement;
+    expect(questionScroll.style.maxHeight).toBe("");
+    expect(questionScroll.style.flexGrow).toBe("1");
   });
 
-  it("bounds a tall question body to the card's share of the page", () => {
+  it("drops the card's own title row, which repeated the agent name in the page header", () => {
     render(
       <ApprovalTakeoverCard
         item={createItem(QUESTION_PERMISSION)}
         controller={createController()}
         position={1}
         total={1}
-        pageHeight={400}
       />,
     );
-
-    const bodyMaxHeight = resolveQuestionBodyMaxHeight(400);
-    expect(bodyMaxHeight).toBe(
-      Math.round(400 * APPROVAL_CARD_MAX_HEIGHT_RATIO) - QUESTION_CARD_CHROME_HEIGHT,
-    );
-    // The message list keeps the rest of the page, so the body can never use all of it.
-    expect(bodyMaxHeight).toBeLessThan(400 * APPROVAL_CARD_MAX_HEIGHT_RATIO);
-    expect(bodyMaxHeight).toBeGreaterThan(0);
-    const questionScroll = container.querySelector(
-      '[data-testid="question-form-scroll"]',
-    ) as HTMLElement;
-    expect(questionScroll.style.maxHeight).toBe(`${bodyMaxHeight}px`);
-    // A body that scrolls, with the pinned actions outside it: they stay reachable.
-    expect(questionScroll.style.flexBasis).not.toBe("0%");
-    expect(questionScroll.querySelector('[data-testid="question-form-primary-action"]')).toBeNull();
-    expect(container.querySelector('[data-testid="question-form-primary-action"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="approval-takeover-header"]')).toBeNull();
+    expect(container.querySelector('[data-testid="approval-takeover-title"]')).toBeNull();
+    expect(container.textContent).not.toContain("ThorProject · Fixer");
   });
 
-  it("never gives the question body a negative height on a page shorter than the card's chrome", () => {
-    expect(resolveQuestionBodyMaxHeight(120)).toBe(0);
+  it("keeps the queue position on the action bar when there is one question", () => {
     render(
       <ApprovalTakeoverCard
         item={createItem(QUESTION_PERMISSION)}
         controller={createController()}
         position={1}
-        total={1}
-        pageHeight={120}
+        total={2}
       />,
     );
-    const questionScroll = container.querySelector(
-      '[data-testid="question-form-scroll"]',
-    ) as HTMLElement;
-    expect(questionScroll.style.maxHeight).toBe("0px");
-    expect(container.querySelector('[data-testid="question-form-primary-action"]')).not.toBeNull();
+    const badge = container.querySelector('[data-testid="approval-takeover-queue-badge"]');
+    expect(badge?.textContent).toBe("1/2");
+    // A lone question has no pagination row, so "1/2" sits left of the dismiss button.
+    expect(badge?.parentElement?.getAttribute("data-testid")).toBe("question-form-actions");
+    expect(container.querySelector('[data-testid="question-form-nav-row"]')).toBeNull();
   });
 
-  it("bounds a tool request's card the same way, and leaves it unbounded before the page is measured", () => {
+  it("moves the queue position onto the pagination row when there are several questions", () => {
+    const twoQuestions: PendingPermission = {
+      ...QUESTION_PERMISSION,
+      request: {
+        ...QUESTION_PERMISSION.request,
+        input: {
+          questions: [
+            {
+              question: "Which component?",
+              header: "Component",
+              options: [{ label: "Console" }, { label: "Explorer" }],
+              multiSelect: false,
+            },
+            {
+              question: "Which layer?",
+              header: "Layer",
+              options: [{ label: "Card body" }, { label: "Message list" }],
+              multiSelect: false,
+            },
+          ],
+        },
+      },
+    };
     render(
       <ApprovalTakeoverCard
-        item={createItem(TOOL_PERMISSION)}
+        item={createItem(twoQuestions)}
         controller={createController()}
-        position={1}
-        total={1}
-        pageHeight={400}
+        position={2}
+        total={3}
       />,
     );
-    const scroller = container.querySelector(
-      '[data-testid="approval-takeover-scroll"]',
-    ) as HTMLElement;
-    expect(scroller.style.maxHeight).toBe(`${resolveApprovalCardMaxHeight(400)}px`);
-    expect(resolveApprovalCardMaxHeight(undefined)).toBeUndefined();
-    expect(resolveQuestionBodyMaxHeight(undefined)).toBeUndefined();
+    const navRow = container.querySelector('[data-testid="question-form-nav-row"]') as HTMLElement;
+    expect(navRow).not.toBeNull();
+    // 48dp pagination row, gutter either side.
+    expect(navRow.style.height).toBe("48px");
+    expect(navRow.style.paddingLeft).toBe("12px");
+    const badge = container.querySelector('[data-testid="approval-takeover-queue-badge"]');
+    expect(badge?.textContent).toBe("2/3");
+    expect(badge?.parentElement?.getAttribute("data-testid")).toBe("question-form-nav-row");
+    expect(container.querySelector('[data-testid="question-form-question-nav-2"]')).not.toBeNull();
   });
 
   it("pins question actions below a scrollable question body", () => {
@@ -353,10 +367,8 @@ describe("approval takeover cards", () => {
       />,
     );
 
-    const takeover = container.querySelector('[data-testid="approval-takeover"]');
     const questionScroll = container.querySelector('[data-testid="question-form-scroll"]');
     const submit = container.querySelector('[data-testid="question-form-primary-action"]');
-    expect(takeover?.querySelector('[data-testid="approval-takeover-pinned"]')).not.toBeNull();
     expect(questionScroll).not.toBeNull();
     expect(
       questionScroll?.querySelector('[data-testid="question-form-primary-action"]'),
