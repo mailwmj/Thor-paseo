@@ -1,3 +1,4 @@
+import { useSessionStore } from "@/stores/session-store";
 /**
  * @vitest-environment jsdom
  */
@@ -133,6 +134,7 @@ describe("approval takeover cards", () => {
     act(() => root.unmount());
     container.remove();
     queryClient.clear();
+    useSessionStore.setState({ sessions: {} });
   });
 
   function render(node: React.ReactNode, withQuery = false) {
@@ -267,6 +269,11 @@ describe("approval takeover cards", () => {
 
   it("keeps single-screen behavior: the card owns its actions and submits them", async () => {
     const client = createNeverResolvingClient();
+    useSessionStore.setState({
+      sessions: {
+        "": { pendingPermissions: new Map([[TOOL_PERMISSION.key, TOOL_PERMISSION]]) } as never,
+      },
+    });
     render(<PermissionRequestCard permission={TOOL_PERMISSION} client={client} />, true);
 
     const allow = container.querySelector(

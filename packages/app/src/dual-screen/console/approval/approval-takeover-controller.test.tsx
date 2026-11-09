@@ -6,6 +6,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
+import { __setThorDualActiveForTest } from "@/dual-top-clean";
+import { useApprovalTakeoverSelection } from "@/agent-stream/approval-takeover-selection";
 import { useSessionStore } from "@/stores/session-store";
 import type { PendingPermission } from "@/types/shared";
 import {
@@ -158,6 +160,28 @@ describe("usePermissionRequestController", () => {
       rejectResponse(new Error("offline"));
       await flushAsyncWork();
     });
+    errorSpy.mockRestore();
+  });
+
+  it("rejects a stale upper-screen callback after ownership moves to the bottom screen", async () => {
+    const client = createClient(() => Promise.reject(new Error("offline")));
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const harness = createHarness(client);
+    mount(harness.Probe);
+    await act(async () => {
+      harness.controller.respond({ behavior: "allow" });
+      await flushAsyncWork();
+    });
+    const stale = harness.controller.respond;
+    __setThorDualActiveForTest(true);
+    useApprovalTakeoverSelection.getState().setIdentity(JSON.stringify(["", PERMISSION.key]));
+    await act(async () => {
+      stale({ behavior: "allow" });
+      await Promise.resolve();
+    });
+    expect(client.respondToPermissionAndWait).toHaveBeenCalledTimes(1);
+    __setThorDualActiveForTest(null);
+    useApprovalTakeoverSelection.getState().setIdentity(null);
     errorSpy.mockRestore();
   });
 

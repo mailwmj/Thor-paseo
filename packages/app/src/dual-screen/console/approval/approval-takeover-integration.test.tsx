@@ -25,10 +25,22 @@ vi.mock("react-i18next", () => ({
 }));
 vi.mock("@/dual-top-clean", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/dual-top-clean")>()),
+  getIsThorDualActive: () => {
+    const dual = useDualScreenStore.getState().dual;
+    return dual.surfaceVisible && dual.displayOn && dual.foreground;
+  },
   useIsThorDualActive: () =>
     useDualScreenStore(
       (state) => state.dual.surfaceVisible && state.dual.displayOn && state.dual.foreground,
     ),
+}));
+vi.mock("react-native-draggable-flatlist", () => ({
+  NestableScrollContainer: ({ children }: { children?: React.ReactNode }) => children,
+  NestableDraggableFlatList: () => null,
+  ScaleDecorator: ({ children }: { children?: React.ReactNode }) => children,
+  OpacityDecorator: ({ children }: { children?: React.ReactNode }) => children,
+  ShadowDecorator: ({ children }: { children?: React.ReactNode }) => children,
+  useDraggableFlatListContext: () => ({ activeKey: null }),
 }));
 vi.mock("@/runtime/host-runtime", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/runtime/host-runtime")>()),
