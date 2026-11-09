@@ -14,6 +14,7 @@ import {
   type ReactElement,
 } from "react";
 import { createPortal } from "react-dom";
+import { Portal } from "@gorhom/portal";
 import {
   Dimensions,
   Platform,
@@ -30,6 +31,11 @@ import { FloatingSurface } from "@/components/ui/floating";
 import { useRetainedPanelActive } from "@/components/retained-panel";
 import { isNative, isWeb } from "@/constants/platform";
 import { getOverlayRoot, OVERLAY_Z } from "@/lib/overlay-root";
+import {
+  DEFAULT_FLOATING_PANEL_PORTAL_HOST,
+  measureFloatingPanelPortalHost,
+  useFloatingPanelPortalHostName,
+} from "@/components/ui/floating-panel-portal";
 
 type Side = "top" | "bottom" | "left" | "right";
 type Align = "start" | "center" | "end";
@@ -231,6 +237,73 @@ function computePosition({
   );
 
   return { x, y, actualSide };
+}
+
+/** Gap the lower surface keeps between a tooltip and its own edges. */
+export const BOTTOM_TOOLTIP_EDGE_PADDING = 12;
+/** Widest a tooltip gets on the lower surface; the composer's usage popover asks for more. */
+export const BOTTOM_TOOLTIP_MAX_WIDTH = 280;
+
+/**
+ * THOR(ux-v2 F-04): where the lower surface's tooltip goes, in that surface's own coordinates.
+ * Measurements arrive window-wide (`measureInWindow`), so the surface rect is subtracted before the
+ * frame is handed to the portal host that fills the surface.
+ */
+export function computeBottomTooltipFrame({
+  triggerRect,
+  contentSize,
+  surfaceRect,
+  side,
+  align,
+  offset,
+}: {
+  triggerRect: Rect;
+  contentSize: { width: number; height: number };
+  surfaceRect: Rect;
+  side: Side;
+  align: Align;
+  offset: number;
+}): { x: number; y: number } {
+  const actualSide = resolveActualSide({
+    triggerRect,
+    contentSize,
+    displayArea: surfaceRect,
+    side,
+  });
+  const alignedX = resolveAlignedCoordinate({
+    align,
+    start: triggerRect.x - surfaceRect.x,
+    size: triggerRect.width,
+    contentSize: contentSize.width,
+  });
+  const alignedY = resolveAlignedCoordinate({
+    align,
+    start: triggerRect.y - surfaceRect.y,
+    size: triggerRect.height,
+    contentSize: contentSize.height,
+  });
+  const anchorX = triggerRect.x - surfaceRect.x;
+  const anchorY = triggerRect.y - surfaceRect.y;
+  const x = actualSide === "left" ? anchorX - contentSize.width - offset : alignedX;
+  let y = alignedY;
+  if (actualSide === "top") y = anchorY - contentSize.height - offset;
+  else if (actualSide === "bottom") y = anchorY + triggerRect.height + offset;
+  return {
+    x: clamp(
+      x,
+      BOTTOM_TOOLTIP_EDGE_PADDING,
+      surfaceRect.width - contentSize.width - BOTTOM_TOOLTIP_EDGE_PADDING,
+    ),
+    y: clamp(
+      y,
+      BOTTOM_TOOLTIP_EDGE_PADDING,
+      surfaceRect.height - contentSize.height - BOTTOM_TOOLTIP_EDGE_PADDING,
+    ),
+  };
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
 }
 
 export function Tooltip({
@@ -476,6 +549,12 @@ export function TooltipContent({
   const [triggerRect, setTriggerRect] = useState<Rect | null>(null);
   const [contentSize, setContentSize] = useState<{ width: number; height: number } | null>(null);
   const [position, setPosition] = useState<{ x: number; y: number } | null>(null);
+  const [surfaceRect, setSurfaceRect] = useState<Rect | null>(null);
+  const portalHostName = useFloatingPanelPortalHostName();
+  // THOR(ux-v2 F-04): a native `Modal` opened on the lower surface lands on the Activity's upper
+  // screen, so there the tooltip renders into this surface's own portal host. The host name is the
+  // signal that says which surface this tree is on; every other root keeps the `Modal`.
+  const bottomSurface = !isWeb && portalHostName !== DEFAULT_FLOATING_PANEL_PORTAL_HOST;
 
   useEffect(() => {
     if (!ctx.open || !ctx.enabled || !ctx.triggerRef.current) {
@@ -498,7 +577,29 @@ export function TooltipContent({
   }, [ctx.enabled, ctx.open, ctx.triggerRef]);
 
   useEffect(() => {
+    if (!bottomSurface || !ctx.open) {
+      setSurfaceRect(null);
+      return () => {};
+    }
+    let cancelled = false;
+    void measureFloatingPanelPortalHost(portalHostName).then((rect) => {
+      if (!cancelled) setSurfaceRect(rect);
+      return undefined;
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [bottomSurface, ctx.open, portalHostName]);
+
+  useEffect(() => {
     if (!triggerRect || !contentSize) return;
+    if (bottomSurface) {
+      if (!surfaceRect) return;
+      setPosition(
+        computeBottomTooltipFrame({ triggerRect, contentSize, surfaceRect, side, align, offset }),
+      );
+      return;
+    }
     const { width: screenWidth, height: screenHeight } = Dimensions.get("window");
     const displayArea = { x: 0, y: 0, width: screenWidth, height: screenHeight };
     const result = computePosition({
@@ -510,7 +611,7 @@ export function TooltipContent({
       offset,
     });
     setPosition({ x: result.x, y: result.y });
-  }, [triggerRect, contentSize, side, align, offset]);
+  }, [triggerRect, contentSize, side, align, offset, bottomSurface, surfaceRect]);
 
   const handleLayout = useCallback(
     (event: { nativeEvent: { layout: { width: number; height: number } } }) => {
@@ -526,10 +627,10 @@ export function TooltipContent({
         position: "absolute" as const,
         top: position?.y ?? -9999,
         left: position?.x ?? -9999,
-        maxWidth,
+        maxWidth: bottomSurface ? Math.min(maxWidth, BOTTOM_TOOLTIP_MAX_WIDTH) : maxWidth,
       },
     ],
-    [maxWidth, position?.x, position?.y],
+    [bottomSurface, maxWidth, position?.x, position?.y],
   );
   const contentStyle = useMemo(() => [styles.content, style], [style]);
 
@@ -558,6 +659,33 @@ export function TooltipContent({
         </FloatingSurface>
       </View>,
       getOverlayRoot(),
+    );
+  }
+
+  // THOR(ux-v2 F-04): on the lower surface the tooltip lives inside that surface's own portal
+  // host, in the shape `hover-card.tsx` already uses. The dismiss layer keeps the `Modal`'s
+  // tap-anywhere-to-close behaviour without leaving this window.
+  if (bottomSurface) {
+    return (
+      <Portal hostName={portalHostName}>
+        <View style={styles.portalOverlay} pointerEvents="box-none">
+          <Pressable testID="tooltip-dismiss" style={styles.overlay} onPress={handleDismiss}>
+            <FloatingSurface
+              pointerEvents="none"
+              entering={FadeIn.duration(80)}
+              exiting={FadeOut.duration(80)}
+              collapsable={false}
+              role="tooltip"
+              testID={testID}
+              onLayout={handleLayout}
+              style={contentStyle}
+              frameStyle={frameStyle}
+            >
+              {children}
+            </FloatingSurface>
+          </Pressable>
+        </View>
+      </Portal>
     );
   }
 
