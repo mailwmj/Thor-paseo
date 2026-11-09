@@ -27,6 +27,10 @@ export const fr: TranslationResources = {
     total: "{{total}} résultats",
   },
   console: {
+    files: {
+      sortBy: "Trier par",
+      moreActions: "Actions de fichier",
+    },
     tabs: {
       input: "Saisie",
       projects: "Projets",
@@ -38,6 +42,7 @@ export const fr: TranslationResources = {
       git: "Git",
     },
     git: {
+      commitsToPush: "{{count}} commits",
       filesChanged: "{{count}} fichiers modifiés",
       commitMessageAuto: "Le message de commit est généré automatiquement",
     },

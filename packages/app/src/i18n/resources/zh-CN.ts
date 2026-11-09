@@ -26,6 +26,10 @@ export const zhCN: TranslationResources = {
     total: "{{total}} 个匹配项",
   },
   console: {
+    files: {
+      sortBy: "排序方式",
+      moreActions: "文件操作",
+    },
     tabs: {
       input: "输入",
       projects: "项目",
@@ -37,6 +41,7 @@ export const zhCN: TranslationResources = {
       git: "Git",
     },
     git: {
+      commitsToPush: "{{count}} 个提交",
       filesChanged: "{{count}} 个文件有改动",
       commitMessageAuto: "提交信息自动生成",
     },

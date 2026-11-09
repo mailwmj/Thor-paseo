@@ -11,9 +11,21 @@ import type { ConfirmDialogInput } from "@/utils/confirm-dialog";
  * Call sites choose by where the code runs, not by a global switch: lower-screen code calls
  * `confirmBottomDialog`, everything else keeps `confirmDialog`.
  */
+/**
+ * THOR(ux-v2) card S-07: a lower-screen confirmation may describe itself as lines instead of one
+ * `message` string, so the sheet can lay the first line out as the subject and the rest as detail.
+ *
+ * Everything in `ConfirmDialogInput` still says what the dialog means (title, labels, destructive);
+ * `bodyLines` only says how the lower surface should draw its own sheet. A request without it draws
+ * exactly what it drew before.
+ */
+export interface BottomConfirmDialogInput extends ConfirmDialogInput {
+  bodyLines?: readonly string[];
+}
+
 export interface BottomConfirmRequest {
   id: number;
-  input: ConfirmDialogInput;
+  input: BottomConfirmDialogInput;
   resolve: (confirmed: boolean) => void;
 }
 
@@ -45,7 +57,7 @@ export function getBottomConfirmSnapshot(): BottomConfirmSnapshot {
 }
 
 /** Asks on the lower surface. Settles once, `true` for confirm and `false` otherwise. */
-export function confirmBottomDialog(input: ConfirmDialogInput): Promise<boolean> {
+export function confirmBottomDialog(input: BottomConfirmDialogInput): Promise<boolean> {
   return new Promise<boolean>((resolve) => {
     const request: BottomConfirmRequest = { id: nextRequestId++, input, resolve };
     if (active) queued = [...queued, request];

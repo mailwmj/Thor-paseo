@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 import React from "react";
+import { Dimensions } from "react-native";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -15,6 +16,8 @@ interface FakeSheetInstance {
   /** A callback from this sheet arriving after its request already settled. */
   lateClose(): void;
   lateDismiss(): void;
+  /** The detents the host asked for; `undefined` means the sheet's own default. */
+  snapPoints?: string[];
 }
 
 const sheetLog = vi.hoisted(() => ({ instances: [] as FakeSheetInstance[], mounts: 0 }));
@@ -34,6 +37,8 @@ vi.mock("@/components/adaptive-modal-sheet", async () => {
     onClose: () => void;
     onDismiss?: () => void;
     header?: { title: string };
+    footer?: React.ReactNode;
+    snapPoints?: string[];
     children?: React.ReactNode;
     testID?: string;
   }
@@ -71,6 +76,7 @@ vi.mock("@/components/adaptive-modal-sheet", async () => {
     }
     const record = instance.current;
     record.title = props.header?.title ?? "";
+    record.snapPoints = props.snapPoints;
 
     useEffect(() => {
       // A gorhom sheet presents when the tracker asks it to; the sheet reports the result back.
@@ -93,6 +99,7 @@ vi.mock("@/components/adaptive-modal-sheet", async () => {
       { "data-testid": props.testID, "data-visible": props.visible },
       props.header?.title,
       props.children,
+      props.footer,
     );
   }
 
@@ -103,12 +110,24 @@ vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
-import { BottomConfirmDialogHost } from "./bottom-confirm-dialog-host";
+import {
+  BottomConfirmDialogHost,
+  confirmSheetHeightDp,
+  confirmSheetSnapPercent,
+} from "./bottom-confirm-dialog-host";
 import {
   confirmBottomDialog,
   getBottomConfirmSnapshot,
   resetBottomConfirmDialogs,
 } from "./bottom-confirm-dialog";
+
+const STRUCTURED = {
+  title: "提交",
+  message: "thor · main → origin/main\n3 files changed\nauto message",
+  bodyLines: ["thor · main → origin/main", "3 files changed", "auto message"],
+  confirmLabel: "提交",
+  cancelLabel: "取消",
+};
 
 const INPUT = {
   title: "Archive subagent?",
@@ -241,6 +260,64 @@ describe("BottomConfirmDialogHost", () => {
     fireEvent.click(screen.getByTestId("bottom-confirm-accept"));
     act(() => latestSheet().teardown());
     await expect(second).resolves.toBe(true);
+  });
+
+  it("draws a structured request as a title row, lines and the keyed action bar", () => {
+    render(<BottomConfirmDialogHost />);
+    act(() => {
+      confirmBottomDialog(STRUCTURED);
+    });
+
+    // Card S-07: no upstream sheet header (so no second close button), a 44dp close in our own row,
+    // one line per piece of information, and Ⓑ/Ⓐ on the two buttons.
+    expect(screen.queryByTestId("sheet-header-back")).toBeNull();
+    expect(screen.getByText(STRUCTURED.bodyLines[0])).toBeTruthy();
+    expect(screen.getByText(STRUCTURED.bodyLines[2])).toBeTruthy();
+    expect(screen.getByTestId("bottom-confirm-close")).toBeTruthy();
+    expect(screen.getByTestId("key-hint-B")).toBeTruthy();
+    expect(screen.getByTestId("key-hint-A")).toBeTruthy();
+    expect(screen.getByTestId("bottom-confirm-accept").textContent).toContain("提交");
+    expect(screen.getByTestId("bottom-confirm-cancel").textContent).toContain("取消");
+  });
+
+  it("sizes a structured sheet to its content instead of the 65% detent", () => {
+    const sheetHeight = confirmSheetHeightDp(3);
+    // ~220dp for a three-line commit confirmation, which is a bit under half of the 468dp screen.
+    expect(sheetHeight).toBeGreaterThan(210);
+    expect(sheetHeight).toBeLessThan(230);
+    expect(confirmSheetSnapPercent(3, 468.3)).toBeLessThan(65);
+    // Two lines are shorter than three; a page of lines stops at the sheet's own ceiling.
+    expect(confirmSheetSnapPercent(2, 468.3)).toBeLessThan(confirmSheetSnapPercent(3, 468.3));
+    expect(confirmSheetSnapPercent(40, 468.3)).toBe(90);
+
+    render(<BottomConfirmDialogHost />);
+    act(() => {
+      confirmBottomDialog(STRUCTURED);
+    });
+    expect(latestSheet().snapPoints).toHaveLength(1);
+    expect(latestSheet().snapPoints?.[0]).toBe(
+      `${confirmSheetSnapPercent(3, Dimensions.get("window").height)}%`,
+    );
+  });
+
+  it("settles a structured request from the close button and from the keyed buttons", async () => {
+    render(<BottomConfirmDialogHost />);
+
+    let dismissed!: Promise<boolean>;
+    act(() => {
+      dismissed = confirmBottomDialog(STRUCTURED);
+    });
+    fireEvent.click(screen.getByTestId("bottom-confirm-close"));
+    act(() => latestSheet().teardown());
+    await expect(dismissed).resolves.toBe(false);
+
+    let accepted!: Promise<boolean>;
+    act(() => {
+      accepted = confirmBottomDialog(STRUCTURED);
+    });
+    fireEvent.click(screen.getByTestId("bottom-confirm-accept"));
+    act(() => latestSheet().teardown());
+    await expect(accepted).resolves.toBe(true);
   });
 
   it("settles an open request false when the host unmounts", async () => {

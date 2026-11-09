@@ -1,8 +1,9 @@
-import { useCallback, useMemo } from "react";
+import { useCallback } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import {
+  ArrowUpRight,
   CalendarClock,
   FolderTree,
   GitBranch,
@@ -12,24 +13,19 @@ import {
   Settings,
   type LucideIcon,
 } from "lucide-react-native";
-import { FileExplorerPane } from "@/components/file-explorer-pane";
 import { HostStatusDot } from "@/components/host-status-dot";
-import { DensityIcon } from "@/components/ui/density-icon";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { openHostOverview, openSettingsRoot } from "@/navigation/settings-navigation";
 import { useHosts } from "@/runtime/host-runtime";
 import { SchedulesScreenContent } from "@/screens/schedules-screen";
 import { SessionsScreenContent } from "@/screens/sessions-screen";
 import { useKeyboardShortcutsStore } from "@/stores/keyboard-shortcuts-store";
-import { useWorkspaceDirectory } from "@/stores/session-store-hooks";
 import { density } from "@/styles/density";
-import { buildWorkspaceTabPersistenceKey } from "@/workspace-tabs/model";
-import { openWorkspaceTargetAtLocation } from "@/workspace-tabs/open-beside";
-import { useVisibleWorkspace } from "../../shared/visible-workspace";
+import { THOR_BOTTOM, thorBottomType } from "../../shared/thor-ui";
 import { useConsoleTabStore, type ConsoleMoreSubpage } from "../console-tab-store";
 import { ConsoleGitTab } from "../console-git-tab";
 import { ConsolePageHeader } from "../console-page-header";
-import { FilesServices } from "./files-services";
+import { MoreFilesPage } from "./files-page";
 
 /**
  * The pages this tab draws itself. `search` and `settings` are the upper screen's own surfaces and
@@ -57,11 +53,13 @@ type MoreEntry =
 /**
  * P2-UX 3b: the lower screen's "More" tab. Entries reuse the upstream i18n labels so the wording
  * never drifts from the sidebar and the settings screens.
+ *
+ * UX-v2 card S-04: read row-first, two tiles per row — Git, 文件 / 历史, 搜索 / 计划, 主机 / 设置 —
+ * so the seven tiles fit one screen without scrolling and "设置" lands in the bottom-left corner.
  */
 const MORE_ENTRIES: readonly MoreEntry[] = [
-  { id: "files", labelKey: "console.tabs.files", icon: FolderTree, opens: "subpage" },
   { id: "git", labelKey: "console.tabs.git", icon: GitBranch, opens: "subpage" },
-  { id: "hosts", labelKey: "sidebar.actions.hosts", icon: Server, opens: "subpage" },
+  { id: "files", labelKey: "console.tabs.files", icon: FolderTree, opens: "subpage" },
   { id: "history", labelKey: "sidebar.sections.sessions", icon: History, opens: "subpage" },
   { id: "search", labelKey: "sidebar.sections.search", icon: Search, opens: "upper" },
   {
@@ -70,6 +68,7 @@ const MORE_ENTRIES: readonly MoreEntry[] = [
     icon: CalendarClock,
     opens: "subpage",
   },
+  { id: "hosts", labelKey: "sidebar.actions.hosts", icon: Server, opens: "subpage" },
   { id: "settings", labelKey: "sidebar.actions.settings", icon: Settings, opens: "upper" },
 ] as const;
 
@@ -116,18 +115,22 @@ export function ConsoleMoreTab() {
 
   return (
     <ScrollView
-      contentContainerStyle={styles.listContent}
+      contentContainerStyle={styles.entriesContent}
       style={styles.scrollView}
       testID="console-more-entries"
     >
       {MORE_ENTRIES.map((entry) => (
-        <MoreEntryRow key={entry.id} entry={entry} onSelect={handleSelect} />
+        <MoreEntryTile key={entry.id} entry={entry} onSelect={handleSelect} />
       ))}
     </ScrollView>
   );
 }
 
-function MoreEntryRow({
+/**
+ * UX-v2 card S-04: one 64dp tile of the two-column grid. An entry that opens on the upper screen
+ * carries the `ArrowUpRight` in its corner, so "this leaves this screen" is visible before the tap.
+ */
+function MoreEntryTile({
   entry,
   onSelect,
 }: {
@@ -142,14 +145,40 @@ function MoreEntryRow({
       accessibilityLabel={t(entry.labelKey)}
       onPress={handlePress}
       testID={`console-more-entry-${entry.id}`}
-      style={styles.entryRow}
+      style={styles.tile}
+      highlightStyle={styles.tileHighlight}
     >
-      <DensityIcon icon={entry.icon} size="md" color="foregroundMuted" />
-      <Text style={styles.entryLabel} numberOfLines={1}>
+      <entry.icon
+        size={styles.tileIcon.width}
+        color={styles.tileIcon.color}
+        strokeWidth={styles.tileIcon.strokeWidth}
+      />
+      <Text style={styles.tileLabel} numberOfLines={1}>
         {t(entry.labelKey)}
       </Text>
+      {entry.opens === "upper" ? (
+        <View
+          style={styles.tileCorner}
+          pointerEvents="none"
+          testID={`console-more-entry-${entry.id}-upper`}
+        >
+          <ArrowUpRight
+            size={styles.tileCornerIcon.width}
+            color={styles.tileCornerIcon.color}
+            strokeWidth={styles.tileCornerIcon.strokeWidth}
+          />
+        </View>
+      ) : null}
     </PressHighlight>
   );
+}
+
+/**
+ * Pages whose body draws the header itself, because the header carries something only the body
+ * knows: "文件" puts the explorer's commands there as one menu (S-05), "Git" the branch pill (S-06).
+ */
+function pageOwnsHeader(id: LowerMorePage): boolean {
+  return id === "files" || id === "git";
 }
 
 function MorePage({ id, onBack }: { id: LowerMorePage; onBack: () => void }) {
@@ -157,22 +186,24 @@ function MorePage({ id, onBack }: { id: LowerMorePage; onBack: () => void }) {
   const entry = entryFor(id);
   return (
     <View style={styles.page} testID={`console-more-page-${id}`}>
-      <ConsolePageHeader
-        title={t(entry.labelKey)}
-        onBack={onBack}
-        backTestID={`console-more-back-${id}`}
-      />
-      <View style={styles.pageBody}>{renderPageBody(id)}</View>
+      {pageOwnsHeader(id) ? null : (
+        <ConsolePageHeader
+          title={t(entry.labelKey)}
+          onBack={onBack}
+          backTestID={`console-more-back-${id}`}
+        />
+      )}
+      <View style={styles.pageBody}>{renderPageBody(id, onBack)}</View>
     </View>
   );
 }
 
-function renderPageBody(id: LowerMorePage) {
+function renderPageBody(id: LowerMorePage, onBack: () => void) {
   switch (id) {
     case "files":
-      return <MoreFilesPage />;
+      return <MoreFilesPage onBack={onBack} />;
     case "git":
-      return <ConsoleGitTab />;
+      return <ConsoleGitTab onBack={onBack} />;
     case "hosts":
       return <MoreHostsPage />;
     case "history":
@@ -181,52 +212,6 @@ function renderPageBody(id: LowerMorePage) {
       // THOR(ux-v2) S-10: the lower screen's empty state is the sentence and "新建计划".
       return <SchedulesScreenContent emptyState="console" />;
   }
-}
-
-/**
- * The active workspace's file tree. Poses the same props `FilesPanel` gives the explorer on the
- * upper screen, and turns a file tap into a tab in the upper screen's main pane.
- */
-function MoreFilesPage() {
-  const visible = useVisibleWorkspace();
-  const selection = visible.ready ? visible.selection : null;
-  const serverId = selection?.serverId ?? null;
-  const workspaceId = selection?.workspaceId ?? null;
-  const workspaceRoot = useWorkspaceDirectory(serverId, workspaceId);
-  const workspaceKey = useMemo(
-    () =>
-      serverId && workspaceId ? buildWorkspaceTabPersistenceKey({ serverId, workspaceId }) : null,
-    [serverId, workspaceId],
-  );
-
-  const handleOpenFile = useCallback(
-    (filePath: string) => {
-      openWorkspaceTargetAtLocation({
-        workspaceKey,
-        target: { kind: "file", path: filePath },
-        location: "main",
-      });
-    },
-    [workspaceKey],
-  );
-
-  if (!selection || !workspaceRoot || !workspaceKey) {
-    return <View style={styles.pageEmpty} testID="console-more-files-empty" />;
-  }
-
-  return (
-    <View style={styles.filesPage}>
-      <FilesServices />
-      <View style={styles.filesTree}>
-        <FileExplorerPane
-          serverId={selection.serverId}
-          workspaceId={selection.workspaceId}
-          workspaceRoot={workspaceRoot}
-          onOpenFile={handleOpenFile}
-        />
-      </View>
-    </View>
-  );
 }
 
 /**
@@ -277,6 +262,52 @@ const styles = StyleSheet.create((theme) => ({
     gap: theme.spacing[2],
     paddingHorizontal: theme.spacing[4],
     paddingVertical: theme.spacing[2],
+  },
+  // Two tiles per row: 45% basis plus 8dp gap leaves the row with room for exactly two, and the
+  // 49% cap keeps flexGrow from stretching the last tile across the full row, so the seventh tile
+  // ("设置") stays in the left column.
+  entriesContent: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: theme.spacing[2],
+    paddingHorizontal: THOR_BOTTOM.gutter,
+    paddingTop: theme.spacing[3],
+  },
+  tile: {
+    flexBasis: "45%",
+    flexGrow: 1,
+    maxWidth: "49%",
+    height: THOR_BOTTOM.tileHeight,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: theme.spacing[3],
+    gap: theme.spacing[3],
+    backgroundColor: theme.colors.surface1,
+    borderRadius: theme.borderRadius.xl,
+  },
+  tileHighlight: {
+    backgroundColor: theme.colors.interactionHighlight,
+  },
+  tileIcon: {
+    width: theme.iconSize.lg,
+    color: theme.colors.foregroundMuted,
+    strokeWidth: 1.5,
+  },
+  tileLabel: {
+    flexShrink: 1,
+    minWidth: 0,
+    fontSize: theme.fontSize[thorBottomType.primary],
+    color: theme.colors.foreground,
+  },
+  tileCorner: {
+    position: "absolute",
+    top: theme.spacing[2],
+    right: theme.spacing[2],
+  },
+  tileCornerIcon: {
+    width: 14,
+    color: theme.colors.foregroundMuted,
+    strokeWidth: 1.5,
   },
   entryRow: {
     minHeight: density.rowHeight,

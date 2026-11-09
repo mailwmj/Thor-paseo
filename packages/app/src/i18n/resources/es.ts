@@ -27,6 +27,10 @@ export const es: TranslationResources = {
     total: "{{total}} coincidencias",
   },
   console: {
+    files: {
+      sortBy: "Ordenar por",
+      moreActions: "Acciones de archivo",
+    },
     tabs: {
       input: "Entrada",
       projects: "Proyectos",
@@ -38,6 +42,7 @@ export const es: TranslationResources = {
       git: "Git",
     },
     git: {
+      commitsToPush: "{{count}} commits",
       filesChanged: "{{count}} archivos modificados",
       commitMessageAuto: "El mensaje del commit se genera automáticamente",
     },

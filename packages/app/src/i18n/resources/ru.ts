@@ -27,6 +27,10 @@ export const ru: TranslationResources = {
     total: "Совпадений: {{total}}",
   },
   console: {
+    files: {
+      sortBy: "Сортировка",
+      moreActions: "Действия с файлами",
+    },
     tabs: {
       input: "Ввод",
       projects: "Проекты",
@@ -38,6 +42,7 @@ export const ru: TranslationResources = {
       git: "Git",
     },
     git: {
+      commitsToPush: "{{count}} коммитов",
       filesChanged: "Изменено файлов: {{count}}",
       commitMessageAuto: "Сообщение коммита создаётся автоматически",
     },

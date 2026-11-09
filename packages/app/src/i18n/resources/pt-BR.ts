@@ -27,6 +27,10 @@ export const ptBR: TranslationResources = {
     total: "{{total}} correspondências",
   },
   console: {
+    files: {
+      sortBy: "Ordenar por",
+      moreActions: "Ações de arquivo",
+    },
     tabs: {
       input: "Entrada",
       projects: "Projetos",
@@ -38,6 +42,7 @@ export const ptBR: TranslationResources = {
       git: "Git",
     },
     git: {
+      commitsToPush: "{{count}} commits",
       filesChanged: "{{count}} arquivos alterados",
       commitMessageAuto: "A mensagem do commit é gerada automaticamente",
     },

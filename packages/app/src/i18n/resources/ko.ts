@@ -26,6 +26,10 @@ export const ko: TranslationResources = {
     total: "일치 항목 {{total}}개",
   },
   console: {
+    files: {
+      sortBy: "정렬 기준",
+      moreActions: "파일 작업",
+    },
     tabs: {
       input: "입력",
       projects: "프로젝트",
@@ -37,6 +41,7 @@ export const ko: TranslationResources = {
       git: "Git",
     },
     git: {
+      commitsToPush: "{{count}}개 커밋",
       filesChanged: "변경된 파일 {{count}}개",
       commitMessageAuto: "커밋 메시지는 자동으로 생성됩니다",
     },

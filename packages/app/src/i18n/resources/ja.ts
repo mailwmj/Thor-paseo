@@ -27,6 +27,10 @@ export const ja: TranslationResources = {
     total: "{{total}} 件の一致",
   },
   console: {
+    files: {
+      sortBy: "並べ替え",
+      moreActions: "ファイル操作",
+    },
     tabs: {
       input: "入力",
       projects: "プロジェクト",
@@ -38,6 +42,7 @@ export const ja: TranslationResources = {
       git: "Git",
     },
     git: {
+      commitsToPush: "{{count}} 件のコミット",
       filesChanged: "{{count}} 件のファイルを変更",
       commitMessageAuto: "コミットメッセージは自動生成されます",
     },

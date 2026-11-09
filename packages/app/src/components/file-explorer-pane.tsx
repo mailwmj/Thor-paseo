@@ -409,6 +409,36 @@ interface FileExplorerPaneProps {
   onOpenFile?: (filePath: string) => void;
   onOpenFileToSide?: (filePath: string) => void;
   onAddToChat?: (path: string) => void;
+  /**
+   * THOR(ux-v2) card S-05: the lower screen has no room for the explorer's toolbar row, so it
+   * hides it and drives the same commands from a menu in the page header. Default: `inline`.
+   */
+  toolbar?: "inline" | "hidden";
+  /**
+   * THOR(ux-v2) card S-05: reports what the hidden toolbar would have drawn, so the caller's menu
+   * can run those commands. `null` while the pane cannot act or after it unmounts.
+   */
+  onToolbarCommandsChange?: (commands: FileExplorerToolbarCommands | null) => void;
+}
+
+/**
+ * THOR(ux-v2) card S-05: the explorer toolbar's commands, without its layout.
+ *
+ * Only the pane knows how to create an entry (it owns the draft row), refresh the tree and toggle
+ * hidden files with its expanded-directory restore, so a caller that hides the toolbar row gets the
+ * same callbacks here rather than re-deriving them.
+ */
+export interface FileExplorerToolbarCommands {
+  sortOption: SortOption;
+  setSortOption: (option: SortOption) => void;
+  showHiddenFiles: boolean;
+  toggleHiddenFiles: () => void;
+  /** False while the daemon has no file-entry capability. */
+  canCreateEntry: boolean;
+  createFile: () => void;
+  createFolder: () => void;
+  refresh: () => void;
+  isRefreshing: boolean;
 }
 
 export function FileExplorerPane({
@@ -418,6 +448,8 @@ export function FileExplorerPane({
   onOpenFile,
   onOpenFileToSide,
   onAddToChat,
+  toolbar = "inline",
+  onToolbarCommandsChange,
 }: FileExplorerPaneProps) {
   const { t } = useTranslation();
   const isCompact = useIsCompactFormFactor();
@@ -908,6 +940,37 @@ export function FileExplorerPane({
     void refetchExplorer();
   }, [refetchExplorer]);
 
+  // THOR(ux-v2) card S-05: the toolbar row's commands, published to a caller that hid the row.
+  const toolbarCommands = useMemo<FileExplorerToolbarCommands>(
+    () => ({
+      sortOption,
+      setSortOption,
+      showHiddenFiles,
+      toggleHiddenFiles: handleToggleHiddenFiles,
+      canCreateEntry: fsEntryOpsEnabled,
+      createFile: () => handleNewEntry(".", "file"),
+      createFolder: () => handleNewEntry(".", "directory"),
+      refresh: handleRefresh,
+      isRefreshing: isRefreshFetching,
+    }),
+    [
+      fsEntryOpsEnabled,
+      handleNewEntry,
+      handleRefresh,
+      handleToggleHiddenFiles,
+      isRefreshFetching,
+      setSortOption,
+      showHiddenFiles,
+      sortOption,
+    ],
+  );
+
+  useEffect(() => {
+    if (!onToolbarCommandsChange) return;
+    onToolbarCommandsChange(toolbar === "hidden" ? toolbarCommands : null);
+    return () => onToolbarCommandsChange(null);
+  }, [onToolbarCommandsChange, toolbar, toolbarCommands]);
+
   const sortLabels = useMemo(
     () => ({
       name: t("workspace.fileExplorer.sort.name"),
@@ -1075,6 +1138,7 @@ export function FileExplorerPane({
       <FileExplorerPaneContent
         error={error}
         isCompact={isCompact}
+        showToolbar={toolbar === "inline"}
         showInitialLoading={showInitialLoading}
         showBackFromError={showBackFromError}
         listRows={listRows}
@@ -1149,6 +1213,8 @@ function RootCreationContextTarget({
 interface FileExplorerPaneContentProps {
   error: string | null;
   isCompact: boolean;
+  /** False when the caller draws the toolbar's commands elsewhere (THOR(ux-v2) card S-05). */
+  showToolbar: boolean;
   showInitialLoading: boolean;
   showBackFromError: boolean;
   listRows: ExplorerListRow[];
@@ -1172,6 +1238,7 @@ function FileExplorerPaneContent(props: FileExplorerPaneContentProps) {
   const {
     error,
     isCompact,
+    showToolbar,
     showInitialLoading,
     showBackFromError,
     listRows,
@@ -1238,6 +1305,7 @@ function FileExplorerPaneContent(props: FileExplorerPaneContentProps) {
         style={[
           styles.paneHeader,
           { paddingRight: paneContentToolbarTrailingPadding(isCompact, "glyph") },
+          showToolbar ? null : styles.toolbarHidden,
         ]}
         testID="files-pane-header"
       >
@@ -1670,6 +1738,11 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: "center",
     justifyContent: "space-between",
     backgroundColor: theme.colors.surfaceSidebar,
+  },
+  // Card S-05: hidden, not unmounted — the row is a caller-owned menu there, and this keeps the
+  // change to one style entry instead of a re-indented branch around a hundred lines of JSX.
+  toolbarHidden: {
+    display: "none",
   },
   sortTrigger: {
     flexDirection: "row",
