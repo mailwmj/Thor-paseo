@@ -7,7 +7,7 @@ import { PressHighlight } from "@/components/ui/press-highlight";
 import { dualLog } from "../dual-screen-connection";
 import { useBottomImeInset, useBottomSurfaceMetrics, useDualActive } from "../dual-screen-store";
 import { ThorFocusScope, useThorFocusable } from "../focus/thor-focus-scope";
-import { THOR_BOTTOM, thorBottomType } from "../shared/thor-ui";
+import { THOR_BOTTOM } from "../shared/thor-ui";
 import { ConsoleTabBar } from "./console-tabbar";
 import { useConsoleTabStore } from "./console-tab-store";
 import { ApprovalTakeoverHost } from "./approval/approval-takeover-host";
@@ -243,7 +243,8 @@ const styles = StyleSheet.create((theme) => ({
     backgroundColor: theme.colors.interactionHighlight,
   },
   moreRemindersText: {
-    fontSize: theme.fontSize[thorBottomType.secondary],
+    // 卡片 R1-08: 这是一个链接行，不是列表行的次文字，尺寸留在上游的 `base`。
+    fontSize: theme.fontSize.base,
     color: theme.colors.foregroundMuted,
   },
   reservedInputArea: {

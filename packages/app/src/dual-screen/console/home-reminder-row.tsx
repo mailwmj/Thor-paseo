@@ -159,7 +159,7 @@ function reminderDiscAppearance(
 
 const styles = StyleSheet.create((theme) => ({
   row: {
-    minHeight: THOR_BOTTOM.rowHeightTwoLine,
+    minHeight: THOR_BOTTOM.reminderRowHeight,
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: THOR_BOTTOM.gutter,
@@ -211,7 +211,8 @@ const styles = StyleSheet.create((theme) => ({
     gap: theme.spacing[0.5],
   },
   titleText: {
-    fontSize: theme.fontSize[thorBottomType.primary],
+    // 卡片 R1-08: 提醒行是一屏最多几条的大目标，字号留在 `glance`。
+    fontSize: theme.fontSize[thorBottomType.glance],
     fontWeight: theme.fontWeight.normal,
     color: theme.colors.foreground,
   },
