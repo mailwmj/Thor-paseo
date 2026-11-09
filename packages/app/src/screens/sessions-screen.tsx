@@ -169,7 +169,13 @@ export function SessionsScreenContent({ listLayout }: { listLayout: AgentListLay
   return (
     <View style={styles.container}>
       {showFilterRow ? (
-        <View style={styles.filterContainer}>
+        <View
+          style={[
+            styles.filterContainer,
+            // THOR(ux-v2) R1-16: the lower screen's history page puts the field on the 12dp gutter.
+            listLayout === "stacked" && styles.filterContainerStacked,
+          ]}
+        >
           {isSearchSupported ? (
             <SearchField
               value={searchInput}
@@ -178,6 +184,7 @@ export function SessionsScreenContent({ listLayout }: { listLayout: AgentListLay
               clearAccessibilityLabel={t("sessions.actions.clearSearch")}
               testID="sessions-search-input"
               clearTestID="sessions-search-clear"
+              fullWidth={listLayout === "stacked"}
             />
           ) : null}
           {showHostFilter ? (
@@ -254,6 +261,10 @@ const styles = StyleSheet.create((theme) => ({
       md: theme.spacing[6],
     },
     paddingTop: theme.spacing[4],
+  },
+  // THOR(ux-v2) R1-16: `gutter` on the lower screen, where nothing shares the row with the field.
+  filterContainerStacked: {
+    paddingHorizontal: theme.spacing[3],
   },
   emptyContainer: {
     flex: 1,

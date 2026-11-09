@@ -581,8 +581,12 @@ export function AgentList({
     ({ item }) => {
       if (item.type === "header") {
         return (
-          <View style={styles.sectionHeading}>
-            <Text style={styles.sectionTitle}>{formatDateSectionLabel(t, item.section)}</Text>
+          <View
+            style={[styles.sectionHeading, layout === "stacked" && styles.sectionHeadingStacked]}
+          >
+            <Text style={[styles.sectionTitle, layout === "stacked" && styles.sectionTitleStacked]}>
+              {formatDateSectionLabel(t, item.section)}
+            </Text>
           </View>
         );
       }
@@ -716,10 +720,20 @@ const styles = StyleSheet.create((theme) => ({
     paddingHorizontal: theme.spacing[3],
     marginBottom: theme.spacing[2],
   },
+  // THOR(ux-v2) R1-16: the lower screen's date header is one 32dp band, not a spaced-out label.
+  sectionHeadingStacked: {
+    height: 32,
+    marginTop: 0,
+    marginBottom: 0,
+  },
   sectionTitle: {
     fontSize: theme.fontSize.base,
     fontWeight: theme.fontWeight.medium,
     color: theme.colors.foregroundMuted,
+  },
+  // THOR(ux-v2) R1-16: same size as the row's secondary line.
+  sectionTitleStacked: {
+    fontSize: theme.fontSize.sm,
   },
   row: {
     flexDirection: "row",
@@ -735,10 +749,10 @@ const styles = StyleSheet.create((theme) => ({
       md: 0,
     },
   },
-  // THOR(ux-v2): two-line history row for the lower screen; 64dp mirrors
+  // THOR(ux-v2): two-line history row for the lower screen; 56dp mirrors
   // THOR_BOTTOM.rowHeightTwoLine (not imported: upstream files stay free of dual-screen imports).
   rowStacked: {
-    minHeight: 64,
+    minHeight: 56,
     justifyContent: "center",
   },
   rowContent: {
@@ -795,11 +809,12 @@ const styles = StyleSheet.create((theme) => ({
     fontWeight: "400",
     color: theme.colors.foregroundMuted,
   },
-  // THOR(ux-v2): the stacked row's title and metadata, one size up from the columns layout.
+  // THOR(ux-v2): the stacked row's title and metadata. R1-08 收回"下屏升一级"后，历史行回到
+  // 上游字号：标题 `base`，次行 `sm`。
   stackedTitle: {
     flexShrink: 1,
     minWidth: 0,
-    fontSize: theme.fontSize.lg,
+    fontSize: theme.fontSize.base,
     color: theme.colors.foreground,
   },
   stackedMetaRow: {
@@ -813,7 +828,7 @@ const styles = StyleSheet.create((theme) => ({
   stackedMetaText: {
     flexShrink: 1,
     minWidth: 0,
-    fontSize: theme.fontSize.base,
+    fontSize: theme.fontSize.sm,
     color: theme.colors.foregroundMuted,
   },
   sessionMetaText: {
