@@ -118,50 +118,74 @@ describe("usePermissionRequestController", () => {
     );
   }
 
-  it("invalidates old callbacks and retains the in-flight lock when a request reappears", async () => {
-    let rejectResponse!: (error: Error) => void;
-    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const client = createClient(
-      () =>
-        new Promise((_, reject) => {
+  it.each(["success", "failure"] as const)(
+    "invalidates old callbacks and unlocks a reappeared request after %s",
+    async (outcome) => {
+      let rejectResponse!: (error: Error) => void;
+      let resolveResponse!: (value: unknown) => void;
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      let calls = 0;
+      const client = createClient(() => {
+        if (calls++ > 0) return Promise.resolve({ status: "ok" });
+        return new Promise((resolve, reject) => {
+          resolveResponse = resolve;
           rejectResponse = reject;
-        }),
-    );
-    const first = createHarness(client);
-    mount(first.Probe);
-    const stale = first.controller.respond;
-    act(() => useSessionStore.getState().setPendingPermissions("", new Map()));
-    await act(async () => {
-      stale({ behavior: "allow" });
-      await Promise.resolve();
-    });
-    expect(client.respondToPermissionAndWait).toHaveBeenCalledTimes(0);
-    act(() =>
-      useSessionStore.getState().setPendingPermissions("", new Map([[PERMISSION.key, PERMISSION]])),
-    );
-    const second = createHarness(client);
-    mount(second.Probe);
-    await act(async () => {
-      second.controller.respond({ behavior: "allow" });
-      await Promise.resolve();
-    });
-    act(() => useSessionStore.getState().setPendingPermissions("", new Map()));
-    act(() =>
-      useSessionStore.getState().setPendingPermissions("", new Map([[PERMISSION.key, PERMISSION]])),
-    );
-    const third = createHarness(client);
-    mount(third.Probe);
-    await act(async () => {
-      third.controller.respond({ behavior: "allow" });
-      await Promise.resolve();
-    });
-    expect(client.respondToPermissionAndWait).toHaveBeenCalledTimes(1);
-    await act(async () => {
-      rejectResponse(new Error("offline"));
-      await flushAsyncWork();
-    });
-    errorSpy.mockRestore();
-  });
+        });
+      });
+      const first = createHarness(client);
+      mount(first.Probe);
+      const stale = first.controller.respond;
+      act(() => useSessionStore.getState().setPendingPermissions("", new Map()));
+      await act(async () => {
+        stale({ behavior: "allow" });
+        await Promise.resolve();
+      });
+      expect(client.respondToPermissionAndWait).toHaveBeenCalledTimes(0);
+      act(() =>
+        useSessionStore
+          .getState()
+          .setPendingPermissions("", new Map([[PERMISSION.key, PERMISSION]])),
+      );
+      const second = createHarness(client);
+      mount(second.Probe);
+      await act(async () => {
+        second.controller.respond({ behavior: "allow" });
+        await Promise.resolve();
+      });
+      const oldInFlight = second.controller.respond;
+      act(() => useSessionStore.getState().setPendingPermissions("", new Map()));
+      act(() =>
+        useSessionStore
+          .getState()
+          .setPendingPermissions("", new Map([[PERMISSION.key, PERMISSION]])),
+      );
+      const third = createHarness(client);
+      mount(third.Probe);
+      await act(async () => {
+        third.controller.respond({ behavior: "allow" });
+        await Promise.resolve();
+      });
+      expect(client.respondToPermissionAndWait).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        if (outcome === "failure") rejectResponse(new Error("offline"));
+        else resolveResponse({ status: "ok" });
+        await flushAsyncWork();
+      });
+      expect(third.controller.isResponding).toBe(false);
+      expect(third.controller.errorMessage).toBeNull();
+      await act(async () => {
+        oldInFlight({ behavior: "allow" });
+        await flushAsyncWork();
+      });
+      expect(client.respondToPermissionAndWait).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        third.controller.respond({ behavior: "allow" });
+        await flushAsyncWork();
+      });
+      expect(client.respondToPermissionAndWait).toHaveBeenCalledTimes(2);
+      errorSpy.mockRestore();
+    },
+  );
 
   it("rejects a stale upper-screen callback after ownership moves to the bottom screen", async () => {
     const client = createClient(() => Promise.reject(new Error("offline")));

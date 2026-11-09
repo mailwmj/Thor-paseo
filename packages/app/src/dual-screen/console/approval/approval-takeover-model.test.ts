@@ -393,12 +393,36 @@ describe("syncApprovalTakeover", () => {
     expect(sync(landed.state, new Map(), onAgent("agent-target")).effects.restoreTop).toBeDefined();
   });
 
+  it.each([
+    { ...onAgent("agent-other"), topReady: true },
+    { ...onAgent("agent-target"), topTarget: null, topTabId: null, topReady: true },
+  ])("restores after a programmatic change following navigation landing %#", (gap) => {
+    const item = createItem("perm-1", "agent-target");
+    const items = new Map([["perm-1", item]]);
+    const entered = sync(createApprovalTakeoverState(), items);
+    const landed = sync(entered.state, items, { ...onAgent("agent-target"), topReady: true });
+    const waiting = sync(landed.state, items, gap);
+    const returned = sync(waiting.state, items, { ...onAgent("agent-target"), topReady: true });
+    expect(sync(returned.state, new Map(), onAgent("agent-target")).effects.restoreTop).toEqual({
+      selection: TOP_SELECTION,
+      target: INITIAL_TARGET,
+      tabId: INITIAL_TAB_ID,
+      paneId: null,
+    });
+  });
+
   it("does not restore the upper tab after the user moves it during preemption", () => {
     const item = createItem("perm-1", "agent-target");
     const entered = sync(createApprovalTakeoverState(), new Map([["perm-1", item]]));
     const landed = sync(entered.state, new Map([["perm-1", item]]), onAgent("agent-target"));
-    const moved = sync(landed.state, new Map([["perm-1", item]]), onAgent("agent-other"));
-    const finished = sync(moved.state, new Map(), { ...onAgent("agent-other") });
+    const moved = sync(landed.state, new Map([["perm-1", item]]), {
+      ...onAgent("agent-other"),
+      userNavigationRevision: 1,
+    });
+    const finished = sync(moved.state, new Map(), {
+      ...onAgent("agent-other"),
+      userNavigationRevision: 1,
+    });
 
     expect(finished.effects.restoreTop).toBeUndefined();
     expect(finished.effects.restoreBottomTab).toBe("home");
@@ -409,7 +433,10 @@ describe("syncApprovalTakeover", () => {
     const itemB = createItem("perm-B", "agent-B");
     const entered = sync(createApprovalTakeoverState(), new Map([["perm-A", itemA]]));
     const landed = sync(entered.state, new Map([["perm-A", itemA]]), onAgent("agent-A"));
-    const moved = sync(landed.state, new Map([["perm-A", itemA]]), onAgent("agent-other"));
+    const moved = sync(landed.state, new Map([["perm-A", itemA]]), {
+      ...onAgent("agent-other"),
+      userNavigationRevision: 1,
+    });
 
     const advanced = sync(
       moved.state,
@@ -417,11 +444,14 @@ describe("syncApprovalTakeover", () => {
         ["perm-A", itemA],
         ["perm-B", itemB],
       ]),
-      onAgent("agent-other"),
+      { ...onAgent("agent-other"), userNavigationRevision: 1 },
     );
     expect(advanced.effects.navigateToAgent).toBeUndefined();
 
-    const next = sync(advanced.state, new Map([["perm-B", itemB]]), onAgent("agent-other"));
+    const next = sync(advanced.state, new Map([["perm-B", itemB]]), {
+      ...onAgent("agent-other"),
+      userNavigationRevision: 1,
+    });
     expect(next.effects.navigateToAgent).toBeUndefined();
     expect(next.state.currentKey).toBe("perm-B");
   });

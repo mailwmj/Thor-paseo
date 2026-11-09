@@ -163,7 +163,6 @@ function observeNavigation(
     baseline.userMovedTop = true;
   if (input.bottomTab !== baseline.bottomTab) baseline.userChangedBottomTab = true;
   if (input.topReady !== false && isOnExpectedTop(input, baseline)) baseline.sawExpectedTop = true;
-  else if (baseline.sawExpectedTop && input.topReady !== false) baseline.userMovedTop = true;
 }
 
 function mergeArrivalQueue(
