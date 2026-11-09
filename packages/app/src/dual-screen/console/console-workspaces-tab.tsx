@@ -283,7 +283,9 @@ function ConsoleAgentBlock({
   );
 
   const title = agent.title?.trim() || t("agentList.fallbackTitle");
-  const meta = secondaryLine ? [secondaryLine, timeAgo].filter(Boolean).join(" · ") : null;
+  // UX-v2 card R1-13: an agent row always spends two lines. A multi-agent workspace labels itself
+  // on the 28dp group header, so its rows carry only the time.
+  const meta = [secondaryLine, timeAgo].filter(Boolean).join(" · ");
   const accessibilityState = useMemo(() => ({ selected: isActive }), [isActive]);
   const focusId = agentRowFocusId(agent.id);
   // UX-v2 card S-12: the row is the stop, not its ⋮ — a menu is a touch gesture, and the card keeps
@@ -387,7 +389,8 @@ const styles = StyleSheet.create((theme) => ({
     paddingHorizontal: THOR_BOTTOM.gutter,
     paddingTop: theme.spacing[2],
     paddingBottom: theme.spacing[4],
-    gap: theme.spacing[4],
+    // UX-v2 card R1-13: 4dp between project groups; the head row does the grouping.
+    gap: theme.spacing[1],
   },
   emptyContainer: {
     flex: 1,
@@ -396,7 +399,8 @@ const styles = StyleSheet.create((theme) => ({
     flexDirection: "column",
   },
   projectHeader: {
-    height: 32,
+    // UX-v2 card R1-13: 28dp, matching the 20dp identity block it leads with.
+    height: 28,
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: theme.spacing[2],
@@ -418,7 +422,10 @@ const styles = StyleSheet.create((theme) => ({
     flexDirection: "column",
   },
   workspaceRow: {
-    height: 48,
+    // UX-v2 card R1-13: a multi-agent workspace labels its rows with a 28dp group header, not a
+    // 55dp row of its own.
+    height: 28,
+    marginLeft: theme.spacing[4],
     justifyContent: "center",
     paddingHorizontal: theme.spacing[2],
     borderRadius: theme.borderRadius.lg,
@@ -435,7 +442,7 @@ const styles = StyleSheet.create((theme) => ({
     flexDirection: "column",
   },
   agentRow: {
-    minHeight: THOR_BOTTOM.rowHeight,
+    minHeight: THOR_BOTTOM.rowHeightTwoLine,
     flexDirection: "row",
     alignItems: "center",
     paddingLeft: theme.spacing[2],
