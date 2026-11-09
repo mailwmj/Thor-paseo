@@ -53,6 +53,7 @@ export const Folder = StubIcon;
 export const FolderPlus = StubIcon;
 export const FolderTree = StubIcon;
 export const Gift = StubIcon;
+export const Gamepad2 = StubIcon;
 export const GitBranch = StubIcon;
 export const GitCommitHorizontal = StubIcon;
 export const GitMerge = StubIcon;

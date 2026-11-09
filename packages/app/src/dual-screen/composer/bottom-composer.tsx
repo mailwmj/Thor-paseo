@@ -333,16 +333,7 @@ function FocusedDock({
       />
     );
   } else if (target.kind === "terminal") {
-    composer = (
-      <TerminalComposer
-        serverId={selection.serverId}
-        terminalId={target.terminalId}
-        tabId={target.tabId}
-        session={session}
-        compact={compact}
-        surfaceHeight={surfaceHeight}
-      />
-    );
+    composer = <TerminalComposer serverId={selection.serverId} terminalId={target.terminalId} />;
   } else {
     composer = (
       <AgentComposer

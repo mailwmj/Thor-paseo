@@ -82,6 +82,20 @@ vi.mock("@/composer", () => ({
   ),
 }));
 vi.mock("@/composer/draft/input-draft", () => ({ useAgentInputDraft: () => ({}) }));
+vi.mock("@/components/ui/text-input", async () => {
+  const { forwardRef, useImperativeHandle } = await import("react");
+  return {
+    EditingTextInput: forwardRef(function EditingTextInputStub(_props: unknown, ref) {
+      useImperativeHandle(ref, () => ({
+        focus: () => {},
+        getText: () => "",
+        replaceText: () => {},
+        reset: () => {},
+      }));
+      return <div data-testid="terminal-line-input" />;
+    }),
+  };
+});
 vi.mock("@/panels/agent-tracks", () => ({
   // Forwards the content height the way the real `AgentTracks` forwards it to its `ComposerTrackBar`;
   // jsdom has no layout pass, so the height is stated instead of measured.
@@ -283,7 +297,8 @@ describe("bottom composer screen", () => {
     state.layout = layout("terminal", "t");
     await render();
     expect(node.querySelector('[data-testid="editor"]')).toBeNull();
-    expect(node.querySelector('[data-testid="disabled"]')).not.toBeNull();
+    // Card R1-12: a terminal tab gets the line editor, not the chat composer's box.
+    expect(node.querySelector('[data-testid="terminal-line-input"]')).not.toBeNull();
     expect(state.shellMounts).toBe(1);
     expect(state.shellUnmounts).toBe(0);
     // A suspended window keeps the surface, so the tree stays mounted: this is what keeps the open
