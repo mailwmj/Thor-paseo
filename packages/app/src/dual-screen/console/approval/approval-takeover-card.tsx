@@ -71,10 +71,12 @@ export function ApprovalTakeoverCard({
 
 const styles = StyleSheet.create((theme) => ({
   // THOR(approval-takeover): written out instead of spreading `StyleSheet.absoluteFillObject`.
-  // Unistyles' StyleSheet is a Nitro hybrid object and `absoluteFillObject` is `undefined` on
-  // device (measured: `approval overlay style absoluteFillObject=undefined`), so spreading it
-  // left the overlay as an ordinary flex child: it shrank to its content height at the bottom of
-  // the console content area and the card never covered the lower screen (gate A, A8).
+  // React Native 0.86 removed that property (`Libraries/StyleSheet/StyleSheetExports.js` only
+  // exports `absoluteFill`), and unistyles copies whatever RN has onto its own StyleSheet — so it
+  // is `undefined` on device whichever module the import comes from (measured:
+  // `approval overlay style absoluteFillObject=undefined`). Spreading it left the overlay as an
+  // ordinary flex child: it shrank to its content height at the bottom of the console content area
+  // and the card never covered the lower screen (gate A, A8). `absoluteFill` still exists.
   overlay: {
     position: "absolute",
     top: 0,

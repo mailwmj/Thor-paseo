@@ -251,11 +251,12 @@ describe("approval takeover cards", () => {
   });
 
   it("covers the console content area instead of shrinking to its own content", () => {
-    // Gate A, A8: the overlay used to spread `StyleSheet.absoluteFillObject`, which is
-    // `undefined` on device (unistyles' Nitro StyleSheet does not carry it), so the card became an
-    // ordinary flex child, ~55dp tall at the bottom of the content area. Assert the positioning
-    // explicitly, and that the source does not depend on that property again — the test-time
-    // unistyles mock does define it, so a style-only assertion would not catch a regression.
+    // Gate A, A8: the overlay used to spread `StyleSheet.absoluteFillObject`. React Native 0.86
+    // dropped that property, so it is `undefined` at runtime (unistyles copies RN's value), and the
+    // card became an ordinary flex child, ~55dp tall at the bottom of the content area. Assert the
+    // positioning explicitly, and that the source does not depend on that property again — the
+    // test-time unistyles stub only provides `create`, so spreading the property is a silent no-op
+    // there and a style-only assertion would not catch a regression.
     render(
       <ApprovalTakeoverCard
         item={createItem(QUESTION_PERMISSION)}
