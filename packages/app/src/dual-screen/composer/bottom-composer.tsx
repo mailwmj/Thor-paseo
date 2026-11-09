@@ -36,6 +36,8 @@ import {
 import { buildDraftStoreKey } from "@/stores/draft-keys";
 import { buildWorkspaceTabPersistenceKey, type WorkspaceTab } from "@/workspace-tabs/model";
 import { ConsoleShell } from "@/dual-screen/console";
+import { useConsoleTabStore } from "@/dual-screen/console/console-tab-store";
+import { buildConversationTabId } from "@/dual-screen/console/conversation/conversation-model";
 import { useBottomSurfaceMetrics, useDualActive } from "@/dual-screen/dual-screen-store";
 import { resolveOverlayCompactLayout } from "@/dual-screen/overlays/surface-compact";
 import { useVisibleWorkspace } from "@/dual-screen/shared/visible-workspace";
@@ -49,6 +51,13 @@ import {
 } from "@/workspace-tabs/bottom-composer-target";
 
 const noop = () => {};
+
+/** Keys the composer's own state per target: an agent, or a draft's identity. */
+function resolveComposerTargetKey(target: BottomComposerTarget): string {
+  return target.kind === "draft"
+    ? JSON.stringify(target.target)
+    : JSON.stringify({ kind: "agent", agentId: target.agentId });
+}
 /**
  * The overlay form factor for this screen's panels. Fixed, not measured: a `Modal` opened here
  * lands on the upper display, so overlays are always sheets however wide this surface is. The
@@ -64,7 +73,17 @@ export function BottomComposerScreen() {
   const visible = useVisibleWorkspace();
   const active = useDualActive();
   const surface = useBottomSurfaceMetrics();
-  const selection = visible.ready ? visible.selection : null;
+  const conversation = useConsoleTabStore((state) => state.conversation);
+  // P2-UX §3c: while the lower conversation page is open the editor talks to that agent, even
+  // when the upper screen is showing someone else. Leaving the page restores the upper follow.
+  const conversationSelection = useMemo(
+    () =>
+      conversation
+        ? { serverId: conversation.serverId, workspaceId: conversation.workspaceId }
+        : null,
+    [conversation],
+  );
+  const selection = conversationSelection ?? (visible.ready ? visible.selection : null);
   const workspaceKey = selection ? buildWorkspaceTabPersistenceKey(selection) : null;
   const layout = useWorkspaceLayoutStore((state) =>
     workspaceKey ? state.layoutByWorkspace[workspaceKey] : undefined,
@@ -74,23 +93,38 @@ export function BottomComposerScreen() {
     const id = findPaneById(layout.root, layout.focusedPaneId)?.focusedTabId;
     return collectAllTabs(layout.root).find((item) => item.tabId === id) ?? null;
   }, [layout]);
-  const target = active ? resolveBottomComposerTarget(layout) : null;
+  const target = useMemo<BottomComposerTarget | null>(() => {
+    if (!active) return null;
+    if (conversation) {
+      const agentTab = layout ? findComposerAgentTab(layout, conversation.agentId) : null;
+      return {
+        kind: "agent",
+        tabId: agentTab?.tabId ?? buildConversationTabId(conversation),
+        agentId: conversation.agentId,
+      };
+    }
+    return resolveBottomComposerTarget(layout);
+  }, [active, conversation, layout]);
+  // The target's own tab carries the commands; a conversation agent without an upper tab has
+  // none, and the dock falls back to the conversation itself.
+  const commandTab = useMemo(() => {
+    if (!target) return null;
+    if (target.kind === "draft") return tab;
+    if (tab?.target.kind === "agent" && tab.target.agentId === target.agentId) return tab;
+    return layout ? findComposerAgentTab(layout, target.agentId) : null;
+  }, [layout, tab, target]);
   if (!active) return null;
+  const targetKey = target ? resolveComposerTargetKey(target) : null;
   const content =
-    selection && workspaceKey && tab && target ? (
+    selection && workspaceKey && target && targetKey ? (
       <WorkspaceComposerEditingSessionsProvider workspaceKey={workspaceKey}>
-        <ComposerEditingScope tabId={tab.tabId} targetKey={JSON.stringify(tab.target)}>
+        <ComposerEditingScope tabId={target.tabId} targetKey={targetKey}>
           <FocusedDock
-            key={`${workspaceKey}:${tab.tabId}:${JSON.stringify(tab.target)}`}
+            key={`${workspaceKey}:${target.tabId}:${targetKey}`}
             onFullscreenChange={setFullscreen}
             selection={selection}
             workspaceKey={workspaceKey}
-            tab={tab}
-            commandTab={
-              target.kind === "agent" && tab.target.kind !== "agent"
-                ? findComposerAgentTab(layout!, target.agentId)
-                : tab
-            }
+            commandTab={commandTab}
             target={target}
             compact={surface ? surface.widthDp < 600 : true}
             surfaceHeight={surface?.heightDp}
@@ -160,7 +194,6 @@ function EmptyDock({
 function FocusedDock({
   selection,
   workspaceKey,
-  tab,
   commandTab,
   target,
   compact,
@@ -170,7 +203,6 @@ function FocusedDock({
   onFullscreenChange: (fullscreen: boolean) => void;
   selection: { serverId: string; workspaceId: string };
   workspaceKey: string;
-  tab: WorkspaceTab;
   commandTab: WorkspaceTab | null;
   target: BottomComposerTarget;
   compact: boolean;
@@ -187,25 +219,29 @@ function FocusedDock({
     const open = (next: WorkspaceTab["target"]) => {
       store.openTab({ workspaceKey, target: next, intent: "reveal" });
     };
+    // Without an upper tab the conversation's agent is still the target commands would address.
+    const targetTabId = commandTab?.tabId ?? target.tabId;
+    const tabTarget: WorkspaceTab["target"] =
+      commandTab?.target ??
+      (target.kind === "draft" ? target.target : { kind: "agent", agentId: target.agentId });
     return {
       ...selection,
       host: "main",
-      tabId: commandTab?.tabId ?? "",
-      target: commandTab?.target ?? tab.target,
+      tabId: targetTabId,
+      target: tabTarget,
       state: commandTab?.state,
       openTab: open,
       openPreferredTarget: open,
-      closeCurrentTab: () => store.closeTab(workspaceKey, commandTab?.tabId ?? ""),
+      closeCurrentTab: () => store.closeTab(workspaceKey, targetTabId),
       retargetCurrentTab: (next) => {
         if (commandTab) store.replaceTab(workspaceKey, commandTab.tabId, next);
         else store.openTab({ workspaceKey, target: next, intent: "new" });
       },
-      setCurrentTabState: (state) =>
-        store.setTabState(workspaceKey, commandTab?.tabId ?? "", state),
+      setCurrentTabState: (state) => store.setTabState(workspaceKey, targetTabId, state),
       openFileInWorkspace: ({ location }) => open({ kind: "file", ...location }),
       openImportSheet: noop,
     };
-  }, [selection, tab, commandTab, workspaceKey]);
+  }, [selection, target, commandTab, workspaceKey]);
   return (
     <PaneProvider value={pane}>
       {target.kind === "draft" ? (
@@ -222,7 +258,7 @@ function FocusedDock({
           serverId={selection.serverId}
           workspaceId={selection.workspaceId}
           agentId={target.agentId}
-          tabId={tab.tabId}
+          tabId={target.tabId}
           session={session}
           compact={compact}
           surfaceHeight={surfaceHeight}

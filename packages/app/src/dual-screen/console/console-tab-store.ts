@@ -26,13 +26,30 @@ export type ConsoleTabIdInput = ConsoleTabId | ConsoleLegacyTabId;
 
 const DEFAULT_TAB: ConsoleTabId = "input";
 
+/**
+ * The agent the lower screen shows a conversation for (P2-27). Named in full because the page
+ * belongs to the agent's workspace, not to the workspace the upper screen happens to show.
+ */
+export interface ConsoleConversation {
+  serverId: string;
+  workspaceId: string;
+  agentId: string;
+}
+
 export interface ConsoleTabState {
   activeTab: ConsoleTabId;
   moreSubpage: ConsoleMoreSubpage | null;
+  /**
+   * The conversation page that replaces the active tab's content. The tab itself never changes:
+   * going back, or picking another tab, leaves the same tab as before (P2-UX §3c).
+   */
+  conversation: ConsoleConversation | null;
   setActiveTab: (tab: ConsoleTabIdInput) => void;
   /** Switches to "more" and remembers the subpage so P2-26 can open it directly. */
   openMoreSubpage: (subpage: ConsoleMoreSubpage) => void;
   setMoreSubpage: (subpage: ConsoleMoreSubpage | null) => void;
+  openConversation: (conversation: ConsoleConversation) => void;
+  closeConversation: () => void;
   reset: () => void;
 }
 
@@ -55,10 +72,15 @@ export function migrateConsoleTabId(tabId: ConsoleTabIdInput): ConsoleTabId {
 export const useConsoleTabStore = create<ConsoleTabState>((set) => ({
   activeTab: DEFAULT_TAB,
   moreSubpage: null,
-  // A tab is always entered from the tab bar, which means its own surface: the subpage is reset
-  // here, and `openMoreSubpage` is the only way to land inside one.
-  setActiveTab: (tab) => set({ activeTab: migrateConsoleTabId(tab), moreSubpage: null }),
-  openMoreSubpage: (subpage) => set({ activeTab: "more", moreSubpage: subpage }),
+  conversation: null,
+  // A tab is always entered from the tab bar, which means its own surface: the subpage and the
+  // conversation are cleared here, and `openMoreSubpage`/`openConversation` are the only ways in.
+  setActiveTab: (tab) =>
+    set({ activeTab: migrateConsoleTabId(tab), moreSubpage: null, conversation: null }),
+  openMoreSubpage: (subpage) =>
+    set({ activeTab: "more", moreSubpage: subpage, conversation: null }),
   setMoreSubpage: (subpage) => set({ moreSubpage: subpage }),
-  reset: () => set({ activeTab: DEFAULT_TAB, moreSubpage: null }),
+  openConversation: (conversation) => set({ conversation }),
+  closeConversation: () => set({ conversation: null }),
+  reset: () => set({ activeTab: DEFAULT_TAB, moreSubpage: null, conversation: null }),
 }));

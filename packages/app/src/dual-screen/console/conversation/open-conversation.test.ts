@@ -1,0 +1,114 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const layoutState: { layoutByWorkspace: Record<string, unknown> } = { layoutByWorkspace: {} };
+vi.mock("@/stores/workspace-layout-store", () => ({
+  useWorkspaceLayoutStore: { getState: () => layoutState },
+}));
+
+const sessionState: { sessions: Record<string, unknown> } = { sessions: {} };
+vi.mock("@/stores/session-store", () => ({
+  useSessionStore: { getState: () => sessionState },
+}));
+
+import type { WorkspaceLayout } from "@/stores/workspace-layout-actions";
+import { useConsoleTabStore } from "../console-tab-store";
+import { useTopTabFlashStore } from "./flash";
+import { isAgentShownOnTop, openBottomConversation } from "./open-conversation";
+import { createAgentFixture } from "./conversation-test-fixtures";
+import { visibleWorkspaceStore } from "../../shared/visible-workspace";
+
+const SERVER_ID = "srv-1";
+const WORKSPACE_ID = "ws-1";
+const AGENT_ID = "ag-1";
+
+function layoutWithFocusedAgent(agentId: string): WorkspaceLayout {
+  return {
+    root: {
+      kind: "pane",
+      pane: {
+        id: "main",
+        tabIds: [agentId],
+        focusedTabId: agentId,
+        tabs: [{ tabId: agentId, target: { kind: "agent", agentId }, createdAt: 1 }],
+      },
+    },
+    focusedPaneId: "main",
+  } as WorkspaceLayout;
+}
+
+describe("openBottomConversation", () => {
+  let releaseVisibleWorkspace: (() => void) | null = null;
+
+  function publishUpperWorkspace(agentId: string) {
+    layoutState.layoutByWorkspace = {
+      [`${SERVER_ID}:${WORKSPACE_ID}`]: layoutWithFocusedAgent(agentId),
+    };
+    releaseVisibleWorkspace?.();
+    releaseVisibleWorkspace = visibleWorkspaceStore.publish({
+      selection: { serverId: SERVER_ID, workspaceId: WORKSPACE_ID },
+      ready: true,
+    });
+  }
+
+  beforeEach(() => {
+    useConsoleTabStore.getState().reset();
+    useConsoleTabStore.getState().setActiveTab("projects");
+    useTopTabFlashStore.getState().reset();
+    layoutState.layoutByWorkspace = {};
+    sessionState.sessions = {
+      [SERVER_ID]: {
+        agents: new Map([[AGENT_ID, createAgentFixture({ workspaceId: WORKSPACE_ID })]]),
+        agentDetails: new Map(),
+      },
+    };
+  });
+
+  afterEach(() => {
+    releaseVisibleWorkspace?.();
+    releaseVisibleWorkspace = null;
+  });
+
+  it("opens another agent's conversation and leaves the lower tab and upper screen alone", () => {
+    publishUpperWorkspace("ag-on-top");
+
+    openBottomConversation({ serverId: SERVER_ID, agentId: AGENT_ID, workspaceId: WORKSPACE_ID });
+
+    expect(useConsoleTabStore.getState().conversation).toEqual({
+      serverId: SERVER_ID,
+      workspaceId: WORKSPACE_ID,
+      agentId: AGENT_ID,
+    });
+    expect(useConsoleTabStore.getState().activeTab).toBe("projects");
+    expect(useTopTabFlashStore.getState().request).toBeNull();
+  });
+
+  it("flashes the upper tab instead of opening a second copy of the same agent", () => {
+    publishUpperWorkspace(AGENT_ID);
+    expect(isAgentShownOnTop({ serverId: SERVER_ID, agentId: AGENT_ID })).toBe(true);
+
+    openBottomConversation({ serverId: SERVER_ID, agentId: AGENT_ID, workspaceId: WORKSPACE_ID });
+
+    expect(useConsoleTabStore.getState().conversation).toBeNull();
+    expect(useTopTabFlashStore.getState().request).toMatchObject({
+      serverId: SERVER_ID,
+      agentId: AGENT_ID,
+    });
+  });
+
+  it("resolves the workspace an entry without one belongs to", () => {
+    openBottomConversation({ serverId: SERVER_ID, agentId: AGENT_ID });
+    expect(useConsoleTabStore.getState().conversation?.workspaceId).toBe(WORKSPACE_ID);
+  });
+
+  it("opens nothing for an agent the session does not know", () => {
+    openBottomConversation({ serverId: SERVER_ID, agentId: "unknown" });
+    expect(useConsoleTabStore.getState().conversation).toBeNull();
+    expect(useTopTabFlashStore.getState().request).toBeNull();
+  });
+
+  it("only treats the upper screen's focused tab as showing the agent", () => {
+    publishUpperWorkspace("ag-on-top");
+    expect(isAgentShownOnTop({ serverId: SERVER_ID, agentId: AGENT_ID })).toBe(false);
+    expect(isAgentShownOnTop({ serverId: "other-srv", agentId: AGENT_ID })).toBe(false);
+  });
+});

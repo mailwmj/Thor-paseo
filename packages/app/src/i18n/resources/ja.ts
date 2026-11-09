@@ -41,6 +41,9 @@ export const ja: TranslationResources = {
       filesChanged: "{{count}} 件のファイルを変更",
       commitMessageAuto: "コミットメッセージは自動生成されます",
     },
+    conversation: {
+      openOnTop: "上画面で開く",
+    },
   },
   common: {
     bottomSheetBackdrop: "ボトムシートの背景",

@@ -20,6 +20,12 @@ vi.mock("@/workspace-tabs/open-beside", () => ({
   openPreferredWorkspaceTarget: (args: unknown) => openPreferredWorkspaceTargetMock(args),
 }));
 
+// P2-27: an agent row opens the lower conversation; where that lands is that module's suite.
+const openBottomConversationMock = vi.fn();
+vi.mock("@/dual-screen/console/conversation/open-conversation", () => ({
+  openBottomConversation: (args: unknown) => openBottomConversationMock(args),
+}));
+
 vi.mock("@/contexts/toast-context", () => ({
   useToast: () => ({ show: vi.fn(), error: vi.fn(), copied: vi.fn() }),
 }));
@@ -193,6 +199,7 @@ describe("ConsoleWorkspacesTab", () => {
     navigateToAgentMock.mockClear();
     navigateToWorkspaceMock.mockClear();
     openPreferredWorkspaceTargetMock.mockClear();
+    openBottomConversationMock.mockClear();
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -376,7 +383,7 @@ describe("ConsoleWorkspacesTab", () => {
     });
   });
 
-  it("clicking agent calls navigateToAgent with serverId, agentId, and workspaceId", () => {
+  it("clicking agent opens its lower-screen conversation and leaves the upper screen alone", () => {
     const rawWs = mockWorkspaceDescriptor("ws-1", "main");
     const wsEntry = createSidebarWorkspaceEntry({ serverId: "srv-1", workspace: rawWs });
 
@@ -425,12 +432,13 @@ describe("ConsoleWorkspacesTab", () => {
       agentRow?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
 
-    expect(navigateToAgentMock).toHaveBeenCalledTimes(1);
-    expect(navigateToAgentMock).toHaveBeenCalledWith({
+    expect(openBottomConversationMock).toHaveBeenCalledTimes(1);
+    expect(openBottomConversationMock).toHaveBeenCalledWith({
       serverId: "srv-1",
       agentId: "ag-42",
       workspaceId: "ws-1",
     });
+    expect(navigateToAgentMock).not.toHaveBeenCalled();
   });
 
   it("clicking Paseo subagent calls navigateToAgent", () => {

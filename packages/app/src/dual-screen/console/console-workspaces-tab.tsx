@@ -17,6 +17,7 @@ import { openPreferredWorkspaceTarget } from "@/workspace-tabs/open-beside";
 import type { AgentAddress } from "@getpaseo/protocol/addresses";
 import type { SidebarStateBucket } from "@/utils/sidebar-agent-state";
 import { density } from "@/styles/density";
+import { openBottomConversation } from "./conversation/open-conversation";
 import {
   isSubagentRowFocused,
   useConsoleWorkspacesModel,
@@ -147,8 +148,10 @@ function ConsoleAgentBlock({
   const openInSidePane = useSettings((settings) => settings.openInSidePane);
   const ProviderIcon = useProviderIcon(agent.provider, serverId);
 
+  // P2-UX §3c: an agent row opens that agent's conversation on the lower screen; the upper
+  // screen keeps whatever it was showing.
   const handleAgentPress = useCallback(() => {
-    navigateToAgent({ serverId, agentId: agent.id, workspaceId });
+    openBottomConversation({ serverId, agentId: agent.id, workspaceId });
   }, [serverId, agent.id, workspaceId]);
 
   const handleOpenSubagent = useCallback(

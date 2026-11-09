@@ -128,6 +128,7 @@ describe("upstream overlay imports", () => {
       if (specifier.includes("picker-focus")) return "mock-picker-focus";
       if (specifier.includes("bottom-confirm-dialog")) return "mock-bottom-confirm-dialog";
       if (specifier.includes("console-tab-store")) return "mock-console-tab-store";
+      if (specifier.includes("conversation/flash")) return "mock-conversation-flash";
       return origResolve(...args);
     };
 
@@ -174,18 +175,26 @@ describe("upstream overlay imports", () => {
       loaded: true,
     };
 
+    cache["mock-conversation-flash"] = {
+      id: "mock-conversation-flash",
+      exports: { useTopTabFlash: () => false },
+      loaded: true,
+    };
+
     try {
       const overlays = await import("@/dual-overlays");
       expect(overlays.resolveOverlayCompactLayout(true)).toBe(true);
       overlays.showBottomGitTab();
       expect(activeTab).toBe("more");
       expect(moreSubpage).toBe("git");
+      expect(overlays.useTopTabFlash("srv-1", "ag-1")).toBe(false);
     } finally {
       moduleInstance._resolveFilename = origResolve;
       delete cache["mock-surface-compact"];
       delete cache["mock-picker-focus"];
       delete cache["mock-bottom-confirm-dialog"];
       delete cache["mock-console-tab-store"];
+      delete cache["mock-conversation-flash"];
       vi.resetModules();
     }
   });

@@ -147,6 +147,7 @@ vi.mock("@/panels/agent-panel", () => ({
 }));
 
 import { BottomComposerScreen } from "./bottom-composer";
+import { useConsoleTabStore } from "@/dual-screen/console/console-tab-store";
 
 function layout(kind: "agent" | "terminal", id: string): WorkspaceLayout {
   const target = kind === "agent" ? { kind, agentId: id } : { kind, terminalId: id };
@@ -274,6 +275,49 @@ describe("bottom composer screen", () => {
       state.finish!("submitted", { text: "hello", attachments: [] });
     });
     expect(node.textContent).toContain(i18n.t("composer.bottom.sent"));
+    await act(async () => root.unmount());
+  });
+
+  it("aims the single editor at the lower conversation, then back at the upper tab", async () => {
+    const sessions = new ComposerEditingSessions();
+    const node = document.createElement("div");
+    const root = createRoot(node);
+    const render = async () =>
+      act(async () => {
+        root.render(
+          <ComposerEditingSessionsProvider sessions={sessions}>
+            <BottomComposerScreen />
+          </ComposerEditingSessionsProvider>,
+        );
+      });
+    state.active = true;
+    state.layout = layout("agent", "a");
+    useConsoleTabStore.getState().reset();
+    await render();
+    expect(node.querySelector('[data-testid="editor"]')?.textContent).toBe("a");
+
+    // P2-27: the lower conversation page owns the editor while it is open.
+    act(() => {
+      useConsoleTabStore.getState().openConversation({
+        serverId: "host",
+        workspaceId: "ws",
+        agentId: "b",
+      });
+    });
+    await render();
+    expect(node.querySelectorAll('[data-testid="editor"]')).toHaveLength(1);
+    expect(node.querySelector('[data-testid="editor"]')?.textContent).toBe("b");
+    expect(node.querySelector('[data-testid="editor"]')?.getAttribute("data-placeholder")).toBe(
+      i18n.t("composer.bottom.reply", { agent: "B" }),
+    );
+
+    // Leaving the page restores the upper-screen follow, with no second editor anywhere.
+    act(() => {
+      useConsoleTabStore.getState().closeConversation();
+    });
+    await render();
+    expect(node.querySelectorAll('[data-testid="editor"]')).toHaveLength(1);
+    expect(node.querySelector('[data-testid="editor"]')?.textContent).toBe("a");
     await act(async () => root.unmount());
   });
 });

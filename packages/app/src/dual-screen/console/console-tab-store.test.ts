@@ -1,6 +1,8 @@
 import { describe, expect, it, beforeEach } from "vitest";
 import { migrateConsoleTabId, useConsoleTabStore } from "./console-tab-store";
 
+const CONVERSATION = { serverId: "srv-1", workspaceId: "ws-1", agentId: "ag-1" };
+
 describe("useConsoleTabStore", () => {
   beforeEach(() => {
     useConsoleTabStore.getState().reset();
@@ -9,6 +11,7 @@ describe("useConsoleTabStore", () => {
   it("defaults to the 'input' tab", () => {
     expect(useConsoleTabStore.getState().activeTab).toBe("input");
     expect(useConsoleTabStore.getState().moreSubpage).toBeNull();
+    expect(useConsoleTabStore.getState().conversation).toBeNull();
   });
 
   it("switches active tab", () => {
@@ -88,5 +91,31 @@ describe("useConsoleTabStore", () => {
     for (const tabId of ["input", "projects", "status", "usage", "more"] as const) {
       expect(migrateConsoleTabId(tabId)).toBe(tabId);
     }
+  });
+
+  it("opens a conversation without changing the tab it was entered from", () => {
+    useConsoleTabStore.getState().setActiveTab("projects");
+    useConsoleTabStore.getState().openConversation(CONVERSATION);
+
+    expect(useConsoleTabStore.getState().conversation).toEqual(CONVERSATION);
+    expect(useConsoleTabStore.getState().activeTab).toBe("projects");
+
+    useConsoleTabStore.getState().closeConversation();
+    expect(useConsoleTabStore.getState().conversation).toBeNull();
+    expect(useConsoleTabStore.getState().activeTab).toBe("projects");
+  });
+
+  it("drops the conversation whenever a tab is selected or a 'more' page opens", () => {
+    useConsoleTabStore.getState().openConversation(CONVERSATION);
+    useConsoleTabStore.getState().setActiveTab("status");
+    expect(useConsoleTabStore.getState().conversation).toBeNull();
+
+    useConsoleTabStore.getState().openConversation(CONVERSATION);
+    useConsoleTabStore.getState().openMoreSubpage("git");
+    expect(useConsoleTabStore.getState().conversation).toBeNull();
+
+    useConsoleTabStore.getState().openConversation(CONVERSATION);
+    useConsoleTabStore.getState().reset();
+    expect(useConsoleTabStore.getState().conversation).toBeNull();
   });
 });
