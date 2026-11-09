@@ -1,0 +1,6 @@
+11-09 10:30:59.708 26335 26373 I ReactNativeJS: PaseoDual: bottom ime hook 261.5dp
+11-09 10:31:19.010 26335 26335 I PaseoDual: ime inset generation=1 bottom=0 densityDpi=369
+11-09 10:31:19.016 26335 26373 I ReactNativeJS: PaseoDual: bottom ime hook 0.0dp
+11-09 10:31:59.383 26335 26373 I ReactNativeJS: PaseoDual: bottom ime hook 0.0dp
+11-09 10:33:38.980 26335 26373 I ReactNativeJS: PaseoDual: bottom ime hook 0.0dp
+11-09 10:33:52.055 26335 26373 I ReactNativeJS: PaseoDual: bottom ime hook 0.0dp

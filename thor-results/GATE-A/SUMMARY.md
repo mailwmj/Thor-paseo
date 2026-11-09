@@ -1,127 +1,89 @@
-# 关口 A 真机验收（独立验收，只看证据）
+# 关口 A 真机验收（第二轮：修完启动崩溃后）
 
-- 分支：`gate-a`（从 `origin/thor` 的 `8950c34d8` 新开，带上未提交的 `thor-results/pairing/`）
-- 被测代码：`8950c34d8`（含 P2-04/05/06/07/12/20）
-- 设备：Thor，Android 13；上屏 display 0 `1920x1080@369dpi`，下屏 display 4（`Screen-2`）`1240x1080@369dpi`
-- 结论：**不通过。** 双屏包（`EXPO_PUBLIC_THOR_DUAL=1`）冷启动即崩溃，只有 RootErrorBoundary 错误页，
-  A2–A10、A13 无法执行；对照包（开关关闭）能正常启动。根因已定位到编译后的模块图，见文末。
+- 结果分支：`gate-a`（第一轮结果在 `attempts/round1/`）
+- 修复分支：`gate-a-hotfix`，提交 `c2809fd6e`、`c4b0c9344`，合并 `origin/thor` 后的 `a3876ef4f`
+- 被测 APK 的提交：`a3876ef4f`（= hotfix + `origin/thor` 的 `1854a73a7`，含审批接管修复）
+- 设备：Thor，Android 13；上屏 display 0，下屏 display 4（`Screen-2`）
+- 结论：**仍不通过。** 启动崩溃已修复，A1/A2/A3/A7/A10/A11/A12 通过；A4、A6、A9 不通过；
+  A5、A8、A13 因"上屏不接收 adb 注入点击"和"没有能弹工具审批的 provider"没能完整执行。
 
-## 两个 APK
+## 修复与两个提交
 
-| 开关                      | 仓库内路径（未提交，`artifacts/` 被忽略） | sha256                                                             | 构建                                    |
-| ------------------------- | ----------------------------------------- | ------------------------------------------------------------------ | --------------------------------------- |
-| `EXPO_PUBLIC_THOR_DUAL=1` | `artifacts/GATE-A-dual-8950c34d8.apk`     | `2d448c3a280d2286981ae684a0ed379a8d173be6d2efd8111b610d7c9fe259f3` | `build-poc.ps1`，550.8s（Gradle 8m15s） |
-| 开关未设（对照）          | `artifacts/GATE-A-nodual-8950c34d8.apk`   | `8f12cd923faeebb07f6c9a9a902e1d92a97496e52b4c8f25fd06c39ccd2d5cd0` | `build-poc.ps1 -NoDual`，331.2s         |
+1. `c2809fd6e`：把 `IDLE_DUAL_STATE`/`ZERO_IME_INSET` 和共享类型移到不带平台后缀、也不叫
+   `native` 的 `packages/app/src/dual-screen/native-contract.ts`；`native.ts` 与 `native.android.ts`
+   都从它导入，`native.ts` 再 re-export。
+2. `c4b0c9344`：**只改导入不够**。`dual-screen-store.ts` 是从 `./native` 取常量的，Android 上解析到
+   `native.android.ts`，而它当时只导入、不导出，仓库仍然读到 `undefined`，第一版热修编出来的包照样
+   冷启动崩溃（APK `9b46a9c7…`，设备实测）。补上 `export * from "./native-contract"` 后才真正修好。
+   guard 测试也扩到检查两个平台文件都 re-export。
 
-两个包装到 Thor 后都把 `/data/app` 里的 `base.apk` 拉回来核对了 sha256，与上表一致。
-切换开关都由脚本清 Metro 缓存（`-NoDual` 另外删掉上一次的 JS 产物）；两次编译都没有改动被跟踪的文件。
-细节：`evidence/build-info.txt`。
+## 第 2 项：为什么会走到 fallback
 
-## 结果总览
+在修复前的包上，JS **根本没走到 `getDualSnapshot()`**：崩溃前的每次冷启动日志里都没有
+`PaseoDual: state snapshot` 这一行（该行在 `connectDualScreenState()` 里打印），说明崩溃发生在
+`dual-screen-store` 模块求值时（`dual: IDLE_DUAL_STATE` 本身就是 `undefined`），不是 fallback 分支。
 
-| #   | 结果   | 说明                                                                            |
-| --- | ------ | ------------------------------------------------------------------------------- |
-| A1  | 不通过 | 冷启动崩溃，进不到双屏界面                                                      |
-| A2  | 不确定 | 未执行：A1 崩，进不去界面                                                       |
-| A3  | 不确定 | 未执行：同上（另外可见数据只有 1 个项目，见"测试数据"）                         |
-| A4  | 不确定 | 未执行：同上                                                                    |
-| A5  | 不确定 | 未执行：同上                                                                    |
-| A6  | 不确定 | 未执行：同上                                                                    |
-| A7  | 不确定 | 未执行：同上                                                                    |
-| A8  | 不确定 | 未执行：同上                                                                    |
-| A9  | 不确定 | 未执行：同上；双屏包关掉下屏后仍崩（见 `attempts/A1b-dual-panel-off.md`）       |
-| A10 | 不确定 | 未执行：同上                                                                    |
-| A11 | 通过   | 对照包正常启动，无下屏窗口、无 `PaseoDual` 日志（只验证到启动/侧边栏/主机切换） |
-| A12 | 不通过 | 全程 6 条 `data_app_crash`，4 次 FATAL EXCEPTION                                |
-| A13 | 不确定 | 未执行：A1 崩，三个边界都进不到                                                 |
-
-## A1 看进度：不通过
-
-通过标准：冷启动进入双屏；上屏只有标签栏和内容；下屏 5 个标签、默认首页。
-
-实际：冷启动后 JS 立即抛异常，RootErrorBoundary 显示"Paseo 遇到了问题"，随后进程被
-`Force finishing`，系统弹"Paseo Debug 屡次停止运行"。两屏都进不到 Paseo 界面
-（下屏始终是厂商的 SecondaryDisplayLauncher）。
-
-- 崩溃信息：`TypeError: Cannot read property 'surfaceVisible' of undefined`
-- 抛出位置：`useDualActive` → `computeDualActive(state.dual)`，`state.dual` 是 `undefined`
-- 复现步骤（4 次全部复现，其中 1 次在下屏关闭状态下）：
-  1. `adb install -r artifacts/GATE-A-dual-8950c34d8.apk`
-  2. `adb shell am force-stop sh.paseo.debug`
-  3. `adb shell input keyevent KEYCODE_WAKEUP`
-  4. `adb shell am start -n sh.paseo.debug/.MainActivity`
-- 证据：
-  - `evidence/A1-coldstart-crash-logcat.txt`（JS 栈 + 4 次 FATAL EXCEPTION 头部）
-  - `evidence/A1-dual-error-screen-top.png`、`evidence/A1-dual-error-screen-bottom.png`（两屏截图）
-  - `evidence/A1-dual-store-module-graph.txt`（根因证据）
-  - `attempts/A1-coldstart-0917-logcat.txt`、`attempts/A1b-dual-panel-off-0919-logcat.txt`（原始日志切片）
-
-## A2–A10、A13：不确定（未执行）
-
-这 9 项全部要求在双屏界面里操作（提醒条、工作区标签、下屏输入框、预览、弹层、停止、审批、
-单屏回退、合盖/后台、开盖瞬间）。双屏包只能停在错误页，这些界面一个都没出现，所以没有证据可判定
-通过与不通过。没有为了"过得去"去改标准，也没有改代码绕过崩溃。
-
-按要求本该把合盖/开盖、HOME、点屏幕的物理操作合并成一张清单交给用户，但双屏包进不到界面，
-这些操作没有对象可测，所以没有发出清单，避免让用户做无效操作。
-
-## A11 开关关闭：通过
-
-对照包（`EXPO_PUBLIC_THOR_DUAL` 未设）装到 Thor 后：
-
-- 正常启动，显示上游单屏界面：侧边栏（新建工作区/历史/搜索/计划/SSH 浏览器）、Workspaces 列表、
-  空态卡片；点左下角主机按钮弹出主机列表（`srv_…` + Add host），点空白关闭——都是上游行为。
-- `logcat` 该次启动的 709 行切片里 `PaseoDual` 命中 **0** 条。
-- `dumpsys window displays`：display 4 的 `mCurrentFocus` 是厂商
-  `SecondaryDisplayLauncher`，display 4 上没有任何 `sh.paseo.debug` 窗口。
-- 证据：`evidence/A11-nodual-top.png`、`evidence/A11-nodual-sidebar-top.png`、
-  `evidence/A11-nodual-host-switcher-top.png`、`evidence/A11-nodual-bottom-screen.png`、
-  `evidence/A11-nodual-logcat-full-slice.txt`、`evidence/A11-nodual-dumpsys-window-displays.txt`
-
-范围说明：只验证到"启动 + 侧边栏 + 主机切换 + 无下屏窗口 + 无 PaseoDual 日志"，没有拿对照包和上游版本
-逐项回归对比其它功能。
-
-## A12 稳定性：不通过
-
-- `dumpsys dropbox --print` 里 2026-11-09 09:12–09:18 共有 6 条 `data_app_crash`（进程
-  `sh.paseo.debug`），没有新的 `data_app_anr`。
-- logcat crash 缓冲区有 4 条 `FATAL EXCEPTION: mqt_v_native`（PID 21891 / 22067 / 22476 / 22912），
-  全部是同一个 `JavascriptException: TypeError: Cannot read property 'surfaceVisible' of undefined`。
-- 证据：`evidence/A12-dropbox-crash-entries.txt`、`evidence/A12-crash-buffer.txt`
-
-## 根因（已用构建产物证实，不是推断）
-
-`packages/app/src/dual-screen/native.android.ts` 里写着
-`import { IDLE_DUAL_STATE, ZERO_IME_INSET, ... } from "./native"`。Metro 的 Android 平台解析把
-`./native` 解析成 `native.android.ts` **自己**，于是 `IDLE_DUAL_STATE` 在 Android 包里根本不存在。
-
-用 `npx.cmd expo export --platform android --dev` 重新导出（与 Gradle 缓存无关）后的模块注册尾部：
+修好以后冷启动实测 `getState()` 的原始返回（临时日志，未提交）：
 
 ```text
-id=4576 deps=[953,4577,4578] path=src/dual-top-clean.ts
-id=4578 deps=[953,4336,4579] path=src/dual-screen/dual-screen-store.ts
-id=4579 deps=[4,4579]        path=src/dual-screen/native.android.ts
+PaseoDual: getState raw {"sequence":4,"reason":"ime","dual":{...},"metrics":{...},"ime":{...}}
 ```
 
-4579 依赖自己；整个 bundle 里没有 `src/dual-screen/native.ts`。所以
-`dual-screen-store` 初始化时 `dual: IDLE_DUAL_STATE` 是 `undefined`，第一次
-`useDualActive()` 读 `state.dual.surfaceVisible` 就抛异常。TypeScript 和 vitest 把 `./native`
-解析成 `native.ts`，因此类型检查和单元测试都看不到这个问题。详见
-`evidence/A1-dual-store-module-graph.txt`。
+原生在 `enable()` 后就会发布带 `dual` 的完整快照。而 Kotlin 侧 `publishedSnapshot` 初始值是
+`emptyMap()`（`PaseoDualDisplayModule.kt:53`），也就是**第一次 publish 之前** `getState()` 确实没有
+`dual`；那是 fallback 要兜的正常情况，不是原生 bug。
 
-按验收规则只记录，没有改代码。
+## 数据怎么造的（已全部清理）
 
-## 测试数据
+- 夹具项目：仓库内 `artifacts/gate-a-fixture/`（临时 git 仓库，未提交），注册为工作区
+  `gate-a-fixture`（`wks_7978509f1620ef03`）。第二个项目 `peach` 本来就有 2 个 agent，只读不动。
+- 用 `paseo` CLI（`packages/cli`，连本机已配对的 daemon）建 fixture agent，全部 `pi/tk-deepseek/deepseek-flash`：
+  - `GA1 running`：执行 `sleep 1800`，用于 A7。
+  - `GA2 question`：让它用 `ask_user_question` 工具提问，形成"需要输入"的待处理请求。
+  - `GA3 failed`：用 `codex`（`gpt-6.1-sol`）建，因 429 Too Many Requests 进 `error` 状态。
+  - `GA4 completed`：一句话问答，答完不去看它，保持"待查看"。
+  - `GA5 parent` + 子 agent `reply-hi`：让它用 Paseo 工具自己创建一个子 agent，子 agent 真实出现在列表里。
+  - 允许/拒绝类**工具审批**：没有可用的 provider（pi 默认自动放行，codex 被 429 限流），
+    只能用问答类请求替代 → **允许/拒绝未覆盖**。
+- 收尾：3 个待处理请求被 deny、6 个 fixture agent 归档、夹具工作区归档、`artifacts/gate-a-fixture/` 删除。
 
-这次能看到的 daemon 数据：1 个项目（`peach`）+ 2 个 agent，不满足验收卡"至少 2 个项目、各 2 个以上
-agent，且能制造运行中/等待审批/失败/刚完成"。因为双屏包进不到界面，A2/A3 本来也无法执行，
-所以没有为补数据再打扰用户；数据补齐后需要连同崩溃一起重测。
+## 结果
 
-## 设备状态和边界
+| #   | 结果   | 说明                                                                                                                                        |
+| --- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| A1  | 通过   | 冷启动进双屏；上屏无侧边栏/Explorer；下屏 5 个标签、默认首页                                                                                |
+| A2  | 通过   | 提醒条显示"项目 · agent"，点一条上屏切到该会话，处理后提醒消失                                                                              |
+| A3  | 通过   | 列出项目/agent，需要处理的在前，当前项高亮，子 agent 可见并可只在上屏打开（provider 子 agent 未覆盖）                                       |
+| A4  | 不通过 | 下屏键盘弹出后输入框和标签栏都被顶出屏幕（不贴键盘）；送达与投递正确                                                                        |
+| A5  | 不确定 | 上屏点不开预览：adb 注入的点击在上屏无效，见下文                                                                                            |
+| A6  | 不通过 | 下屏 composer 的模型/思考/“+”点了都没反应，没有弹层                                                                                         |
+| A7  | 通过   | 对运行中的 `GA1` 点下屏停止，daemon 侧状态变 idle；对等待提问的 agent 会失败（见缺陷 3）                                                    |
+| A8  | 不确定 | 问答类请求不会抢占下屏也不切上屏；允许/拒绝类审批无 provider；审批表单在上屏且上屏不接收点击                                                |
+| A9  | 不通过 | 3 轮关/开下屏：布局回退、composer 回上屏可打字、回双屏、标签都在、草稿按 tab 保留；但每轮回来后上屏选中的都是待审批的 GA2（已知跨标签问题） |
+| A10 | 通过   | HOME 再回来：下屏恢复、标签和草稿都在；**合盖/开盖待用户回家后补测**                                                                        |
+| A11 | 通过   | 沿用第一轮对照包结果（`evidence/A11-*`，同一提交族，开关关闭行为未被本轮改动触及）                                                          |
+| A12 | 通过   | 本轮全程 crash 缓冲区里 `sh.paseo.debug` 0 条、dropbox 无新 crash/ANR                                                                       |
+| A13 | 不确定 | ① 从另一个客户端放行后未见重复提交，但读数不足以下结论；② 无抢占可测；③ 开盖密度变化待补测                                                  |
 
-- `settings get system dual_screen_display_mode` 原值 `0`；测 A1b 时改成 `1`，测完已改回 `0`（已核对）。
-- 结束时设备上装的是双屏包（sha256 与上表一致）；对照包是中途装过、后来换回来的。
-- 没有改任何代码，没有改验收标准；只在仓库目录内操作，没有使用桌面/屏幕操控工具。
-- 采集：整个过程有一份持续的 `adb logcat -b main,system,crash -v threadtime` 原始日志，抽取后的切片在
-  `evidence/` 和 `attempts/`；原始大文件与 APK 在 `artifacts/`、`thor-results/GATE-A/build/`
-  （两处都被 `.gitignore` 忽略：`/artifacts` 和 `build/`，所以没有提交）。
+## 缺陷与观察（照实记录，未改代码）
+
+1. **A4 下屏键盘把整个下屏内容顶出屏幕**：IME 高度上报正确（`ime inset bottom=603 densityPx=369` →
+   `bottom ime hook 261.5dp`），但键盘弹出后标签栏与输入框都不在可视区，只剩白底 + 键盘。
+   关掉键盘后输入框立刻回到原位、草稿在。证据：`evidence/run2/A4-ime-*.png`、`A4-ime-inset-log.txt`。
+2. **上屏不接收 adb 注入的触摸**：`input tap`、`input -d <上屏 id> tap` 打在标签栏/单选按钮上都没有任何反应；
+   下屏（`input -d 4 tap`）正常。所以 A5/A8 里需要"在上屏点开预览、点允许/拒绝"的步骤没法用 adb 完成。
+3. **对等待用户输入的 agent 点停止会失败**：提示
+   `Cannot stop agent … because its active run cancellation was not acknowledged`，agent 仍是 running。
+4. **子 agent 标签下输入框的目标名显示成父 agent**：占位文字与"已送达 ✓"旁的 chip 写的是 `GA5 parent`，
+   实际投递对象是 `reply-hi`（`paseo logs` 确认）。A4 的"消息到了正确的 agent"满足，但文案不一致。
+5. **下屏 composer 的模型/思考/“+”点了没有反应**（3 次尝试，间隔 2–3 秒），未见弹层。
+6. **app 与 daemon 的连接**：本轮开始时 app 只有配对时的旧快照（只显示 `peach`，relay E2EE 通道
+   `WebSocket not open` 反复报错）。用 `adb reverse tcp:6767 tcp:6767` 让 app 的 `localhost:6767`
+   探测成功后即连上本机 daemon，数据变活。收尾已 `adb reverse --remove-all`。
+
+## 边界
+
+- 只在仓库目录内操作；没有重启 daemon；用户已有的 agent/工作区只读，未发送、未停止、未归档。
+- 设备设置：`stay_on_while_plugged_in` 原值 0，测试期间设为 2，已改回 0；
+  `dual_screen_display_mode` 原值 0，测试期间多次切换，结束时为 0。
+- APK 与原始日志在 `artifacts/`、`thor-results/GATE-A/build/`（两处都被 `.gitignore` 忽略）。

@@ -1,0 +1,20 @@
+# 两个 APK
+
+提交：8950c34d8（origin/thor），分支 gate-a
+
+EXPO_PUBLIC_THOR_DUAL=1（双屏版）
+  APK 路径：artifacts/GATE-A-dual-8950c34d8.apk（仓库内，artifacts/ 被 git 忽略，未提交）
+  sha256：2d448c3a280d2286981ae684a0ed379a8d173be6d2efd8111b610d7c9fe259f3
+  大小：166743679 字节
+  构建：scripts/thor/build-poc.ps1，日志 build/build-dual.log，8m15s Gradle / 550.8s 总
+  设备上 /data/app 内 base.apk 的 sha256 与上面一致（已 pull 回核对）
+
+EXPO_PUBLIC_THOR_DUAL 未设（对照版）
+  APK 路径：artifacts/GATE-A-nodual-8950c34d8.apk（仓库内，未提交）
+  sha256：8f12cd923faeebb07f6c9a9a902e1d92a97496e52b4c8f25fd06c39ccd2d5cd0
+  大小：166742947 字节
+  构建：scripts/thor/build-poc.ps1 -NoDual，日志 build/build-nodual.log，331.2s 总
+  设备上 base.apk 的 sha256 与上面一致
+
+编译开关切换前都由 build-poc.ps1 清 Metro 缓存；-NoDual 另外删掉上一次的 JS 产物。
+两次编译都没有改动被跟踪的文件。
