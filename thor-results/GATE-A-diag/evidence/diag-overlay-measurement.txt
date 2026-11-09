@@ -1,0 +1,6 @@
+11-09 15:48:33.204  7365  7396 I ReactNativeJS: PaseoDual: approval card mounted key=bce38a4d-d125-4723-b22b-f645391e696a:rpiv-question:call_00_ET_VPAdcD6KDkRDpJMTC1Kd6673
+11-09 15:48:33.373  7365  7396 I ReactNativeJS: PaseoDual: approval overlay layout x=0 y=187.75067138671875 w=537.6693725585938 h=55.50135803222656 kind=question
+11-09 15:49:36.800  7365  7396 I ReactNativeJS: PaseoDual: approval card mounted key=bce38a4d-d125-4723-b22b-f645391e696a:rpiv-question:call_00_ET_VPAdcD6KDkRDpJMTC1Kd6673
+11-09 15:49:36.848  7365  7396 I ReactNativeJS: PaseoDual: approval overlay layout x=0 y=187.75067138671875 w=537.6693725585938 h=55.50135803222656 kind=question
+11-09 15:53:17.298  8001  8050 I ReactNativeJS: PaseoDual: approval overlay window(mount) x=0 y=244.55284118652344 w=537.6693725585938 h=55.50135803222656
+11-09 15:53:17.298  8001  8050 I ReactNativeJS: PaseoDual: approval card mounted key=bce38a4d-d125-4723-b22b-f645391e696a:rpiv-question:call_00_ET_VPAdcD6KDkRDpJMTC1Kd6673

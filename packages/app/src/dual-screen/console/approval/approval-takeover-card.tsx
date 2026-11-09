@@ -70,8 +70,17 @@ export function ApprovalTakeoverCard({
 }
 
 const styles = StyleSheet.create((theme) => ({
+  // THOR(approval-takeover): written out instead of spreading `StyleSheet.absoluteFillObject`.
+  // Unistyles' StyleSheet is a Nitro hybrid object and `absoluteFillObject` is `undefined` on
+  // device (measured: `approval overlay style absoluteFillObject=undefined`), so spreading it
+  // left the overlay as an ordinary flex child: it shrank to its content height at the bottom of
+  // the console content area and the card never covered the lower screen (gate A, A8).
   overlay: {
-    ...StyleSheet.absoluteFillObject,
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     backgroundColor: theme.colors.surface0,
   },
   scroll: {

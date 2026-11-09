@@ -6,6 +6,8 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { within } from "@testing-library/dom";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import type { PendingPermission } from "@/types/shared";
@@ -246,6 +248,36 @@ describe("approval takeover cards", () => {
     expect(submit.style.flexGrow).toBe("1");
     expect(actionRow.style.flexDirection).toBe("row");
     expect(actionRow.style.gap).toBe("8px");
+  });
+
+  it("covers the console content area instead of shrinking to its own content", () => {
+    // Gate A, A8: the overlay used to spread `StyleSheet.absoluteFillObject`, which is
+    // `undefined` on device (unistyles' Nitro StyleSheet does not carry it), so the card became an
+    // ordinary flex child, ~55dp tall at the bottom of the content area. Assert the positioning
+    // explicitly, and that the source does not depend on that property again — the test-time
+    // unistyles mock does define it, so a style-only assertion would not catch a regression.
+    render(
+      <ApprovalTakeoverCard
+        item={createItem(QUESTION_PERMISSION)}
+        controller={createController()}
+        position={1}
+        total={1}
+      />,
+    );
+    const takeover = container.querySelector('[data-testid="approval-takeover"]') as HTMLElement;
+    expect(takeover.style.position).toBe("absolute");
+    expect(takeover.style.top).toBe("0px");
+    expect(takeover.style.right).toBe("0px");
+    expect(takeover.style.bottom).toBe("0px");
+    expect(takeover.style.left).toBe("0px");
+    const cardSourcePath = [
+      "src/dual-screen/console/approval/approval-takeover-card.tsx",
+      "packages/app/src/dual-screen/console/approval/approval-takeover-card.tsx",
+    ]
+      .map((relative) => join(process.cwd(), relative))
+      .find((absolute) => existsSync(absolute));
+    expect(cardSourcePath).toBeDefined();
+    expect(readFileSync(cardSourcePath!, "utf8")).not.toContain("...StyleSheet.absoluteFillObject");
   });
 
   it("pins question actions below a scrollable question body", () => {
