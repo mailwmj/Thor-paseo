@@ -88,6 +88,8 @@
 
 **用户 11-09 夜定的流程（用户睡觉期间自动推进）**：P2-17 合并 → 关口 D 真机验收（`specs/GATE-D-device.md`）→ 家里 DeepSeek 画信息架构、页面跳转、按键跳转图并配真机截图（`specs/UX-MAP.md`，分支 `ux-map`）→ 公司新开 Opus 5.5 会话以资深设计师视角出 UX-v2 方案和实施卡片（`specs/UX-v2-design.md`，允许改 Paseo 原版设计、引入组件库和图标库）（不画 HTML 视觉稿；每批实现后 Opus 看真机截图做视觉验收）→ 按方案的卡片派家里 DeepSeek 实现。
 
+**等用户决定（Opus 建议重新考虑，`design/ux-v2/README.md` 第 7 节和 `review-round1.md` 第 4 节）**：R-01 输入区静止时收成一行；R-02 "更多"子页不显示输入区；R-03 关下屏时侧边栏保持收起；新增第 4 条：问答卡或审批卡在场时收起输入区（多出约 110dp，碰 P2-UX §3b"输入区常驻"）。用户同意前不做。
+
 **发布与回滚（用户 11-09 夜）**：关口 D 通过后，在 `thor` 上打标签 `thor-v0.2.0` 并 push（家里把对应 APK 存为 `artifacts/thor-v0.2.0.apk`，记 sha256）。随后从这个标签新建集成分支 `ux-v2`，UX 优化的所有卡片都合进 `ux-v2`，**不合进 `thor`**；`ux-v2` 真机验收通过、用户确认后再合回 `thor`。要回滚就装回 `thor-v0.2.0` 的 APK。
 
 1. **用户充值 Codex 后**：Sol 核对 P2-06；Terra 核对 P2-05（对照 `docs/thor/reviews/P2-05-check.md`）、P2-07、P2-12。有问题退回修（P2-06 退给 Terra；P2-05/07/12 退给公司 DeepSeek），修好由你对照核对，合进 `thor`。合并顺序：P2-06 → P2-07；P2-05 和 P2-06 都改了 `subagents/track.tsx`，后合并的解决冲突。
