@@ -131,7 +131,7 @@ function sync(
 ) {
   return syncApprovalTakeover(state, {
     items,
-    bottomTab: "home",
+    bottomTab: "input",
     topSelection: TOP_SELECTION,
     topTarget: INITIAL_TARGET,
     topTabId: INITIAL_TAB_ID,
@@ -301,22 +301,22 @@ describe("syncApprovalTakeover", () => {
     const item = createItem("perm-1", "agent-target");
     let state = createApprovalTakeoverState();
 
-    const entered = sync(state, new Map([["perm-1", item]]), { bottomTab: "files" });
+    const entered = sync(state, new Map([["perm-1", item]]), { bottomTab: "usage" });
     state = entered.state;
     expect(entered.effects.navigateToAgent?.agentId).toBe("agent-target");
 
     const landed = sync(state, new Map([["perm-1", item]]), {
-      bottomTab: "files",
+      bottomTab: "usage",
       ...onAgent("agent-target"),
     });
     state = landed.state;
     expect(landed.effects.navigateToAgent).toBeUndefined();
 
     const finished = sync(state, new Map(), {
-      bottomTab: "files",
+      bottomTab: "usage",
       ...onAgent("agent-target"),
     });
-    expect(finished.effects.restoreBottomTab).toBe("files");
+    expect(finished.effects.restoreBottomTab).toBe("usage");
     expect(finished.effects.restoreTop).toEqual({
       selection: TOP_SELECTION,
       target: INITIAL_TARGET,
@@ -331,11 +331,11 @@ describe("syncApprovalTakeover", () => {
     const item = createItem("perm-1", "agent-target");
     const entered = sync(createApprovalTakeoverState(), new Map([["perm-1", item]]));
     const switched = sync(entered.state, new Map([["perm-1", item]]), {
-      bottomTab: "git",
+      bottomTab: "more",
       ...onAgent("agent-target"),
     });
     const finished = sync(switched.state, new Map(), {
-      bottomTab: "git",
+      bottomTab: "more",
       ...onAgent("agent-target"),
     });
 
@@ -425,7 +425,7 @@ describe("syncApprovalTakeover", () => {
     });
 
     expect(finished.effects.restoreTop).toBeUndefined();
-    expect(finished.effects.restoreBottomTab).toBe("home");
+    expect(finished.effects.restoreBottomTab).toBe("input");
   });
 
   it("does not yank the upper screen to the next request after the user moved it", () => {
@@ -527,23 +527,23 @@ describe("syncApprovalTakeover", () => {
     const waiting = sync(initial.state, new Map(), gap);
     const resumed = sync(waiting.state, new Map([[second.key, second]]), {
       ...gap,
-      bottomTab: "files",
+      bottomTab: "usage",
     });
     expect(resumed.state.baseline?.topSelection).toEqual(TOP_SELECTION);
     expect(resumed.state.baseline?.userChangedBottomTab).toBe(true);
     expect(resumed.state.baseline?.expectedAgentId).toBe("agent-second");
     expect(resumed.effects.navigateToAgent?.agentId).toBe("agent-second");
-    const waitingAgain = sync(resumed.state, new Map(), { ...gap, bottomTab: "files" });
+    const waitingAgain = sync(resumed.state, new Map(), { ...gap, bottomTab: "usage" });
     const done = sync(waitingAgain.state, new Map(), {
       ...onAgent("agent-second", "ws-3"),
       topReady: true,
-      bottomTab: "files",
+      bottomTab: "usage",
     });
     expect(done.effects.restoreTop?.selection).toEqual(TOP_SELECTION);
     expect(done.effects.restoreBottomTab).toBeUndefined();
     const userMoved = sync(waiting.state, new Map([[second.key, second]]), {
       ...gap,
-      bottomTab: "files",
+      bottomTab: "usage",
       userNavigationRevision: 1,
     });
     expect(userMoved.state.baseline?.userMovedTop).toBe(true);

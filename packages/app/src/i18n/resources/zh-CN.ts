@@ -27,8 +27,11 @@ export const zhCN: TranslationResources = {
   },
   console: {
     tabs: {
-      home: "首页",
-      workspaces: "工作区",
+      input: "输入",
+      projects: "项目",
+      status: "状态",
+      usage: "用量",
+      more: "更多",
       files: "文件",
       newAgent: "新建 agent",
       git: "Git",

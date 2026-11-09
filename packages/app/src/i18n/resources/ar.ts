@@ -27,8 +27,11 @@ export const ar: TranslationResources = {
   },
   console: {
     tabs: {
-      home: "الرئيسية",
-      workspaces: "مساحات العمل",
+      input: "إدخال",
+      projects: "المشاريع",
+      status: "الحالة",
+      usage: "الاستخدام",
+      more: "المزيد",
       files: "الملفات",
       newAgent: "وكيل جديد",
       git: "Git",
