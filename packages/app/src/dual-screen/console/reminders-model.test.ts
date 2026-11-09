@@ -6,7 +6,7 @@ import {
   type SessionState,
   type WorkspaceDescriptor,
 } from "@/stores/session-store";
-import { selectConsoleReminders } from "./reminders-model";
+import { selectConsoleReminders, consoleAlertTone, type ConsoleReminder } from "./reminders-model";
 
 const mockT = ((key: string) => {
   const table: Record<string, string> = {
@@ -517,5 +517,34 @@ describe("selectConsoleReminders", () => {
     // ...BUT agents and workspaces references remained strictly identical
     expect(updatedSession.agents).toBe(initialAgents);
     expect(updatedSession.workspaces).toBe(initialWorkspaces);
+  });
+});
+
+describe("consoleAlertTone", () => {
+  function reminder(bucket: ConsoleReminder["bucket"]): ConsoleReminder {
+    return {
+      id: `srv:${bucket}`,
+      serverId: "srv",
+      agentId: bucket,
+      bucket,
+      projectName: "ledger-core",
+      agentName: "agent",
+      title: "ledger-core · agent",
+      summary: bucket,
+      timestamp: null,
+    };
+  }
+
+  it("stays neutral when nothing is waiting on the user", () => {
+    expect(consoleAlertTone([])).toBe("muted");
+    expect(consoleAlertTone([reminder("attention"), reminder("attention")])).toBe("muted");
+  });
+
+  it("turns amber for a question or an approval", () => {
+    expect(consoleAlertTone([reminder("attention"), reminder("needs_input")])).toBe("warning");
+  });
+
+  it("turns amber for a failure too", () => {
+    expect(consoleAlertTone([reminder("attention"), reminder("failed")])).toBe("warning");
   });
 });

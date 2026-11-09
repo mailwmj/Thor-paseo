@@ -45,6 +45,11 @@ const testTheme = {
     xs: 12,
     sm: 14,
     base: 16,
+    // UX-v2: the lower screen's "升一级" roles (`thorBottomType`) name `lg`/`base`/`sm`, and the
+    // focused-tab mirrors use `xl`/`2xl`; every theme tier must resolve or styles come out empty.
+    lg: 18,
+    xl: 20,
+    "2xl": 22,
   },
   lineHeight: lightTheme.lineHeight,
   fontFamily: {
@@ -62,7 +67,7 @@ const testTheme = {
     xl: 12,
     full: 9999,
   },
-  iconSize: { sm: 16, md: 20 },
+  iconSize: { sm: 16, md: 20, lg: 24 },
   opacity: { 50: 0.5 },
   shadow: {
     sm: {

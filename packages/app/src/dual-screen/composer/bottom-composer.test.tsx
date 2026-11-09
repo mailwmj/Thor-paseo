@@ -1,11 +1,8 @@
 /** @vitest-environment jsdom */
 import React, { act, useCallback, useEffect } from "react";
 import { i18n } from "@/i18n/i18next";
-import {
-  COMPOSER_PILL_MIN_HEIGHT,
-  resolveComposerPillClearance,
-  resolveComposerTrackControlClearance,
-} from "@/composer/pill-styles";
+import { COMPOSER_PILL_MIN_HEIGHT, resolveComposerPillClearance } from "@/composer/pill-styles";
+import { THOR_BOTTOM } from "@/dual-screen/shared/thor-ui";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -59,7 +56,20 @@ vi.mock("./keyboard-shift", () => ({
   BottomKeyboardShiftProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 vi.mock("@/composer/tracks", () => ({
-  ComposerTrackBar: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  // THOR(ux-v2): the rail sizes itself from what the bar reports. jsdom has no layout pass, so the
+  // mock reports the pill row's own height instead of measuring it.
+  ComposerTrackBar: ({
+    children,
+    onContentLayout,
+  }: {
+    children: React.ReactNode;
+    onContentLayout?: (height: number) => void;
+  }) => {
+    useEffect(() => {
+      onContentLayout?.(COMPOSER_PILL_MIN_HEIGHT);
+    }, [onContentLayout]);
+    return <div>{children}</div>;
+  },
 }));
 vi.mock("@/composer/dock", () => ({
   ComposerDock: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -67,17 +77,26 @@ vi.mock("@/composer/dock", () => ({
 vi.mock("@/composer", () => ({ Composer: () => <div data-testid="disabled" /> }));
 vi.mock("@/composer/draft/input-draft", () => ({ useAgentInputDraft: () => ({}) }));
 vi.mock("@/panels/agent-tracks", () => ({
+  // Forwards the content height the way the real `AgentTracks` forwards it to its `ComposerTrackBar`;
+  // jsdom has no layout pass, so the height is stated instead of measured.
   AgentTracks: ({
     trailingContent,
     parentAgentId,
+    onTrackContentLayout,
   }: {
     trailingContent: React.ReactNode;
     parentAgentId: string | null;
-  }) => (
-    <div data-testid="tracks" data-parent={parentAgentId ?? ""}>
-      {trailingContent}
-    </div>
-  ),
+    onTrackContentLayout?: (height: number) => void;
+  }) => {
+    useEffect(() => {
+      onTrackContentLayout?.(COMPOSER_PILL_MIN_HEIGHT);
+    }, [onTrackContentLayout]);
+    return (
+      <div data-testid="tracks" data-parent={parentAgentId ?? ""}>
+        {trailingContent}
+      </div>
+    );
+  },
 }));
 vi.mock("@/subagents/parent", () => ({
   useParentAgentId: (_server: string, id: string) => (id === "b" ? "a" : null),
@@ -224,9 +243,9 @@ describe("bottom composer screen", () => {
     state.layout = layout("agent", "a");
     await render();
     expect(node.textContent).toContain(i18n.t("composer.bottom.failed"));
-    // The rail reserves the shared pill geometry, and the failed send is a full touch target.
+    // With a pill on the rail the rail reserves its filled height (UX-v2 card T-02).
     const rail = node.querySelector<HTMLElement>('[data-testid="track-rail"]')!;
-    expect(parseFloat(rail.style.height)).toBe(resolveComposerTrackControlClearance(true));
+    expect(parseFloat(rail.style.height)).toBe(THOR_BOTTOM.trackRailHeightFilled);
     const failedButton = Array.from(node.querySelectorAll<HTMLElement>('[role="button"]')).find(
       (button) => button.textContent?.includes(i18n.t("composer.bottom.failed")),
     )!;

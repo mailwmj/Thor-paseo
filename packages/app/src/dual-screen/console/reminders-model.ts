@@ -51,6 +51,20 @@ export type ConsoleRemindersInput =
   | ConsoleRemindersBySliceInput
   | Record<string, ConsoleRemindersServerEntry | undefined>;
 
+/**
+ * Tone of the tab bar's "input" count badge (UX-v2 card T-02).
+ *
+ * Amber means something is waiting on the user — a question to answer or an approval to give — or
+ * that an agent failed. A finished agent asking to be looked at is a notification, so a page of
+ * nothing but those keeps the neutral badge.
+ */
+export function consoleAlertTone(reminders: readonly ConsoleReminder[]): "warning" | "muted" {
+  const urgent = reminders.some(
+    (reminder) => reminder.bucket === "needs_input" || reminder.bucket === "failed",
+  );
+  return urgent ? "warning" : "muted";
+}
+
 function isReminderBucket(bucket: SidebarStateBucket): bucket is ConsoleReminderBucket {
   return bucket === "needs_input" || bucket === "failed" || bucket === "attention";
 }

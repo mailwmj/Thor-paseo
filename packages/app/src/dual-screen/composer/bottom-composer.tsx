@@ -7,11 +7,7 @@ import { useShallow } from "zustand/shallow";
 import { ComposerDock } from "@/composer/dock";
 import { ComposerTrackBar } from "@/composer/tracks";
 import { Composer } from "@/composer";
-import {
-  COMPOSER_PILL_MIN_HEIGHT,
-  resolveComposerPillClearance,
-  resolveComposerTrackControlClearance,
-} from "@/composer/pill-styles";
+import { COMPOSER_PILL_MIN_HEIGHT, resolveComposerPillClearance } from "@/composer/pill-styles";
 import type { ComposerRetryPayload, ComposerSendFeedback } from "@/composer/submit";
 import type { TextReplacement } from "@/composer/types";
 import type { ComposerTextSource } from "@/composer/text-source";
@@ -50,6 +46,7 @@ import { sendFeedback, useSendFeedback } from "./feedback";
 import { topComposerActions } from "@/composer/top-surface-actions";
 import { BottomKeyboardShiftProvider } from "./keyboard-shift";
 import { TerminalComposer } from "./terminal-composer";
+import { useTrackRail } from "./track-rail";
 import {
   findComposerAgentTab,
   resolveBottomComposerTarget,
@@ -335,10 +332,13 @@ function DraftForDock({
     JSON.stringify(target.target),
     compact,
   );
+  const { railHeight, reportTrackContentHeight } = useTrackRail();
   return (
     <View style={styles.composerGroup}>
-      <View style={[styles.trackRail, { height: trackRailHeight(compact) }]} testID="track-rail">
-        <ComposerTrackBar>{feedbackContent}</ComposerTrackBar>
+      <View style={[styles.trackRail, { height: railHeight }]} testID="track-rail">
+        <ComposerTrackBar onContentLayout={reportTrackContentHeight}>
+          {feedbackContent}
+        </ComposerTrackBar>
       </View>
       <DraftComposerSection
         serverId={selection.serverId}
@@ -396,13 +396,14 @@ function AgentComposer({
   );
   const collapsed = useTypingRailCollapsed();
   const { onSendStart, feedbackContent } = useFeedback(serverId, tabId, agentId, compact);
+  const { railHeight, reportTrackContentHeight } = useTrackRail();
   const recipientName = agent?.title || t("agentList.fallbackTitle");
   if (!agent || agent.archivedAt)
     return <DisabledComposer serverId={serverId} workspaceId={workspaceId} compact={compact} />;
   return (
     <View style={styles.composerGroup}>
       {collapsed ? null : (
-        <View style={[styles.trackRail, { height: trackRailHeight(compact) }]} testID="track-rail">
+        <View style={[styles.trackRail, { height: railHeight }]} testID="track-rail">
           <AgentTracks
             serverId={serverId}
             workspaceId={workspaceId}
@@ -413,6 +414,7 @@ function AgentComposer({
             compactLayout={compact}
             overlayCompactLayout={OVERLAY_COMPACT_LAYOUT}
             trailingContent={feedbackContent}
+            onTrackContentLayout={reportTrackContentHeight}
           />
         </View>
       )}
@@ -448,12 +450,6 @@ function useTypingRailCollapsed(): boolean {
   const ime = useBottomImeInset();
   const conversationOpen = useConsoleTabStore((state) => state.conversation !== null);
   return ime > 0 && conversationOpen;
-}
-
-// THOR(bottom-composer): The rail is the shared pill rail, so it reserves the pill floor plus the
-// rail's own clearances instead of a height its own pills can outgrow.
-function trackRailHeight(compact: boolean) {
-  return resolveComposerTrackControlClearance(compact);
 }
 
 // THOR(bottom-composer): A failed send is a button, so it takes a touch target from the same pill

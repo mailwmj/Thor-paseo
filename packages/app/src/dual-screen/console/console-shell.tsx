@@ -13,7 +13,7 @@ import { openBottomConversation } from "./conversation/open-conversation";
 import { ConsoleNewAgentPicker } from "./new-agent-picker";
 import { startNewAgentDraft } from "./open-new-agent-draft";
 import { HomeReminderRow } from "./home-reminder-row";
-import { useConsoleReminders, type ConsoleReminder } from "./reminders-model";
+import { useConsoleReminders, consoleAlertTone, type ConsoleReminder } from "./reminders-model";
 import { ConsoleWorkspacesTab } from "./console-workspaces-tab";
 import { ConsoleStatusTab } from "./tabs/status-tab";
 import { ConsoleUsageTab } from "./tabs/usage-tab";
@@ -38,6 +38,11 @@ export function ConsoleShell({
   const newAgentPicker = useConsoleTabStore((state) => state.newAgentPicker);
   const closeNewAgentPicker = useConsoleTabStore((state) => state.closeNewAgentPicker);
   const remindersResult = useConsoleReminders();
+
+  // UX-v2 card T-02: the count badge only turns amber while something is actually waiting on the
+  // user (a question or an approval) or has failed. Finished agents asking to be looked at are a
+  // notification, not a claim on the user's attention.
+  const alertTone = consoleAlertTone(remindersResult.reminders);
 
   useEffect(() => {
     if (!surface) return;
@@ -111,7 +116,11 @@ export function ConsoleShell({
 
   return (
     <SafeAreaView style={styles.shell} edges={["top", "bottom", "left", "right"]}>
-      <ConsoleTabBar alertCount={remindersResult.totalCount} activeTab={activeTab} />
+      <ConsoleTabBar
+        alertCount={remindersResult.totalCount}
+        alertTone={alertTone}
+        activeTab={activeTab}
+      />
       <View style={styles.contentArea} testID="console-content-area">
         {renderTabContent()}
         {/* THOR(approval-takeover): drives the lower conversation and its card; renders nothing. */}

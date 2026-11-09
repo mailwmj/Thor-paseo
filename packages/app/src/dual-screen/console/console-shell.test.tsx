@@ -88,6 +88,7 @@ vi.mock("react-i18next", async (importOriginal) => {
 vi.stubGlobal("React", React);
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
+import { THOR_BOTTOM } from "../shared/thor-ui";
 import { ConsoleTabBar } from "./console-tabbar";
 import { HomeReminderRow } from "./home-reminder-row";
 import { ConsoleShell } from "./console-shell";
@@ -268,6 +269,17 @@ describe("ConsoleTabBar", () => {
     expect(container?.querySelector('[data-testid="console-tab-status"]')).not.toBeNull();
     expect(container?.querySelector('[data-testid="console-tab-usage"]')).not.toBeNull();
     expect(container?.querySelector('[data-testid="console-tab-more"]')).not.toBeNull();
+  });
+
+  it("stands tabBarHeight tall with the baseline inside it", () => {
+    act(() => {
+      root?.render(<ConsoleTabBar alertCount={0} />);
+    });
+
+    // UX-v2 card T-02: the tab bar used to size itself from the control (57dp); the cards measure
+    // the baseline at 120px, which is this constant and nothing else.
+    const bar = container?.querySelector<HTMLElement>('[data-testid="console-tabbar-container"]');
+    expect(parseFloat(bar!.style.height)).toBe(THOR_BOTTOM.tabBarHeight);
   });
 
   it("shows StatusBadge on 输入 when alertCount > 0, hides when 0", () => {

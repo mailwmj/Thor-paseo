@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState, type ReactElement, type ReactNode } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View, type LayoutChangeEvent } from "react-native";
 import { GestureDetector } from "react-native-gesture-handler";
 import { StyleSheet } from "react-native-unistyles";
 import {
@@ -36,8 +36,25 @@ import { COMPOSER_PILL_CLEARANCE, composerPillStyles } from "./pill-styles";
  * or without pills: that keeps the final footer clear, and pills that come and go every turn do not
  * move the transcript.
  */
-export function ComposerTrackBar({ children }: { children: ReactNode }): ReactElement {
+export function ComposerTrackBar({
+  children,
+  onContentLayout,
+}: {
+  children: ReactNode;
+  /**
+   * THOR(ux-v2): the height of the pills actually rendered, or 0 when there are none. The lower
+   * screen's rail reserves no space without pills and its host cannot see through this bar (it
+   * floats, absolutely positioned), so the bar reports its content instead.
+   */
+  onContentLayout?: (height: number) => void;
+}): ReactElement {
   const scrollGesture = usePanelAwareHorizontalScrollGesture();
+  const handleContentViewLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      onContentLayout?.(event.nativeEvent.layout.height);
+    },
+    [onContentLayout],
+  );
   return (
     <View style={styles.bar} pointerEvents="box-none">
       <View style={styles.trackViewport} pointerEvents="box-none">
@@ -49,7 +66,11 @@ export function ComposerTrackBar({ children }: { children: ReactNode }): ReactEl
             showsHorizontalScrollIndicator={false}
             pointerEvents="box-none"
           >
-            <View style={styles.track} pointerEvents="box-none">
+            <View
+              style={styles.track}
+              pointerEvents="box-none"
+              onLayout={onContentLayout ? handleContentViewLayout : undefined}
+            >
               {children}
             </View>
           </ScrollView>

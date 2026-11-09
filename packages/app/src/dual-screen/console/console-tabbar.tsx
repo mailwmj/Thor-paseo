@@ -19,6 +19,7 @@ import {
   mutedIconColorMapping,
 } from "@/components/ui/icon-button-chrome";
 import { useVisibleWorkspace } from "../shared/visible-workspace";
+import { THOR_BOTTOM } from "../shared/thor-ui";
 import { useConsoleTabStore, type ConsoleTabId } from "./console-tab-store";
 import { startNewAgentFromConsole } from "./open-new-agent-draft";
 
@@ -45,12 +46,19 @@ const ThemedPlus = withUnistyles(Plus);
 
 interface ConsoleTabBarProps {
   alertCount?: number;
+  /**
+   * Tone of the "input" count badge. It is `warning` while at least one reminder waits on the user
+   * or has failed, and neutral when the count is only finished agents asking to be looked at
+   * (UX-v2 card T-02).
+   */
+  alertTone?: "warning" | "muted";
   activeTab?: ConsoleTabId;
   onTabChange?: (tab: ConsoleTabId) => void;
 }
 
 export function ConsoleTabBar({
   alertCount = 0,
+  alertTone = "muted",
   activeTab: activeTabProp,
   onTabChange,
 }: ConsoleTabBarProps) {
@@ -83,7 +91,7 @@ export function ConsoleTabBar({
           badge:
             isInput && alertCount > 0 ? (
               <StatusBadge
-                variant="warning"
+                variant={alertTone}
                 size="xs"
                 label={alertCount > 99 ? "99+" : String(alertCount)}
               />
@@ -91,7 +99,7 @@ export function ConsoleTabBar({
           testID: `console-tab-${tab.id}`,
         };
       }),
-    [t, alertCount],
+    [t, alertCount, alertTone],
   );
 
   return (
@@ -128,7 +136,7 @@ function AddAgentButton() {
   }, [selection]);
 
   return (
-    <ToolbarButton label={label} onPress={handlePress} testID="console-tab-new-agent">
+    <ToolbarButton label={label} onPress={handlePress} round testID="console-tab-new-agent">
       <ThemedPlus
         size={iconButtonChromeGlyphSize("small")}
         strokeWidth={1.5}
@@ -140,11 +148,13 @@ function AddAgentButton() {
 
 const styles = StyleSheet.create((theme) => ({
   tabBar: {
+    // UX-v2 card T-02: 52dp total, the 1px baseline included, so the line below the tab bar lands
+    // where the cards say it should on every page.
+    height: THOR_BOTTOM.tabBarHeight,
     backgroundColor: theme.colors.surface1,
-    borderBottomWidth: 1,
+    borderBottomWidth: theme.borderWidth[1],
     borderColor: theme.colors.border,
-    paddingVertical: theme.spacing[1.5],
-    paddingHorizontal: theme.spacing[3],
+    paddingHorizontal: THOR_BOTTOM.gutter,
     flexDirection: "row",
     alignItems: "center",
     gap: theme.spacing[2],
@@ -153,5 +163,10 @@ const styles = StyleSheet.create((theme) => ({
   segmentedOverride: {
     gap: theme.spacing[2],
     marginRight: "auto",
+    // The control has no 44dp segment tier: `md` caps the container at 44dp and leaves its segments
+    // at 40. Stretching them to the container height gets the 44dp segment the card asks for
+    // without touching the upstream control's font size or padding.
+    height: THOR_BOTTOM.tabSegmentHeight,
+    alignItems: "stretch",
   },
 }));
