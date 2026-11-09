@@ -328,10 +328,15 @@ describe("bottom composer assembly", () => {
       await act(async () => {
         editingSession.setFullscreen(true);
       });
+      // The lower editor really is fullscreen, so the unchanged upper tree is a read-point result
+      // rather than a state that never applied.
+      expect(node.querySelector('[data-testid="composer-fullscreen"]')).not.toBeNull();
       expect(upper.innerHTML).toBe(upperBefore);
       await act(async () => {
         editingSession.setFullscreen(false);
       });
+      expect(node.querySelector('[data-testid="composer-fullscreen"]')).toBeNull();
+      expect(upper.innerHTML).toBe(upperBefore);
       expect(node.textContent).toContain("console");
       expect(node.querySelector('textarea, input, [contenteditable="true"]')).not.toBeNull();
       expect(
