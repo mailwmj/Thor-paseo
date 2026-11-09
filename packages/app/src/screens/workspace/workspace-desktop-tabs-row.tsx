@@ -96,6 +96,8 @@ import {
   useHorizontalScrollBoundary,
 } from "@/components/ui/horizontal-scroll-boundary";
 import { useSessionStore } from "@/stores/session-store";
+// THOR(ux-v2) U-02: dual-screen mode makes the selected chip the widest one on the rail.
+import { useIsThorDualActive } from "@/dual-top-clean";
 
 const DROPDOWN_WIDTH = 220;
 const DEFAULT_INLINE_ADD_BUTTON_RESERVED_WIDTH = 36;
@@ -123,6 +125,8 @@ const TAB_MODIFIED_DOT_SIZE = 8;
 const TAB_RAIL_GLYPH_SIZE = paneContentToolbarIconSize(false);
 const TAB_MIN_WIDTH = 64;
 const TAB_MAX_WIDTH = 160;
+// THOR(ux-v2) U-02: the selected chip may grow past the resting cap on the top rail.
+const TAB_ACTIVE_MAX_WIDTH = 280;
 const TAB_CLOSE_BUTTON_RESERVED_WIDTH = 0;
 const TAB_LABEL_LAYOUT_ALLOWANCE = 4;
 const AGENT_TOOLTIP_TITLE_MAX_LENGTH = 80;
@@ -732,6 +736,7 @@ function TabChip({
   isActive,
   isDragging,
   isFocused,
+  isDualActive,
   resolvedTabWidth,
   showLabel,
   showCloseButton,
@@ -753,6 +758,8 @@ function TabChip({
   isActive: boolean;
   isDragging: boolean;
   isFocused: boolean;
+  /** THOR(ux-v2) U-02 */
+  isDualActive: boolean;
   resolvedTabWidth: number;
   showLabel: boolean;
   showCloseButton: boolean;
@@ -796,6 +803,7 @@ function TabChip({
     rail,
     isActiveFocused,
     isFilled,
+    isDualActive,
   });
   const showCloseControl = showCloseButton && (isHovered || isNative || isCompact || isClosingTab);
   const closeButtonDragBlockers = isWeb
@@ -1115,6 +1123,8 @@ function ResolvedWorkspaceDesktopTabsRow({
 }: ResolvedWorkspaceDesktopTabsRowProps) {
   const { t } = useTranslation();
   const isCompact = useIsCompactFormFactor();
+  // THOR(ux-v2) U-02
+  const isThorDualActive = useIsThorDualActive();
   const newTabKeys = useShortcutKeys("workspace-tab-new");
   const [tabsContainerWidth, setTabsContainerWidth] = useState<number>(0);
   const tabsScrollRef = useRef<ScrollView>(null);
@@ -1137,6 +1147,12 @@ function ResolvedWorkspaceDesktopTabsRow({
     updateMeasuredWidth(setExitFocusModeWidth, event);
   }, []);
 
+  // THOR(ux-v2) U-02: -1 when nothing is selected, or in single-screen mode.
+  const activeTabIndex = useMemo(
+    () => (isThorDualActive ? tabs.findIndex((tab) => tab.isActive) : -1),
+    [isThorDualActive, tabs],
+  );
+
   const layoutMetrics = useMemo(
     () => ({
       rowHorizontalInset: 0,
@@ -1151,12 +1167,22 @@ function ResolvedWorkspaceDesktopTabsRow({
       tabGap: TAB_CHIP_GAP,
       minTabWidth: TAB_MIN_WIDTH,
       maxTabWidth: TAB_MAX_WIDTH,
+      // THOR(ux-v2) U-02: only dual-screen mode lets the selected chip outgrow the rest.
+      activeTabMaxWidth: isThorDualActive ? TAB_ACTIVE_MAX_WIDTH : undefined,
+      activeTabIndex: activeTabIndex >= 0 ? activeTabIndex : undefined,
       tabIconWidth: TAB_ICON_WIDTH,
       tabContentGap: TAB_CONTENT_GAP,
       tabHorizontalPadding: TAB_CHIP_HORIZONTAL_PADDING,
       closeButtonWidth: TAB_CLOSE_BUTTON_RESERVED_WIDTH,
     }),
-    [exitFocusModeWidth, focusModeEnabled, showPaneMaximizeAction, showPaneSplitActions],
+    [
+      activeTabIndex,
+      exitFocusModeWidth,
+      focusModeEnabled,
+      isThorDualActive,
+      showPaneMaximizeAction,
+      showPaneSplitActions,
+    ],
   );
 
   const panePanelKinds = useMemo(() => tabs.map(({ tab }) => tab.kind), [tabs]);
@@ -1348,6 +1374,7 @@ function ResolvedWorkspaceDesktopTabsRow({
           item={item}
           isFocused={isFocused}
           isDragging={isActive}
+          isDualActive={isThorDualActive}
           index={index}
           tabCount={displayedTabs.length}
           onCopyResumeCommand={onCopyResumeCommand}
@@ -1376,6 +1403,7 @@ function ResolvedWorkspaceDesktopTabsRow({
     [
       activeDragTabId,
       isFocused,
+      isThorDualActive,
       layout.closeButtonPolicy,
       layout.items,
       normalizedServerId,
@@ -1506,6 +1534,7 @@ function ResolvedDesktopTabChip({
   item,
   isFocused,
   isDragging,
+  isDualActive,
   index,
   tabCount,
   onCopyResumeCommand,
@@ -1534,6 +1563,8 @@ function ResolvedDesktopTabChip({
   item: ResolvedWorkspaceDesktopTabRowItem;
   isFocused: boolean;
   isDragging: boolean;
+  /** THOR(ux-v2) U-02 */
+  isDualActive: boolean;
   index: number;
   tabCount: number;
   onCopyResumeCommand: (agentId: string) => Promise<void> | void;
@@ -1618,6 +1649,7 @@ function ResolvedDesktopTabChip({
         isActive={item.isActive}
         isDragging={isDragging}
         isFocused={isFocused}
+        isDualActive={isDualActive}
         resolvedTabWidth={resolvedTabWidth}
         showLabel={showLabel}
         showCloseButton={showCloseButton}

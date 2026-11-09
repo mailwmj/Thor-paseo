@@ -83,6 +83,36 @@ describe("computeWorkspaceTabLayout", () => {
     expect(result.items.every((item) => item.showLabel)).toBe(true);
   });
 
+  it("lets only the selected chip grow to its wider dual-screen cap", () => {
+    const dualMetrics = { ...metrics, activeTabMaxWidth: 280, activeTabIndex: 1 };
+    const fitted = computeWorkspaceTabLayout({
+      viewportWidth: 1200,
+      tabLabelWidths: [280, 280, 280],
+      metrics: dualMetrics,
+      compact: false,
+    });
+    expect(fitted.items.map((item) => item.width)).toEqual([160, 280, 160]);
+
+    const squeezed = computeWorkspaceTabLayout({
+      viewportWidth: 620,
+      tabLabelWidths: [280, 280, 280],
+      metrics: dualMetrics,
+      compact: false,
+    });
+    expect(squeezed.requiresHorizontalScrollFallback).toBe(false);
+    expect(squeezed.items.map((item) => item.width)).toEqual([131, 214, 131]);
+  });
+
+  it("keeps every chip on the plain cap when no selected-cap is supplied", () => {
+    const result = computeWorkspaceTabLayout({
+      viewportWidth: 1200,
+      tabLabelWidths: [280, 280, 280],
+      metrics: { ...metrics, activeTabIndex: 1 },
+      compact: false,
+    });
+    expect(result.items.map((item) => item.width)).toEqual([160, 160, 160]);
+  });
+
   it("caps long tabs at the maximum width", () => {
     const result = computeWorkspaceTabLayout({
       viewportWidth: 1004,
@@ -248,6 +278,40 @@ describe("resolveWorkspaceTabChipBackdrop", () => {
         expect(theme.colors[active]).not.toBe(theme.colors[filled]);
       }
     }
+  });
+
+  it("climbs one step for the selected chip in dual-screen mode, where the rail names it", () => {
+    expect(
+      resolveWorkspaceTabChipBackdrop({
+        rail: "surface",
+        isActiveFocused: true,
+        isFilled: true,
+        isDualActive: true,
+      }),
+    ).toBe("surface3");
+    for (const [, theme] of Object.entries(themes)) {
+      expect(theme.colors.surface3).not.toBe(theme.colors.surface2);
+      expect(theme.colors.surface3).not.toBe(theme.colors.surface0);
+    }
+  });
+
+  it("keeps the sidebar rail and the hovered chip on their own rungs", () => {
+    expect(
+      resolveWorkspaceTabChipBackdrop({
+        rail: "sidebar",
+        isActiveFocused: true,
+        isFilled: true,
+        isDualActive: true,
+      }),
+    ).toBe("surfaceSidebarSelected");
+    expect(
+      resolveWorkspaceTabChipBackdrop({
+        rail: "surface",
+        isActiveFocused: false,
+        isFilled: true,
+        isDualActive: true,
+      }),
+    ).toBe("surface1");
   });
 
   it("rests on the rail surface when the chip is neither active nor hovered", () => {
