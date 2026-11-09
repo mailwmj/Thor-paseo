@@ -41,8 +41,8 @@
 ## 自行决定的地方（有异议请裁决）
 
 1. **"+" 没有 sheet**。任务卡说"调用现在'新建 agent'标签用的入口；如果没有现成入口，就把'新建 agent'原来的内容放到一个 sheet 里"。P2-20 的 `new_agent` 标签本来就渲染空 View（`console-shell.tsx` 旧版最后一行），没有任何内容可搬；再叠一个空 sheet 只会多一层空界面。所以走原版真正的"新建 agent"动作路径：`workspace.agent.new` → 开 draft 标签（`prepareWorkspaceTab` 的 `"new"` 占位）。行为上等价于上屏按 "+"，且 P2-06 的 composer 已经能认 draft 目标。
-2. **标签 id 迁移的入口**。`console-tab-store` 只存在内存里（没有 AsyncStorage/persist），没有真正的"持久化值"可迁。所以把迁移放在唯一能从外部带进旧 id 的地方：`setActiveTab` 先过 `migrateConsoleTabId`，旧的 `home/workspaces/files/new_agent/git` 一律落到 `input`。有持久化之后再接同一个函数即可。
-3. **`moreSubpage` 的类型**按设计稿 §3b 的七项写全（`files|git|hosts|history|search|schedules|settings`），这样 P2-26 不用再改类型，只写界面。`setActiveTab` 离开 `more` 时清空 `moreSubpage`（从标签栏点"更多"永远落在列表）；要直达子页只能用 `openMoreSubpage`。
+2. **标签 id 迁移的入口**。`console-tab-store` 只存在内存里（没有 AsyncStorage/persist），没有真正的"持久化值"可迁。所以把迁移放在唯一能从外部带进旧 id 的地方：`setActiveTab` 先过 `migrateConsoleTabId`，旧的 `home/workspaces/files/new_agent/git` 一律落到 `input`；旧 id 收窄成 `ConsoleLegacyTabId` 这五个字面量（`ConsoleTabIdInput = ConsoleTabId | ConsoleLegacyTabId`），不再接受任意字符串。有持久化之后再接同一个函数即可。
+3. **`moreSubpage` 的类型**按设计稿 §3b 的七项写全（`files|git|hosts|history|search|schedules|settings`），这样 P2-26 不用再改类型，只写界面。`setActiveTab` **一律**清空 `moreSubpage`（包括选 `more` 本身：从 Git 子页点"更多"回到列表），子页状态只由 `openMoreSubpage` / `setMoreSubpage` 写入，store 是唯一来源。
 4. **"+" 的可用性**：没有可见工作区时按钮 `disabled`（没有能新建的地方），打开后把下屏停在"输入"，因为新 draft 的第一条指令就是在那里打。
 
 ## 测试
@@ -51,8 +51,9 @@
 
 | 文件                                                                                                                                                                            | 结果                                                                                                                                                                                                                                                                                                                                  |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/dual-screen/console/console-tab-store.test.ts`                                                                                                                             | 8 passed（默认 `input`；切换；订阅；reset；`openMoreSubpage` 直达 git；离开 more 清空子页；5 个旧 id → `input`；5 个新 id 原样）                                                                                                                                                                                                      |
+| `src/dual-screen/console/console-tab-store.test.ts`                                                                                                                             | 8 passed（默认 `input`；切换；订阅；reset；`openMoreSubpage` 直达 git；`setActiveTab` 一律清空子页（含选 `more` 本身）；5 个旧 id → `input`；5 个新 id 原样）                                                                                                                                                                         |
 | `src/dual-screen/console/console-shell.test.tsx`                                                                                                                                | 15 passed（5 个标签渲染；输入标签的提醒数量徽标；点标签切换；"+" 用 `{kind:"draft",draftId:"new"}` 调 `navigateToWorkspace` 并回到 `input`；无可见工作区时 "+" 禁用；默认标签与最多 3 条 + `+N`；无提醒时为空；点提醒切到 `status` 且不调 `navigateToAgent`；项目标签；status/usage/more 占位无文案；跨卸载保持标签；底部预留输入区） |
+| `src/dual-screen/console/open-new-agent-draft.test.ts`                                                                                                                          | 2 passed（用真实的 `prepareWorkspaceTab` + 假 `openTab`：workspaceKey、`intent: "reveal"`、目标为 draft；连按两次得到两个不同的草稿 id，且都不是 `"new"`）                                                                                                                                                                            |
 | `src/dual-overlays.test.ts`                                                                                                                                                     | 3 passed（开关关闭时不加载 dual-screen 模块；`showBottomGitTab` 在开关打开时调 `openMoreSubpage("git")`，`activeTab` 变 `more`）                                                                                                                                                                                                      |
 | `src/panels/agent-tracks.diff-pill.test.tsx`                                                                                                                                    | 2 passed（胶囊切到 `more` + `moreSubpage: "git"`；非下屏照旧开上屏 Changes）                                                                                                                                                                                                                                                          |
 | `src/dual-screen/console/approval/approval-takeover-model.test.ts`                                                                                                              | 20 passed                                                                                                                                                                                                                                                                                                                             |
@@ -67,6 +68,13 @@
 - `npm run lint -- <改动文件>`：`Found 0 warnings and 0 errors`。
 - `npm run format:files -- <改动文件>`：已格式化。
 - `git diff --check`：无输出。
+
+### 核对后的第二轮补充
+
+1. 新增 `packages/app/src/dual-screen/console/open-new-agent-draft.test.ts`：把路由层的 `navigateToWorkspace` 换成直接调真实的 `prepareWorkspaceTab`，`openTab` 用假实现，断言两次调用得到两个不同的 draft id 且都不是 `"new"` —— 这条测试锁住"每次按 + 都是一个新草稿"。
+2. `setActiveTab` 改成一律 `set({ activeTab: migrateConsoleTabId(tab), moreSubpage: null })`，从 Git 子页点"更多"就回到列表；子页状态只由 `openMoreSubpage` / `setMoreSubpage` 写，store 是唯一来源。
+3. 旧 id 收窄成 `ConsoleLegacyTabId = "home" | "workspaces" | "files" | "new_agent" | "git"`，`ConsoleTabIdInput = ConsoleTabId | ConsoleLegacyTabId`，不再接受任意字符串（`index.ts` 一并导出）。
+4. `test-stubs/lucide-react-native.ts` 里 `Ellipsis` 移到字母序位置（`Download` 与 `ExternalLink` 之间）；顺带把我上一轮插错位置的 `CircleGauge` 放到 `CircleDot` 与 `CircleSlash` 之间。
 
 环境说明：worktree 里没有 `node_modules`，`npm ci` 第一次因 registry idle timeout 失败，加 `--fetch-retries=6 --fetch-timeout=600000` 重试成功（2740 packages）。测试前在 worktree 内构建了 `@getpaseo/{highlight,protocol,client,plugin}` 的 `dist`（vitest 解析这些 workspace 包需要），产物都是 gitignore 的，没有进提交；没有编译 App，也没有碰设备。
 

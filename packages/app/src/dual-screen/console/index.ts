@@ -4,6 +4,7 @@ export { HomeReminderRow } from "./home-reminder-row";
 export {
   migrateConsoleTabId,
   useConsoleTabStore,
+  type ConsoleLegacyTabId,
   type ConsoleMoreSubpage,
   type ConsoleTabId,
   type ConsoleTabIdInput,

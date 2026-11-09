@@ -62,16 +62,22 @@ describe("useConsoleTabStore", () => {
     expect(useConsoleTabStore.getState().moreSubpage).toBeNull();
   });
 
-  it("drops the 'more' subpage when another tab is selected", () => {
+  it("drops the 'more' subpage whenever a tab is selected", () => {
     useConsoleTabStore.getState().openMoreSubpage("git");
 
+    // Inside the Git page, pressing the "more" tab itself goes back to its list.
+    useConsoleTabStore.getState().setActiveTab("more");
+    expect(useConsoleTabStore.getState().activeTab).toBe("more");
+    expect(useConsoleTabStore.getState().moreSubpage).toBeNull();
+
+    useConsoleTabStore.getState().openMoreSubpage("files");
     useConsoleTabStore.getState().setActiveTab("input");
     expect(useConsoleTabStore.getState().activeTab).toBe("input");
     expect(useConsoleTabStore.getState().moreSubpage).toBeNull();
   });
 
   it("migrates the P2-20 tab ids to 'input'", () => {
-    for (const legacyTabId of ["home", "workspaces", "files", "new_agent", "git"]) {
+    for (const legacyTabId of ["home", "workspaces", "files", "new_agent", "git"] as const) {
       expect(migrateConsoleTabId(legacyTabId)).toBe("input");
       useConsoleTabStore.getState().setActiveTab(legacyTabId);
       expect(useConsoleTabStore.getState().activeTab).toBe("input");
