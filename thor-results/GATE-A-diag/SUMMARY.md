@@ -3,7 +3,9 @@
 - 分支：`gate-a-diag-approval`，从 `origin/gate-a-fix2-approval`（`211958db4`）新开，再合并 `origin/thor`
   （合并提交 `b1de6a75c`，含 B2 键盘、B3 状态栏、P2-11 Git 标签）
 - APK：`artifacts/GATE-A-diag-b1de6a75c.apk`（诊断版，sha256 `636c9297c4d965ebeee23d57efe21a5baf014abe3da31d24174007039717e54f`）；
-  修完覆盖层后重编 `12405ae57c099fd94c3e452022da38160e91b859e61e7e903cd5baf2f8af37b2`
+  修完覆盖层后重编 `12405ae57c099fd94c3e452022da38160e91b859e61e7e903cd5baf2f8af37b2`；
+  提交 `8a171f5e5`（含 lint/format 修正）再编一次 `59697fe73360a3aa8d8c680bcea7e59b7ad532374d00bd18cb2683504d5bf4e7`，
+  最后一轮就是在这个包上跑的（`evidence/17`、`18`）
 - 设备：Thor，Android 13；上屏 display 0，下屏 display 4（537.7 × 468.3 dp @369dpi）
 
 ## 根因：覆盖层 `absoluteFill` 丢失，覆盖层退化成普通 flex 子节点
