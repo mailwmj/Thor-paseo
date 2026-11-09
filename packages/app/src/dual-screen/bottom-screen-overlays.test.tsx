@@ -124,8 +124,8 @@ function TrackPill({ testID }: { testID: string }) {
       testID={testID}
       segments={segments}
       panelTitle="Tasks"
-      // The surface's own measure: compact here even though the window is wide.
-      isCompactLayout
+      // The lower screen fixes this to a sheet even though the window is wide.
+      overlayCompactLayout
     >
       <Text>row</Text>
     </ComposerTrackPill>

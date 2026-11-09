@@ -19,7 +19,7 @@ import {
  */
 const state = vi.hoisted(() => ({
   widthDp: 538,
-  tracksCompact: undefined as boolean | undefined,
+  tracksOverlayCompact: undefined as boolean | undefined,
   composerCompact: undefined as boolean | undefined,
   composerSurfaceHeight: undefined as number | undefined,
 }));
@@ -54,13 +54,13 @@ vi.mock("@/composer", () => ({
 vi.mock("@/composer/draft/input-draft", () => ({ useAgentInputDraft: () => ({}) }));
 vi.mock("@/panels/agent-tracks", () => ({
   AgentTracks: ({
-    compactLayout,
+    overlayCompactLayout,
     isBottomSurface,
   }: {
-    compactLayout?: boolean;
+    overlayCompactLayout?: boolean;
     isBottomSurface?: boolean;
   }) => {
-    state.tracksCompact = compactLayout;
+    state.tracksOverlayCompact = overlayCompactLayout;
     return <div data-testid="agent-tracks" data-bottom={String(isBottomSurface)} />;
   },
 }));
@@ -141,26 +141,28 @@ afterEach(async () => {
 });
 
 describe("lower surface measure", () => {
-  it("hands a 538dp surface's compact value to the track rail and the composer", async () => {
+  it("gives a 538dp surface the compact layout and sheet panels", async () => {
     state.widthDp = 538;
-    state.tracksCompact = undefined;
+    state.tracksOverlayCompact = undefined;
     state.composerCompact = undefined;
 
     await renderScreen();
 
-    expect(state.tracksCompact).toBe(true);
+    expect(state.tracksOverlayCompact).toBe(true);
     expect(state.composerCompact).toBe(true);
     expect(state.composerSurfaceHeight).toBe(800);
   });
 
-  it("hands a wide surface's value down unchanged", async () => {
-    state.widthDp = 900;
-    state.tracksCompact = undefined;
+  it("keeps the panels' sheet at 620dp while the composer takes the wide layout", async () => {
+    // The lower surface can measure past the 600dp breakpoint: its overlays still have to be
+    // sheets (a Modal here lands on the upper display), while its layout is genuinely wide.
+    state.widthDp = 620;
+    state.tracksOverlayCompact = undefined;
     state.composerCompact = undefined;
 
     await renderScreen();
 
-    expect(state.tracksCompact).toBe(false);
+    expect(state.tracksOverlayCompact).toBe(true);
     expect(state.composerCompact).toBe(false);
   });
 });

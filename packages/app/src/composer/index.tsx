@@ -141,6 +141,7 @@ import { useAppSettings } from "@/hooks/use-settings";
 import { RenderProfile } from "@/utils/render-profiler";
 import { AfterPaintPublication } from "@/composer/after-paint-publication";
 import { isWeb, isNative } from "@/constants/platform";
+import { resolveOverlayCompactLayout } from "@/dual-screen/overlays/surface-compact";
 import { runWithPickerFocus } from "@/dual-screen/overlays/picker-focus";
 import type { ForgeSearchItem } from "@getpaseo/protocol/messages";
 import type {
@@ -306,14 +307,22 @@ interface RenderLeftContentArgs {
   serverId: string;
   focusInput: () => void;
   isCompactLayout: boolean;
+  overlayCompactLayout: boolean | undefined;
   showAgentControls: boolean;
 }
 
 function renderLeftContent(args: RenderLeftContentArgs): ReactElement | null {
-  const { agentControls, agentId, serverId, focusInput, isCompactLayout } = args;
+  const { agentControls, agentId, serverId, focusInput, isCompactLayout, overlayCompactLayout } =
+    args;
   if (!args.showAgentControls) return null;
   if (resolveAgentControlsMode(agentControls) === "draft" && agentControls) {
-    return <DraftAgentControls {...agentControls} isCompactLayout={isCompactLayout} />;
+    return (
+      <DraftAgentControls
+        {...agentControls}
+        isCompactLayout={isCompactLayout}
+        overlayCompactLayout={overlayCompactLayout}
+      />
+    );
   }
   return (
     <AgentControls
@@ -321,6 +330,7 @@ function renderLeftContent(args: RenderLeftContentArgs): ReactElement | null {
       serverId={serverId}
       onDropdownClose={focusInput}
       isCompactLayout={isCompactLayout}
+      overlayCompactLayout={overlayCompactLayout}
     />
   );
 }
@@ -1325,6 +1335,9 @@ function ComposerContentImpl({
 
   const isCompactFormFactor = useIsCompactFormFactor();
   const isCompactLayout = resolveCompactLayout(isCompactLayoutOverride, isCompactFormFactor);
+  // THOR(bottom-overlays): the lower surface's overlays are always sheets, whatever it measures;
+  // its layout keeps the measured value (`isCompactLayout`) above.
+  const overlayCompactLayout = resolveOverlayCompactLayout(isBottomSurface);
   // THOR(bottom-composer): Size controls from the lower surface, not the upper window.
   const controlSizing = controlSizingForLayout(
     isBottomSurface ? isCompactLayout : isCompactFormFactor,
@@ -1419,7 +1432,7 @@ function ComposerContentImpl({
     onChangeAttachments: setSelectedAttachments,
     anchorRef: attachButtonRef,
     // THOR(bottom-overlays): the picker resolves its sheet from this surface, not the window.
-    compactLayout: isBottomSurface ? isCompactLayout : undefined,
+    overlayCompactLayout,
   });
   const pluginClientSlashCommands = usePluginClientSlashCommands({
     serverId,
@@ -2273,9 +2286,18 @@ function ComposerContentImpl({
         serverId,
         focusInput,
         isCompactLayout,
+        overlayCompactLayout,
         showAgentControls: mode.showAgentControls,
       }),
-    [agentControls, agentId, focusInput, isCompactLayout, mode.showAgentControls, serverId],
+    [
+      agentControls,
+      agentId,
+      focusInput,
+      isCompactLayout,
+      mode.showAgentControls,
+      overlayCompactLayout,
+      serverId,
+    ],
   );
 
   const handleAttachButtonRef = useCallback((node: View | null) => {
@@ -2506,6 +2528,7 @@ function ComposerContentImpl({
                   ref={messageInputRef}
                   editingSession={editingSession}
                   compactLayout={isBottomSurface ? isCompactLayout : undefined}
+                  overlayCompactLayout={overlayCompactLayout}
                   surfaceHeight={surfaceHeight}
                   submissionError={sendErrorNode}
                   value={textSource.getSnapshot()}
@@ -2573,7 +2596,7 @@ function ComposerContentImpl({
                 anchorRef={attachButtonRef}
                 emptyText={githubEmptyText}
                 renderOption={renderGithubPickerOption}
-                isCompactLayout={isBottomSurface ? isCompactLayout : undefined}
+                isCompactLayout={overlayCompactLayout}
               />
               {pluginAttachments.picker}
             </ComposerAutocompleteBinding>

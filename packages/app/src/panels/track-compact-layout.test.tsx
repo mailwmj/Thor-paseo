@@ -14,11 +14,15 @@ vi.mock("@/composer/tracks", async () => {
   return {
     ComposerTrackPill: ({
       testID,
-      isCompactLayout,
+      overlayCompactLayout,
     }: {
       testID: string;
-      isCompactLayout?: boolean;
-    }) => createElement("div", { "data-testid": testID, "data-compact": String(isCompactLayout) }),
+      overlayCompactLayout?: boolean;
+    }) =>
+      createElement("div", {
+        "data-testid": testID,
+        "data-compact": String(overlayCompactLayout),
+      }),
     ComposerTrackRow: ({ children }: { children?: React.ReactNode }) =>
       createElement("div", null, children),
     ComposerTrackActions: ({ children }: { children?: React.ReactNode }) =>
@@ -58,7 +62,7 @@ const ROW: SubagentRow = {
 const noop = () => {};
 const noSheetTab = () => null;
 
-function renderSubagents(compactLayout?: boolean) {
+function renderSubagents(overlayCompactLayout?: boolean) {
   render(
     <BottomSubagentsTrack
       serverId="host"
@@ -67,7 +71,7 @@ function renderSubagents(compactLayout?: boolean) {
       onOpenProviderSubagent={noop}
       sheetTabFor={noSheetTab}
       onArchiveSubagent={noop}
-      compactLayout={compactLayout}
+      overlayCompactLayout={overlayCompactLayout}
     />,
   );
   return screen.getByTestId("subagents-track-header");
@@ -81,9 +85,11 @@ const BACKGROUND_MODEL = {
   getSnapshot: () => BACKGROUND_SNAPSHOT,
 } as unknown as ReturnType<typeof createHostBackgroundWorkModel>;
 
-function renderBackgroundWork(compactLayout?: boolean) {
+function renderBackgroundWork(overlayCompactLayout?: boolean) {
   const model = BACKGROUND_MODEL;
-  render(<BackgroundWorkTrack model={model} count={1} compactLayout={compactLayout} />);
+  render(
+    <BackgroundWorkTrack model={model} count={1} overlayCompactLayout={overlayCompactLayout} />,
+  );
   return screen.getByTestId("background-work");
 }
 

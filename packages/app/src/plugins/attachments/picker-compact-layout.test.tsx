@@ -96,7 +96,7 @@ import { usePluginAttachmentPicker } from "./picker";
 const anchorRef = { current: null };
 const noop = () => {};
 
-function PluginAttachmentProbe({ compactLayout }: { compactLayout?: boolean }) {
+function PluginAttachmentProbe({ overlayCompactLayout }: { overlayCompactLayout?: boolean }) {
   const binding = usePluginAttachmentPicker({
     serverId: "host",
     client: null,
@@ -104,7 +104,7 @@ function PluginAttachmentProbe({ compactLayout }: { compactLayout?: boolean }) {
     attachments: [],
     onChangeAttachments: () => {},
     anchorRef,
-    compactLayout,
+    overlayCompactLayout,
   });
   return (
     <div>
@@ -118,8 +118,8 @@ function PluginAttachmentProbe({ compactLayout }: { compactLayout?: boolean }) {
   );
 }
 
-function openPicker(compactLayout?: boolean) {
-  render(<PluginAttachmentProbe compactLayout={compactLayout} />);
+function openPicker(overlayCompactLayout?: boolean) {
+  render(<PluginAttachmentProbe overlayCompactLayout={overlayCompactLayout} />);
   fireEvent.click(screen.getByTestId("open-plugin-picker"));
 }
 

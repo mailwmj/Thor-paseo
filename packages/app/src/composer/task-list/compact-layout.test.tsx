@@ -62,8 +62,8 @@ import { AgentTaskList } from ".";
 
 const TASKS = [{ id: "1", text: "Ship the overlay", completed: false }];
 
-function renderTasks(compactLayout?: boolean) {
-  render(<AgentTaskList tasks={TASKS} compactLayout={compactLayout} />);
+function renderTasks(overlayCompactLayout?: boolean) {
+  render(<AgentTaskList tasks={TASKS} overlayCompactLayout={overlayCompactLayout} />);
   fireEvent.click(screen.getByTestId("agent-task-list-header"));
 }
 

@@ -18,11 +18,11 @@ function kindKey(kind: string): "shell" | "monitor" | "other" {
 export function BackgroundWorkTrack({
   model,
   count,
-  compactLayout,
+  overlayCompactLayout,
 }: {
   model: ReturnType<typeof createHostBackgroundWorkModel>;
   count: number;
-  compactLayout?: boolean;
+  overlayCompactLayout?: boolean;
 }) {
   const { t } = useTranslation();
   const { items, status, stops } = useSyncExternalStore(
@@ -41,7 +41,7 @@ export function BackgroundWorkTrack({
       testID="background-work"
       panelTitle={t("message.backgroundWork.title")}
       // THOR(bottom-overlays): the lower screen's list is a sheet in its own window.
-      isCompactLayout={compactLayout}
+      overlayCompactLayout={overlayCompactLayout}
       segments={[
         {
           bucket: "running",

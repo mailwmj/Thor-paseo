@@ -40,7 +40,7 @@ export const AgentTracks = memo(function AgentTracks({
   parentAgentId,
   trailingContent,
   isBottomSurface = false,
-  compactLayout,
+  overlayCompactLayout,
 }: {
   serverId: string;
   workspaceId: string;
@@ -50,10 +50,10 @@ export const AgentTracks = memo(function AgentTracks({
   trailingContent?: ReactNode;
   isBottomSurface?: boolean;
   /**
-   * Form factor of this surface, from the lower screen's own measure. Every panel on this rail
-   * takes it; omitted (the upper screen) keeps the window breakpoint.
+   * Overlay form factor for this surface's panels, from `resolveOverlayCompactLayout`. Every panel
+   * on this rail takes it; omitted (the upper screen) keeps the window breakpoint.
    */
-  compactLayout?: boolean;
+  overlayCompactLayout?: boolean;
 }): ReactElement {
   const subagentRows = useSubagentsForParent({ serverId, parentAgentId: agentId });
   const tasks = useSessionStore((state): TodoEntry[] | undefined =>
@@ -140,10 +140,10 @@ export const AgentTracks = memo(function AgentTracks({
       <BackgroundWorkTrack
         model={backgroundModel}
         count={backgroundWorkCount}
-        compactLayout={compactLayout}
+        overlayCompactLayout={overlayCompactLayout}
       />
       {parentAgentId ? <ParentAgentPill serverId={serverId} parentAgentId={parentAgentId} /> : null}
-      <AgentTaskList tasks={tasks} compactLayout={compactLayout} />
+      <AgentTaskList tasks={tasks} overlayCompactLayout={overlayCompactLayout} />
       <TrackComponent
         serverId={serverId}
         rows={subagentRows}
@@ -154,14 +154,14 @@ export const AgentTracks = memo(function AgentTracks({
         onArchiveFinished={archiveFinishedSubagents.archiveFinished}
         archiveFinishedStatus={archiveFinishedSubagents.status}
         onDetachSubagent={canDetachSubagents ? detachSubagent : undefined}
-        compactLayout={compactLayout}
+        overlayCompactLayout={overlayCompactLayout}
       />
       <PluginComposerPills
         serverId={serverId}
         workspaceId={workspaceId}
         agentId={agentId}
         compact={isCompact}
-        compactLayout={compactLayout}
+        overlayCompactLayout={overlayCompactLayout}
       />
       <WorkspaceDiffStatPill
         serverId={serverId}
