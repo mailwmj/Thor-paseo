@@ -8,6 +8,7 @@
 
 ## 材料（按顺序读）
 
+0. `docs/thor/design/reference/thor-device-photo.jpg`：用户拍的真机照片（上屏一个 agent 会话，下屏"更多 → 历史"）。看清实际的物理尺寸、上下屏的比例、手柄键和十字键的位置、手握时拇指能够到哪里。截图里看着正常的字号和触控目标，在真机上可能偏小。
 1. `origin/ux-map` 分支的 `docs/thor/ux-map/`：信息架构图、页面跳转图、按键表、真机截图（上下屏成对）、度量、走查中记下的别扭点。截图是你了解现状的主要依据，**每张都要看**。
 2. `docs/thor/design/P2-UX.md`：已定的交互模型和用户的决定（第 3b、3c、8 节是用户亲自定的）。
 3. `docs/thor/prototype/v6/index.html`：用户体验过的交互原型。
