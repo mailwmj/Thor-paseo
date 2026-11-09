@@ -47,6 +47,19 @@ export const ru: TranslationResources = {
     conversation: {
       openOnTop: "Открыть сверху",
     },
+    reminder: {
+      needsAnswer: "Ждёт вашего ответа",
+      needsApproval: "Ждёт вашего подтверждения",
+      failed: "Ошибка",
+      readyToReview: "Готово к просмотру",
+      more: "ещё {{count}}",
+    },
+    time: {
+      now: "только что",
+      minutesAgo: "{{count}} мин назад",
+      hoursAgo: "{{count}} ч назад",
+      daysAgo: "{{count}} дн назад",
+    },
   },
   common: {
     bottomSheetBackdrop: "Фон нижней панели",

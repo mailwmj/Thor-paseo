@@ -47,6 +47,19 @@ export const es: TranslationResources = {
     conversation: {
       openOnTop: "Abrir arriba",
     },
+    reminder: {
+      needsAnswer: "Esperando tu respuesta",
+      needsApproval: "Esperando tu aprobación",
+      failed: "Falló",
+      readyToReview: "Listo para revisar",
+      more: "{{count}} más",
+    },
+    time: {
+      now: "ahora mismo",
+      minutesAgo: "hace {{count}} min",
+      hoursAgo: "hace {{count}} h",
+      daysAgo: "hace {{count}} d",
+    },
   },
   common: {
     bottomSheetBackdrop: "Fondo del panel inferior",

@@ -43,18 +43,9 @@ vi.mock("@/hooks/use-settings", () => ({
     return selector ? selector(settings) : settings;
   },
   useAppSettings: () => ({
-    settings: {},
+    settings: { workspaceTitleSource: "name" },
     isPending: false,
     error: null,
-  }),
-}));
-
-vi.mock("@/components/sidebar/workspace-trailing", () => ({
-  SidebarWorkspaceTrailingContent: () => null,
-  hasSidebarWorkspaceTrailing: () => false,
-  useSidebarWorkspaceTrailing: () => ({
-    renderAction: () => null,
-    renderBadge: () => null,
   }),
 }));
 
@@ -71,52 +62,31 @@ vi.mock("react-native-draggable-flatlist", () => ({
   useDraggableFlatListContext: () => ({ activeKey: null }),
 }));
 
-// The real trigger paints selection through unistyles, which the jsdom theme leaves empty. This
-// stub keeps the row's behaviour (press) and exposes what the row decided about selection.
-vi.mock("@/components/sidebar/sidebar-workspace-menu", async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import("@/components/sidebar/sidebar-workspace-menu")>();
-  return {
-    ...actual,
-    SidebarWorkspaceContextMenu: ({
-      testID,
-      accessibilityState,
-      onPress,
-      children,
-    }: {
-      testID?: string;
-      accessibilityState?: { selected?: boolean };
-      onPress?: () => void;
-      children?: React.ReactNode;
-    }) => (
-      <button
-        type="button"
-        data-testid={testID}
-        data-selected={String(accessibilityState?.selected ?? false)}
-        onClick={onPress}
-      >
-        {children}
-      </button>
-    ),
-  };
-});
-
 vi.mock("react-i18next", async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
   return {
     ...actual,
     useTranslation: () => ({
-      t: (key: string, defaultValue?: string) =>
-        ({
+      t: (key: string, options?: { count?: number }) => {
+        const table: Record<string, string> = {
           "sidebar.statusBucket.needsInput": "需要输入",
           "sidebar.statusBucket.failed": "失败",
           "sidebar.statusBucket.readyToReview": "待查看",
           "sidebar.statusBucket.working": "运行中",
           "sidebar.statusBucket.done": "已完成",
           "sidebar.pinned.title": "置顶",
-        })[key] ??
-        defaultValue ??
-        key,
+          "console.time.now": "刚刚",
+          "console.time.minutesAgo": "{{count}} 分钟前",
+          "console.time.hoursAgo": "{{count}} 小时前",
+          "console.time.daysAgo": "{{count}} 天前",
+          "sidebar.workspace.actions.menu": "工作区操作",
+        };
+        const text = table[key] ?? key;
+        return options?.count === undefined
+          ? text
+          : text.replace("{{count}}", String(options.count));
+      },
+      i18n: { language: "zh-CN" },
     }),
   };
 });
@@ -144,7 +114,10 @@ interface MockStatusModel {
     key: string;
     label: string;
     rows: ReturnType<typeof createSidebarWorkspaceEntry>[];
-    leading: { kind: "status"; bucket: "failed" | "running" | "done" };
+    leading: {
+      kind: "status";
+      bucket: "failed" | "running" | "done" | "needs_input" | "attention";
+    };
   }[];
   pinnedWorkspaces: ReturnType<typeof createSidebarWorkspaceEntry>[];
   projectIconByProjectViewKey: ReadonlyMap<string, string | null>;
@@ -173,7 +146,10 @@ vi.mock("@/dual-screen/console/conversation/open-conversation", () => ({
 }));
 
 const mockVisibleWorkspace = vi.hoisted(() => ({
-  current: { ready: true, selection: null as { serverId: string; workspaceId: string } | null },
+  current: {
+    ready: true,
+    selection: null as { serverId: string; workspaceId: string } | null,
+  },
 }));
 
 vi.mock("../../shared/visible-workspace", () => ({
@@ -198,7 +174,12 @@ import {
 import { createSidebarWorkspaceEntry } from "@/hooks/sidebar-workspaces-view-model";
 import { ConsoleStatusTab } from "./status-tab";
 
-function mockWorkspace(id: string, name: string, status: "failed" | "running" | "done") {
+function mockWorkspace(
+  id: string,
+  name: string,
+  status: "failed" | "running" | "done",
+  statusEnteredAt: Date | null = null,
+) {
   const descriptor: WorkspaceDescriptor = {
     id,
     name,
@@ -209,7 +190,7 @@ function mockWorkspace(id: string, name: string, status: "failed" | "running" | 
     projectKind: "git",
     workspaceKind: "local_checkout",
     status,
-    statusEnteredAt: null,
+    statusEnteredAt,
     archivingAt: null,
     diffStat: null,
     scripts: [],
@@ -233,6 +214,15 @@ function baseModel(overrides: Partial<MockStatusModel> = {}): MockStatusModel {
     isEmpty: false,
     filterEmpty: false,
     ...overrides,
+  };
+}
+
+function failedGroup(...rows: ReturnType<typeof mockWorkspace>[]) {
+  return {
+    key: "failed",
+    label: "失败",
+    rows,
+    leading: { kind: "status" as const, bucket: "failed" as const },
   };
 }
 
@@ -268,31 +258,17 @@ describe("ConsoleStatusTab", () => {
     expect(container?.querySelector('[data-testid="console-tab-content-status"]')).not.toBeNull();
   });
 
-  it("renders the pinned section and every status group with its rows", () => {
-    const pinned = mockWorkspace("ws-pinned", "hotfix", "running");
-    const failed = mockWorkspace("ws-failed", "broken", "failed");
-    const running = mockWorkspace("ws-running", "feature", "running");
-    const done = mockWorkspace("ws-done", "shipped", "done");
-
+  it("prints the row count beside every group name", () => {
     mockModel.current = baseModel({
-      pinnedWorkspaces: [pinned],
       groups: [
-        {
-          key: "failed",
-          label: "失败",
-          rows: [failed],
-          leading: { kind: "status", bucket: "failed" },
-        },
-        {
-          key: "running",
-          label: "运行中",
-          rows: [running],
-          leading: { kind: "status", bucket: "running" },
-        },
+        failedGroup(mockWorkspace("ws-failed", "broken", "failed")),
         {
           key: "done",
           label: "已完成",
-          rows: [done],
+          rows: [
+            mockWorkspace("ws-done-1", "shipped", "done"),
+            mockWorkspace("ws-done-2", "old", "done"),
+          ],
           leading: { kind: "status", bucket: "done" },
         },
       ],
@@ -302,52 +278,77 @@ describe("ConsoleStatusTab", () => {
       root?.render(<ConsoleStatusTab />);
     });
 
-    // Pinned rows sit above the status groups, under the sidebar's own pinned header.
-    const pinnedSection = container?.querySelector('[data-testid="sidebar-pinned-section"]');
-    expect(pinnedSection).not.toBeNull();
-    expect(pinnedSection?.textContent).toContain("置顶");
     expect(
-      pinnedSection?.querySelector('[data-testid="sidebar-workspace-row-srv-1:ws-pinned"]'),
+      container?.querySelector('[data-testid="console-status-group-count-failed"]')?.textContent,
+    ).toBe("1");
+    expect(
+      container?.querySelector('[data-testid="console-status-group-count-done"]')?.textContent,
+    ).toBe("2");
+  });
+
+  it("does not render a group that has no rows", () => {
+    mockModel.current = baseModel({
+      groups: [
+        failedGroup(),
+        {
+          key: "done",
+          label: "已完成",
+          rows: [mockWorkspace("ws-done", "shipped", "done")],
+          leading: { kind: "status", bucket: "done" },
+        },
+      ],
+    });
+
+    act(() => {
+      root?.render(<ConsoleStatusTab />);
+    });
+
+    expect(
+      container?.querySelector('[data-testid="console-status-group-header-failed"]'),
+    ).toBeNull();
+    expect(container?.textContent).not.toContain("失败");
+    expect(
+      container?.querySelector('[data-testid="console-status-group-header-done"]'),
     ).not.toBeNull();
+  });
 
-    const headers = Array.from(
-      container?.querySelectorAll('[data-testid^="sidebar-status-group-"]') ?? [],
-    ).map((element) => element.getAttribute("data-testid"));
-    expect(headers).toEqual([
-      "sidebar-status-group-failed",
-      "sidebar-status-group-rows-failed",
-      "sidebar-status-group-running",
-      "sidebar-status-group-rows-running",
-      "sidebar-status-group-done",
-      "sidebar-status-group-rows-done",
-    ]);
+  it("writes the project and a relative time on the row's second line", () => {
+    const entered = new Date(Date.now() - 15 * 60_000);
+    mockModel.current = baseModel({
+      groups: [failedGroup(mockWorkspace("ws-failed", "broken", "failed", entered))],
+    });
 
-    for (const [groupKey, workspaceId] of [
-      ["failed", "ws-failed"],
-      ["running", "ws-running"],
-      ["done", "ws-done"],
-    ]) {
-      const rows = container?.querySelector(
-        `[data-testid="sidebar-status-group-rows-${groupKey}"]`,
-      );
-      expect(
-        rows?.querySelector(`[data-testid="sidebar-workspace-row-srv-1:${workspaceId}"]`),
-      ).not.toBeNull();
-    }
+    act(() => {
+      root?.render(<ConsoleStatusTab />);
+    });
+
+    const row = container?.querySelector('[data-testid="console-status-row-srv-1:ws-failed"]');
+    expect(row?.textContent).toContain("broken");
+    expect(row?.textContent).toContain("PaseoCore");
+    expect(row?.textContent).toContain("15 分钟前");
+  });
+
+  it("renders the pinned workspaces above the status groups", () => {
+    mockModel.current = baseModel({
+      pinnedWorkspaces: [mockWorkspace("ws-pinned", "hotfix", "running")],
+      groups: [failedGroup(mockWorkspace("ws-failed", "broken", "failed"))],
+    });
+
+    act(() => {
+      root?.render(<ConsoleStatusTab />);
+    });
+
+    const pinned = container?.querySelector('[data-testid="console-status-pinned"]');
+    expect(pinned).not.toBeNull();
+    expect(pinned?.textContent).toContain("置顶");
+    expect(
+      pinned?.querySelector('[data-testid="console-status-row-srv-1:ws-pinned"]'),
+    ).not.toBeNull();
   });
 
   it("opens the row's agent conversation on the lower screen when it is pressed", () => {
     const failed = mockWorkspace("ws-failed", "broken", "failed");
-    mockModel.current = baseModel({
-      groups: [
-        {
-          key: "failed",
-          label: "失败",
-          rows: [failed],
-          leading: { kind: "status", bucket: "failed" },
-        },
-      ],
-    });
+    mockModel.current = baseModel({ groups: [failedGroup(failed)] });
     // The sidebar's own projection already names each workspace's agent.
     useSessionStore.setState({
       sessions: {
@@ -362,7 +363,7 @@ describe("ConsoleStatusTab", () => {
       root?.render(<ConsoleStatusTab />);
     });
 
-    const row = container?.querySelector('[data-testid="sidebar-workspace-row-srv-1:ws-failed"]');
+    const row = container?.querySelector('[data-testid="console-status-row-srv-1:ws-failed"]');
     expect(row).not.toBeNull();
 
     act(() => {
@@ -379,16 +380,7 @@ describe("ConsoleStatusTab", () => {
 
   it("falls back to the upper screen for a workspace that has no agent", () => {
     const failed = mockWorkspace("ws-failed", "broken", "failed");
-    mockModel.current = baseModel({
-      groups: [
-        {
-          key: "failed",
-          label: "失败",
-          rows: [failed],
-          leading: { kind: "status", bucket: "failed" },
-        },
-      ],
-    });
+    mockModel.current = baseModel({ groups: [failedGroup(failed)] });
     useSessionStore.setState({ sessions: {} });
 
     act(() => {
@@ -397,7 +389,7 @@ describe("ConsoleStatusTab", () => {
 
     act(() => {
       container
-        ?.querySelector('[data-testid="sidebar-workspace-row-srv-1:ws-failed"]')
+        ?.querySelector('[data-testid="console-status-row-srv-1:ws-failed"]')
         ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
 
@@ -406,69 +398,6 @@ describe("ConsoleStatusTab", () => {
       serverId: "srv-1",
       workspaceId: "ws-failed",
     });
-  });
-
-  // The selection cannot be read off the DOM: the sidebar's rows paint it through unistyles, which
-  // the jsdom theme leaves empty. What the injected selection *does* change observably is the
-  // sidebar's own group limit — the open workspace is hoisted above a truncated group so it never
-  // scrolls out of view. That is the behaviour asserted here.
-  it("keeps the workspace the upper screen shows visible above a truncated group", () => {
-    const rows = Array.from({ length: 9 }, (_unused, index) =>
-      mockWorkspace(`ws-${index + 1}`, `done-${index + 1}`, "done"),
-    );
-    mockModel.current = baseModel({
-      groups: [{ key: "done", label: "已完成", rows, leading: { kind: "status", bucket: "done" } }],
-    });
-    mockVisibleWorkspace.current = {
-      ready: true,
-      selection: { serverId: "srv-1", workspaceId: "ws-9" },
-    };
-
-    act(() => {
-      root?.render(<ConsoleStatusTab />);
-    });
-
-    const groupRows = container?.querySelector('[data-testid="sidebar-status-group-rows-done"]');
-    const renderedRowIds = Array.from(
-      groupRows?.querySelectorAll('[data-testid^="sidebar-workspace-row-"]') ?? [],
-    ).map((element) => element.getAttribute("data-testid"));
-
-    // The selected row is hoisted to the top; the group stops at the seven-row limit.
-    expect(renderedRowIds).toEqual([
-      "sidebar-workspace-row-srv-1:ws-9",
-      "sidebar-workspace-row-srv-1:ws-1",
-      "sidebar-workspace-row-srv-1:ws-2",
-      "sidebar-workspace-row-srv-1:ws-3",
-      "sidebar-workspace-row-srv-1:ws-4",
-      "sidebar-workspace-row-srv-1:ws-5",
-      "sidebar-workspace-row-srv-1:ws-6",
-      "sidebar-workspace-row-srv-1:ws-7",
-    ]);
-    expect(
-      container?.querySelector('[data-testid="sidebar-status-group-show-more-done"]'),
-    ).not.toBeNull();
-  });
-
-  it("treats no workspace as open until the upper screen publishes one", () => {
-    const rows = Array.from({ length: 9 }, (_unused, index) =>
-      mockWorkspace(`ws-${index + 1}`, `done-${index + 1}`, "done"),
-    );
-    mockModel.current = baseModel({
-      groups: [{ key: "done", label: "已完成", rows, leading: { kind: "status", bucket: "done" } }],
-    });
-    mockVisibleWorkspace.current = {
-      ready: false,
-      selection: { serverId: "srv-1", workspaceId: "ws-9" },
-    };
-
-    act(() => {
-      root?.render(<ConsoleStatusTab />);
-    });
-
-    expect(container?.querySelector('[data-testid="sidebar-workspace-row-srv-1:ws-9"]')).toBeNull();
-    expect(
-      container?.querySelector('[data-testid="sidebar-workspace-row-srv-1:ws-1"]'),
-    ).not.toBeNull();
   });
 
   it("marks exactly the row whose workspace the upper screen shows as selected", () => {
@@ -493,15 +422,10 @@ describe("ConsoleStatusTab", () => {
       root?.render(<ConsoleStatusTab />);
     });
 
-    const selectedRowIds = Array.from(
-      container?.querySelectorAll('[data-selected="true"]') ?? [],
-    ).map((element) => element.getAttribute("data-testid"));
-    expect(selectedRowIds).toEqual(["sidebar-workspace-row-srv-1:ws-running"]);
-    expect(
-      container
-        ?.querySelector('[data-testid="sidebar-workspace-row-srv-1:ws-other"]')
-        ?.getAttribute("data-selected"),
-    ).toBe("false");
+    const selectedRowIds = Array.from(container?.querySelectorAll('[aria-selected="true"]') ?? [])
+      .map((element) => element.getAttribute("data-testid"))
+      .filter((id): id is string => Boolean(id) && id!.startsWith("console-status-row-"));
+    expect(selectedRowIds).toEqual(["console-status-row-srv-1:ws-running"]);
   });
 
   it("projects in status mode whatever the sidebar's own grouping preference is", () => {

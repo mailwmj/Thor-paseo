@@ -55,6 +55,8 @@ export interface ConsoleProjectItem {
   id: string;
   displayName: string;
   bucket: SidebarStateBucket;
+  /** Agents under every workspace of the project, for the group header's count. */
+  agentCount: number;
   workspaces: ConsoleWorkspaceItem[];
 }
 
@@ -292,6 +294,7 @@ export function selectConsoleWorkspacesModel(
 
   for (const [projectKey, project] of entriesByProject) {
     const workspaces: ConsoleWorkspaceItem[] = [];
+    let projectAgentCount = 0;
 
     for (const group of buildStatusGroups(project.entries, projectNamesByViewKey, t)) {
       for (const entry of group.rows) {
@@ -308,6 +311,7 @@ export function selectConsoleWorkspacesModel(
           providerSubagents,
         });
         totalAgents += agents.length;
+        projectAgentCount += agents.length;
 
         workspaces.push({
           workspace: entry,
@@ -325,6 +329,7 @@ export function selectConsoleWorkspacesModel(
       id: projectKey,
       displayName: project.projectName,
       bucket: aggregateSidebarStateBuckets(workspaces.map((workspace) => workspace.bucket)),
+      agentCount: projectAgentCount,
       workspaces,
     });
   }

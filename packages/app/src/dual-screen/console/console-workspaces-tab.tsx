@@ -3,20 +3,20 @@ import { ScrollView, Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import { useSettings } from "@/hooks/use-settings";
-import { DensityIcon } from "@/components/ui/density-icon";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { StatusBadge, type StatusBadgeVariant } from "@/components/ui/status-badge";
-import { useProviderIcon } from "@/components/provider-icons";
-import { SidebarSectionHeader } from "@/components/sidebar/sidebar-section-header";
-import { SidebarWorkspaceRow } from "@/components/sidebar/sidebar-workspace-row";
+import { ProjectIconView } from "@/components/project-icon-view";
 import { SubagentListItem } from "@/subagents/subagent-list-item";
 import { getStatusBucketLabel } from "@/hooks/sidebar-status-view-model";
+import { projectIconPlaceholderLabelFromDisplayName } from "@/utils/project-display-name";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
 import { openPreferredWorkspaceTarget } from "@/workspace-tabs/open-beside";
 import type { AgentAddress } from "@getpaseo/protocol/addresses";
 import type { SidebarStateBucket } from "@/utils/sidebar-agent-state";
-import { density } from "@/styles/density";
+import { THOR_BOTTOM, thorBottomType } from "../shared/thor-ui";
+import { useThorTimeAgo } from "../shared/relative-time";
+import { ConsoleWorkspaceMenuButton } from "./workspace-menu-button";
 import { openBottomConversation } from "./conversation/open-conversation";
 import {
   isSubagentRowFocused,
@@ -41,6 +41,14 @@ function getBucketBadgeVariant(bucket: SidebarStateBucket): StatusBadgeVariant {
   }
 }
 
+/**
+ * "项目" tab (UX-v2 card S-03): projects, their workspaces, and the agents inside them.
+ *
+ * The old page repeated a workspace's title on its own row and again on the agent row under it,
+ * which cost a line per agent and left two projects on screen. A workspace that holds a single
+ * agent now prints one row, with the branch on the second line; only a workspace with several
+ * agents spends a row of its own to label them.
+ */
 export function ConsoleWorkspacesTab() {
   const model = useConsoleWorkspacesModel();
 
@@ -74,19 +82,30 @@ function ConsoleProjectSection({
 }) {
   return (
     <View style={styles.projectSection} testID={`console-project-section-${project.id}`}>
-      <SidebarSectionHeader
-        title={project.displayName}
-        testID={`console-project-header-${project.id}`}
-      />
-      <View style={styles.projectWorkspacesList}>
-        {project.workspaces.map((workspace) => (
-          <ConsoleWorkspaceBlock
-            key={workspace.workspaceKey}
-            workspaceItem={workspace}
-            focusedTarget={focusedTarget}
-          />
-        ))}
+      <View style={styles.projectHeader} testID={`console-project-header-${project.id}`}>
+        <ProjectIconView
+          iconDataUri={null}
+          initial={projectIconPlaceholderLabelFromDisplayName(project.displayName)
+            .charAt(0)
+            .toUpperCase()}
+          projectViewKey={project.id}
+          size={20}
+          textStyle={styles.projectInitial}
+        />
+        <Text style={styles.projectName} numberOfLines={1}>
+          {project.displayName}
+        </Text>
+        <Text style={styles.projectCount} testID={`console-project-count-${project.id}`}>
+          {project.agentCount}
+        </Text>
       </View>
+      {project.workspaces.map((workspace) => (
+        <ConsoleWorkspaceBlock
+          key={workspace.workspaceKey}
+          workspaceItem={workspace}
+          focusedTarget={focusedTarget}
+        />
+      ))}
     </View>
   );
 }
@@ -98,86 +117,97 @@ function ConsoleWorkspaceBlock({
   workspaceItem: ConsoleWorkspaceItem;
   focusedTarget: ConsoleFocusedTarget | null;
 }) {
-  const { workspace, serverId, workspaceKey, isSelected, agents } = workspaceItem;
-
+  const { workspace, agents } = workspaceItem;
+  const branchLabel = workspace.currentBranch ?? workspace.name;
+  // One agent is the common case: its own row carries the branch, so the workspace line would only
+  // repeat what the agent row already says.
+  const showWorkspaceRow = agents.length !== 1;
   const handleWorkspacePress = useCallback(() => {
-    navigateToWorkspace({ serverId, workspaceId: workspace.workspaceId });
-  }, [serverId, workspace.workspaceId]);
+    navigateToWorkspace({
+      serverId: workspaceItem.serverId,
+      workspaceId: workspaceItem.workspaceId,
+    });
+  }, [workspaceItem.serverId, workspaceItem.workspaceId]);
 
   return (
-    <View style={styles.workspaceBlock} testID={`console-workspace-block-${workspaceKey}`}>
-      <SidebarWorkspaceRow
-        workspace={workspace}
-        selected={isSelected}
-        shortcutNumber={null}
-        showShortcutBadge={false}
-        canCopyBranchName={workspace.projectKind === "git"}
-        onPress={handleWorkspacePress}
-      />
-
-      {agents.length > 0 ? (
-        <View style={styles.agentsList}>
-          {agents.map((agentItem) => (
-            <ConsoleAgentBlock
-              key={agentItem.agent.id}
-              agentItem={agentItem}
-              workspaceId={workspace.workspaceId}
-              workspaceKey={workspaceKey}
-              focusedTarget={focusedTarget}
-            />
-          ))}
-        </View>
+    <View
+      style={styles.workspaceBlock}
+      testID={`console-workspace-block-${workspaceItem.workspaceKey}`}
+    >
+      {showWorkspaceRow ? (
+        <PressHighlight
+          accessibilityRole="button"
+          onPress={handleWorkspacePress}
+          testID={`console-workspace-row-${workspaceItem.workspaceKey}`}
+          style={styles.workspaceRow}
+          highlightStyle={styles.workspaceRowHighlight}
+        >
+          <Text style={styles.workspaceName} numberOfLines={1}>
+            {branchLabel}
+          </Text>
+        </PressHighlight>
       ) : null}
+      {agents.map((agentItem) => (
+        <ConsoleAgentBlock
+          key={agentItem.agent.id}
+          agentItem={agentItem}
+          workspace={workspaceItem}
+          secondaryLine={showWorkspaceRow ? null : branchLabel}
+          focusedTarget={focusedTarget}
+        />
+      ))}
     </View>
   );
 }
 
 function ConsoleAgentBlock({
   agentItem,
-  workspaceId,
-  workspaceKey,
+  workspace,
+  secondaryLine,
   focusedTarget,
 }: {
   agentItem: ConsoleWorkspaceAgent;
-  workspaceId: string;
-  workspaceKey: string;
+  workspace: ConsoleWorkspaceItem;
+  /** The branch, printed under the title when no workspace row carries it. */
+  secondaryLine: string | null;
   focusedTarget: ConsoleFocusedTarget | null;
 }) {
   const { agent, serverId, bucket, isActive, subagents } = agentItem;
   const { t } = useTranslation();
   const openInSidePane = useSettings((settings) => settings.openInSidePane);
-  const ProviderIcon = useProviderIcon(agent.provider, serverId);
+  const timeAgo = useThorTimeAgo(agent.lastActivityAt ?? agent.updatedAt);
 
   // P2-UX §3c: an agent row opens that agent's conversation on the lower screen; the upper
   // screen keeps whatever it was showing.
   const handleAgentPress = useCallback(() => {
-    openBottomConversation({ serverId, agentId: agent.id, workspaceId });
-  }, [serverId, agent.id, workspaceId]);
+    openBottomConversation({ serverId, agentId: agent.id, workspaceId: workspace.workspaceId });
+  }, [serverId, agent.id, workspace.workspaceId]);
 
   const handleOpenSubagent = useCallback(
     (address: AgentAddress) => {
       navigateToAgent({
         serverId: address.serverId,
         agentId: address.agentId,
-        workspaceId,
+        workspaceId: workspace.workspaceId,
       });
     },
-    [workspaceId],
+    [workspace.workspaceId],
   );
 
   const handleOpenProviderSubagent = useCallback(
     (parentAgentId: string, subagentId: string) => {
       openPreferredWorkspaceTarget({
-        workspaceKey,
+        workspaceKey: workspace.workspaceKey,
         target: { kind: "provider_subagent", parentAgentId, subagentId },
         source: "subagents",
         preferences: openInSidePane,
       });
     },
-    [openInSidePane, workspaceKey],
+    [openInSidePane, workspace.workspaceKey],
   );
 
   const title = agent.title?.trim() || t("agentList.fallbackTitle");
+  const meta = secondaryLine ? [secondaryLine, timeAgo].filter(Boolean).join(" · ") : null;
   const accessibilityState = useMemo(() => ({ selected: isActive }), [isActive]);
 
   return (
@@ -188,16 +218,29 @@ function ConsoleAgentBlock({
         aria-selected={isActive}
         onPress={handleAgentPress}
         testID={`console-agent-row-${agent.id}`}
-        style={[styles.agentRow, isActive && styles.agentRowActive]}
+        style={styles.agentRow}
+        highlightStyle={styles.agentRowHighlight}
       >
-        <DensityIcon icon={ProviderIcon} size="md" color="foregroundMuted" />
-        <Text style={[styles.agentTitle, isActive && styles.textActive]} numberOfLines={1}>
-          {title}
-        </Text>
+        <AgentStatusDot bucket={bucket} />
+        <View style={styles.agentColumn}>
+          <Text style={[styles.agentTitle, isActive && styles.agentTitleActive]} numberOfLines={1}>
+            {title}
+          </Text>
+          {meta ? (
+            <Text style={styles.agentMeta} numberOfLines={1}>
+              {meta}
+            </Text>
+          ) : null}
+        </View>
         <StatusBadge
           label={getStatusBucketLabel(bucket, t)}
           variant={getBucketBadgeVariant(bucket)}
           size="xs"
+        />
+        <ConsoleWorkspaceMenuButton
+          workspace={workspace.workspace}
+          selected={workspace.isSelected}
+          testID={`console-agent-menu-${agent.id}`}
         />
       </PressHighlight>
 
@@ -209,7 +252,7 @@ function ConsoleAgentBlock({
           isActive={isSubagentRowFocused({
             row: subagent,
             serverId,
-            workspaceId,
+            workspaceId: workspace.workspaceId,
             focusedTarget,
           })}
           onOpenSubagent={handleOpenSubagent}
@@ -221,14 +264,40 @@ function ConsoleAgentBlock({
   );
 }
 
+function AgentStatusDot({ bucket }: { bucket: SidebarStateBucket }) {
+  const dotStyle = statusDotStyle(bucket);
+  return (
+    <View style={styles.dotSlot}>
+      <View style={[styles.dot, dotStyle]} testID={`console-agent-dot-${bucket}`} />
+    </View>
+  );
+}
+
+/** The dot band's colours, the same ones the sidebar's rows use for the same buckets. */
+function statusDotStyle(bucket: SidebarStateBucket) {
+  switch (bucket) {
+    case "needs_input":
+      return styles.dotNeedsInput;
+    case "failed":
+      return styles.dotFailed;
+    case "running":
+      return styles.dotRunning;
+    case "attention":
+      return styles.dotAttention;
+    case "done":
+      return styles.dotDone;
+  }
+}
+
 const styles = StyleSheet.create((theme) => ({
   scrollView: {
     flex: 1,
   },
   scrollContent: {
     flexGrow: 1,
-    paddingHorizontal: theme.spacing[4],
-    paddingVertical: theme.spacing[2],
+    paddingHorizontal: THOR_BOTTOM.gutter,
+    paddingTop: theme.spacing[2],
+    paddingBottom: theme.spacing[4],
     gap: theme.spacing[4],
   },
   emptyContainer: {
@@ -236,53 +305,104 @@ const styles = StyleSheet.create((theme) => ({
   },
   projectSection: {
     flexDirection: "column",
+  },
+  projectHeader: {
+    height: 32,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: theme.spacing[2],
     gap: theme.spacing[1.5],
   },
-  projectWorkspacesList: {
-    flexDirection: "column",
-    gap: theme.spacing[2],
+  projectInitial: {
+    fontSize: 10,
   },
-  // Interactive rows stay at least 8dp apart (P2-UX D6), including workspace → first agent.
+  projectName: {
+    fontSize: theme.fontSize[thorBottomType.label],
+    fontWeight: theme.fontWeight.medium,
+    color: theme.colors.foregroundMuted,
+  },
+  projectCount: {
+    fontSize: theme.fontSize[thorBottomType.label],
+    color: theme.colors.foregroundMuted,
+  },
   workspaceBlock: {
     flexDirection: "column",
-    gap: theme.spacing[2],
   },
-  agentsList: {
-    flexDirection: "column",
-    gap: theme.spacing[2],
-    paddingLeft: theme.spacing[4],
+  workspaceRow: {
+    height: 48,
+    justifyContent: "center",
+    paddingHorizontal: theme.spacing[2],
+    borderRadius: theme.borderRadius.lg,
+  },
+  workspaceRowHighlight: {
+    backgroundColor: theme.colors.interactionHighlight,
+  },
+  workspaceName: {
+    fontSize: theme.fontSize[thorBottomType.secondary],
+    fontWeight: theme.fontWeight.medium,
+    color: theme.colors.foregroundMuted,
   },
   agentBlock: {
     flexDirection: "column",
-    gap: theme.spacing[2],
   },
   agentRow: {
-    minHeight: density.rowHeight,
+    minHeight: THOR_BOTTOM.rowHeight,
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: theme.spacing[1.5],
-    paddingHorizontal: theme.spacing[2],
-    backgroundColor: theme.colors.surface1,
-    borderRadius: theme.borderRadius.md,
+    paddingLeft: theme.spacing[2],
+    paddingRight: theme.spacing[0.5],
+    borderRadius: theme.borderRadius.lg,
     gap: theme.spacing[2],
   },
-  agentRowActive: {
-    backgroundColor: theme.colors.surfaceSidebarSelected,
+  agentRowHighlight: {
+    backgroundColor: theme.colors.interactionHighlight,
+  },
+  agentColumn: {
+    flex: 1,
+    minWidth: 0,
+    justifyContent: "center",
+    gap: theme.spacing[0.5],
+  },
+  agentTitle: {
+    fontSize: theme.fontSize[thorBottomType.primary],
+    fontWeight: theme.fontWeight.normal,
+    color: theme.colors.foreground,
+  },
+  agentTitleActive: {
+    color: theme.colors.accent,
+  },
+  agentMeta: {
+    fontSize: theme.fontSize[thorBottomType.secondary],
+    color: theme.colors.foregroundMuted,
+  },
+  dotSlot: {
+    width: 16,
+    height: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: theme.borderRadius.full,
+  },
+  dotNeedsInput: {
+    backgroundColor: theme.colors.statusDotWarning,
+  },
+  dotFailed: {
+    backgroundColor: theme.colors.statusDotDanger,
+  },
+  dotRunning: {
+    backgroundColor: theme.colors.statusDotRunning,
+  },
+  dotAttention: {
+    backgroundColor: theme.colors.statusDotSuccess,
+  },
+  dotDone: {
+    backgroundColor: theme.colors.border,
   },
   subagentIndent: {
     marginLeft: theme.spacing[4],
-  },
-  agentTitle: {
-    flexGrow: 1,
-    flexShrink: 1,
-    flexBasis: "auto",
-    minWidth: 0,
-    fontSize: theme.fontSize.sm,
-    color: theme.colors.foreground,
-    fontWeight: theme.fontWeight.medium,
-  },
-  textActive: {
-    color: theme.colors.accent,
-    fontWeight: theme.fontWeight.semibold,
   },
 }));

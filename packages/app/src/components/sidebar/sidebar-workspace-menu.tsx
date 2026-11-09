@@ -1,6 +1,6 @@
 import { useMemo, type ComponentProps, type PropsWithChildren, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import type { PressableStateCallbackType } from "react-native";
+import type { PressableStateCallbackType, StyleProp, ViewStyle } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import {
   Archive,
@@ -134,6 +134,10 @@ export interface SidebarWorkspaceMenuProps {
    */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  // THOR(ux-v2): the lower screen's row has no title rail to offset the sidebar's trigger against,
+  // so it needs its own square `minTarget` box.
+  triggerStyle?: StyleProp<ViewStyle>;
+  triggerTestID?: string;
 }
 
 interface SidebarWorkspaceMenuItemsProps extends Omit<
@@ -300,6 +304,8 @@ export function SidebarWorkspaceMenu({
   openInFileManagerPath,
   open,
   onOpenChange,
+  triggerStyle: triggerStyleOverride,
+  triggerTestID,
 }: SidebarWorkspaceMenuProps) {
   const { t } = useTranslation();
   const workspaceTarget = useMemo<WorkspaceLabelTarget | null>(
@@ -312,10 +318,10 @@ export function SidebarWorkspaceMenu({
     <DropdownMenu compactMode="sheet" open={open} onOpenChange={onOpenChange}>
       <DropdownMenuTrigger
         hitSlop={8}
-        style={triggerStyle}
+        style={triggerStyleOverride ?? triggerStyle}
         accessibilityRole={isWeb ? undefined : "button"}
         accessibilityLabel={t("sidebar.workspace.actions.menu")}
-        testID={`sidebar-workspace-kebab-${workspaceKey}`}
+        testID={triggerTestID ?? `sidebar-workspace-kebab-${workspaceKey}`}
       >
         {renderTriggerIcon}
       </DropdownMenuTrigger>

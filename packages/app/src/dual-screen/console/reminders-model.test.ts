@@ -323,7 +323,7 @@ describe("selectConsoleReminders", () => {
     expect(result.remainingCount).toBe(2);
   });
 
-  it("formats 'Project · Agent' title and uses fallbackTitle for untitled agent", () => {
+  it("carries the agent title and the project separately, with fallbackTitle for untitled agents", () => {
     const agentWithTitle = createMockAgent({
       id: "ag-1",
       title: "Worker 1",
@@ -352,13 +352,46 @@ describe("selectConsoleReminders", () => {
     const session = createMockSession("srv-1", [agentWithTitle, agentWithoutTitle], [ws]);
     const result = selectConsoleReminders({ "srv-1": session }, mockT);
 
-    expect(result.reminders[0]?.title).toBe("PaseoCore · Worker 1");
-    expect(result.reminders[0]?.summary).toBe("Run deployment script");
+    // The row prints the agent name on its first line and the project on the second, so the two
+    // never repeat each other.
+    expect(result.reminders[0]?.agentName).toBe("Worker 1");
+    expect(result.reminders[0]?.projectName).toBe("PaseoCore");
 
     // Untitled agent must use fallbackTitle ("新会话"), not UUID slice
     expect(result.reminders[1]?.agentName).toBe("新会话");
-    expect(result.reminders[1]?.title).toBe("PaseoCore · 新会话");
-    expect(result.reminders[1]?.title).not.toContain("ag-untit");
+    expect(result.reminders[1]?.agentName).not.toContain("ag-untit");
+  });
+
+  it("tells a question apart from a tool approval", () => {
+    const questionAgent = createMockAgent({
+      id: "ag-question",
+      workspaceId: "ws-1",
+      status: "running",
+      pendingPermissions: [
+        {
+          id: "p1",
+          name: "ask_user_question",
+          kind: "question",
+          title: "Which rounding should I use?",
+          provider: "claude",
+        },
+      ],
+    });
+    const approvalAgent = createMockAgent({
+      id: "ag-approval",
+      workspaceId: "ws-1",
+      status: "running",
+      pendingPermissions: [
+        { id: "p2", name: "bash", kind: "tool", title: "Run npm test", provider: "claude" },
+      ],
+    });
+
+    const session = createMockSession("srv-1", [questionAgent, approvalAgent], [ws]);
+    const result = selectConsoleReminders({ "srv-1": session }, mockT);
+    const byAgentId = new Map(result.reminders.map((reminder) => [reminder.agentId, reminder]));
+
+    expect(byAgentId.get("ag-question")?.needsInputKind).toBe("question");
+    expect(byAgentId.get("ag-approval")?.needsInputKind).toBe("approval");
   });
 
   it("matches sidebar project name precedence (customName ?? displayName ?? fallback)", () => {
@@ -529,8 +562,7 @@ describe("consoleAlertTone", () => {
       bucket,
       projectName: "ledger-core",
       agentName: "agent",
-      title: "ledger-core · agent",
-      summary: bucket,
+      needsInputKind: bucket === "needs_input" ? "approval" : null,
       timestamp: null,
     };
   }

@@ -46,6 +46,19 @@ export const ar: TranslationResources = {
     conversation: {
       openOnTop: "فتح في الشاشة العلوية",
     },
+    reminder: {
+      needsAnswer: "بانتظار إجابتك",
+      needsApproval: "بانتظار موافقتك",
+      failed: "فشل",
+      readyToReview: "جاهز للمراجعة",
+      more: "{{count}} أخرى",
+    },
+    time: {
+      now: "الآن",
+      minutesAgo: "قبل {{count}} دقيقة",
+      hoursAgo: "قبل {{count}} ساعة",
+      daysAgo: "قبل {{count}} يوم",
+    },
   },
   common: {
     bottomSheetBackdrop: "خلفية اللوحة السفلية",

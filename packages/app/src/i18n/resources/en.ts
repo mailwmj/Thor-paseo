@@ -42,6 +42,19 @@ export const en = {
     conversation: {
       openOnTop: "Open on top",
     },
+    reminder: {
+      needsAnswer: "Waiting for your answer",
+      needsApproval: "Waiting for your approval",
+      failed: "Failed",
+      readyToReview: "Ready to review",
+      more: "{{count}} more",
+    },
+    time: {
+      now: "just now",
+      minutesAgo: "{{count}}m ago",
+      hoursAgo: "{{count}}h ago",
+      daysAgo: "{{count}}d ago",
+    },
   },
   common: {
     bottomSheetBackdrop: "Bottom sheet backdrop",

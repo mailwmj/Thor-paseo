@@ -1,7 +1,6 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import type { AgentPermissionRequest } from "@getpaseo/protocol/agent-types";
 import type { PendingPermission } from "@/types/shared";
 import { useShallow } from "zustand/shallow";
 import { useSessionStore, type Agent, type WorkspaceDescriptor } from "@/stores/session-store";
@@ -10,8 +9,8 @@ import {
   deriveSidebarStateBucket,
   type SidebarStateBucket,
 } from "@/utils/sidebar-agent-state";
-import { getStatusBucketLabel } from "@/hooks/sidebar-status-view-model";
 import { projectNameForWorkspace } from "@/hooks/sidebar-workspaces-view-model";
+import { consoleNeedsInputKind, type ConsoleNeedsInputKind } from "./agent-status-word";
 
 export type ConsoleReminderBucket = "needs_input" | "failed" | "attention";
 
@@ -23,8 +22,15 @@ export interface ConsoleReminder {
   bucket: ConsoleReminderBucket;
   projectName: string;
   agentName: string;
-  title: string;
-  summary: string;
+  /**
+   * Which card the row opens: a question or a tool approval (UX-v2 card S-01). Only ever set for
+   * `needs_input`; the other buckets have nothing to answer.
+   */
+  needsInputKind: ConsoleNeedsInputKind | null;
+  /**
+   * When the current status began, which is what the row's relative time means. Falls back through
+   * the agent's own timestamps for snapshots that do not carry an attention stamp.
+   */
   timestamp: Date | null;
 }
 
@@ -69,27 +75,6 @@ function isReminderBucket(bucket: SidebarStateBucket): bucket is ConsoleReminder
   return bucket === "needs_input" || bucket === "failed" || bucket === "attention";
 }
 
-function resolveAgentSummary(
-  agent: Agent,
-  bucket: ConsoleReminderBucket,
-  t: TFunction,
-  requests: AgentPermissionRequest[],
-): string {
-  if (bucket === "needs_input") {
-    const firstPerm = requests[0];
-    return (
-      firstPerm?.title ||
-      firstPerm?.description ||
-      firstPerm?.name ||
-      getStatusBucketLabel("needs_input", t)
-    );
-  }
-  if (bucket === "failed") {
-    return agent.lastError?.trim() || getStatusBucketLabel("failed", t);
-  }
-  return getStatusBucketLabel("attention", t);
-}
-
 function createConsoleReminder(
   serverId: string,
   workspaces: Map<string, WorkspaceDescriptor> | undefined,
@@ -119,8 +104,7 @@ function createConsoleReminder(
   const workspace = agent.workspaceId ? workspaces?.get(agent.workspaceId) : undefined;
   const projectName = workspace ? projectNameForWorkspace(workspace) : "";
   const agentName = agent.title?.trim() || t("agentList.fallbackTitle");
-  const title = projectName ? `${projectName} · ${agentName}` : agentName;
-  const summary = resolveAgentSummary(agent, bucket, t, requests);
+  const needsInputKind = bucket === "needs_input" ? consoleNeedsInputKind(requests) : null;
   const timestamp = agent.attentionTimestamp ?? agent.lastActivityAt ?? agent.updatedAt ?? null;
 
   return {
@@ -131,8 +115,7 @@ function createConsoleReminder(
     bucket,
     projectName,
     agentName,
-    title,
-    summary,
+    needsInputKind,
     timestamp,
   };
 }
@@ -145,7 +128,7 @@ function compareConsoleReminders(a: ConsoleReminder, b: ConsoleReminder): number
   const timeB = b.timestamp?.getTime() ?? 0;
   if (timeA !== timeB) return timeB - timeA;
 
-  return a.title.localeCompare(b.title);
+  return a.agentName.localeCompare(b.agentName);
 }
 
 function isBySliceInput(input: ConsoleRemindersInput): input is ConsoleRemindersBySliceInput {
