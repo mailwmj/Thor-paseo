@@ -1,0 +1,52 @@
+# relay 对照：开关关闭的对照包能不能经 relay 拿到实时数据
+
+日期：2026-11-09 11:07–11:10。全程没有任何 `adb reverse` 规则（`adb reverse --list` 为空），
+没有重启 daemon，没有排查网络。
+
+## 做法
+
+1. 装对照包 `artifacts/GATE-A-nodual-8950c34d8.apk`（`EXPO_PUBLIC_THOR_DUAL` 未设，
+   提交 `8950c34d8`）；装完后把设备上的 `base.apk` 拉回来核对
+   sha256 = `8f12cd923faeebb07f6c9a9a902e1d92a97496e52b4c8f25fd06c39ccd2d5cd0`，与文件一致。
+   它沿用同一份 app 数据（配对状态原样保留，没有重新配对）。
+2. `am force-stop` 后冷启动，等 60 秒，截图（`relay-control-apk-before-agent.png`）。
+3. 用 `paseo` CLI 造一条 fixture：临时工作区 `relay-control`（`wks_3ffbd6e35dc8455a`）+
+   agent `RELAY-CHECK`（`09ff0d2e`，pi/deepseek-flash，已 completed）。再等 30 秒截图
+   （`relay-control-apk-after-agent.png`）。
+4. 测完把该 agent 归档、工作区归档、`artifacts/gate-a-fixture/` 删除。
+
+## 观察
+
+- 冷启动 60 秒后：右侧是 `Workspace 不可用 / DESKTOP-CMU8JU6`，左侧 Workspaces 仍是
+  配对时的旧快照（只有 `peach`）。
+- CLI 新建的 `RELAY-CHECK` 与新工作区 `relay-control` **没有**出现在 app 里（30 秒后截图仍只有 `peach`）。
+- 该进程（pid 5202）的 logcat 里 **`relay` 与 `[HostRuntime]` 相关行一条都没有**：
+  只有 `Running "main"` 和 `[PushNotifications] Failed to register push token`。
+  摘录见 `relay-control-apk-logcat.txt`。
+
+作为对照，双屏包（`a3876ef4f`）在同一台设备、同一个 daemon、同样没有 `adb reverse` 时，
+日志反复打印下面这段（原文，地址已省略；来源第三轮 `evidence/relay-without-adb-reverse.txt`）：
+
+```
+W ReactNativeJS: 'relay_e2ee_channel_error', { err:
+W ReactNativeJS:    { name: 'Error',
+W ReactNativeJS:      message: 'WebSocket not open (readyState=2)',
+W ReactNativeJS:      stack: 'Error: WebSocket not open (readyState=2)\n    at send (address at index.android.bundle:…)' } }
+```
+
+也就是说：双屏包会报 relay 失败；对照包连日志都没有，但同样拿不到实时数据。
+
+## 结论
+
+**对照包经 relay 也连不上**：60 秒内没有实时数据，新建的 agent 不出现，界面停在
+`Workspace 不可用` 的旧快照。relay 连不上不是双屏包特有的问题。
+
+## 收尾
+
+- 换回双屏包 `artifacts/GATE-A-hotfix-a3876ef4f.apk`
+  （sha256 `9cb803451ee4b1e9b9b328359cf1b652cd30256ab19fb234f909608950af05fc`），冷启动正常：
+  `PaseoDual: state reason=enabled mounted=true visible=true displayOn=true foreground=true`，
+  下屏 Presentation 起来（截图底部为下屏首页）；因无 `adb reverse` 仍显示 `Workspace 不可用`。
+- 设备设置：`dual_screen_display_mode` = 0（原值），`stay_on_while_plugged_in` = 0（原值），
+  `adb reverse --list` 为空。
+- 用户已有的 agent/工作区全程只读；fixture 已归档清理。
