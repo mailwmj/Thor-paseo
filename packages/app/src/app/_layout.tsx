@@ -1038,7 +1038,9 @@ function RootAppTree() {
     <GestureHandlerRootView style={flexStyle}>
       <View style={layoutStyles.surfaceFill}>
         <LucideProvider strokeWidth={ICON_STROKE_WIDTH}>
-          <AddHostProvider>
+          {/* THOR(cross-root-shared): 双屏构建里上屏交出共享的添加主机流程，下屏第二个 RN root
+              借同一个实例，才不会在“更多 → 历史”页里抛 useAddHost requires AddHostProvider。 */}
+          <AddHostProvider flow={thorSharedRootInstances?.addHost}>
             <RootProviders>
               <RuntimeProviders>
                 <AppShell />

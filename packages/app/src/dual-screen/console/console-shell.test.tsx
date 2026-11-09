@@ -272,6 +272,43 @@ describe("ConsoleTabBar", () => {
     expect(useConsoleTabStore.getState().activeTab).toBe("more");
   });
 
+  it("pressing 更多 again on a subpage returns to the entry list", () => {
+    useConsoleTabStore.getState().openMoreSubpage("git");
+
+    act(() => {
+      root?.render(<ConsoleTabBar alertCount={0} />);
+    });
+    expect(useConsoleTabStore.getState().moreSubpage).toBe("git");
+
+    const moreTab = container?.querySelector('[data-testid="console-tab-more"]');
+    act(() => {
+      moreTab?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+
+    expect(useConsoleTabStore.getState().moreSubpage).toBeNull();
+    // Still the same tab: only the subpage was dropped.
+    expect(useConsoleTabStore.getState().activeTab).toBe("more");
+  });
+
+  it("pressing 更多 again on the entry list leaves the tab bar alone", () => {
+    useConsoleTabStore.getState().setActiveTab("more");
+    const before = useConsoleTabStore.getState();
+
+    act(() => {
+      root?.render(<ConsoleTabBar alertCount={0} />);
+    });
+
+    const moreTab = container?.querySelector('[data-testid="console-tab-more"]');
+    act(() => {
+      moreTab?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+
+    const after = useConsoleTabStore.getState();
+    expect(after.moreSubpage).toBeNull();
+    // No new state object: the store is not written when there is nothing to clear.
+    expect(after).toBe(before);
+  });
+
   it("opens a new agent draft for the visible workspace and returns to 输入", () => {
     releaseVisibleWorkspace = visibleWorkspaceStore.publish({
       selection: { serverId: "srv-1", workspaceId: "ws-1" },

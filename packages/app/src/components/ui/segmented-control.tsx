@@ -25,6 +25,11 @@ interface SegmentedControlProps<T extends string> {
   options: SegmentedControlOption<T>[];
   value: T;
   onValueChange: (value: T) => void;
+  /**
+   * THOR(lower-tabs): 下屏标签栏要能看到“点已选中的那一段”这个事件（再点“更多”回到入口列表）。
+   * 上游对已选中段的点击直接忽略，所以做成可选回调，不给任何调用方就等于上游行为。
+   */
+  onSelectedPress?: () => void;
   size?: ControlSize;
   hideLabels?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -50,6 +55,7 @@ export function SegmentedControl<T extends string>({
   options,
   value,
   onValueChange,
+  onSelectedPress,
   size: sizeProp,
   hideLabels = false,
   style,
@@ -87,6 +93,7 @@ export function SegmentedControl<T extends string>({
             labelSizeStyle={labelSizeStyle}
             currentValue={value}
             onValueChange={onValueChange}
+            onSelectedPress={onSelectedPress}
           />
         );
       })}
@@ -103,6 +110,7 @@ function SegmentItem<T extends string>({
   labelSizeStyle,
   currentValue,
   onValueChange,
+  onSelectedPress,
 }: {
   option: SegmentedControlOption<T>;
   isSelected: boolean;
@@ -112,16 +120,20 @@ function SegmentItem<T extends string>({
   labelSizeStyle: StyleProp<TextStyle>;
   currentValue: T;
   onValueChange: (value: T) => void;
+  onSelectedPress?: () => void;
 }) {
   const labelStyle = useMemo(
     () => [styles.label, labelSizeStyle, isSelected && styles.labelSelected],
     [labelSizeStyle, isSelected],
   );
   const handlePress = useCallback(() => {
-    if (!option.disabled && option.value !== currentValue) {
+    if (option.disabled) return;
+    if (option.value !== currentValue) {
       onValueChange(option.value);
+      return;
     }
-  }, [option.disabled, option.value, currentValue, onValueChange]);
+    onSelectedPress?.();
+  }, [option.disabled, option.value, currentValue, onValueChange, onSelectedPress]);
   const pressableStyle = useCallback(
     ({ hovered, pressed }: PressableStateCallbackType & { hovered?: boolean }) => [
       styles.segment,

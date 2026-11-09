@@ -57,9 +57,19 @@ export function ConsoleTabBar({
   const { t } = useTranslation();
   const storeActiveTab = useConsoleTabStore((state) => state.activeTab);
   const setActiveTab = useConsoleTabStore((state) => state.setActiveTab);
+  const moreSubpage = useConsoleTabStore((state) => state.moreSubpage);
+  const setMoreSubpage = useConsoleTabStore((state) => state.setMoreSubpage);
   const currentTab = activeTabProp ?? storeActiveTab;
 
   const handleSelectTab = onTabChange ?? setActiveTab;
+
+  // A segment press that lands on the tab already shown does not change the tab value, so the
+  // store never resets the subpage and the user stays inside it. P2-UX 3b: pressing "more" again
+  // is the way back to the entry list; every other tab keeps upstream behaviour (nothing).
+  const handleSelectedPress = useCallback(() => {
+    if (currentTab !== "more" || moreSubpage === null) return;
+    setMoreSubpage(null);
+  }, [currentTab, moreSubpage, setMoreSubpage]);
 
   const options = useMemo<SegmentedControlOption<ConsoleTabId>[]>(
     () =>
@@ -90,6 +100,7 @@ export function ConsoleTabBar({
         options={options}
         value={currentTab}
         onValueChange={handleSelectTab}
+        onSelectedPress={handleSelectedPress}
         size="md"
         style={styles.segmentedOverride}
         testID="console-tabbar"

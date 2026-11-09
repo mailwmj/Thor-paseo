@@ -303,6 +303,10 @@ export default defineConfig({
         find: /^expo-linking$/,
         replacement: path.resolve(__dirname, "test-stubs/expo-linking.ts"),
       },
+      {
+        find: /^expo-camera$/,
+        replacement: path.resolve(__dirname, "test-stubs/expo-camera.ts"),
+      },
       // No Node implementation: every call on the real module rejects, so a test
       // touching a persisted store drowns in unhandled rejections.
       {

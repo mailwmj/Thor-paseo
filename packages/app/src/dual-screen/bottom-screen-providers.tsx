@@ -16,6 +16,7 @@ import { KeyboardActionDispatcherProvider } from "@/keyboard/keyboard-action-dis
 import { CommandCenterProvider } from "@/command-center/provider";
 import { ComposerEditingSessionsProvider } from "@/composer/editing-session";
 import { SheetHostScope } from "@/components/ui/isolated-bottom-sheet-modal";
+import { AddHostProvider } from "@/hosts/add-host";
 import { ApprovalPreemptionProvider } from "./overlays/approval-preemption";
 import { BottomConfirmDialogHost } from "./overlays/bottom-confirm-dialog-host";
 import { sharedRootInstances } from "./shared/instances";
@@ -42,7 +43,13 @@ export function BottomScreenProviders({ children }: { children: ReactNode }) {
       <KeyboardActionDispatcherProvider dispatcher={sharedRootInstances.dispatcher}>
         <CommandCenterProvider registry={sharedRootInstances.registry}>
           <ComposerEditingSessionsProvider sessions={sharedRootInstances.sessions}>
-            <OverlayProviders>{children}</OverlayProviders>
+            {/* THOR(cross-root-shared): “更多 → 历史”页就是上游的 SessionsScreenContent，它经
+                `useImportSession → useHostChooser → useAddHost` 直接读 AddHost 上下文。上屏把 provider
+                挂在 ExpoRoot 之上、Presentation 继承不到，所以这里交出同一个流程实例；添主机的
+                弹层仍由上屏的 AddHostFlowHost 画，下屏不另画一份。 */}
+            <AddHostProvider flow={sharedRootInstances.addHost}>
+              <OverlayProviders>{children}</OverlayProviders>
+            </AddHostProvider>
           </ComposerEditingSessionsProvider>
         </CommandCenterProvider>
       </KeyboardActionDispatcherProvider>

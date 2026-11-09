@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 
 export type LucideIcon = ComponentType<{
   size?: number;
@@ -7,6 +7,9 @@ export type LucideIcon = ComponentType<{
 }>;
 
 const StubIcon: LucideIcon = () => null;
+
+/** The real provider only publishes a stroke width; nothing in a test reads it. */
+export const LucideProvider = ({ children }: { children?: ReactNode }) => children ?? null;
 
 export const Activity = StubIcon;
 export const AlertTriangle = StubIcon;

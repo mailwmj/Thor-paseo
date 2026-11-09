@@ -14,6 +14,13 @@ vi.mock("lucide-react-native", async (importOriginal) => {
   };
 });
 
+// The shared bottom-sheet double refuses to answer `useBottomSheetModal`; the approval-preemption
+// provider in this tree only needs `dismissAll`.
+vi.mock("@gorhom/bottom-sheet", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useBottomSheetModal: () => ({ dismissAll: () => {} }),
+}));
+
 import { useKeyboardActionDispatcher } from "@/keyboard/keyboard-action-dispatcher-context";
 import { useCommandCenterContributions } from "@/command-center/provider";
 import {
