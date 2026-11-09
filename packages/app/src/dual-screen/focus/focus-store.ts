@@ -106,15 +106,29 @@ export function createThorFocusStore() {
     publish({ focusedId: id, visible: visible && ringFor(id) !== null, ring: ringFor(id) });
   }
 
-  /** The first element that declares itself the start of `matches`, else the first registered. */
+  /**
+   * The first element that declares itself the start of `matches`, else the first registered. A
+   * measured element wins over an unmeasured one of the same rank: the ring has to be able to draw
+   * where the cursor lands.
+   */
   function firstMatching(matches: (registration: ThorFocusRegistration) => boolean): string | null {
-    let fallback: string | null = null;
+    let initialMeasured: string | null = null;
+    let anyMeasured: string | null = null;
+    let initialUnmeasured: string | null = null;
+    let anyUnmeasured: string | null = null;
     for (const registration of registrations.values()) {
       if (!matches(registration)) continue;
-      if (registration.initial) return registration.id;
-      fallback ??= registration.id;
+      const measured = registration.rect !== null;
+      if (registration.initial) {
+        if (measured) initialMeasured ??= registration.id;
+        else initialUnmeasured ??= registration.id;
+      } else if (measured) {
+        anyMeasured ??= registration.id;
+      } else {
+        anyUnmeasured ??= registration.id;
+      }
     }
-    return fallback;
+    return initialMeasured ?? anyMeasured ?? initialUnmeasured ?? anyUnmeasured;
   }
 
   /** The next group's first button, used when the cursor falls back to a band. */
@@ -194,8 +208,13 @@ export function createThorFocusStore() {
     },
 
     /** The page's declared first button for a band; the first registered one is the fallback. */
-    declareInitial(group: ThorFocusGroup, id: string | null) {
+    declareInitial(group: ThorFocusGroup, id: string) {
       initialIdByGroup[group] = id;
+    },
+
+    /** The scope that declared the band's first stop is leaving; only its own id is dropped. */
+    clearInitial(group: ThorFocusGroup, id: string) {
+      if (initialIdByGroup[group] === id) initialIdByGroup[group] = null;
     },
 
     /**

@@ -8,6 +8,7 @@ import { AdaptiveModalSheet } from "@/components/adaptive-modal-sheet";
 import { Button } from "@/components/ui/button";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { ThorFocusTrap } from "../focus/thor-focus-scope";
+import { ThorFocusRingLayer } from "../focus/thor-focus-ring";
 import { ThorFocusTarget } from "../focus/thor-focus-target";
 import { KeyHint } from "../shared/key-hint";
 import { THOR_BOTTOM } from "../shared/thor-ui";
@@ -148,7 +149,9 @@ export function BottomConfirmDialogHost() {
   const footer = useMemo(() => {
     if (!bodyLines) return undefined;
     return (
-      <>
+      // The sheet is drawn above the lower screen's own tree, so its rings are drawn here, above
+      // its own panel, instead of by the root overlay behind it (card R1-02).
+      <View style={[styles.focusRow, styles.footerRow]}>
         <ConfirmFocus focusId={CANCEL_FOCUS_ID} onActivate={cancel}>
           <Button
             variant="secondary"
@@ -171,7 +174,8 @@ export function BottomConfirmDialogHost() {
             {request?.input.confirmLabel ?? t("common.actions.confirm")}
           </Button>
         </ConfirmFocus>
-      </>
+        <ThorFocusRingLayer />
+      </View>
     );
   }, [bodyLines, cancel, confirm, request, t]);
 
@@ -237,7 +241,7 @@ export function BottomConfirmDialogHost() {
         testID="bottom-confirm-dialog"
       >
         <Text style={styles.message}>{input.message}</Text>
-        <View style={styles.actions}>
+        <View style={[styles.focusRow, styles.actionsSpacing]}>
           <ConfirmFocus focusId={CANCEL_FOCUS_ID} onActivate={cancel}>
             <Button
               variant="secondary"
@@ -258,6 +262,7 @@ export function BottomConfirmDialogHost() {
               {input.confirmLabel ?? t("common.actions.confirm")}
             </Button>
           </ConfirmFocus>
+          <ThorFocusRingLayer />
         </View>
       </AdaptiveModalSheet>
     </ThorFocusTrap>
@@ -265,9 +270,8 @@ export function BottomConfirmDialogHost() {
 }
 
 /**
- * A sheet button the lower screen's cursor can stand on (card S-12). The sheet is presented above
- * this screen's own view tree, so the ring is drawn by the button itself instead of the root
- * overlay, which would land behind the sheet.
+ * A sheet button the lower screen's cursor can stand on (card S-12). The ring around it is drawn by
+ * the layer next to it, above the panel the button is in (card R1-02).
  */
 function ConfirmFocus({
   focusId,
@@ -287,7 +291,6 @@ function ConfirmFocus({
       initial={initial}
       radius={SHEET_ACTION_RADIUS}
       style={styles.actionSlot}
-      focusedStyle={styles.actionFocusRing}
     >
       {children}
     </ThorFocusTarget>
@@ -299,10 +302,19 @@ const styles = StyleSheet.create((theme) => ({
     color: theme.colors.foregroundMuted,
     fontSize: theme.fontSize.base,
   },
-  actions: {
+  // The sheet is above the root overlay, so its rings are drawn inside this row (card R1-02): the
+  // row is what they are measured against, and its 8dp of footer padding is where they sit.
+  focusRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: theme.spacing[2],
+  },
+  // The sheet's footer row takes the width it is given; the message layout keeps the row's own
+  // height instead, or the buttons would sink into the sheet's leftover space.
+  footerRow: {
+    flexGrow: 1,
+  },
+  actionsSpacing: {
     marginTop: theme.spacing[4],
   },
   action: {
@@ -312,11 +324,6 @@ const styles = StyleSheet.create((theme) => ({
   // The focus wrapper takes the button's share of the row, so wrapping adds no width.
   actionSlot: {
     flex: 1,
-  },
-  actionFocusRing: {
-    borderWidth: THOR_BOTTOM.focusRingWidth,
-    borderColor: theme.colors.foreground,
-    borderRadius: SHEET_ACTION_RADIUS,
   },
   // The sheet's own content inset is for a card body; this layout owns its rows' rails.
   structuredContent: {

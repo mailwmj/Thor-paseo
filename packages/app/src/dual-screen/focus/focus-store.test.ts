@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createThorFocusStore } from "./focus-store";
+import { createThorFocusStore, type ThorFocusGroup } from "./focus-store";
 
 /** One 40x40 element, from its centre, so the numbers read like the layout they describe. */
 function rect(centerX: number, centerY: number, size = 40) {
@@ -479,6 +479,45 @@ describe("the lower screen's focus cursor", () => {
     store.setPage("conversation:a1");
     store.move("right");
     expect(store.getSnapshot().focusedId).toBe("card-option");
+    expect(store.getSnapshot().ring).not.toBeNull();
+  });
+
+  it("starts a conversation page on its input area and walks up into the header (card R1-02)", () => {
+    const store = createThorFocusStore();
+    const add = (
+      id: string,
+      group: ThorFocusGroup,
+      area: ReturnType<typeof rect>,
+      initial = false,
+    ) => {
+      store.register(id, {
+        group,
+        trapId: null,
+        initial,
+        radius: 8,
+        onActivate: undefined,
+        onFocus: undefined,
+        scrollIntoView: undefined,
+      });
+      store.setRect(id, area);
+    };
+
+    // The tab bar, the conversation page's header row and the dock along the bottom.
+    add("tab-input", "tabbar", rect(35, 26, 70), true);
+    add("header-back", "content", rect(36, 82, 48));
+    add("header-open-on-top", "content", rect(470, 82, 100));
+    add("composer", "content", rect(267, 760, 510));
+    store.declareInitial("content", "composer");
+
+    store.move("down");
+    expect(store.getSnapshot().focusedId).toBe("composer");
+    // The dock spans the width, so the nearest control above it is the one at its right end.
+    store.move("up");
+    expect(store.getSnapshot().focusedId).toBe("header-open-on-top");
+    store.move("left");
+    expect(store.getSnapshot().focusedId).toBe("header-back");
+    store.move("up");
+    expect(store.getSnapshot().focusedId).toBe("tab-input");
     expect(store.getSnapshot().ring).not.toBeNull();
   });
 

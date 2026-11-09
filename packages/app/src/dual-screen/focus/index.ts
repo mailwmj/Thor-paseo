@@ -19,3 +19,4 @@ export {
   type ThorFocusableProps,
 } from "./thor-focus-scope";
 export { ThorFocusTarget } from "./thor-focus-target";
+export { ThorFocusRingLayer } from "./thor-focus-ring";
