@@ -148,11 +148,20 @@ describe("ConsoleUsageTab", () => {
     expect(state.requestedHost).toBe("host-b");
   });
 
-  it("keeps Paseo's own controls: refresh, and the host filter when there is more than one", () => {
+  it("drops the title row: no refresh-all and no settings cog on the lower screen", () => {
     showWorkspace("host-a");
     render(<ConsoleUsageTab />);
 
-    expect(screen.getByTestId("usage-refresh-all")).toBeTruthy();
+    expect(screen.queryByTestId("usage-refresh-all")).toBeNull();
+    expect(screen.queryByTestId("usage-options-menu")).toBeNull();
+    // Each card refreshes itself instead.
+    expect(screen.getAllByTestId("usage-refresh").length).toBeGreaterThan(0);
+  });
+
+  it("keeps the host filter while there is a host to choose", () => {
+    showWorkspace("host-a");
+    render(<ConsoleUsageTab />);
+
     expect(screen.getByTestId("usage-host-filter-trigger")).toBeTruthy();
   });
 

@@ -34,6 +34,12 @@ function statusText(report: UsageReport, t: TFunction): string | null {
 const ThemedRotateCw = withUnistyles(RotateCw);
 const ThemedLoadingSpinner = withUnistyles(LoadingSpinner);
 
+/**
+ * THOR(ux-v2) S-09: `console` is the lower screen's card. It drops the padding the settings card
+ * supplies there, runs one size up, and prints the freshness under the title instead of the footer.
+ */
+export type UsageCardVariant = "default" | "console";
+
 export function UsageCard({
   serverId,
   agentId,
@@ -42,6 +48,7 @@ export function UsageCard({
   pinnable,
   refreshable,
   compact = false,
+  variant = "default",
 }: {
   serverId: string;
   agentId?: string;
@@ -52,6 +59,7 @@ export function UsageCard({
   /** Whether the header has a Refresh button. Without one the freshness shows on the card. */
   refreshable: boolean;
   compact?: boolean;
+  variant?: UsageCardVariant;
 }) {
   const { t } = useTranslation();
   const isCompact = useIsCompactFormFactor();
@@ -64,10 +72,21 @@ export function UsageCard({
   const { windows, balances, details, planLabel, successfulAt, retained, messages } =
     resolveUsageReport(entry, t);
 
-  const containerStyle = useMemo(
-    () => [styles.container, compact ? styles.containerCompact : styles.containerPadded],
-    [compact],
+  const chrome = useMemo(
+    () => resolveCardChrome(variant, showsFreshnessInline),
+    [variant, showsFreshnessInline],
   );
+  const containerStyle = useMemo(
+    () => [
+      styles.container,
+      compact ? styles.containerCompact : styles.containerPadded,
+      // THOR(ux-v2) S-09: the console card wraps its own padding and packs tighter.
+      chrome.container,
+    ],
+    [compact, chrome],
+  );
+  const headerStyle = useMemo(() => [styles.header, chrome.header], [chrome]);
+  const nameStyle = useMemo(() => [styles.name, chrome.name], [chrome]);
   const dotStyle = useMemo(
     () => [
       styles.statusDot,
@@ -79,9 +98,9 @@ export function UsageCard({
 
   return (
     <View style={containerStyle} testID={`usage-report-${entry.id}`}>
-      <View style={styles.header}>
+      <View style={headerStyle}>
         <UsageSourceIcon svg={entry.icon ?? null} size={14} />
-        <Text style={styles.name} numberOfLines={1}>
+        <Text style={nameStyle} numberOfLines={1}>
           {entry.sourceLabel}
         </Text>
         {planLabel ? <StatusBadge label={planLabel} variant="muted" size="xs" /> : null}
@@ -104,8 +123,17 @@ export function UsageCard({
         ) : null}
       </View>
 
+      {chrome.freshnessUnderTitle ? (
+        <UsageFreshness
+          successfulAt={successfulAt}
+          retained={retained}
+          style={styles.freshnessConsole}
+          testID="usage-freshness"
+        />
+      ) : null}
+
       {messages.length > 0 ? (
-        <Text style={styles.error} testID="usage-login-error">
+        <Text style={chrome.error} numberOfLines={chrome.errorLines} testID="usage-login-error">
           {messages.join("\n")}
         </Text>
       ) : null}
@@ -148,7 +176,7 @@ export function UsageCard({
           <Text style={styles.footer} numberOfLines={1}>
             {footer}
           </Text>
-          {showsFreshnessInline ? (
+          {chrome.freshnessInFooter ? (
             <UsageFreshness
               successfulAt={successfulAt}
               retained={retained}
@@ -160,12 +188,30 @@ export function UsageCard({
       ) : null}
 
       {refreshState === "failed" ? (
-        <Text style={styles.error} testID="usage-refresh-error">
+        <Text style={chrome.error} numberOfLines={chrome.errorLines} testID="usage-refresh-error">
           {t("providerUsage.refreshFailed")}
         </Text>
       ) : null}
     </View>
   );
+}
+
+/**
+ * THOR(ux-v2) S-09: the two shapes `UsageCard` draws. The console card runs one size up, prints
+ * the freshness under the title row, and keeps its errors to two readable lines; everything else
+ * is the settings card the upper screen and the sidebar already use.
+ */
+function resolveCardChrome(variant: UsageCardVariant, showsFreshnessInline: boolean) {
+  const isConsole = variant === "console";
+  return {
+    container: isConsole ? styles.containerConsole : null,
+    header: isConsole ? styles.headerConsole : null,
+    name: isConsole ? styles.nameConsole : null,
+    error: isConsole ? styles.errorConsole : styles.error,
+    errorLines: isConsole ? 2 : undefined,
+    freshnessUnderTitle: isConsole && showsFreshnessInline,
+    freshnessInFooter: showsFreshnessInline && !isConsole,
+  };
 }
 
 function CardWindowBar({
@@ -300,15 +346,29 @@ const styles = StyleSheet.create((theme) => ({
   containerCompact: {
     gap: theme.spacing[3],
   },
+  // THOR(ux-v2) S-09: the console tab's card owns no padding — the card frame in `UsageList` does.
+  containerConsole: {
+    gap: theme.spacing[2],
+    paddingVertical: 0,
+    paddingHorizontal: 0,
+  },
   header: {
     flexDirection: "row",
     alignItems: "center",
     gap: theme.spacing[2],
   },
+  // THOR(ux-v2) S-09: one 40dp title row; the 44dp refresh target overhangs it, nothing is clipped.
+  headerConsole: {
+    height: 40,
+  },
   name: {
     flexShrink: 1,
     color: theme.colors.foreground,
     fontSize: theme.fontSize.base,
+  },
+  // THOR(ux-v2) S-09: the lower screen names the provider one size up.
+  nameConsole: {
+    fontSize: theme.fontSize.lg,
   },
   headerSpacer: {
     flex: 1,
@@ -360,6 +420,12 @@ const styles = StyleSheet.create((theme) => ({
     fontSize: theme.fontSize.sm,
     lineHeight: theme.fontSize.sm * 1.4,
   },
+  // THOR(ux-v2) S-09: readable at arm's length on the lower screen, and capped at two lines.
+  errorConsole: {
+    color: theme.colors.statusDanger,
+    fontSize: theme.fontSize.base,
+    lineHeight: theme.fontSize.base * 1.4,
+  },
   footerRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -372,6 +438,11 @@ const styles = StyleSheet.create((theme) => ({
   },
   freshness: {
     flexShrink: 0,
+    color: theme.colors.foregroundMuted,
+    fontSize: theme.fontSize.sm,
+  },
+  // THOR(ux-v2) S-09: the freshness sits under the title row on the console card.
+  freshnessConsole: {
     color: theme.colors.foregroundMuted,
     fontSize: theme.fontSize.sm,
   },
