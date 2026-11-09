@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, type ReactNode } from "react";
 import { Pressable, Text, View, type PressableStateCallbackType } from "react-native";
 import type { StyleProp, TextStyle, ViewStyle } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
@@ -30,6 +30,12 @@ interface SegmentedControlProps<T extends string> {
    * 上游对已选中段的点击直接忽略，所以做成可选回调，不给任何调用方就等于上游行为。
    */
   onSelectedPress?: () => void;
+  /**
+   * THOR(ux-v2): the lower screen's focus cursor needs each segment's real rectangle on the surface
+   * (card T-04). Reported from the segment itself, so the ring hugs a label of any width. Omitted
+   * everywhere else, which is upstream behaviour.
+   */
+  onSegmentRect?: (value: T, rect: { x: number; y: number; width: number; height: number }) => void;
   size?: ControlSize;
   hideLabels?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -56,6 +62,7 @@ export function SegmentedControl<T extends string>({
   value,
   onValueChange,
   onSelectedPress,
+  onSegmentRect,
   size: sizeProp,
   hideLabels = false,
   style,
@@ -94,6 +101,7 @@ export function SegmentedControl<T extends string>({
             currentValue={value}
             onValueChange={onValueChange}
             onSelectedPress={onSelectedPress}
+            onSegmentRect={onSegmentRect}
           />
         );
       })}
@@ -111,6 +119,7 @@ function SegmentItem<T extends string>({
   currentValue,
   onValueChange,
   onSelectedPress,
+  onSegmentRect,
 }: {
   option: SegmentedControlOption<T>;
   isSelected: boolean;
@@ -121,7 +130,17 @@ function SegmentItem<T extends string>({
   currentValue: T;
   onValueChange: (value: T) => void;
   onSelectedPress?: () => void;
+  onSegmentRect?: (value: T, rect: { x: number; y: number; width: number; height: number }) => void;
 }) {
+  // THOR(ux-v2): measured in window coordinates, which on the lower display are the surface's, so
+  // the ring lands on the segment without any origin arithmetic here.
+  const segmentRef = useRef<View | null>(null);
+  const reportRect = useCallback(() => {
+    if (!onSegmentRect) return;
+    segmentRef.current?.measureInWindow((x, y, width, height) => {
+      onSegmentRect(option.value, { x, y, width, height });
+    });
+  }, [onSegmentRect, option.value]);
   const labelStyle = useMemo(
     () => [styles.label, labelSizeStyle, isSelected && styles.labelSelected],
     [labelSizeStyle, isSelected],
@@ -151,6 +170,8 @@ function SegmentItem<T extends string>({
   );
   return (
     <Pressable
+      ref={segmentRef}
+      onLayout={onSegmentRect ? reportRect : undefined}
       accessibilityRole="button"
       accessibilityState={accessibilityState}
       aria-selected={isSelected}

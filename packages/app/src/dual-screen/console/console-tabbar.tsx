@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { View } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
@@ -20,6 +20,8 @@ import {
 } from "@/components/ui/icon-button-chrome";
 import { useVisibleWorkspace } from "../shared/visible-workspace";
 import { THOR_BOTTOM } from "../shared/thor-ui";
+import { thorFocus } from "../focus/focus-store";
+import { useThorFocusRegistration } from "../focus/thor-focus-scope";
 import { useConsoleTabStore, type ConsoleTabId } from "./console-tab-store";
 import { startNewAgentFromConsole } from "./open-new-agent-draft";
 
@@ -79,6 +81,26 @@ export function ConsoleTabBar({
     setMoreSubpage(null);
   }, [currentTab, moreSubpage, setMoreSubpage]);
 
+  // UX-v2 card T-04: the cross moves between the segments, and moving onto one selects it — that is
+  // "← → directly switch tabs, focus follows". ``↑`` from the page lands on the tab on screen.
+  useEffect(() => {
+    thorFocus.declareInitial("tabbar", tabFocusId(currentTab));
+  }, [currentTab]);
+  const focusHandlers = useMemo(
+    () =>
+      CONSOLE_TABS.map((tab) => ({
+        id: tabFocusId(tab.id),
+        select: () => handleSelectTab(tab.id),
+      })),
+    [handleSelectTab],
+  );
+  const handleSegmentRect = useCallback(
+    (value: ConsoleTabId, rect: { x: number; y: number; width: number; height: number }) => {
+      thorFocus.setRect(tabFocusId(value), rect);
+    },
+    [],
+  );
+
   const options = useMemo<SegmentedControlOption<ConsoleTabId>[]>(
     () =>
       CONSOLE_TABS.map((tab) => {
@@ -104,11 +126,15 @@ export function ConsoleTabBar({
 
   return (
     <View style={styles.tabBar} testID="console-tabbar-container">
+      {focusHandlers.map((segment) => (
+        <ThorTabSegment key={segment.id} id={segment.id} select={segment.select} />
+      ))}
       <SegmentedControl
         options={options}
         value={currentTab}
         onValueChange={handleSelectTab}
         onSelectedPress={handleSelectedPress}
+        onSegmentRect={handleSegmentRect}
         size="md"
         style={styles.segmentedOverride}
         testID="console-tabbar"
@@ -116,6 +142,27 @@ export function ConsoleTabBar({
       <AddAgentButton />
     </View>
   );
+}
+
+/** The cursor id of a tab's segment; the ring and the store both key off it. */
+function tabFocusId(tab: ConsoleTabId): string {
+  return `console-tab-focus-${tab}`;
+}
+
+/**
+ * A segment's registration, kept out of the option list: `SegmentedControl` draws the segments
+ * itself, so the cursor is registered beside it and measured from the rect it reports.
+ */
+function ThorTabSegment({ id, select }: { id: string; select: () => void }) {
+  useThorFocusRegistration({
+    id,
+    onActivate: select,
+    // Moving onto a segment selects its tab, which is what makes ← → switch tabs.
+    onFocus: select,
+    // A segment is a full pill; the ring's radius grows it by 4.
+    radius: THOR_BOTTOM.tabSegmentHeight / 2,
+  });
+  return null;
 }
 
 /**

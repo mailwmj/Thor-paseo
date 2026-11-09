@@ -18,6 +18,7 @@ const FREE: ThorKeyContext = {
   moreSubpageOpen: false,
   terminal: null,
   terminalPassThrough: true,
+  focusVisible: false,
 };
 
 function press(keyName: string, context: Partial<ThorKeyContext> = {}): ThorKeyIntent | null {
@@ -63,8 +64,8 @@ describe("gamepad key table", () => {
     expect(findThorKeyId("BUTTON_SELECT")).toBe("select");
     expect(findThorKeyId("DPAD_UP")).toBe("dpad-up");
     expect(findThorKeyId("BUTTON_MODE")).toBeNull();
-    // The cross is ordinary navigation away from a terminal, so the press is left alone.
-    expect(press("DPAD_UP")).toBeNull();
+    // The cross drives the lower screen's own focus cursor, so it is never left to the system.
+    expect(press("DPAD_UP")).toEqual({ kind: "focus-move", direction: "up" });
   });
 });
 
@@ -95,8 +96,44 @@ describe("a free screen", () => {
     expect(press("BUTTON_Y")).toEqual({ kind: "back-to-input" });
   });
 
-  it("has nothing for A to confirm", () => {
+  it("has nothing for A to confirm until the cursor is on something", () => {
     expect(press("BUTTON_A")).toEqual({ kind: "none" });
+    expect(press("BUTTON_A", { focusVisible: true })).toEqual({ kind: "focus-activate" });
+  });
+
+  it("moves its focus cursor with the cross", () => {
+    expect(press("DPAD_UP")).toEqual({ kind: "focus-move", direction: "up" });
+    expect(press("DPAD_DOWN")).toEqual({ kind: "focus-move", direction: "down" });
+    expect(press("DPAD_LEFT")).toEqual({ kind: "focus-move", direction: "left" });
+    expect(press("DPAD_RIGHT")).toEqual({ kind: "focus-move", direction: "right" });
+  });
+
+  it("leaves the cross to the system while the keyboard is up", () => {
+    // The key map's "typing" column: the cross is ordinary editing navigation there.
+    expect(press("DPAD_DOWN", { keyboardVisible: true })).toBeNull();
+  });
+
+  it("keeps the cursor's keys off the upper screen while a card or overlay is up", () => {
+    // An unanswered card owns A and the cross; an overlay owns every key but B (P2-UX §4).
+    expect(press("DPAD_DOWN", { approvalVisible: true, focusVisible: true })).toEqual({
+      kind: "none",
+    });
+    expect(press("BUTTON_A", { approvalVisible: true, focusVisible: true })).toEqual({
+      kind: "approval-allow",
+    });
+    expect(press("DPAD_DOWN", { overlayVisible: true, focusVisible: true })).toEqual({
+      kind: "none",
+    });
+  });
+
+  it("gives the cross back to the terminal while pass-through is on", () => {
+    expect(
+      press("DPAD_DOWN", { terminal: TERMINAL, terminalPassThrough: true, focusVisible: true }),
+    ).toEqual({
+      kind: "terminal-key",
+      target: TERMINAL,
+      input: { key: "ArrowDown", ctrl: false, shift: false, alt: false },
+    });
   });
 
   it("has nothing for L3 either: pass-through needs a terminal", () => {
@@ -177,7 +214,8 @@ describe("a terminal the lower editor types into", () => {
       kind: "close-conversation",
     });
     expect(press("BUTTON_B", muted)).toEqual({ kind: "none" });
-    expect(press("DPAD_UP", muted)).toBeNull();
+    // Pass-through off is a free screen, so the cross drives the lower cursor again (card T-04).
+    expect(press("DPAD_UP", muted)).toEqual({ kind: "focus-move", direction: "up" });
   });
 
   it("gives the approval card and an overlay the keys back first", () => {
@@ -284,13 +322,14 @@ describe("B walks back one layer at a time and never leaves the app", () => {
     ];
     const states: ThorKeyContext[] = [];
     for (const extra of facts) {
-      for (let index = 0; index < 32; index += 1) {
+      for (let index = 0; index < 64; index += 1) {
         states.push({
           keyboardVisible: (index & 1) !== 0,
           approvalVisible: (index & 2) !== 0,
           overlayVisible: (index & 4) !== 0,
           conversationOpen: (index & 8) !== 0,
           moreSubpageOpen: (index & 16) !== 0,
+          focusVisible: (index & 32) !== 0,
           ...extra,
         });
       }

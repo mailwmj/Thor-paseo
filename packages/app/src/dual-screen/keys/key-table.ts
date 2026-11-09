@@ -87,8 +87,13 @@ export type ThorKeyIntent =
   | { kind: "close-more-subpage" }
   | { kind: "approval-allow" }
   | { kind: "approval-deny" }
+  | { kind: "focus-move"; direction: ThorFocusDirection }
+  | { kind: "focus-activate" }
   | { kind: "terminal-key"; target: TerminalSurfaceTarget; input: TerminalSurfaceKeyInput }
   | { kind: "toggle-terminal-pass-through" };
+
+/** The cross, for the focus cursor the lower screen draws itself (UX-v2 card T-04). */
+export type ThorFocusDirection = "up" | "down" | "left" | "right";
 
 /** What the lower screen is showing right now. Read at press time, never from a render. */
 export interface ThorKeyContext {
@@ -109,6 +114,11 @@ export interface ThorKeyContext {
   terminal: TerminalSurfaceTarget | null;
   /** L3's switch: false means the pad drives the lower screen even while a terminal has the editor. */
   terminalPassThrough: boolean;
+  /**
+   * The lower screen's focus cursor is showing an element (UX-v2 card T-04). A can then activate
+   * that element instead of doing nothing; with no cursor it keeps the table's "nothing" answer.
+   */
+  focusVisible: boolean;
 }
 
 export interface ThorKeyPress extends ThorKeyContext {
@@ -146,12 +156,12 @@ function backIntent(press: ThorKeyPress): ThorKeyIntent {
   return NONE;
 }
 
-/** Every key's job on a free lower screen. A has nothing to confirm until a card offers it. */
+/** Every key's job on a free lower screen. A only acts when the cursor is on something. */
 const FREE_SCREEN_INTENTS: Record<
   Exclude<ThorKeyId, ThorDpadKeyId>,
   (press: ThorKeyPress) => ThorKeyIntent
 > = {
-  a: () => NONE,
+  a: (press) => (press.focusVisible ? { kind: "focus-activate" } : NONE),
   b: backIntent,
   x: () => ({ kind: "focus-input" }),
   y: () => ({ kind: "back-to-input" }),
@@ -171,12 +181,24 @@ function isDpadKeyId(key: ThorKeyId): key is ThorDpadKeyId {
   return DPAD_KEY_IDS.has(key);
 }
 
+const DPAD_DIRECTION: Record<ThorDpadKeyId, ThorFocusDirection> = {
+  "dpad-up": "up",
+  "dpad-down": "down",
+  "dpad-left": "left",
+  "dpad-right": "right",
+};
+
 /**
- * A free lower screen leaves the cross to the system: it is ordinary navigation there, and P2-13
- * never claimed it.
+ * A free lower screen gives the cross to its own focus cursor (UX-V2 card T-04), except while the
+ * keyboard is up: there the cross stays the system's, which is what the key map's "typing" column
+ * says. With no keyboard it is `focus-move` even when a terminal tab is behind it and pass-through is
+ * off — that is the state in which the user asked for the pad to drive the lower screen.
  */
 function freeScreenIntent(key: ThorKeyId, press: ThorKeyPress): ThorKeyIntent | null {
-  if (isDpadKeyId(key)) return null;
+  if (isDpadKeyId(key)) {
+    if (press.keyboardVisible) return null;
+    return { kind: "focus-move", direction: DPAD_DIRECTION[key] };
+  }
   return FREE_SCREEN_INTENTS[key](press);
 }
 

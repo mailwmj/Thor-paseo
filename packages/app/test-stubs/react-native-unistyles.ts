@@ -22,6 +22,8 @@ const testTheme = {
     statusDotRunning: "#268ae0",
     accent: "#2563eb",
     accentForeground: "#ffffff",
+    // UX-v2: the focus ring draws the element's highlight in these colours.
+    interactionHighlight: "rgba(0, 0, 0, 0.06)",
     destructive: "#dc2626",
     destructiveForeground: "#ffffff",
     surface1: "#fafafa",

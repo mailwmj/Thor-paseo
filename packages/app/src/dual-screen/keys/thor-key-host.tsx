@@ -21,6 +21,7 @@ import { useConsoleTabStore } from "../console/console-tab-store";
 import { startNewAgentFromConsole } from "../console/open-new-agent-draft";
 import { useConsoleWorkspacesModel } from "../console/workspaces-model";
 import { useDualScreenStore } from "../dual-screen-store";
+import { thorFocus } from "../focus/focus-store";
 import { subscribeGamepadKey } from "../native";
 import { sharedRootInstances } from "../shared/instances";
 import { visibleWorkspaceStore } from "../shared/visible-workspace";
@@ -132,6 +133,12 @@ export function ThorKeyHost() {
       approvalDeny: () => {
         approvalKeyActions.respond("deny");
       },
+      focusMove: (direction) => {
+        thorFocus.move(direction);
+      },
+      focusActivate: () => {
+        thorFocus.activate();
+      },
       terminalKey: (target, input) => {
         terminalSurfaceInput.sendKey(target, input);
       },
@@ -193,6 +200,7 @@ function readContext(): ThorKeyContext {
     moreSubpageOpen: tabs.moreSubpage !== null,
     terminal: readTerminalTarget(),
     terminalPassThrough: terminalPassThroughMode.getEnabled(),
+    focusVisible: thorFocus.getSnapshot().visible,
   };
 }
 
