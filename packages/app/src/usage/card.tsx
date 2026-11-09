@@ -133,7 +133,9 @@ export function UsageCard({
           {details.map((detail) => (
             <View key={detail.id} style={styles.detailRow}>
               <Text style={styles.detailLabel} numberOfLines={1}>
-                {detail.label}
+                {/* THOR(ux-v2 T-06): plugin detail rows ship their own English label, e.g. the
+                    "Balance"/"Granted" pair the lower usage tab shows; word them like the rest. */}
+                {formatProviderUsageLabel(detail.id, detail.label, t)}
               </Text>
               <Text style={styles.detailValue} numberOfLines={1}>
                 {detail.value}
