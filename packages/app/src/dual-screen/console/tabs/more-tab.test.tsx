@@ -61,6 +61,10 @@ vi.mock("@/components/file-explorer-pane", () => ({
   },
 }));
 
+vi.mock("./files-services", () => ({
+  FilesServices: () => <div data-testid="files-services" />,
+}));
+
 vi.mock("../console-git-tab", () => ({
   ConsoleGitTab: () => <div data-testid="console-git-tab" />,
 }));
@@ -169,6 +173,8 @@ describe("ConsoleMoreTab pages", () => {
     expect(explorer.getAttribute("data-server")).toBe("host");
     expect(explorer.getAttribute("data-workspace")).toBe("ws");
     expect(explorer.getAttribute("data-root")).toBe("/work/thor");
+    // The running services that answer on an address sit above the tree (P2-09).
+    expect(screen.getByTestId("files-services")).toBeTruthy();
 
     // The page hands the explorer's file taps to the upper screen's main pane.
     const openFile = spies.fileExplorer.at(-1)?.onOpenFile;

@@ -1,5 +1,7 @@
 import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
 import { usePanelStore } from "@/stores/panel-store";
+// THOR(files-dual): the dual-screen top has no Explorer, so nothing may pop it open.
+import { getIsThorDualActive } from "@/dual-top-clean";
 
 /** Reveals the actual destination after placement and deduplication, including existing tabs. */
 export function revealWorkspaceTab(workspaceKey: string, tabId: string | null): string | null {
@@ -12,7 +14,10 @@ export function revealWorkspaceTab(workspaceKey: string, tabId: string | null): 
   store.focusTab(workspaceKey, tabId);
   const panels = usePanelStore.getState();
   if (store.layoutMode === "compact" && destination.host === "explorer") {
-    panels.showMobileFileExplorer();
+    // THOR(files-dual): a file target never reveals the Explorer the dual-screen top hides.
+    if (!getIsThorDualActive()) {
+      panels.showMobileFileExplorer();
+    }
   } else {
     panels.showMobileAgent();
   }

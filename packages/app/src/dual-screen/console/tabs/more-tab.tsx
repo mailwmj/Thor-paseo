@@ -29,6 +29,7 @@ import { openWorkspaceTargetAtLocation } from "@/workspace-tabs/open-beside";
 import { useVisibleWorkspace } from "../../shared/visible-workspace";
 import { useConsoleTabStore, type ConsoleMoreSubpage } from "../console-tab-store";
 import { ConsoleGitTab } from "../console-git-tab";
+import { FilesServices } from "./files-services";
 
 /**
  * The pages this tab draws itself. `search` and `settings` are the upper screen's own surfaces and
@@ -222,12 +223,17 @@ function MoreFilesPage() {
   }
 
   return (
-    <FileExplorerPane
-      serverId={selection.serverId}
-      workspaceId={selection.workspaceId}
-      workspaceRoot={workspaceRoot}
-      onOpenFile={handleOpenFile}
-    />
+    <View style={styles.filesPage}>
+      <FilesServices />
+      <View style={styles.filesTree}>
+        <FileExplorerPane
+          serverId={selection.serverId}
+          workspaceId={selection.workspaceId}
+          workspaceRoot={workspaceRoot}
+          onOpenFile={handleOpenFile}
+        />
+      </View>
+    </View>
   );
 }
 
@@ -325,6 +331,14 @@ const styles = StyleSheet.create((theme) => ({
     fontWeight: theme.fontWeight.semibold,
   },
   pageBody: {
+    flex: 1,
+    minHeight: 0,
+  },
+  filesPage: {
+    flex: 1,
+    minHeight: 0,
+  },
+  filesTree: {
     flex: 1,
     minHeight: 0,
   },
