@@ -6,10 +6,12 @@ import { WorkspaceTabMeasurementScope } from "./workspace-desktop-tabs-row";
 export function AdaptiveWorkspaceChrome({
   compactHeader,
   children,
+  // THOR(top-clean): 外部传入的顶部 safe area 样式（双屏桌面端在状态栏下保留 inset）
   style,
 }: {
   compactHeader: ReactNode;
   children: ReactNode;
+  // THOR(top-clean): 外部传入的顶部 safe area 样式
   style?: StyleProp<ViewStyle>;
 }) {
   const [width, setWidth] = useState<number | null>(null);
@@ -20,6 +22,7 @@ export function AdaptiveWorkspaceChrome({
   const isCompact = width !== null && shouldUseCompactWorkspaceHeader(width);
   return (
     <WorkspaceTabMeasurementScope>
+      {/* THOR(top-clean): 紧凑头部自己处理 inset，所以紧凑时不加 padding */}
       <View onLayout={measure} style={isCompact ? undefined : style}>
         {selectWorkspaceChrome({ width, compact: compactHeader, full: children })}
       </View>
