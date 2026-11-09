@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Composer } from "@/composer";
 import type { ComposerEditingSession } from "@/composer/editing-session";
 import type { ComposerTextSource } from "@/composer/text-source";
-import type { TextReplacement } from "@/composer/types";
+import type { MessagePayload, TextReplacement } from "@/composer/types";
 import type { UserComposerAttachment } from "@/attachments/types";
 import { terminalSurfaceInput } from "@/terminal/runtime/terminal-surface-input";
 import {
@@ -49,6 +49,8 @@ export function TerminalComposer({
   const textRef = useRef("");
   const keyBarRef = useRef(IDLE_TERMINAL_KEY_BAR_STATE);
   const [ctrlActive, setCtrlActive] = useState(false);
+  const [textReplacement, setTextReplacement] = useState(INITIAL_TEXT_REPLACEMENT);
+  const replacementSeq = useRef(0);
   const [, commit] = useReducer((revision: number) => revision + 1, 0);
   const textSource = useMemo<ComposerTextSource>(
     () => ({
@@ -69,8 +71,15 @@ export function TerminalComposer({
       keyBarRef.current = sticky.state;
       setCtrlActive(false);
       if (sticky.input) {
-        // The chord replaces the character: it belongs to the terminal, not to the line.
+        // The chord replaces the character: it belongs to the terminal, not to the line. The editor
+        // already took the keystroke, so put it back to the text the line still holds.
         terminalSurfaceInput.sendKey(targetRef.current, sticky.input);
+        replacementSeq.current += 1;
+        setTextReplacement({
+          kind: "replace",
+          key: `terminal-chord-${replacementSeq.current}`,
+          text: current,
+        });
         return;
       }
     }
@@ -90,8 +99,10 @@ export function TerminalComposer({
   // P2-UX §4: the pad reaches this terminal through the one gamepad subscriber in
   // `dual-screen/keys` (P2-13b). A second subscriber here would act on the same press twice.
 
-  const submitLine = useCallback(async () => {
-    const line = textRef.current;
+  // The submit path clears the editor before it hands the line over, so the line comes from the
+  // payload: reading `textRef` here would find it already empty.
+  const submitLine = useCallback(async (payload: MessagePayload) => {
+    const line = payload.text;
     if (line.length === 0) return;
     terminalSurfaceInput.sendText(targetRef.current, line);
     terminalSurfaceInput.sendKey(targetRef.current, TERMINAL_ENTER_INPUT);
@@ -125,7 +136,7 @@ export function TerminalComposer({
         onSubmitMessage={submitLine}
         textSource={textSource}
         onChangeText={writeText}
-        textReplacement={INITIAL_TEXT_REPLACEMENT}
+        textReplacement={textReplacement}
         attachments={noAttachments}
         onChangeAttachments={noop}
         cwd=""
@@ -151,7 +162,9 @@ function TerminalKeyButton({
   return (
     <Button
       variant="outline"
-      size="md"
+      // THOR(terminal-composer): two rows of touch-sized keys plus the line editor do not fit above
+      // the keyboard, so the pad uses the design system's tight-chrome size.
+      size="sm"
       style={styles.keyButton}
       accessibilityLabel={terminalKeyBarControlLabel(control)}
       accessibilityState={accessibilityState}

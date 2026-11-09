@@ -4,7 +4,7 @@ import { ScrollView } from "@/components/ui/scroll-view";
 import { useState, useCallback, useMemo, useRef, type ReactNode } from "react";
 import { View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
-import { resolveInlineComposerCapacity } from "./internal/capacity";
+import { resolveComposerSlotCapacity, resolveInlineComposerCapacity } from "./internal/capacity";
 import { useFullscreenSlotFrame } from "./internal/fullscreen";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { HEADER_INNER_HEIGHT } from "@/constants/layout";
@@ -16,6 +16,8 @@ interface ComposerDockProps {
   fullscreen?: boolean;
   // THOR(bottom-composer): Use the lower window width for composer capacity.
   compactLayout?: boolean;
+  /** See the native dock: a terminal's fixed-height editor takes the whole capacity. */
+  capacityFraction?: number;
 }
 
 export function ComposerDock({
@@ -23,6 +25,7 @@ export function ComposerDock({
   centered = false,
   fullscreen = false,
   compactLayout,
+  capacityFraction,
 }: ComposerDockProps) {
   const windowCompact = useIsCompactFormFactor();
   const compact = compactLayout ?? windowCompact;
@@ -30,8 +33,20 @@ export function ComposerDock({
   const surfaceRef = useRef<View>(null);
   const fullscreenFrame = useFullscreenSlotFrame(fullscreen, surfaceRef, surfaceSize);
   const constraint = useMemo(
-    () => ({ maxHeight: resolveInlineComposerCapacity(surfaceSize?.height, compact) }),
-    [surfaceSize?.height, compact],
+    () => ({
+      maxHeight:
+        capacityFraction === undefined || surfaceSize?.height === undefined
+          ? resolveInlineComposerCapacity(surfaceSize?.height, compact)
+          : resolveComposerSlotCapacity(
+              {
+                keyboardReserve: 0,
+                capacity: surfaceSize.height,
+                viewportHeight: surfaceSize.height,
+              },
+              { compact, fullscreen: false, fraction: capacityFraction },
+            ),
+    }),
+    [capacityFraction, surfaceSize?.height, compact],
   );
   const measureViewport = useCallback((event: import("react-native").LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;

@@ -81,8 +81,9 @@ function ComposerViewportContent({
   style,
   fullscreen = false,
   compactLayout,
+  capacityFraction,
   ...props
-}: ViewProps & { fullscreen?: boolean; compactLayout?: boolean }) {
+}: ViewProps & { fullscreen?: boolean; compactLayout?: boolean; capacityFraction?: number }) {
   const windowCompact = useIsCompactFormFactor();
   const compact = compactLayout ?? windowCompact;
   const sizing = useContext(ViewportSizing);
@@ -90,7 +91,11 @@ function ComposerViewportContent({
   const constraint = useAnimatedStyle(() => ({
     // Only viewport changes and keyboard start/end events trigger layout. Motion
     // stays in KeyboardTranslateView and never changes this constraint per frame.
-    maxHeight: resolveComposerSlotCapacity(sizing.value, { compact, fullscreen }),
+    maxHeight: resolveComposerSlotCapacity(sizing.value, {
+      compact,
+      fullscreen,
+      fraction: capacityFraction,
+    }),
   }));
 
   return (
@@ -127,6 +132,12 @@ interface ComposerDockProps {
   fullscreen?: boolean;
   // THOR(bottom-composer): Dock capacity follows the window containing the editor.
   compactLayout?: boolean;
+  /**
+   * THOR(terminal-composer): the share of the dock capacity this slot may take. The upper-screen
+   * terminal's key bar plus line editor is fixed-height chrome with no conversation above it to
+   * keep room for, so a terminal target takes the whole capacity instead of the compact 60%.
+   */
+  capacityFraction?: number;
 }
 
 /** The stationary viewport, translated surface, and bounded composer are one owner. */
@@ -135,6 +146,7 @@ export function ComposerDock({
   centered = false,
   fullscreen = false,
   compactLayout,
+  capacityFraction,
 }: ComposerDockProps) {
   const insets = useSafeAreaInsets();
   const contentMaxWidth = resolveContentMaxWidth(useAppSettings().settings);
@@ -226,6 +238,7 @@ export function ComposerDock({
           style={fullscreen ? dockStyles.fullscreenSlot : dockStyles.composer}
           fullscreen={fullscreen}
           compactLayout={compactLayout}
+          capacityFraction={capacityFraction}
         >
           <View
             style={

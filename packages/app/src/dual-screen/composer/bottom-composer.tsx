@@ -155,7 +155,13 @@ export function BottomComposerScreen() {
     );
   return (
     <BottomKeyboardShiftProvider>
-      <ComposerDock fullscreen={fullscreen} compactLayout={surface ? surface.widthDp < 600 : true}>
+      <ComposerDock
+        fullscreen={fullscreen}
+        compactLayout={surface ? surface.widthDp < 600 : true}
+        // THOR(terminal-composer): the terminal's key bar plus line editor are fixed-height and
+        // have no conversation above to keep room for; 60% of the capacity clips them off-screen.
+        capacityFraction={target?.kind === "terminal" ? 1 : undefined}
+      >
         <ConsoleShell showReservedInputArea={false} />
         {content}
       </ComposerDock>

@@ -95,6 +95,11 @@ export function resolveInlineComposerCapacity(
 export interface ComposerSlotLayout {
   compact: boolean;
   fullscreen: boolean;
+  /**
+   * Share of the capacity the slot may take, when the caller knows better than `compact` does.
+   * Defaults to the compact/wide split of `resolveInlineComposerCapacity`.
+   */
+  fraction?: number;
 }
 
 /** The bound on the composer slot: inline capacity, or the whole viewport in fullscreen. */
@@ -105,5 +110,6 @@ export function resolveComposerSlotCapacity(
   "worklet";
   if (sizing === undefined) return undefined;
   if (layout.fullscreen) return sizing.viewportHeight;
+  if (layout.fraction !== undefined) return sizing.capacity * layout.fraction;
   return resolveInlineComposerCapacity(sizing.capacity, layout.compact);
 }

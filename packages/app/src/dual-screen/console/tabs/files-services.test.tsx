@@ -24,8 +24,10 @@ vi.mock("@/stores/session-store-hooks", () => ({
   useWorkspaceFields: () => scripts,
 }));
 
+const connection = vi.hoisted(() => ({ activeConnection: null as unknown }));
+
 vi.mock("@/runtime/host-runtime", () => ({
-  useHostRuntimeSnapshot: () => ({ activeConnection: null }),
+  useHostRuntimeSnapshot: () => ({ activeConnection: connection.activeConnection }),
 }));
 
 vi.mock("react-i18next", async (importOriginal) => {
@@ -79,31 +81,59 @@ afterEach(() => {
 });
 
 describe("FilesServices", () => {
-  it("lists a running service with the address upstream resolves for it", () => {
-    scripts.push(service({}));
+  beforeEach(() => {
+    connection.activeConnection = { type: "directTcp", endpoint: "daemon-host:6767" };
+  });
+
+  it("lists a service on the daemon's own host, which the device can reach", () => {
+    scripts.push(service({ port: 5173 }));
     render(<FilesServices />);
 
     const row = screen.getByTestId("console-more-files-service-web");
-    expect(row.textContent).toBe("weblocalhost:5173");
+    expect(row.textContent).toBe("webdaemon-host:5173");
+    fireEvent.click(row);
+    expect(spies.openBrowserTarget).toHaveBeenCalledWith("http://daemon-host:5173");
   });
 
-  it("hands the address to the browser target placeholder", () => {
-    scripts.push(service({ port: 8080 }));
-    render(<FilesServices />);
-
-    fireEvent.click(screen.getByTestId("console-more-files-service-web"));
-    expect(spies.openBrowserTarget).toHaveBeenCalledWith("http://localhost:8080");
-  });
-
-  it("prefers the public proxy address when the daemon publishes one", () => {
-    scripts.push(service({ publicProxyUrl: "https://web.tailnet.ts.net" }));
-    render(<FilesServices />);
-
-    expect(screen.getByTestId("console-more-files-service-web").textContent).toBe(
-      "webweb.tailnet.ts.net",
+  it("leaves out a service whose only address is the daemon's localhost proxy", () => {
+    connection.activeConnection = { type: "relay", serverId: "srv" };
+    scripts.push(
+      service({ localProxyUrl: "http://web--main--repo.localhost:6767" }),
+      service({ scriptName: "api", localProxyUrl: "http://api.localhost:6767" }),
     );
-    fireEvent.click(screen.getByTestId("console-more-files-service-web"));
+    render(<FilesServices />);
+
+    expect(screen.queryByTestId("console-more-files-services")).toBeNull();
+  });
+
+  it("prefers the public alias when the daemon publishes one", () => {
+    connection.activeConnection = { type: "relay", serverId: "srv" };
+    scripts.push(
+      service({
+        publicProxyUrl: "https://web.tailnet.ts.net",
+        localProxyUrl: "http://web--main--repo.localhost:6767",
+      }),
+    );
+    render(<FilesServices />);
+
+    const row = screen.getByTestId("console-more-files-service-web");
+    expect(row.textContent).toBe("webweb.tailnet.ts.net");
+    fireEvent.click(row);
     expect(spies.openBrowserTarget).toHaveBeenCalledWith("https://web.tailnet.ts.net");
+  });
+
+  it("keeps the reachable rows while dropping the local-only ones", () => {
+    // No port means no direct address, so only the daemon-side proxy name is left.
+    scripts.push(
+      service({ scriptName: "dev", port: null, localProxyUrl: "http://dev.localhost:6767" }),
+      service({ scriptName: "docs", port: 4000 }),
+    );
+    render(<FilesServices />);
+
+    expect(screen.queryByTestId("console-more-files-service-dev")).toBeNull();
+    expect(screen.getByTestId("console-more-files-service-docs").textContent).toBe(
+      "docsdaemon-host:4000",
+    );
   });
 
   it("renders nothing when no script answers on an address", () => {

@@ -175,3 +175,62 @@ it("preserves arbitrary file state while exposing the original value to its pane
     agentId: "a",
   });
 });
+
+it("binds a preview opened without a focused agent to the workspace's latest one", async () => {
+  const { bindPreviewToFocusedAgent } = await import("@/workspace-tabs/bottom-composer-target");
+  const terminalFocused = layout(tab({ kind: "terminal", terminalId: "t" }));
+  const file = { kind: "file", path: "a.ts" } as const;
+
+  // The upper screen shows a terminal, so the workspace's latest agent answers for the preview.
+  expect(bindPreviewToFocusedAgent(terminalFocused, file, undefined, "latest")).toEqual({
+    __thorBottomComposer: { agentId: "latest" },
+  });
+  // A focused agent still wins, and a workspace with no agent leaves the preview unbound.
+  expect(
+    bindPreviewToFocusedAgent(
+      layout(tab({ kind: "agent", agentId: "a" })),
+      file,
+      undefined,
+      "latest",
+    ),
+  ).toEqual({ __thorBottomComposer: { agentId: "a" } });
+  expect(bindPreviewToFocusedAgent(terminalFocused, file, undefined, null)).toBeUndefined();
+});
+
+it("closing the focused draft tab lands on real content, not the neighbouring draft", async () => {
+  const { __setThorDualActiveForTest } = await import("@/dual-top-clean");
+  const { createWorkspaceLayoutStore, collectAllTabs, findPaneById } =
+    await import("@/stores/workspace-layout-store");
+  const store = createWorkspaceLayoutStore();
+  const workspaceKey = "host:workspace";
+  __setThorDualActiveForTest(true);
+  try {
+    const open = (kind: "agent" | "draft", id: string) =>
+      store.getState().openTab({
+        workspaceKey,
+        target: kind === "agent" ? { kind, agentId: id } : { kind, draftId: id },
+        intent: "reveal",
+      });
+    open("agent", "a");
+    open("draft", "draft-b");
+    const closing = open("draft", "draft-c");
+    if (!closing) throw new Error("the draft tab did not open");
+
+    store.getState().closeTab(workspaceKey, closing);
+
+    const layoutAfter = store.getState().layoutByWorkspace[workspaceKey]!;
+    const focusedTabId =
+      findPaneById(layoutAfter.root, layoutAfter.focusedPaneId)?.focusedTabId ?? null;
+    const focusedTab = collectAllTabs(layoutAfter.root).find(
+      (entry) => entry.tabId === focusedTabId,
+    );
+    expect(focusedTab?.target).toEqual({ kind: "agent", agentId: "a" });
+    expect(resolveBottomComposerTarget(layoutAfter)).toEqual({
+      kind: "agent",
+      tabId: focusedTabId,
+      agentId: "a",
+    });
+  } finally {
+    __setThorDualActiveForTest(null);
+  }
+}, 30000);

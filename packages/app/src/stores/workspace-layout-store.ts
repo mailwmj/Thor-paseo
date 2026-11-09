@@ -1,7 +1,10 @@
 import { getIsThorDualActive } from "@/dual-top-clean";
+// THOR(preview-binding): the workspace's latest agent stands in when no agent is focused.
+import { latestTopLevelAgentId } from "@/workspace-tabs/latest-agent";
 import { THOR_DUAL_ENABLED } from "@/dual-build-flag";
 import {
   bindPreviewToFocusedAgent,
+  focusNearestNonDraftTab,
   preservePreviewBinding,
 } from "@/workspace-tabs/bottom-composer-target";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -1108,10 +1111,17 @@ export function createWorkspaceLayoutStore(
           if (!normalizedWorkspaceKey || !normalizedTarget) {
             return null;
           }
-          // THOR(bottom-composer): Capture a preview's agent before opening changes focus.
+          // THOR(bottom-composer): Capture a preview's agent before opening changes focus. Without
+          // a focused agent (the upper screen shows a terminal) the workspace's latest agent
+          // answers for it; only a workspace with no agent leaves the lower editor disabled.
           const previousLayout = get().layoutByWorkspace[normalizedWorkspaceKey];
           const previewState = getIsThorDualActive()
-            ? bindPreviewToFocusedAgent(previousLayout, normalizedTarget, input.state)
+            ? bindPreviewToFocusedAgent(
+                previousLayout,
+                normalizedTarget,
+                input.state,
+                latestTopLevelAgentId(normalizedWorkspaceKey),
+              )
             : input.state;
           const parentTabId = resolveOpenParentTabId(
             get(),
@@ -1476,12 +1486,19 @@ export function createWorkspaceLayoutStore(
               return state;
             }
 
+            // THOR(draft-close): closing an empty draft tab must not hand the focus — and so the
+            // lower editor — to another empty draft that looks exactly the same.
+            const settledLayout =
+              getIsThorDualActive() && closingTab?.target.kind === "draft"
+                ? focusNearestNonDraftTab(nextLayout)
+                : nextLayout;
+
             return {
               ...withoutFocusRestoration(state, normalizedWorkspaceKey),
-              ...reconcileRememberedSidePane(state, normalizedWorkspaceKey, nextLayout),
+              ...reconcileRememberedSidePane(state, normalizedWorkspaceKey, settledLayout),
               layoutByWorkspace: {
                 ...state.layoutByWorkspace,
-                [normalizedWorkspaceKey]: nextLayout,
+                [normalizedWorkspaceKey]: settledLayout,
               },
             };
           });
@@ -1629,7 +1646,12 @@ export function createWorkspaceLayoutStore(
                 nextState = preservePreviewBinding(previousTab, tabState);
               }
             } else if (getIsThorDualActive()) {
-              nextState = bindPreviewToFocusedAgent(currentLayout, normalizedTarget, tabState);
+              nextState = bindPreviewToFocusedAgent(
+                currentLayout,
+                normalizedTarget,
+                tabState,
+                latestTopLevelAgentId(normalizedWorkspaceKey),
+              );
             }
           }
           const result = replaceTabTargetInLayout({

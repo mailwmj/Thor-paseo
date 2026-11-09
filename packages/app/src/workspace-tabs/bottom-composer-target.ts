@@ -3,6 +3,7 @@ import type { JsonValue } from "@getpaseo/protocol/agent-types";
 import {
   collectAllTabs,
   findPaneById,
+  focusTabInLayout,
   type WorkspaceLayout,
 } from "@/stores/workspace-layout-actions";
 import type {
@@ -67,10 +68,13 @@ export function bindPreviewToFocusedAgent(
   layout: WorkspaceLayout | undefined,
   target: WorkspaceTabTarget,
   state: JsonValue | undefined,
+  /** THOR(preview-binding): used when the upper screen has no agent to bind (a focused terminal). */
+  fallbackAgentId?: string | null,
 ): JsonValue | undefined {
   if (target.kind !== "file" && target.kind !== "browser") return state;
   const focused = resolveBottomComposerTarget(layout);
-  return focused?.kind === "agent" ? wrapPreviewState(focused.agentId, state) : state;
+  const agentId = focused?.kind === "agent" ? focused.agentId : (fallbackAgentId ?? null);
+  return agentId ? wrapPreviewState(agentId, state) : state;
 }
 
 export function preservePreviewBinding(
@@ -98,4 +102,35 @@ export function findComposerAgentTab(layout: WorkspaceLayout, agentId: string) {
       (tab) => tab.target.kind === "agent" && tab.target.agentId === agentId,
     ) ?? null
   );
+}
+
+/**
+ * THOR(draft-close): An empty draft tab is an editor for an agent that does not exist yet, and every
+ * draft carries the same label and the same placeholder. Closing the focused one therefore handed
+ * the focus to the neighbouring draft, which read as the closed draft coming back — and the lower
+ * editor then created another agent. Land on the nearest tab the lower editor can address (an agent
+ * or a terminal), or failing that the nearest tab that is not a draft; the lower editor follows the
+ * focused tab, so it returns to real content (P2-UX D5).
+ */
+export function focusNearestNonDraftTab(layout: WorkspaceLayout): WorkspaceLayout {
+  const pane = findPaneById(layout.root, layout.focusedPaneId);
+  if (!pane) return layout;
+  const focusedIndex = pane.tabIds.indexOf(pane.focusedTabId ?? "");
+  if (focusedIndex < 0) return layout;
+  const tabById = new Map(collectAllTabs(layout.root).map((tab) => [tab.tabId, tab]));
+  if (tabById.get(pane.focusedTabId ?? "")?.target.kind !== "draft") return layout;
+
+  let fallback: WorkspaceTab | null = null;
+  for (let offset = 1; offset < pane.tabIds.length; offset += 1) {
+    for (const candidateIndex of [focusedIndex + offset, focusedIndex - offset]) {
+      const candidateId = pane.tabIds[candidateIndex];
+      const candidate = candidateId ? tabById.get(candidateId) : undefined;
+      if (!candidate || candidate.target.kind === "draft") continue;
+      if (candidate.target.kind === "agent" || candidate.target.kind === "terminal") {
+        return focusTabInLayout({ layout, tabId: candidate.tabId }) ?? layout;
+      }
+      fallback ??= candidate;
+    }
+  }
+  return fallback ? (focusTabInLayout({ layout, tabId: fallback.tabId }) ?? layout) : layout;
 }
