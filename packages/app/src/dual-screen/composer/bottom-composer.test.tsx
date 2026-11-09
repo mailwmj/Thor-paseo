@@ -64,11 +64,21 @@ vi.mock("@/composer/dock", () => ({
 vi.mock("@/composer", () => ({ Composer: () => <div data-testid="disabled" /> }));
 vi.mock("@/composer/draft/input-draft", () => ({ useAgentInputDraft: () => ({}) }));
 vi.mock("@/panels/agent-tracks", () => ({
-  AgentTracks: ({ trailingContent }: { trailingContent: React.ReactNode }) => (
-    <div>{trailingContent}</div>
+  AgentTracks: ({
+    trailingContent,
+    parentAgentId,
+  }: {
+    trailingContent: React.ReactNode;
+    parentAgentId: string | null;
+  }) => (
+    <div data-testid="tracks" data-parent={parentAgentId ?? ""}>
+      {trailingContent}
+    </div>
   ),
 }));
-vi.mock("@/subagents/parent", () => ({ useParentAgentId: () => null }));
+vi.mock("@/subagents/parent", () => ({
+  useParentAgentId: (_server: string, id: string) => (id === "b" ? "a" : null),
+}));
 vi.mock("@/stores/session-store", () => ({
   useSessionStore: (selector: (s: unknown) => unknown) =>
     selector({
@@ -91,10 +101,12 @@ vi.mock("@/stores/workspace-layout-store", () => {
 vi.mock("@/panels/agent-panel", () => ({
   ActiveAgentComposer: ({
     agentId,
+    placeholder,
     editingSession,
     onSendStart,
   }: {
     agentId: string;
+    placeholder: string;
     onSendStart: import("@/composer/submit").ComposerSendFeedback;
     editingSession: import("@/composer/editing-session").ComposerEditingSession;
   }) => {
@@ -113,7 +125,7 @@ vi.mock("@/panels/agent-panel", () => ({
       state.finish = onSendStart();
     }, [onSendStart]);
     return (
-      <div data-testid="editor" onClick={send}>
+      <div data-testid="editor" data-placeholder={placeholder} onClick={send}>
         {agentId}
       </div>
     );
@@ -218,6 +230,18 @@ describe("bottom composer screen", () => {
     await render();
     expect(node.querySelectorAll('[data-testid="editor"]')).toHaveLength(1);
     expect(node.textContent).toContain("b");
+    expect(node.querySelector('[data-testid="editor"]')?.getAttribute("data-placeholder")).toBe(
+      i18n.t("composer.bottom.reply", { agent: "B" }),
+    );
+    await act(async () => {
+      node.querySelector<HTMLElement>('[data-testid="editor"]')!.click();
+    });
+    await act(async () => {
+      state.finish!("submitted", { text: "hello", attachments: [] });
+    });
+    // Under a subagent the rail names the recipient beside the tick and never the parent.
+    expect(node.textContent).toContain(`B${i18n.t("composer.bottom.sent")}`);
+    expect(node.querySelector('[data-testid="tracks"]')?.getAttribute("data-parent")).toBe("");
     state.layout = layout("agent", "missing");
     await render();
     expect(node.querySelector('[data-testid="disabled"]')).not.toBeNull();

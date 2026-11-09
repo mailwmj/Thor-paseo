@@ -320,6 +320,7 @@ function AgentComposer({
     [serverId, agentId],
   );
   const { onSendStart, feedbackContent } = useFeedback(serverId, tabId, agentId, compact);
+  const recipientName = agent?.title || t("agentList.fallbackTitle");
   if (!agent || agent.archivedAt)
     return <DisabledComposer serverId={serverId} workspaceId={workspaceId} compact={compact} />;
   return (
@@ -329,12 +330,22 @@ function AgentComposer({
           serverId={serverId}
           workspaceId={workspaceId}
           agentId={agentId}
-          parentAgentId={parentAgentId}
+          // THOR(bottom-recipient): the rail names the recipient, not its parent.
+          parentAgentId={null}
           isBottomSurface
           // THOR(bottom-overlays): layout follows this surface's measured width, panels are sheets.
           compactLayout={compact}
           overlayCompactLayout={OVERLAY_COMPACT_LAYOUT}
-          trailingContent={feedbackContent}
+          trailingContent={
+            parentAgentId && feedbackContent ? (
+              <>
+                <Text style={styles.feedback}>{recipientName}</Text>
+                {feedbackContent}
+              </>
+            ) : (
+              feedbackContent
+            )
+          }
         />
       </View>
       <ActiveAgentComposer
@@ -353,9 +364,7 @@ function AgentComposer({
         isBottomSurface
         compactLayout={compact}
         surfaceHeight={surfaceHeight}
-        placeholder={t("composer.bottom.reply", {
-          agent: agent.title || t("agentList.fallbackTitle"),
-        })}
+        placeholder={t("composer.bottom.reply", { agent: recipientName })}
       />
     </View>
   );
