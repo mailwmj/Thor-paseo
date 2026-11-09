@@ -45,6 +45,7 @@ import { ThorFocusScope } from "@/dual-screen/focus/thor-focus-scope";
 import { ThorFocusTarget } from "@/dual-screen/focus/thor-focus-target";
 import { resolveOverlayCompactLayout } from "@/dual-screen/overlays/surface-compact";
 import { useVisibleWorkspace } from "@/dual-screen/shared/visible-workspace";
+import { THOR_BOTTOM } from "@/dual-screen/shared/thor-ui";
 import { sendFeedback, useSendFeedback } from "./feedback";
 import { topComposerActions } from "@/composer/top-surface-actions";
 import { BottomKeyboardShiftProvider } from "./keyboard-shift";
@@ -190,6 +191,9 @@ export function BottomComposerScreen() {
       <ComposerDock
         fullscreen={fullscreen}
         compactLayout={surface ? surface.widthDp < 600 : true}
+        // THOR(ux-v2) R1-07: the input area's frame sits 8dp above the bottom edge, not the
+        // upstream 16dp, so every page gains 8dp of content.
+        bottomSpacing={THOR_BOTTOM.dockBottomSpacing}
         // THOR(terminal-composer): the terminal's key bar plus line editor are fixed-height and
         // have no conversation above to keep room for; 60% of the capacity clips them off-screen.
         capacityFraction={target?.kind === "terminal" ? 1 : undefined}

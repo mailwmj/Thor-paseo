@@ -22,6 +22,7 @@ describe("THOR_BOTTOM", () => {
       gutter: 12,
       statusDiscSize: 28,
       trackRailHeightFilled: 40,
+      dockBottomSpacing: 8,
     });
   });
 

@@ -18,6 +18,11 @@ interface ComposerDockProps {
   compactLayout?: boolean;
   /** See the native dock: a terminal's fixed-height editor takes the whole capacity. */
   capacityFraction?: number;
+  /**
+   * THOR(ux-v2) R1-07: the distance from the composer's frame to the screen's bottom edge. The
+   * lower screen asks for 8dp; the upper window leaves it to the upstream spacing.
+   */
+  bottomSpacing?: number;
 }
 
 export function ComposerDock({
@@ -26,6 +31,7 @@ export function ComposerDock({
   fullscreen = false,
   compactLayout,
   capacityFraction,
+  bottomSpacing,
 }: ComposerDockProps) {
   const windowCompact = useIsCompactFormFactor();
   const compact = compactLayout ?? windowCompact;
@@ -78,7 +84,13 @@ export function ComposerDock({
       <View style={styles.content}>{content}</View>
       <View
         style={
-          fullscreen ? [styles.fullscreenComposer, fullscreenFrame] : [styles.composer, constraint]
+          fullscreen
+            ? [styles.fullscreenComposer, fullscreenFrame]
+            : [
+                styles.composer,
+                constraint,
+                bottomSpacing === undefined ? null : { paddingBottom: bottomSpacing },
+              ]
         }
       >
         {composer}

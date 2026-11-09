@@ -23,6 +23,7 @@ const state = vi.hoisted(() => ({
   shellUnmounts: 0,
   layout: undefined as unknown,
   text: "",
+  dockBottomSpacing: undefined as number | undefined,
   finish: undefined as
     | undefined
     | ((
@@ -72,7 +73,16 @@ vi.mock("@/composer/tracks", () => ({
   },
 }));
 vi.mock("@/composer/dock", () => ({
-  ComposerDock: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  ComposerDock: ({
+    children,
+    bottomSpacing,
+  }: {
+    children: React.ReactNode;
+    bottomSpacing?: number;
+  }) => {
+    state.dockBottomSpacing = bottomSpacing;
+    return <div>{children}</div>;
+  },
 }));
 vi.mock("@/composer", () => ({
   // Renders whatever the read-only surface is told to show, which is how the empty state's label
@@ -404,6 +414,31 @@ describe("bottom composer screen", () => {
     await render();
     expect(node.querySelector('[data-testid="track-rail"]')).not.toBeNull();
     state.imeDp = 0;
+    await act(async () => root.unmount());
+  });
+
+  it("asks the dock to sit 8dp from the screen edge, for every recipient state", async () => {
+    const sessions = new ComposerEditingSessions();
+    const node = document.createElement("div");
+    const root = createRoot(node);
+    const render = async () =>
+      act(async () => {
+        root.render(
+          <ComposerEditingSessionsProvider sessions={sessions}>
+            <BottomComposerScreen />
+          </ComposerEditingSessionsProvider>,
+        );
+      });
+    state.active = true;
+    state.mounted = true;
+    // UX-v2 R1-07: the dock's own spacing is what every page gains those 8dp from, so the value
+    // the screen hands down is the one thing worth pinning here.
+    state.layout = layout("agent", "a");
+    await render();
+    expect(state.dockBottomSpacing).toBe(THOR_BOTTOM.dockBottomSpacing);
+    state.layout = undefined;
+    await render();
+    expect(state.dockBottomSpacing).toBe(THOR_BOTTOM.dockBottomSpacing);
     await act(async () => root.unmount());
   });
 

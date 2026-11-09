@@ -32,6 +32,8 @@ export const THOR_BOTTOM = {
   focusRingOffset: 2,
   /** 下屏左右边距，等于 `spacing[3]`。 */
   gutter: 12,
+  /** 输入区外框到屏幕底边的距离（卡 R1-07）。 */
+  dockBottomSpacing: 8,
   /** 提醒行左侧状态圆直径。 */
   statusDiscSize: 28,
   /** 轨道栏有胶囊时的高度：胶囊 32 + 上下各 4。 */

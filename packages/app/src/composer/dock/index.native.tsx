@@ -138,6 +138,12 @@ interface ComposerDockProps {
    * keep room for, so a terminal target takes the whole capacity instead of the compact 60%.
    */
   capacityFraction?: number;
+  /**
+   * THOR(ux-v2) R1-07: the distance from the composer's frame to the screen's bottom edge, which
+   * is also the gap it keeps above the keyboard. The lower screen asks for 8dp; the upper window
+   * leaves it to the upstream spacing.
+   */
+  bottomSpacing?: number;
 }
 
 /** The stationary viewport, translated surface, and bounded composer are one owner. */
@@ -147,13 +153,14 @@ export function ComposerDock({
   fullscreen = false,
   compactLayout,
   capacityFraction,
+  bottomSpacing,
 }: ComposerDockProps) {
   const insets = useSafeAreaInsets();
   const contentMaxWidth = resolveContentMaxWidth(useAppSettings().settings);
   const centeredClearance = useCenteredClearance(insets.bottom);
   const placement = resolveComposerBottomPlacement({
     safeAreaBottom: insets.bottom,
-    contentSpacing: SPACING[4],
+    contentSpacing: bottomSpacing ?? SPACING[4],
   });
   // Preserve the existing centered form's visual balance on tablets.
   const bottomInset = centered && !fullscreen ? HEADER_INNER_HEIGHT + 24 : 0;
