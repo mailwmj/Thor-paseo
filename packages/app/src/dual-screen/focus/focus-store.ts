@@ -28,6 +28,12 @@ interface ThorFocusRegistration {
   group: ThorFocusGroup;
   /** The nearest enclosing `trap` scope, or `null`. Movement never leaves this set. */
   trapId: string | null;
+  /**
+   * This element is where its band starts (UX-v2 card S-12): a page's first row, a card's first
+   * option, the Ⓐ button. It wins over plain registration order, which keeps "the first stop" from
+   * being whichever sibling happened to mount first.
+   */
+  initial?: boolean;
   radius: number;
   rect: ThorFocusRect | null;
   onActivate: (() => void) | undefined;
@@ -61,6 +67,16 @@ export function createThorFocusStore() {
    */
   let pendingRestart: ThorFocusGroup | null = null;
   /**
+   * The traps on screen. Movement stays inside one of them, and the key table has to know a card or
+   * a sheet is holding the cross (S-12 opens the limit T-04 left here).
+   */
+  const traps = new Set<string>();
+  /**
+   * Whether the cursor is where the store put it rather than where the user moved it. A declared
+   * first stop that mounts after its siblings therefore still takes the cursor.
+   */
+  let autoPicked = false;
+  /**
    * Whether the cursor should be showing, independent of whether the element has been measured yet.
    * A row that mounts before its first layout pass would otherwise show up only after the next
    * press, because "unmeasured" and "hidden by a touch" would look the same.
@@ -91,22 +107,43 @@ export function createThorFocusStore() {
     publish({ focusedId: id, visible: visible && ringFor(id) !== null, ring: ringFor(id) });
   }
 
+  /** The first element that declares itself the start of `matches`, else the first registered. */
+  function firstMatching(matches: (registration: ThorFocusRegistration) => boolean): string | null {
+    let fallback: string | null = null;
+    for (const registration of registrations.values()) {
+      if (!matches(registration)) continue;
+      if (registration.initial) return registration.id;
+      fallback ??= registration.id;
+    }
+    return fallback;
+  }
+
+  function groupOf(id: string | null): ThorFocusGroup | null {
+    return id ? (registrations.get(id)?.group ?? null) : null;
+  }
+
+  function hasInitialInGroup(group: ThorFocusGroup): boolean {
+    for (const registration of registrations.values()) {
+      if (registration.group === group && registration.initial) return true;
+    }
+    return false;
+  }
+
   /** The next group's first button, used when the cursor falls back to a band. */
   function firstInGroup(group: ThorFocusGroup): string | null {
     const declared = initialIdByGroup[group];
     if (declared && registrations.has(declared)) return declared;
-    for (const registration of registrations.values()) {
-      if (registration.group === group) return registration.id;
-    }
-    return null;
+    return firstMatching((registration) => registration.group === group);
   }
 
   /** The first element inside any trap — the card that is holding the lower screen. */
   function firstTrapped(): string | null {
-    for (const registration of registrations.values()) {
-      if (registration.trapId !== null) return registration.id;
-    }
-    return null;
+    return firstMatching((registration) => registration.trapId !== null);
+  }
+
+  /** The first element of one trap, which is the stop a card's cursor arrives on. */
+  function firstInTrap(trapId: string): string | null {
+    return firstMatching((registration) => registration.trapId === trapId);
   }
 
   function moveWithinGroup(
@@ -146,8 +183,20 @@ export function createThorFocusStore() {
     /** An element joined a page. Registering does not move the cursor, except after a page switch. */
     register(id: string, registration: Omit<ThorFocusRegistration, "id" | "rect">) {
       registrations.set(id, { ...registration, id, rect: null });
+      // A page's declared first stop may mount after the siblings it starts ahead of, so it takes
+      // a cursor the store placed itself; a cursor the user has moved is never pulled away.
+      if (
+        registration.initial &&
+        autoPicked &&
+        groupOf(snapshot.focusedId) === registration.group
+      ) {
+        publishFocus(id, true);
+        return;
+      }
       if (pendingRestart !== registration.group) return;
+      if (!registration.initial && hasInitialInGroup(registration.group)) return;
       pendingRestart = null;
+      autoPicked = true;
       // Its rect arrives with the first layout pass, so the ring shows once it is measured.
       publishFocus(id, true);
     },
@@ -184,14 +233,29 @@ export function createThorFocusStore() {
       const current = snapshot.focusedId ? registrations.get(snapshot.focusedId) : undefined;
       if (!current) {
         const start = firstInGroup("content") ?? firstInGroup("tabbar");
-        if (start) focus(start);
+        if (start) {
+          autoPicked = true;
+          focus(start);
+        }
         return;
       }
       // Hidden after a touch: show where the user left it rather than skipping a row.
       if (!snapshot.visible) {
+        autoPicked = false;
         focus(current.id);
         return;
       }
+      // A card or a sheet is on screen while the cursor sits on the page under it: the card owns
+      // the lower screen now, so the press goes into the card.
+      if (current.trapId === null && traps.size > 0) {
+        const trapped = firstTrapped();
+        if (trapped) {
+          autoPicked = true;
+          focus(trapped);
+        }
+        return;
+      }
+      autoPicked = false;
       const next = moveWithinGroup(current, direction);
       if (next) {
         focus(next);
@@ -221,9 +285,25 @@ export function createThorFocusStore() {
       const target =
         initialId && registrations.get(initialId)?.trapId === trapId
           ? initialId
-          : [...registrations.values()].find((entry) => entry.trapId === trapId)?.id;
-      if (target) focus(target);
+          : firstInTrap(trapId);
+      if (target) {
+        autoPicked = true;
+        focus(target);
+      }
     },
+
+    /** A trap scope mounted; `move` reads it, and so does the key table. */
+    openTrap(trapId: string) {
+      traps.add(trapId);
+    },
+
+    /** The trap scope unmounted, so the cross may leave the card again. */
+    closeTrap(trapId: string) {
+      traps.delete(trapId);
+    },
+
+    /** Whether a card or a sheet holds the cross right now. Read at press time, never from a render. */
+    hasTrap: () => traps.size > 0,
 
     /** A. Runs the focused element's own action; a segment's action selects its tab. */
     activate() {
@@ -239,8 +319,10 @@ export function createThorFocusStore() {
 
     reset() {
       registrations.clear();
+      traps.clear();
       pendingRestart = null;
       showing = false;
+      autoPicked = false;
       initialIdByGroup.tabbar = null;
       initialIdByGroup.content = null;
       publish(EMPTY);

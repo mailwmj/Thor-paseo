@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { dualLog } from "../dual-screen-connection";
 import { useBottomImeInset, useBottomSurfaceMetrics, useDualActive } from "../dual-screen-store";
-import { ThorFocusScope } from "../focus/thor-focus-scope";
+import { ThorFocusScope, useThorFocusable } from "../focus/thor-focus-scope";
 import { THOR_BOTTOM, thorBottomType } from "../shared/thor-ui";
 import { ConsoleTabBar } from "./console-tabbar";
 import { useConsoleTabStore } from "./console-tab-store";
@@ -166,8 +166,17 @@ export function ConsoleShell({
  */
 function MoreRemindersRow({ count, onPress }: { count: number; onPress: () => void }) {
   const { t } = useTranslation();
+  // UX-v2 card S-12: the count line is a stop of its own — A hands the rest of the list over to the
+  // status tab, exactly as the press does.
+  const focusable = useThorFocusable({
+    id: MORE_REMINDERS_FOCUS_ID,
+    onActivate: onPress,
+    radius: ROW_RADIUS,
+  });
   return (
     <PressHighlight
+      ref={focusable.ref}
+      onLayout={focusable.onLayout}
       accessibilityRole="button"
       onPress={onPress}
       testID="more-reminders-row"
@@ -180,6 +189,12 @@ function MoreRemindersRow({ count, onPress }: { count: number; onPress: () => vo
     </PressHighlight>
   );
 }
+
+/** The cursor id of the "还有 N 条" line; a page's first stop is its first reminder instead. */
+export const MORE_REMINDERS_FOCUS_ID = "console-input-more-reminders";
+
+/** `theme.borderRadius.lg`; a stylesheet value cannot be read outside one. */
+const ROW_RADIUS = 8;
 
 /** Rows start their title after the status disc; the count line lines up with that column. */
 const MORE_ROW_TEXT_INSET = THOR_BOTTOM.gutter + THOR_BOTTOM.statusDiscSize + THOR_BOTTOM.gutter;

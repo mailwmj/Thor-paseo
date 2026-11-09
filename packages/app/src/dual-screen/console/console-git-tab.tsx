@@ -18,6 +18,7 @@ import { useWorkspaceDirectory } from "@/stores/session-store-hooks";
 import { useSessionStore } from "@/stores/session-store";
 import { selectWorkspaceDirectory } from "@/stores/session-store-hooks/selectors";
 import { confirmBottomDialog } from "../overlays/bottom-confirm-dialog";
+import { useThorFocusable } from "../focus/thor-focus-scope";
 import { useVisibleWorkspace, visibleWorkspaceStore } from "../shared/visible-workspace";
 import { THOR_BOTTOM } from "../shared/thor-ui";
 import { ConsolePageHeader } from "./console-page-header";
@@ -31,6 +32,19 @@ import {
   type ConsoleGitActionId,
   type GitActionScope,
 } from "./console-git-model";
+
+/** The cursor id of one action-bar button; the page's first stop is "提交"'s (card S-12). */
+export function gitActionFocusId(id: ConsoleGitActionId): string {
+  return `console-git-action-focus-${id}`;
+}
+
+/** `theme.borderRadius.md`; a stylesheet value cannot be read outside one. */
+const GIT_ACTION_RADIUS = 8;
+
+/** The header's cursor stops (card S-12); module-level so the header's props stay stable. */
+const GIT_HEADER_FOCUS = { page: "git" } as const;
+// The branch pill's own corners: half of its 32dp height.
+const GIT_HEADER_FOCUS_WITH_PILL = { page: "git", trailingRadius: 16 } as const;
 
 /**
  * The lower screen's Git tab. The workspace comes from the upper screen's published selection;
@@ -48,6 +62,7 @@ export function ConsoleGitTab({ onBack }: { onBack: () => void }) {
           title={t("console.tabs.git")}
           onBack={onBack}
           backTestID="console-more-back-git"
+          focus={GIT_HEADER_FOCUS}
         />
       </View>
     );
@@ -176,6 +191,12 @@ function GitConsole({
     [cwd, runAction, serverId, t, workspaceId],
   );
 
+  // UX-v2 card S-12: the page's first stop is "提交", and "拉取" when there is nothing to commit.
+  const initialActionId: ConsoleGitActionId = useMemo(() => {
+    const commit = findGitAction(gitActions, "commit");
+    return commit && !commit.disabled ? "commit" : "pull";
+  }, [gitActions]);
+
   // The branch row the surface used to draw on its own header, now the page header's trailing pill
   // (card S-06). Same switcher, so the branch list, its loading state and its errors are unchanged.
   const branchPill = useMemo(
@@ -201,6 +222,10 @@ function GitConsole({
         onBack={onBack}
         backTestID="console-more-back-git"
         trailing={branchPill}
+        // The pill is a stop too, but the top of the page already carries its own button and the
+        // upstream switcher has no way to be opened from outside: the pad can reach it, a tap is
+        // still what opens the branch list (summarised in the card's result notes).
+        focus={GIT_HEADER_FOCUS_WITH_PILL}
       />
       <View style={styles.surface}>
         <ControlledChangesSurface
@@ -226,6 +251,7 @@ function GitConsole({
             id={id}
             action={findGitAction(gitActions, id)}
             onRun={handleRun}
+            initial={id === initialActionId}
           />
         ))}
       </View>
@@ -243,26 +269,38 @@ function GitActionButton({
   id,
   action,
   onRun,
+  initial,
 }: {
   id: ConsoleGitActionId;
   action: GitAction | null;
   onRun: (id: ConsoleGitActionId) => void;
+  /** The page's first stop: "提交", or "拉取" when there is nothing to commit. */
+  initial: boolean;
 }) {
   const { t } = useTranslation();
   const handlePress = useCallback(() => onRun(id), [id, onRun]);
   const label = action ? resolveActionLabel(action) : t(`workspace.git.actions.${id}.label`);
+  const runnable = action !== null && !action.disabled;
+  const focusable = useThorFocusable({
+    id: gitActionFocusId(id),
+    onActivate: runnable ? handlePress : undefined,
+    radius: GIT_ACTION_RADIUS,
+    initial,
+  });
   return (
-    <Button
-      testID={`console-git-${id}`}
-      variant={id === "commit" ? "default" : "secondary"}
-      style={styles.actionButton}
-      leftIcon={action?.icon}
-      loading={action?.status === "pending"}
-      disabled={!action || action.disabled}
-      onPress={handlePress}
-    >
-      {label}
-    </Button>
+    <View ref={focusable.ref} onLayout={focusable.onLayout} style={styles.actionButton}>
+      <Button
+        testID={`console-git-${id}`}
+        variant={id === "commit" ? "default" : "secondary"}
+        style={styles.actionButtonInner}
+        leftIcon={action?.icon}
+        loading={action?.status === "pending"}
+        disabled={!action || action.disabled}
+        onPress={handlePress}
+      >
+        {label}
+      </Button>
+    </View>
   );
 }
 
@@ -284,6 +322,10 @@ const styles = StyleSheet.create((theme) => ({
     borderTopColor: theme.colors.border,
   },
   actionButton: {
+    flex: 1,
+    height: THOR_BOTTOM.actionButtonHeight,
+  },
+  actionButtonInner: {
     flex: 1,
     height: THOR_BOTTOM.actionButtonHeight,
   },

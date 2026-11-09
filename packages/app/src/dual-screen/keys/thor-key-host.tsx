@@ -201,6 +201,7 @@ function readContext(): ThorKeyContext {
     terminal: readTerminalTarget(),
     terminalPassThrough: terminalPassThroughMode.getEnabled(),
     focusVisible: thorFocus.getSnapshot().visible,
+    focusTrapActive: thorFocus.hasTrap(),
   };
 }
 

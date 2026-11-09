@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { ScrollView, Text, View, type LayoutChangeEvent } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import { useSettings } from "@/hooks/use-settings";
@@ -16,6 +16,8 @@ import type { AgentAddress } from "@getpaseo/protocol/addresses";
 import type { SidebarStateBucket } from "@/utils/sidebar-agent-state";
 import { THOR_BOTTOM, thorBottomType } from "../shared/thor-ui";
 import { useThorTimeAgo } from "../shared/relative-time";
+import { useThorFocusList } from "../focus/thor-focus-list";
+import { useThorFocusable } from "../focus/thor-focus-scope";
 import { ConsoleWorkspaceMenuButton } from "./workspace-menu-button";
 import { openBottomConversation } from "./conversation/open-conversation";
 import {
@@ -51,13 +53,19 @@ function getBucketBadgeVariant(bucket: SidebarStateBucket): StatusBadgeVariant {
  */
 export function ConsoleWorkspacesTab() {
   const model = useConsoleWorkspacesModel();
+  const { scrollRef, trackRow, scrollTo } = useThorFocusList();
 
   if (model.projects.length === 0) {
     return <View style={styles.emptyContainer} testID="console-tab-content-workspaces" />;
   }
 
+  // UX-v2 card S-12: the rows are the page's stops, and the cursor starts on the first agent row —
+  // the thing a workspace row and a project header only label.
+  const initialAgentId = firstAgentId(model.projects);
+
   return (
     <ScrollView
+      ref={scrollRef}
       style={styles.scrollView}
       contentContainerStyle={styles.scrollContent}
       testID="console-workspaces-scroll"
@@ -67,18 +75,56 @@ export function ConsoleWorkspacesTab() {
           key={project.id}
           project={project}
           focusedTarget={model.focusedTarget}
+          initialAgentId={initialAgentId}
+          trackRow={trackRow}
+          scrollTo={scrollTo}
         />
       ))}
     </ScrollView>
   );
 }
 
+/** The cursor id of one agent row; the page's first stop is the first one's. */
+export function agentRowFocusId(agentId: string): string {
+  return `console-agent-row-focus-${agentId}`;
+}
+
+/** The cursor id of the workspace row a multi-agent workspace spends; its ⋮ is never a stop. */
+export function workspaceRowFocusId(workspaceKey: string): string {
+  return `console-workspace-row-focus-${workspaceKey}`;
+}
+
+/** `theme.borderRadius.lg`; a stylesheet value cannot be read outside one. */
+const ROW_RADIUS = 8;
+
+function firstAgentId(projects: readonly ConsoleProjectItem[]): string | null {
+  for (const project of projects) {
+    for (const workspace of project.workspaces) {
+      const first = workspace.agents[0];
+      if (first) return first.agent.id;
+    }
+  }
+  return null;
+}
+
+/** What a row needs to keep the cursor's row in view; the page owns the scroll view. */
+interface RowList {
+  trackRow(id: string, event: LayoutChangeEvent): void;
+  scrollTo(id: string): void;
+}
+
 function ConsoleProjectSection({
   project,
   focusedTarget,
+  initialAgentId,
+  trackRow,
+  scrollTo,
 }: {
   project: ConsoleProjectItem;
   focusedTarget: ConsoleFocusedTarget | null;
+  initialAgentId: string | null;
+  trackRow: RowList["trackRow"];
+  scrollTo: RowList["scrollTo"];
 }) {
   return (
     <View style={styles.projectSection} testID={`console-project-section-${project.id}`}>
@@ -104,6 +150,9 @@ function ConsoleProjectSection({
           key={workspace.workspaceKey}
           workspaceItem={workspace}
           focusedTarget={focusedTarget}
+          initialAgentId={initialAgentId}
+          trackRow={trackRow}
+          scrollTo={scrollTo}
         />
       ))}
     </View>
@@ -113,9 +162,15 @@ function ConsoleProjectSection({
 function ConsoleWorkspaceBlock({
   workspaceItem,
   focusedTarget,
+  initialAgentId,
+  trackRow,
+  scrollTo,
 }: {
   workspaceItem: ConsoleWorkspaceItem;
   focusedTarget: ConsoleFocusedTarget | null;
+  initialAgentId: string | null;
+  trackRow: RowList["trackRow"];
+  scrollTo: RowList["scrollTo"];
 }) {
   const { workspace, agents } = workspaceItem;
   const branchLabel = workspace.currentBranch ?? workspace.name;
@@ -129,6 +184,15 @@ function ConsoleWorkspaceBlock({
     });
   }, [workspaceItem.serverId, workspaceItem.workspaceId]);
 
+  const workspaceFocusId = workspaceRowFocusId(workspaceItem.workspaceKey);
+  const workspaceFocusable = useThorFocusable({
+    id: workspaceFocusId,
+    onActivate: handleWorkspacePress,
+    radius: ROW_RADIUS,
+    scrollIntoView: () => scrollTo(workspaceFocusId),
+    onLayout: (event) => trackRow(workspaceFocusId, event),
+  });
+
   return (
     <View
       style={styles.workspaceBlock}
@@ -136,6 +200,8 @@ function ConsoleWorkspaceBlock({
     >
       {showWorkspaceRow ? (
         <PressHighlight
+          ref={workspaceFocusable.ref}
+          onLayout={workspaceFocusable.onLayout}
           accessibilityRole="button"
           onPress={handleWorkspacePress}
           testID={`console-workspace-row-${workspaceItem.workspaceKey}`}
@@ -154,6 +220,9 @@ function ConsoleWorkspaceBlock({
           workspace={workspaceItem}
           secondaryLine={showWorkspaceRow ? null : branchLabel}
           focusedTarget={focusedTarget}
+          initial={agentItem.agent.id === initialAgentId}
+          trackRow={trackRow}
+          scrollTo={scrollTo}
         />
       ))}
     </View>
@@ -165,12 +234,19 @@ function ConsoleAgentBlock({
   workspace,
   secondaryLine,
   focusedTarget,
+  initial,
+  trackRow,
+  scrollTo,
 }: {
   agentItem: ConsoleWorkspaceAgent;
   workspace: ConsoleWorkspaceItem;
   /** The branch, printed under the title when no workspace row carries it. */
   secondaryLine: string | null;
   focusedTarget: ConsoleFocusedTarget | null;
+  /** UX-v2 card S-12: this is the page's first stop. */
+  initial: boolean;
+  trackRow: RowList["trackRow"];
+  scrollTo: RowList["scrollTo"];
 }) {
   const { agent, serverId, bucket, isActive, subagents } = agentItem;
   const { t } = useTranslation();
@@ -209,10 +285,23 @@ function ConsoleAgentBlock({
   const title = agent.title?.trim() || t("agentList.fallbackTitle");
   const meta = secondaryLine ? [secondaryLine, timeAgo].filter(Boolean).join(" · ") : null;
   const accessibilityState = useMemo(() => ({ selected: isActive }), [isActive]);
+  const focusId = agentRowFocusId(agent.id);
+  // UX-v2 card S-12: the row is the stop, not its ⋮ — a menu is a touch gesture, and the card keeps
+  // it out of the cursor's path.
+  const focusable = useThorFocusable({
+    id: focusId,
+    onActivate: handleAgentPress,
+    radius: ROW_RADIUS,
+    initial,
+    scrollIntoView: () => scrollTo(focusId),
+    onLayout: (event) => trackRow(focusId, event),
+  });
 
   return (
     <View style={styles.agentBlock} testID={`console-agent-block-${agent.id}`}>
       <PressHighlight
+        ref={focusable.ref}
+        onLayout={focusable.onLayout}
         accessibilityRole="button"
         accessibilityState={accessibilityState}
         aria-selected={isActive}

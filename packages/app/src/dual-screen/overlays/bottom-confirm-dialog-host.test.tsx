@@ -120,6 +120,7 @@ import {
   getBottomConfirmSnapshot,
   resetBottomConfirmDialogs,
 } from "./bottom-confirm-dialog";
+import { thorFocus } from "../focus/focus-store";
 
 const STRUCTURED = {
   title: "提交",
@@ -162,6 +163,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   resetBottomConfirmDialogs();
+  thorFocus.reset();
 });
 
 describe("BottomConfirmDialogHost", () => {
@@ -187,6 +189,26 @@ describe("BottomConfirmDialogHost", () => {
     fireEvent.click(screen.getByTestId("bottom-confirm-cancel"));
     act(() => latestSheet().teardown());
     await expect(second).resolves.toBe(false);
+  });
+
+  it("holds the cross for as long as the sheet is up, starting on Ⓐ and ending on Ⓐ (card S-12)", async () => {
+    render(<BottomConfirmDialogHost />);
+    let answer!: Promise<boolean>;
+    act(() => {
+      answer = confirmBottomDialog(STRUCTURED);
+    });
+
+    // A sheet is presented above the page: the cross belongs to it, and the pad's A is its confirm.
+    expect(thorFocus.hasTrap()).toBe(true);
+    act(() => thorFocus.move("down"));
+    expect(thorFocus.getSnapshot().focusedId).toBe("bottom-confirm-accept-focus");
+    act(() => thorFocus.activate());
+    expect(getBottomConfirmSnapshot().active).toBeNull();
+
+    act(() => latestSheet().teardown());
+    await expect(answer).resolves.toBe(true);
+    // Teardown gives the page its cross back.
+    expect(thorFocus.hasTrap()).toBe(false);
   });
 
   it("waits for the first sheet to dismiss before presenting the next request", async () => {

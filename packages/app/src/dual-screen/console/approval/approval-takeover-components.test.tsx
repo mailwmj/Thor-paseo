@@ -265,9 +265,8 @@ describe("approval takeover cards", () => {
       />,
     );
     const bar = container.querySelector('[data-testid="approval-takeover-actions"]') as HTMLElement;
-    const rows = Array.from(bar.querySelectorAll("div")).filter(
-      (node) => node.querySelector('[data-testid^="permission-request-"]') !== null,
-    );
+    // The bar's own children are its rows; each row may hold a cursor wrapper per button.
+    const rows = Array.from(bar.children) as HTMLElement[];
     const rowOf = (testID: string) =>
       rows.findIndex((row) => row.querySelector(`[data-testid="${testID}"]`) !== null);
     // Dismiss keeps the left end; the provider's first allow keeps the right one.
@@ -339,8 +338,11 @@ describe("approval takeover cards", () => {
     const submit = container.querySelector(
       '[data-testid="question-form-primary-action"]',
     ) as HTMLElement;
-    expect(dismiss.parentElement).toBe(actionBar);
-    expect(submit.parentElement).toBe(actionBar);
+    // Each button sits in the cursor's wrapper, and the wrapper is what divides the row.
+    expect(dismiss.parentElement?.parentElement).toBe(actionBar);
+    expect(submit.parentElement?.parentElement).toBe(actionBar);
+    expect((dismiss.parentElement as HTMLElement).style.flexGrow).toBe("1");
+    expect((submit.parentElement as HTMLElement).style.flexGrow).toBe("1");
     expect(dismiss.style.height).toBe("48px");
     expect(submit.style.height).toBe("48px");
     expect(dismiss.style.flexGrow).toBe("1");

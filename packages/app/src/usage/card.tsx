@@ -13,6 +13,8 @@ import { ToolbarButton, paneContentToolbarIconSize } from "@/components/ui/pane-
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { isNative } from "@/constants/platform";
+import { wrapFocusSlot, type FocusSlot } from "@/components/ui/focus-slot";
+export type { FocusSlot } from "@/components/ui/focus-slot";
 import type { TFunction } from "i18next";
 import { UsageBalanceBar } from "./balance-bar";
 import type { UsageDisplay } from "./display";
@@ -34,6 +36,11 @@ function statusText(report: UsageReport, t: TFunction): string | null {
 const ThemedRotateCw = withUnistyles(RotateCw);
 const ThemedLoadingSpinner = withUnistyles(LoadingSpinner);
 
+/** THOR(ux-v2) S-12: the cursor id of one card's refresh button. */
+export function usageRefreshFocusId(entryId: string): string {
+  return `usage-refresh-focus-${entryId}`;
+}
+
 /**
  * THOR(ux-v2) S-09: `console` is the lower screen's card. It drops the padding the settings card
  * supplies there, runs one size up, and prints the freshness under the title instead of the footer.
@@ -49,6 +56,7 @@ export function UsageCard({
   refreshable,
   compact = false,
   variant = "default",
+  focusSlot,
 }: {
   serverId: string;
   agentId?: string;
@@ -60,6 +68,8 @@ export function UsageCard({
   refreshable: boolean;
   compact?: boolean;
   variant?: UsageCardVariant;
+  /** THOR(ux-v2) S-12: wraps the refresh button for the lower screen's cursor. */
+  focusSlot?: FocusSlot;
 }) {
   const { t } = useTranslation();
   const isCompact = useIsCompactFormFactor();
@@ -111,16 +121,20 @@ export function UsageCard({
             <Text style={styles.statusLabel}>{status}</Text>
           </View>
         ) : null}
-        {refreshable ? (
-          <UsageRefreshButton
-            sourceLabel={entry.sourceLabel}
-            successfulAt={successfulAt}
-            retained={retained}
-            refreshState={refreshState}
-            onRefresh={refresh}
-            compact={isCompact}
-          />
-        ) : null}
+        {refreshable
+          ? wrapFocusSlot(
+              focusSlot,
+              { id: usageRefreshFocusId(entry.id), onActivate: refresh },
+              <UsageRefreshButton
+                sourceLabel={entry.sourceLabel}
+                successfulAt={successfulAt}
+                retained={retained}
+                refreshState={refreshState}
+                onRefresh={refresh}
+                compact={isCompact}
+              />,
+            )
+          : null}
       </View>
 
       {chrome.freshnessUnderTitle ? (

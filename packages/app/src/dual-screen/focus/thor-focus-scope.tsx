@@ -58,8 +58,18 @@ export interface ThorFocusableOptions {
   onFocus?: () => void;
   /** The element's own corner radius; the ring grows it by 4. */
   radius?: number;
+  /**
+   * The band's first stop (UX-v2 card S-12): where the cross lands when it enters the band or when
+   * its page comes back. Only one element per band should set it.
+   */
+  initial?: boolean;
   /** Brings a scrolling host's element into view; `ScrollView` pages pass one. */
   scrollIntoView?: () => void;
+  /**
+   * Also runs on every layout pass. A scrolling list uses it to remember the row's offset, so the
+   * element keeps one `onLayout` instead of the page chaining two.
+   */
+  onLayout?: (event: LayoutChangeEvent) => void;
 }
 
 export interface ThorFocusableProps {
@@ -76,7 +86,7 @@ export function useThorFocusRegistration(options: ThorFocusableOptions): {
   setRect: (rect: ThorFocusRect | null) => void;
   focused: boolean;
 } {
-  const { id, radius = 0 } = options;
+  const { id, radius = 0, initial = false } = options;
   const scope = useContext(ThorFocusScopeContext);
   const callbacksRef = useRef(options);
   callbacksRef.current = options;
@@ -90,13 +100,14 @@ export function useThorFocusRegistration(options: ThorFocusableOptions): {
     thorFocus.register(id, {
       group,
       trapId,
+      initial,
       radius,
       onActivate: () => callbacksRef.current.onActivate?.(),
       onFocus: () => callbacksRef.current.onFocus?.(),
       scrollIntoView: () => callbacksRef.current.scrollIntoView?.(),
     });
     return () => thorFocus.unregister(id);
-  }, [group, id, radius, trapId]);
+  }, [group, id, initial, radius, trapId]);
 
   const setRect = useCallback(
     (rect: ThorFocusRect | null) => {
@@ -118,15 +129,46 @@ export function useThorFocusRegistration(options: ThorFocusableOptions): {
 /** Registers one element with the cursor and keeps its measured rect current. */
 export function useThorFocusable(options: ThorFocusableOptions): ThorFocusableProps {
   const { setRect, focused } = useThorFocusRegistration(options);
+  const callbacksRef = useRef(options);
+  callbacksRef.current = options;
   const viewRef = useRef<View | null>(null);
 
-  const onLayout = useCallback(() => {
-    viewRef.current?.measureInWindow((x, y, width, height) => {
-      setRect({ x, y, width, height });
-    });
-  }, [setRect]);
+  const onLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      viewRef.current?.measureInWindow((x, y, width, height) => {
+        setRect({ x, y, width, height });
+      });
+      callbacksRef.current.onLayout?.(event);
+    },
+    [setRect],
+  );
 
   return { ref: viewRef, onLayout, focused };
+}
+
+/**
+ * A card that holds the cross, for hosts whose view tree is presented elsewhere (a sheet). It
+ * registers the trap and provides it to the elements inside, but renders no view of its own: a
+ * sheet's own stack owns its layout, so an extra box here would sit over the screen unchanged.
+ */
+export function ThorFocusTrap({
+  children,
+  initialFocusId = null,
+}: {
+  children: ReactNode;
+  /** The stop the cursor arrives on; without one the trap's own first stop is used. */
+  initialFocusId?: string | null;
+}) {
+  const { trapId, value } = useTrapScope(true, null);
+  // Own effects run after the children's, so the trap's stops are registered by the time it takes
+  // the cursor: the same order a card inside the page's tree gets.
+  useEffect(() => {
+    if (!trapId) return undefined;
+    thorFocus.openTrap(trapId);
+    thorFocus.enterTrap(trapId, initialFocusId);
+    return () => thorFocus.closeTrap(trapId);
+  }, [initialFocusId, trapId]);
+  return <ThorFocusScopeContext.Provider value={value}>{children}</ThorFocusScopeContext.Provider>;
 }
 
 /**
@@ -151,9 +193,7 @@ export function ThorFocusScope({
   style?: StyleProp<ViewStyle>;
 }) {
   const scopeId = useId();
-  const parent = useContext(ThorFocusScopeContext);
-  const trapId = trap ? scopeId : (parent?.trapId ?? null);
-  const value = useMemo<ThorFocusScopeValue>(() => ({ group, trapId }), [group, trapId]);
+  const { trapId, value } = useTrapScope(trap, group, scopeId);
 
   useEffect(() => {
     thorFocus.declareInitial(group, initialFocusId);
@@ -161,10 +201,13 @@ export function ThorFocusScope({
 
   // A card takes the cursor with it: effects run bottom-up, so the card's own elements have
   // registered by the time this runs. Nothing happens while the cursor is hidden by a touch.
+  const trapped = trap ? (trapId ?? scopeId) : null;
   useEffect(() => {
-    if (!trap) return;
-    thorFocus.enterTrap(trapId ?? scopeId, initialFocusId);
-  }, [initialFocusId, scopeId, trap, trapId]);
+    if (!trapped) return undefined;
+    thorFocus.openTrap(trapped);
+    thorFocus.enterTrap(trapped, initialFocusId);
+    return () => thorFocus.closeTrap(trapped);
+  }, [initialFocusId, trapped]);
 
   const [origin, setOrigin] = useState<ThorFocusRect>(ZERO_ORIGIN);
   const originRef = useRef<View | null>(null);
@@ -189,6 +232,23 @@ export function ThorFocusScope({
       </View>
     </ThorFocusScopeContext.Provider>
   );
+}
+
+/** The scope's band and trap, shared by the boxed scope and the view-less trap. */
+function useTrapScope(
+  trap: boolean,
+  group: ThorFocusGroup | null,
+  scopeId?: string,
+): { trapId: string | null; value: ThorFocusScopeValue } {
+  const parent = useContext(ThorFocusScopeContext);
+  const generated = useId();
+  const ownId = scopeId ?? generated;
+  const trapId = trap ? ownId : (parent?.trapId ?? null);
+  const value = useMemo<ThorFocusScopeValue>(
+    () => ({ group: group ?? parent?.group ?? "content", trapId }),
+    [group, parent?.group, trapId],
+  );
+  return { trapId, value };
 }
 
 function hideRingOnTouch(): boolean {

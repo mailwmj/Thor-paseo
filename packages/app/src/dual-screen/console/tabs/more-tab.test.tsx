@@ -104,6 +104,8 @@ import { useConsoleTabStore } from "../console-tab-store";
 import { visibleWorkspaceStore } from "../../shared/visible-workspace";
 import { THOR_BOTTOM } from "../../shared/thor-ui";
 import { ConsoleMoreTab } from "./more-tab";
+import { ThorFocusScope } from "../../focus/thor-focus-scope";
+import { thorFocus } from "../../focus/focus-store";
 
 let unpublish: (() => void) | null = null;
 
@@ -123,6 +125,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  thorFocus.reset();
   unpublish?.();
   unpublish = null;
 });
@@ -157,6 +160,19 @@ describe("ConsoleMoreTab entry list", () => {
       expect(parseFloat(tile.style.height)).toBe(THOR_BOTTOM.tileHeight);
       expect(tile.style.borderWidth).toBe("");
     }
+  });
+
+  it("starts the pad's cursor on Git, and A opens the page the tile opens (card S-12)", () => {
+    render(
+      <ThorFocusScope root>
+        <ConsoleMoreTab />
+      </ThorFocusScope>,
+    );
+    // The first press shows the cursor where the page says it starts.
+    act(() => thorFocus.move("down"));
+    expect(thorFocus.getSnapshot().focusedId).toBe("console-more-entry-focus-git");
+    act(() => thorFocus.activate());
+    expect(screen.getByTestId("console-more-page-git")).toBeTruthy();
   });
 
   it("marks only the entries that leave this screen with the corner arrow", () => {

@@ -119,6 +119,12 @@ export interface ThorKeyContext {
    * that element instead of doing nothing; with no cursor it keeps the table's "nothing" answer.
    */
   focusVisible: boolean;
+  /**
+   * A card or a sheet holds the cursor (UX-v2 card S-12): the cross moves inside it and A presses
+   * the element it is on. T-04 sent the cross to `none` there; the pages that host these cards now
+   * declare their own stops, so the cross belongs to the card.
+   */
+  focusTrapActive: boolean;
 }
 
 export interface ThorKeyPress extends ThorKeyContext {
@@ -187,6 +193,26 @@ const DPAD_DIRECTION: Record<ThorDpadKeyId, ThorFocusDirection> = {
   "dpad-left": "left",
   "dpad-right": "right",
 };
+
+/**
+ * A card or a sheet holds the lower screen, so the cross belongs to it (UX-v2 card S-12): ↑↓←→ move
+ * the cursor inside the card, A presses whatever it is on, and B keeps the layer's own meaning —
+ * deny on an approval card, close on a sheet. This is the branch T-04 left as `none`.
+ */
+function trappedIntent(key: ThorKeyId, press: ThorKeyPress): ThorKeyIntent {
+  if (isDpadKeyId(key)) {
+    if (press.keyboardVisible) return NONE;
+    return { kind: "focus-move", direction: DPAD_DIRECTION[key] };
+  }
+  if (key === "a") {
+    // The cursor is on a button, so A presses that button. With the ring hidden by a touch the card
+    // keeps its own A: allow on an approval, nothing on a sheet.
+    if (press.focusVisible) return { kind: "focus-activate" };
+    return press.approvalVisible ? { kind: "approval-allow" } : NONE;
+  }
+  if (press.approvalVisible) return approvalIntent(key);
+  return overlayIntent(key, press);
+}
 
 /**
  * A free lower screen gives the cross to its own focus cursor (UX-V2 card T-04), except while the
@@ -266,6 +292,7 @@ export function resolveThorKeyIntent(press: ThorKeyPress): ThorKeyIntent | null 
   // One press is one action: UP is the tail of a DOWN already acted on, and a repeat is the same
   // press held down.
   if (press.action !== "down" || press.repeatCount > 0) return NONE;
+  if (press.focusTrapActive) return trappedIntent(key, press);
   if (press.approvalVisible) return approvalIntent(key);
   if (press.overlayVisible) return overlayIntent(key, press);
   if (press.terminal) return terminalIntent(key, press, press.terminal);

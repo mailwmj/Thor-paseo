@@ -4,6 +4,7 @@ import { useCallback, useMemo, type ReactElement } from "react";
 import { View, Text, type PressableStateCallbackType } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { useIsCompactFormFactor } from "@/constants/layout";
+import { wrapFocusSlot, type FocusSlot } from "@/components/ui/focus-slot";
 import { Check, X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -104,6 +105,8 @@ export interface PermissionRequestCardProps {
   queue?: ApprovalQueuePosition;
   /** THOR(ux-v2/F-02): gamepad letters the lower screen draws on its two end actions. */
   takeoverBadges?: ApprovalTakeoverBadges;
+  /** THOR(ux-v2) S-12: wraps the card's actions for the lower screen's cursor. */
+  focusSlot?: FocusSlot;
 }
 
 /** THOR(ux-v2/F-02): the lower screen's queue position for the request on screen. */
@@ -134,6 +137,7 @@ export function PermissionRequestCard(props: PermissionRequestCardProps) {
         readOnly={props.readOnly}
         queue={props.queue}
         takeoverBadges={props.takeoverBadges}
+        focusSlot={props.focusSlot}
       />
     );
   }
@@ -148,6 +152,7 @@ function OwnedPermissionRequestCard({
   layout,
   queue,
   takeoverBadges,
+  focusSlot,
 }: PermissionRequestCardProps) {
   const controller = usePermissionRequestControllerOwner({
     permission,
@@ -162,6 +167,7 @@ function OwnedPermissionRequestCard({
       controller={controller}
       readOnly={readOnly}
       queue={queue}
+      focusSlot={focusSlot}
       takeoverBadges={takeoverBadges}
     />
   );
@@ -175,6 +181,7 @@ function PermissionRequestCardBody({
   readOnly = false,
   queue,
   takeoverBadges,
+  focusSlot,
 }: {
   permission: PendingPermission;
   serverId?: string;
@@ -183,6 +190,7 @@ function PermissionRequestCardBody({
   readOnly?: boolean;
   queue?: ApprovalQueuePosition;
   takeoverBadges?: ApprovalTakeoverBadges;
+  focusSlot?: FocusSlot;
 }) {
   const { t } = useTranslation();
   const isMobile = useIsCompactFormFactor();
@@ -327,6 +335,7 @@ function PermissionRequestCardBody({
         takeoverBadges={takeoverBadges}
         onRespond={controller.respond}
         isResponding={isResponding}
+        focusSlot={focusSlot}
         responseError={controller.responseError}
         readOnly={readOnly}
       />
@@ -369,6 +378,7 @@ function PermissionRequestCardBody({
         respondingActionId={respondingActionId}
         errorMessage={errorMessage}
         onRespond={controller.respondToAction}
+        focusSlot={focusSlot}
       />
     );
   }
@@ -486,6 +496,7 @@ function TakeoverPermissionCard({
   respondingActionId,
   errorMessage,
   onRespond,
+  focusSlot,
 }: {
   title: string;
   description: string;
@@ -498,6 +509,7 @@ function TakeoverPermissionCard({
   respondingActionId: string | null;
   errorMessage: string | null;
   onRespond: (action: AgentPermissionAction) => void;
+  focusSlot?: FocusSlot;
 }) {
   const rows = useMemo(() => orderTakeoverActions(actions, badges), [actions, badges]);
   return (
@@ -553,6 +565,7 @@ function TakeoverPermissionCard({
                 isResponding={isResponding}
                 respondingActionId={respondingActionId}
                 onRespond={onRespond}
+                focusSlot={focusSlot}
               />
             ))}
           </View>
@@ -567,15 +580,26 @@ function TakeoverActionButton({
   isResponding,
   respondingActionId,
   onRespond,
+  focusSlot,
 }: {
   button: TakeoverActionButton;
   isResponding: boolean;
   respondingActionId: string | null;
   onRespond: (action: AgentPermissionAction) => void;
+  focusSlot?: FocusSlot;
 }) {
   const { action } = button;
   const handlePress = useCallback(() => onRespond(action), [onRespond, action]);
-  return (
+  // THOR(ux-v2) S-12: the Ⓐ action is the card's first stop, so the cursor lands on the button the
+  // pad's A presses.
+  return wrapFocusSlot(
+    focusSlot,
+    {
+      id: takeOverActionFocusId(button),
+      onActivate: handlePress,
+      initial: button.isPrimary,
+      stretch: true,
+    },
     <Button
       variant={button.isPrimary ? "default" : "secondary"}
       leftIcon={button.badge}
@@ -587,8 +611,13 @@ function TakeoverActionButton({
       style={permissionStyles.takeoverAction}
     >
       {action.label}
-    </Button>
+    </Button>,
   );
+}
+
+/** THOR(ux-v2) S-12: the cursor id of one action-bar button. */
+function takeOverActionFocusId(button: TakeoverActionButton): string {
+  return `permission-action-focus-${button.action.id}`;
 }
 
 const permissionStyles = StyleSheet.create((theme) => ({

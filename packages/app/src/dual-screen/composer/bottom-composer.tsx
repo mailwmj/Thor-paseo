@@ -40,6 +40,9 @@ import {
   useBottomSurfaceMetrics,
   useDualSurfaceMounted,
 } from "@/dual-screen/dual-screen-store";
+import { bottomSurfaceFocus } from "@/composer/bottom-surface-focus";
+import { ThorFocusScope } from "@/dual-screen/focus/thor-focus-scope";
+import { ThorFocusTarget } from "@/dual-screen/focus/thor-focus-target";
 import { resolveOverlayCompactLayout } from "@/dual-screen/overlays/surface-compact";
 import { useVisibleWorkspace } from "@/dual-screen/shared/visible-workspace";
 import { sendFeedback, useSendFeedback } from "./feedback";
@@ -55,6 +58,21 @@ import {
 } from "@/workspace-tabs/bottom-composer-target";
 
 const noop = () => {};
+
+/**
+ * The scope hugs the composer instead of taking the dock slot's height like the shell's does: the
+ * slot sizes to its content, so a growing child would collapse the composer.
+ */
+const composerFocusScopeStyle = { flexGrow: 0, flexShrink: 0, flexBasis: "auto" } as const;
+
+/** The cursor id of the input dock, and the corner the ring takes around it (card S-12). */
+const COMPOSER_FOCUS_ID = "console-composer-focus";
+const COMPOSER_FOCUS_RADIUS = 12;
+
+/** X's handler, so A on the dock and X from anywhere reach the same editor (card S-12). */
+function focusComposer(): void {
+  bottomSurfaceFocus.focus();
+}
 
 /** Keys the composer's own state per target: an agent, a draft's identity, or a terminal. */
 function resolveComposerTargetKey(target: BottomComposerTarget): string {
@@ -151,6 +169,22 @@ export function BottomComposerScreen() {
         compact={surface ? surface.widthDp < 600 : true}
       />
     );
+  // UX-v2 card S-12: the input area is a stop of the lower screen's cursor. Its own root scope
+  // draws the ring here, because this dock sits below the console's content scope; A raises the
+  // keyboard exactly as X does, and on a conversation page the dock is where the cursor starts.
+  const composerFocus = (
+    <ThorFocusScope root style={composerFocusScopeStyle}>
+      <ThorFocusTarget
+        focusId={COMPOSER_FOCUS_ID}
+        onActivate={focusComposer}
+        radius={COMPOSER_FOCUS_RADIUS}
+        initial={conversation !== null}
+      >
+        {content}
+      </ThorFocusTarget>
+    </ThorFocusScope>
+  );
+
   return (
     <BottomKeyboardShiftProvider>
       <ComposerDock
@@ -161,7 +195,7 @@ export function BottomComposerScreen() {
         capacityFraction={target?.kind === "terminal" ? 1 : undefined}
       >
         <ConsoleShell showReservedInputArea={false} />
-        {content}
+        {composerFocus}
       </ComposerDock>
     </BottomKeyboardShiftProvider>
   );

@@ -12,6 +12,7 @@ import { projectNameForWorkspace } from "@/hooks/sidebar-workspaces-view-model";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
 import type { PendingPermission } from "@/types/shared";
 import { THOR_BOTTOM, thorBottomType } from "../../shared/thor-ui";
+import { useThorFocusable } from "../../focus/thor-focus-scope";
 import { consoleAgentBucket, consoleNeedsInputKind, consoleStatusWord } from "../agent-status-word";
 import { useConsoleTabStore, type ConsoleConversation } from "../console-tab-store";
 // THOR(approval-takeover): the pending request's card lives in this page and takes its whole body
@@ -25,6 +26,18 @@ import {
   toConversationStreamAgent,
 } from "./conversation-model";
 import { useViewedConversationAgent } from "./use-viewed-conversation";
+
+/** The cursor ids of the page's two header controls (UX-v2 card S-12). */
+export function conversationBackFocusId(): string {
+  return "console-conversation-back-focus";
+}
+
+export function conversationOpenOnTopFocusId(): string {
+  return "console-conversation-open-on-top-focus";
+}
+
+/** `theme.borderRadius.lg`; a stylesheet value cannot be read outside one. */
+const HEADER_FOCUS_RADIUS = 8;
 
 /** The request card is rendered below the transcript; the timeline itself gets none. */
 const NO_PENDING_PERMISSIONS: Map<string, PendingPermission> = new Map();
@@ -110,11 +123,26 @@ export function BottomConversationPage({ conversation }: { conversation: Console
     navigateToAgent({ serverId, agentId, workspaceId: conversation.workspaceId });
   }, [agentId, closeConversation, conversation.workspaceId, serverId]);
 
+  // UX-v2 card S-12: the header's two controls are stops. The page's first stop is the input area,
+  // which the composer registers below this page (see `bottom-composer.tsx`).
+  const backFocusable = useThorFocusable({
+    id: conversationBackFocusId(),
+    onActivate: closeConversation,
+    radius: HEADER_FOCUS_RADIUS,
+  });
+  const openOnTopFocusable = useThorFocusable({
+    id: conversationOpenOnTopFocusId(),
+    onActivate: handleOpenOnTop,
+    radius: HEADER_FOCUS_RADIUS,
+  });
+
   return (
     <View style={styles.page} testID="console-conversation" onLayout={measurePage}>
       {/* The 1px bottom border is the message list's top edge: scrolled content is cut by it. */}
       <View style={styles.header}>
         <PressHighlight
+          ref={backFocusable.ref}
+          onLayout={backFocusable.onLayout}
           accessibilityRole="button"
           accessibilityLabel={t("common.actions.back")}
           onPress={closeConversation}
@@ -141,6 +169,8 @@ export function BottomConversationPage({ conversation }: { conversation: Console
           ) : null}
         </View>
         <PressHighlight
+          ref={openOnTopFocusable.ref}
+          onLayout={openOnTopFocusable.onLayout}
           accessibilityRole="button"
           accessibilityLabel={t("console.conversation.openOnTop")}
           onPress={handleOpenOnTop}

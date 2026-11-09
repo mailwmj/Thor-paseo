@@ -1,7 +1,7 @@
 import { View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { settingsStyles } from "@/styles/settings";
-import { UsageCard, type UsageCardVariant } from "./card";
+import { UsageCard, type FocusSlot, type UsageCardVariant } from "./card";
 import type { UsageDisplay } from "./display";
 import { useUsageInSidebar } from "./in-sidebar";
 import type { UsageReportEntry } from "./types";
@@ -13,12 +13,15 @@ export function UsageList({
   reports,
   display,
   variant = "default",
+  focusSlot,
 }: {
   serverId: string;
   reports: UsageReportEntry[];
   display: UsageDisplay;
   /** THOR(ux-v2) S-09: `console` frames each card for the lower screen. */
   variant?: UsageCardVariant;
+  /** THOR(ux-v2) S-12: wraps each card's refresh button for the lower screen's cursor. */
+  focusSlot?: FocusSlot;
 }) {
   const { inSidebar } = useUsageInSidebar();
   return (
@@ -35,6 +38,7 @@ export function UsageList({
             pinnable={inSidebar}
             refreshable
             variant={variant}
+            focusSlot={focusSlot}
           />
         </View>
       ))}

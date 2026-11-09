@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
@@ -22,6 +22,7 @@ import { SessionsScreenContent } from "@/screens/sessions-screen";
 import { useKeyboardShortcutsStore } from "@/stores/keyboard-shortcuts-store";
 import { density } from "@/styles/density";
 import { THOR_BOTTOM, thorBottomType } from "../../shared/thor-ui";
+import { useThorFocusable } from "../../focus/thor-focus-scope";
 import { useConsoleTabStore, type ConsoleMoreSubpage } from "../console-tab-store";
 import { ConsoleGitTab } from "../console-git-tab";
 import { ConsolePageHeader } from "../console-page-header";
@@ -77,6 +78,14 @@ function entryFor(page: LowerMorePage): MoreEntryBase {
   if (!entry) throw new Error(`unknown "more" entry: ${page}`);
   return entry;
 }
+
+/** The cursor id of one entry tile; the page's first stop is "Git"'s (UX-v2 card S-12). */
+export function moreEntryFocusId(entry: MoreEntry["id"]): string {
+  return `console-more-entry-focus-${entry}`;
+}
+
+/** `theme.borderRadius.xl`; a stylesheet value cannot be read outside one. */
+const TILE_RADIUS = 12;
 
 /**
  * The lower screen's "More" tab: one list of entries, each opening its own page with a back
@@ -139,8 +148,18 @@ function MoreEntryTile({
 }) {
   const { t } = useTranslation();
   const handlePress = useCallback(() => onSelect(entry), [entry, onSelect]);
+  // UX-v2 card S-12: the seven tiles are the page's stops, read row-first like the grid; ← → walk
+  // the two columns because the movement rule counts the row offset twice.
+  const focusable = useThorFocusable({
+    id: moreEntryFocusId(entry.id),
+    onActivate: handlePress,
+    radius: TILE_RADIUS,
+    initial: entry.id === "git",
+  });
   return (
     <PressHighlight
+      ref={focusable.ref}
+      onLayout={focusable.onLayout}
       accessibilityRole="button"
       accessibilityLabel={t(entry.labelKey)}
       onPress={handlePress}
@@ -184,6 +203,7 @@ function pageOwnsHeader(id: LowerMorePage): boolean {
 function MorePage({ id, onBack }: { id: LowerMorePage; onBack: () => void }) {
   const { t } = useTranslation();
   const entry = entryFor(id);
+  const headerFocus = useMemo(() => ({ page: id }), [id]);
   return (
     <View style={styles.page} testID={`console-more-page-${id}`}>
       {pageOwnsHeader(id) ? null : (
@@ -191,6 +211,7 @@ function MorePage({ id, onBack }: { id: LowerMorePage; onBack: () => void }) {
           title={t(entry.labelKey)}
           onBack={onBack}
           backTestID={`console-more-back-${id}`}
+          focus={headerFocus}
         />
       )}
       <View style={styles.pageBody}>{renderPageBody(id, onBack)}</View>

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
+import type { ReactNode } from "react";
 import { Animated, Easing, Platform } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { PermissionRequestCard } from "@/agent-stream/permission-request-card";
@@ -7,7 +8,10 @@ import type {
   ApprovalTakeoverBadges,
 } from "@/agent-stream/permission-request-card";
 import type { PermissionRequestController } from "@/agent-stream/permission-request-controller";
+import type { FocusSlot } from "@/components/ui/focus-slot";
 import { KeyHint } from "../../shared/key-hint";
+import { ThorFocusScope } from "../../focus/thor-focus-scope";
+import { ThorFocusTarget } from "../../focus/thor-focus-target";
 import type { ApprovalQueueItem } from "./approval-takeover-model";
 
 interface ApprovalTakeoverCardProps {
@@ -16,6 +20,9 @@ interface ApprovalTakeoverCardProps {
   position: number;
   total: number;
 }
+
+/** The corner the cursor's ring takes around a card's rows and buttons (card S-12). */
+const FOCUS_RADIUS = 8;
 
 /** How far the card rises while it fades in (F-02). */
 const ENTER_OFFSET = 12;
@@ -40,17 +47,42 @@ export function ApprovalTakeoverCard({
   const enterStyle = useEnterStyle();
   const queue = useMemo<ApprovalQueuePosition>(() => ({ position, total }), [position, total]);
   const badges = useTakeoverBadges();
+  // UX-v2 card S-12: the card owns the cross while it is up. Its own rows and buttons register
+  // through this slot, so the card's file never imports the lower screen's focus tree; the first
+  // stop is whichever element the card marks as its first (an option, else the Ⓐ button).
+  const focusSlot = useFocusSlot();
   return (
     <Animated.View style={[styles.card, enterStyle]} testID="approval-takeover">
-      <PermissionRequestCard
-        permission={item.permission}
-        serverId={item.serverId}
-        controller={controller}
-        layout="takeover"
-        queue={queue}
-        takeoverBadges={badges}
-      />
+      <ThorFocusScope trap>
+        <PermissionRequestCard
+          permission={item.permission}
+          serverId={item.serverId}
+          controller={controller}
+          layout="takeover"
+          queue={queue}
+          takeoverBadges={badges}
+          focusSlot={focusSlot}
+        />
+      </ThorFocusScope>
     </Animated.View>
+  );
+}
+
+/** The slot the card draws its rows and buttons through; `useCallback` keeps it stable. */
+function useFocusSlot(): FocusSlot {
+  return useCallback<FocusSlot>(
+    (spec, node: ReactNode) => (
+      <ThorFocusTarget
+        focusId={spec.id}
+        onActivate={spec.onActivate}
+        initial={spec.initial}
+        radius={FOCUS_RADIUS}
+        style={spec.stretch ? styles.stretch : undefined}
+      >
+        {node}
+      </ThorFocusTarget>
+    ),
+    [],
   );
 }
 
@@ -100,6 +132,12 @@ function useTakeoverBadges(): ApprovalTakeoverBadges {
 }
 
 const styles = StyleSheet.create((theme) => ({
+  // A button that divides its row keeps dividing it from inside the cursor's wrapper.
+  stretch: {
+    flexGrow: 1,
+    flexBasis: 0,
+    minWidth: 0,
+  },
   // THOR(ux-v2/F-02): no border and no fill of its own — the card is the page from the header down,
   // so it takes the page's own ground and the header's border is the only line above it.
   card: {

@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
@@ -8,8 +9,13 @@ import { useUsageDisplay } from "@/usage/display";
 import { useUsageHostSelectionFor } from "@/usage/hosts";
 import type { UsageHost } from "@/usage/model";
 import { UsageBody, UsageMessage } from "@/usage/usage-section";
+import { usageRefreshFocusId, type FocusSlot } from "@/usage/card";
+import { ThorFocusTarget } from "../../focus/thor-focus-target";
 import { useVisibleWorkspace } from "../../shared/visible-workspace";
 import { THOR_BOTTOM } from "../../shared/thor-ui";
+
+/** `theme.borderRadius.lg`; a stylesheet value cannot be read outside one. */
+const REFRESH_FOCUS_RADIUS = 8;
 
 /**
  * The lower screen's Usage tab: Paseo's own usage surface, for the host the upper screen's
@@ -55,6 +61,25 @@ function HostUsageConsole({
   );
   const { view, refresh } = useHostUsageWithControls(hostSelection);
   const { display } = useUsageDisplay(view.kind === "ready" ? view.reports : []);
+  // UX-v2 card S-12: each card's refresh button is a stop, and the first card's is the page's
+  // first stop. The cards belong to the usage surface, so they are wrapped from here.
+  const firstRefreshId =
+    view.kind === "ready" && view.reports.length > 0
+      ? usageRefreshFocusId(view.reports[0].id)
+      : null;
+  const focusSlot = useCallback<FocusSlot>(
+    (spec, node: ReactNode) => (
+      <ThorFocusTarget
+        focusId={spec.id}
+        onActivate={spec.onActivate}
+        radius={REFRESH_FOCUS_RADIUS}
+        initial={spec.id === firstRefreshId}
+      >
+        {node}
+      </ThorFocusTarget>
+    ),
+    [firstRefreshId],
+  );
   return (
     <View style={styles.host} testID={`console-usage-host-${serverId}`}>
       {/* THOR(ux-v2) S-09: no title row of its own. Every card carries its own refresh, and the
@@ -83,6 +108,7 @@ function HostUsageConsole({
           display={display}
           onRefresh={refresh}
           variant="console"
+          focusSlot={focusSlot}
         />
       </ScrollView>
     </View>

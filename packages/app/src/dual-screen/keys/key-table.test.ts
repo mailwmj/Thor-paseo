@@ -12,6 +12,7 @@ const TERMINAL = { serverId: "srv_1", terminalId: "term_1" };
 
 const FREE: ThorKeyContext = {
   keyboardVisible: false,
+  focusTrapActive: false,
   approvalVisible: false,
   overlayVisible: false,
   conversationOpen: false,
@@ -113,16 +114,40 @@ describe("a free screen", () => {
     expect(press("DPAD_DOWN", { keyboardVisible: true })).toBeNull();
   });
 
-  it("keeps the cursor's keys off the upper screen while a card or overlay is up", () => {
-    // An unanswered card owns A and the cross; an overlay owns every key but B (P2-UX §4).
+  it("keeps every key that is not the cross's off the upper screen while a card is up", () => {
+    // An unanswered card owns A and B; an overlay owns every key but B (P2-UX §4). A card whose
+    // stops are not registered yet has no cursor to move, which is why the cross is still `none`.
     expect(press("DPAD_DOWN", { approvalVisible: true, focusVisible: true })).toEqual({
       kind: "none",
     });
     expect(press("BUTTON_A", { approvalVisible: true, focusVisible: true })).toEqual({
       kind: "approval-allow",
     });
+    expect(press("BUTTON_R1", { approvalVisible: true })).toEqual({ kind: "none" });
     expect(press("DPAD_DOWN", { overlayVisible: true, focusVisible: true })).toEqual({
       kind: "none",
+    });
+  });
+
+  it("gives the card the cross once its stops are registered (UX-v2 card S-12)", () => {
+    const card = { approvalVisible: true, focusTrapActive: true } as const;
+    expect(press("DPAD_DOWN", card)).toEqual({ kind: "focus-move", direction: "down" });
+    expect(press("DPAD_UP", card)).toEqual({ kind: "focus-move", direction: "up" });
+    // A presses the button the cursor is on; with the ring hidden the card keeps its own A and B.
+    expect(press("BUTTON_A", { ...card, focusVisible: true })).toEqual({ kind: "focus-activate" });
+    expect(press("BUTTON_A", card)).toEqual({ kind: "approval-allow" });
+    expect(press("BUTTON_B", card)).toEqual({ kind: "approval-deny" });
+    // The cross is editing navigation again while the keyboard is up.
+    expect(press("DPAD_DOWN", { ...card, keyboardVisible: true })).toEqual({ kind: "none" });
+  });
+
+  it("gives a sheet the cross too, and B still closes it (UX-v2 card S-12)", () => {
+    const sheet = { overlayVisible: true, focusTrapActive: true } as const;
+    expect(press("DPAD_LEFT", sheet)).toEqual({ kind: "focus-move", direction: "left" });
+    expect(press("BUTTON_A", { ...sheet, focusVisible: true })).toEqual({ kind: "focus-activate" });
+    expect(press("BUTTON_B", sheet)).toEqual({ kind: "dismiss-overlay" });
+    expect(press("BUTTON_B", { ...sheet, keyboardVisible: true })).toEqual({
+      kind: "dismiss-keyboard",
     });
   });
 
@@ -322,7 +347,7 @@ describe("B walks back one layer at a time and never leaves the app", () => {
     ];
     const states: ThorKeyContext[] = [];
     for (const extra of facts) {
-      for (let index = 0; index < 64; index += 1) {
+      for (let index = 0; index < 128; index += 1) {
         states.push({
           keyboardVisible: (index & 1) !== 0,
           approvalVisible: (index & 2) !== 0,
@@ -330,6 +355,9 @@ describe("B walks back one layer at a time and never leaves the app", () => {
           conversationOpen: (index & 8) !== 0,
           moreSubpageOpen: (index & 16) !== 0,
           focusVisible: (index & 32) !== 0,
+          // The card that holds the cross is a separate fact from the request being pending: a
+          // lower screen can show a card the cursor never entered.
+          focusTrapActive: (index & 64) !== 0,
           ...extra,
         });
       }

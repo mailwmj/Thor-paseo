@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import type { ReactNode } from "react";
 import { Text, useWindowDimensions, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { StyleSheet } from "react-native-unistyles";
@@ -6,6 +7,8 @@ import { X } from "lucide-react-native";
 import { AdaptiveModalSheet } from "@/components/adaptive-modal-sheet";
 import { Button } from "@/components/ui/button";
 import { PressHighlight } from "@/components/ui/press-highlight";
+import { ThorFocusTrap } from "../focus/thor-focus-scope";
+import { ThorFocusTarget } from "../focus/thor-focus-target";
 import { KeyHint } from "../shared/key-hint";
 import { THOR_BOTTOM } from "../shared/thor-ui";
 import {
@@ -30,11 +33,16 @@ const LINE_HEIGHT = 24;
 const BODY_BOTTOM_PADDING = 12;
 /** Action bar: two 48dp buttons, 8dp above and below, plus the 1px top border. */
 const ACTION_BAR_HEIGHT = THOR_BOTTOM.actionButtonHeight + 16 + 1;
+/** `theme.borderRadius.lg`; a stylesheet value cannot be read outside one. */
+const SHEET_ACTION_RADIUS = 8;
 /** The pad's two face buttons, drawn before the labels they trigger. */
 const CANCEL_KEY_HINT = <KeyHint letter="B" />;
 const CONFIRM_KEY_HINT = <KeyHint letter="A" tone="onAccent" />;
 const MIN_SNAP_PERCENT = 30;
 const MAX_SNAP_PERCENT = 90;
+/** The cursor ids of the sheet's two buttons; Ⓐ is where the cross starts (card S-12). */
+const CANCEL_FOCUS_ID = "bottom-confirm-cancel-focus";
+const ACCEPT_FOCUS_ID = "bottom-confirm-accept-focus";
 
 /**
  * The sheet height a structured confirmation needs, in dp.
@@ -141,24 +149,28 @@ export function BottomConfirmDialogHost() {
     if (!bodyLines) return undefined;
     return (
       <>
-        <Button
-          variant="secondary"
-          style={styles.action}
-          leftIcon={CANCEL_KEY_HINT}
-          onPress={cancel}
-          testID="bottom-confirm-cancel"
-        >
-          {request?.input.cancelLabel ?? t("common.actions.cancel")}
-        </Button>
-        <Button
-          variant="default"
-          style={styles.action}
-          leftIcon={CONFIRM_KEY_HINT}
-          onPress={confirm}
-          testID="bottom-confirm-accept"
-        >
-          {request?.input.confirmLabel ?? t("common.actions.confirm")}
-        </Button>
+        <ConfirmFocus focusId={CANCEL_FOCUS_ID} onActivate={cancel}>
+          <Button
+            variant="secondary"
+            style={styles.action}
+            leftIcon={CANCEL_KEY_HINT}
+            onPress={cancel}
+            testID="bottom-confirm-cancel"
+          >
+            {request?.input.cancelLabel ?? t("common.actions.cancel")}
+          </Button>
+        </ConfirmFocus>
+        <ConfirmFocus focusId={ACCEPT_FOCUS_ID} onActivate={confirm} initial>
+          <Button
+            variant="default"
+            style={styles.action}
+            leftIcon={CONFIRM_KEY_HINT}
+            onPress={confirm}
+            testID="bottom-confirm-accept"
+          >
+            {request?.input.confirmLabel ?? t("common.actions.confirm")}
+          </Button>
+        </ConfirmFocus>
       </>
     );
   }, [bodyLines, cancel, confirm, request, t]);
@@ -167,80 +179,118 @@ export function BottomConfirmDialogHost() {
   const { input } = request;
   if (bodyLines) {
     return (
+      <ThorFocusTrap>
+        <AdaptiveModalSheet
+          key={request.id}
+          visible={presented.visible}
+          isCompactLayout
+          onClose={cancel}
+          onDismiss={handleDismiss}
+          snapPoints={snapPoints}
+          contentStyle={styles.structuredContent}
+          footer={footer}
+          footerContainerStyle={styles.actionBar}
+          testID="bottom-confirm-dialog"
+        >
+          <View style={styles.titleRow}>
+            <Text style={styles.title} numberOfLines={1}>
+              {input.title}
+            </Text>
+            <PressHighlight
+              accessibilityRole="button"
+              accessibilityLabel={t("common.actions.close")}
+              onPress={cancel}
+              testID="bottom-confirm-close"
+              style={styles.closeButton}
+              highlightStyle={styles.closeButtonHighlight}
+            >
+              <X
+                size={styles.closeIcon.width}
+                color={styles.closeIcon.color}
+                strokeWidth={styles.closeIcon.strokeWidth}
+              />
+            </PressHighlight>
+          </View>
+          <View style={styles.lines} testID="bottom-confirm-lines">
+            {bodyLines.map((line, index) => (
+              <Text key={line} style={index === 0 ? styles.subjectLine : styles.detailLine}>
+                {line}
+              </Text>
+            ))}
+          </View>
+        </AdaptiveModalSheet>
+      </ThorFocusTrap>
+    );
+  }
+
+  return (
+    <ThorFocusTrap>
       <AdaptiveModalSheet
+        // One instance per request: no request inherits the previous sheet's tracker phase, and a
+        // teardown callback stays bound to the request that produced it.
         key={request.id}
         visible={presented.visible}
         isCompactLayout
         onClose={cancel}
         onDismiss={handleDismiss}
-        snapPoints={snapPoints}
-        contentStyle={styles.structuredContent}
-        footer={footer}
-        footerContainerStyle={styles.actionBar}
+        header={header}
         testID="bottom-confirm-dialog"
       >
-        <View style={styles.titleRow}>
-          <Text style={styles.title} numberOfLines={1}>
-            {input.title}
-          </Text>
-          <PressHighlight
-            accessibilityRole="button"
-            accessibilityLabel={t("common.actions.close")}
-            onPress={cancel}
-            testID="bottom-confirm-close"
-            style={styles.closeButton}
-            highlightStyle={styles.closeButtonHighlight}
-          >
-            <X
-              size={styles.closeIcon.width}
-              color={styles.closeIcon.color}
-              strokeWidth={styles.closeIcon.strokeWidth}
-            />
-          </PressHighlight>
-        </View>
-        <View style={styles.lines} testID="bottom-confirm-lines">
-          {bodyLines.map((line, index) => (
-            <Text key={line} style={index === 0 ? styles.subjectLine : styles.detailLine}>
-              {line}
-            </Text>
-          ))}
+        <Text style={styles.message}>{input.message}</Text>
+        <View style={styles.actions}>
+          <ConfirmFocus focusId={CANCEL_FOCUS_ID} onActivate={cancel}>
+            <Button
+              variant="secondary"
+              style={styles.action}
+              onPress={cancel}
+              testID="bottom-confirm-cancel"
+            >
+              {input.cancelLabel ?? t("common.actions.cancel")}
+            </Button>
+          </ConfirmFocus>
+          <ConfirmFocus focusId={ACCEPT_FOCUS_ID} onActivate={confirm} initial>
+            <Button
+              variant={input.destructive ? "destructive" : "default"}
+              style={styles.action}
+              onPress={confirm}
+              testID="bottom-confirm-accept"
+            >
+              {input.confirmLabel ?? t("common.actions.confirm")}
+            </Button>
+          </ConfirmFocus>
         </View>
       </AdaptiveModalSheet>
-    );
-  }
+    </ThorFocusTrap>
+  );
+}
 
+/**
+ * A sheet button the lower screen's cursor can stand on (card S-12). The sheet is presented above
+ * this screen's own view tree, so the ring is drawn by the button itself instead of the root
+ * overlay, which would land behind the sheet.
+ */
+function ConfirmFocus({
+  focusId,
+  onActivate,
+  initial = false,
+  children,
+}: {
+  focusId: string;
+  onActivate: () => void;
+  initial?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <AdaptiveModalSheet
-      // One instance per request: no request inherits the previous sheet's tracker phase, and a
-      // teardown callback stays bound to the request that produced it.
-      key={request.id}
-      visible={presented.visible}
-      isCompactLayout
-      onClose={cancel}
-      onDismiss={handleDismiss}
-      header={header}
-      testID="bottom-confirm-dialog"
+    <ThorFocusTarget
+      focusId={focusId}
+      onActivate={onActivate}
+      initial={initial}
+      radius={SHEET_ACTION_RADIUS}
+      style={styles.actionSlot}
+      focusedStyle={styles.actionFocusRing}
     >
-      <Text style={styles.message}>{input.message}</Text>
-      <View style={styles.actions}>
-        <Button
-          variant="secondary"
-          style={styles.action}
-          onPress={cancel}
-          testID="bottom-confirm-cancel"
-        >
-          {input.cancelLabel ?? t("common.actions.cancel")}
-        </Button>
-        <Button
-          variant={input.destructive ? "destructive" : "default"}
-          style={styles.action}
-          onPress={confirm}
-          testID="bottom-confirm-accept"
-        >
-          {input.confirmLabel ?? t("common.actions.confirm")}
-        </Button>
-      </View>
-    </AdaptiveModalSheet>
+      {children}
+    </ThorFocusTarget>
   );
 }
 
@@ -258,6 +308,15 @@ const styles = StyleSheet.create((theme) => ({
   action: {
     flex: 1,
     height: THOR_BOTTOM.actionButtonHeight,
+  },
+  // The focus wrapper takes the button's share of the row, so wrapping adds no width.
+  actionSlot: {
+    flex: 1,
+  },
+  actionFocusRing: {
+    borderWidth: THOR_BOTTOM.focusRingWidth,
+    borderColor: theme.colors.foreground,
+    borderRadius: SHEET_ACTION_RADIUS,
   },
   // The sheet's own content inset is for a card body; this layout owns its rows' rails.
   structuredContent: {

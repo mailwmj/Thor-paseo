@@ -64,6 +64,8 @@ export function MoreFilesPage({ onBack }: { onBack: () => void }) {
     [serverId, workspaceId],
   );
   const [commands, setCommands] = useState<FileExplorerToolbarCommands | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const openMenu = useCallback(() => setMenuOpen(true), []);
 
   const handleOpenFile = useCallback(
     (filePath: string) => {
@@ -76,7 +78,16 @@ export function MoreFilesPage({ onBack }: { onBack: () => void }) {
     [workspaceKey],
   );
 
-  const trailing = useMemo(() => <FilesMenuButton commands={commands} />, [commands]);
+  const trailing = useMemo(
+    () => <FilesMenuButton commands={commands} open={menuOpen} onOpenChange={setMenuOpen} />,
+    [commands, menuOpen],
+  );
+  // UX-v2 card S-12: the page has no rows of its own, so its one header control is where the cursor
+  // starts; A opens the same menu a tap does.
+  const headerFocus = useMemo(
+    () => ({ page: "files", trailingActivate: openMenu, trailingInitial: true }),
+    [openMenu],
+  );
   const header = useMemo(
     () => (
       <ConsolePageHeader
@@ -84,9 +95,10 @@ export function MoreFilesPage({ onBack }: { onBack: () => void }) {
         onBack={onBack}
         backTestID="console-more-back-files"
         trailing={trailing}
+        focus={headerFocus}
       />
     ),
-    [onBack, t, trailing],
+    [headerFocus, onBack, t, trailing],
   );
 
   if (!selection || !workspaceRoot || !workspaceKey) {
@@ -116,9 +128,16 @@ export function MoreFilesPage({ onBack }: { onBack: () => void }) {
 }
 
 /** The header's "⋯": the explorer toolbar as one menu, drawn in the lower screen's own portal. */
-function FilesMenuButton({ commands }: { commands: FileExplorerToolbarCommands | null }) {
+function FilesMenuButton({
+  commands,
+  open,
+  onOpenChange,
+}: {
+  commands: FileExplorerToolbarCommands | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
 
   const sortLabels = useMemo<Record<SortOption, string>>(
     () => ({
@@ -129,7 +148,7 @@ function FilesMenuButton({ commands }: { commands: FileExplorerToolbarCommands |
     [t],
   );
 
-  const handleOpen = useCallback(() => setOpen(true), []);
+  const handleOpen = useCallback(() => onOpenChange(true), [onOpenChange]);
 
   const pages = useMemo((): MenuPageDefinition[] => {
     if (!commands) return [];
@@ -159,7 +178,7 @@ function FilesMenuButton({ commands }: { commands: FileExplorerToolbarCommands |
   const sortValue = commands ? sortLabels[commands.sortOption] : undefined;
 
   return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
+    <DropdownMenu open={open} onOpenChange={onOpenChange}>
       <PressHighlight
         accessibilityRole="button"
         accessibilityLabel={t("console.files.moreActions")}

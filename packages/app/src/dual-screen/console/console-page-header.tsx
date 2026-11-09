@@ -4,7 +4,21 @@ import { StyleSheet } from "react-native-unistyles";
 import { ArrowLeft } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { PressHighlight } from "@/components/ui/press-highlight";
+import { ThorFocusTarget } from "../focus/thor-focus-target";
 import { THOR_BOTTOM, thorBottomType } from "../shared/thor-ui";
+
+/** The cursor id of a subpage's back button; the page's own stops sort below it. */
+export function pageBackFocusId(page: string): string {
+  return `console-more-back-focus-${page}`;
+}
+
+/** The cursor id of the one control the header's trailing slot may hold. */
+export function pageTrailingFocusId(page: string): string {
+  return `console-more-trailing-focus-${page}`;
+}
+
+/** `theme.borderRadius.lg`; a stylesheet value cannot be read outside one. */
+const HEADER_FOCUS_RADIUS = 8;
 
 /**
  * The one page header every lower-screen subpage shares (UX-v2 card T-02).
@@ -22,6 +36,7 @@ export function ConsolePageHeader({
   backTestID,
   testID,
   trailing,
+  focus,
 }: {
   title: string;
   onBack: () => void;
@@ -29,23 +44,62 @@ export function ConsolePageHeader({
   testID?: string;
   /** At most one 44dp button or one pill; anything wider pushes the title out of the row. */
   trailing?: ReactNode;
+  /**
+   * UX-v2 card S-12: the header is the subpage's first band for the cursor. `page` names it, and
+   * `trailing` joins the back button as a stop when it is something the pad can land on.
+   */
+  focus?: {
+    page: string;
+    trailingActivate?: () => void;
+    trailingInitial?: boolean;
+    /** The trailing control's own corner radius; a pill passes its half-height. */
+    trailingRadius?: number;
+  };
 }) {
   const { t } = useTranslation();
+  const backButton = (
+    <PressHighlight
+      accessibilityRole="button"
+      accessibilityLabel={t("common.actions.back")}
+      onPress={onBack}
+      testID={backTestID}
+      style={styles.backButton}
+    >
+      <ArrowLeft size={styles.backIcon.width} color={styles.backIcon.color} strokeWidth={1.5} />
+    </PressHighlight>
+  );
   return (
     <View style={styles.header} testID={testID}>
-      <PressHighlight
-        accessibilityRole="button"
-        accessibilityLabel={t("common.actions.back")}
-        onPress={onBack}
-        testID={backTestID}
-        style={styles.backButton}
-      >
-        <ArrowLeft size={styles.backIcon.width} color={styles.backIcon.color} strokeWidth={1.5} />
-      </PressHighlight>
+      {focus ? (
+        <ThorFocusTarget
+          focusId={pageBackFocusId(focus.page)}
+          onActivate={onBack}
+          radius={HEADER_FOCUS_RADIUS}
+        >
+          {backButton}
+        </ThorFocusTarget>
+      ) : (
+        backButton
+      )}
       <Text style={styles.title} numberOfLines={1}>
         {title}
       </Text>
-      {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
+      {trailing ? (
+        <View style={styles.trailing}>
+          {focus ? (
+            <ThorFocusTarget
+              focusId={pageTrailingFocusId(focus.page)}
+              onActivate={focus.trailingActivate}
+              initial={focus.trailingInitial}
+              radius={focus.trailingRadius ?? HEADER_FOCUS_RADIUS}
+            >
+              {trailing}
+            </ThorFocusTarget>
+          ) : (
+            trailing
+          )}
+        </View>
+      ) : null}
     </View>
   );
 }

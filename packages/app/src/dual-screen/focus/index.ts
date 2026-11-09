@@ -18,3 +18,4 @@ export {
   type ThorFocusableOptions,
   type ThorFocusableProps,
 } from "./thor-focus-scope";
+export { ThorFocusTarget } from "./thor-focus-target";

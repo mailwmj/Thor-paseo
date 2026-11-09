@@ -48,9 +48,27 @@ import {
   type QuestionFormQuestion,
   type QuestionOption,
 } from "./question-form-card-core";
+import { wrapFocusSlot, type FocusSlot } from "./ui/focus-slot";
 
 // THOR(approval-takeover): Cache draft answers across container switches.
 export { clearQuestionFormDraft, getQuestionFormDraft } from "./question-form-card-draft-cache";
+
+/**
+ * THOR(ux-v2) S-12: the cursor ids of everything on the lower screen's question card. The card's
+ * own components draw these elements, so the ids are built here and the slot decides what to wrap.
+ */
+export function questionOptionFocusId(qIndex: number, optIndex: number): string {
+  return `question-form-option-${qIndex}-${optIndex}`;
+}
+
+export const QUESTION_OTHER_FOCUS_ID = "question-form-other";
+export const QUESTION_DISMISS_FOCUS_ID = "question-form-dismiss";
+export const QUESTION_PRIMARY_FOCUS_ID = "question-form-primary";
+
+/** THOR(ux-v2) S-12: a pagination pill's id. */
+function questionNavFocusId(qIndex: number): string {
+  return `question-form-nav-${qIndex}`;
+}
 
 interface QuestionFormCardProps {
   permission: PendingPermission;
@@ -64,6 +82,8 @@ interface QuestionFormCardProps {
   isResponding: boolean;
   responseError: string | null;
   readOnly?: boolean;
+  /** THOR(ux-v2) S-12: wraps this card's buttons and rows for the lower screen's cursor. */
+  focusSlot?: FocusSlot;
 }
 
 const IS_WEB = isWeb;
@@ -105,6 +125,8 @@ interface QuestionOptionRowProps {
   /** THOR(ux-v2/F-02): the lower screen's roomier row and its larger label. */
   takeover: boolean;
   onToggle: (qIndex: number, optIndex: number, multiSelect: boolean) => void;
+  /** THOR(ux-v2) S-12: wraps the row for the lower screen's cursor. */
+  focusSlot?: FocusSlot;
 }
 
 function QuestionOptionRow({
@@ -116,15 +138,20 @@ function QuestionOptionRow({
   isResponding,
   takeover,
   onToggle,
+  focusSlot,
 }: QuestionOptionRowProps) {
   const { theme } = useUnistyles();
 
+  const toggle = useCallback(
+    () => onToggle(qIndex, optIndex, multiSelect),
+    [onToggle, qIndex, optIndex, multiSelect],
+  );
   const handlePress = useCallback(
     (event: GestureResponderEvent) => {
       if (isNonAnsweringClick(event)) return;
-      onToggle(qIndex, optIndex, multiSelect);
+      toggle();
     },
-    [onToggle, qIndex, optIndex, multiSelect],
+    [toggle],
   );
 
   const pressableStyle = useCallback(
@@ -160,7 +187,14 @@ function QuestionOptionRow({
     [theme.colors.accent],
   );
 
-  return (
+  return wrapFocusSlot(
+    focusSlot,
+    {
+      id: questionOptionFocusId(qIndex, optIndex),
+      onActivate: toggle,
+      // The first option is where a card's cursor lands; without options the "other" input is.
+      initial: qIndex === 0 && optIndex === 0,
+    },
     <Pressable
       style={pressableStyle}
       onPress={handlePress}
@@ -205,7 +239,7 @@ function QuestionOptionRow({
           ) : null}
         </View>
       </View>
-    </Pressable>
+    </Pressable>,
   );
 }
 
@@ -217,6 +251,8 @@ interface QuestionNavButtonProps {
   isAnswered: boolean;
   isResponding: boolean;
   onSelect: (index: number) => void;
+  /** THOR(ux-v2) S-12: wraps the pill for the lower screen's cursor. */
+  focusSlot?: FocusSlot;
 }
 
 function QuestionNavButton({
@@ -227,6 +263,7 @@ function QuestionNavButton({
   isAnswered,
   isResponding,
   onSelect,
+  focusSlot,
 }: QuestionNavButtonProps) {
   const { theme } = useUnistyles();
   const accessibilityState = useMemo(() => ({ selected: isActive }), [isActive]);
@@ -261,7 +298,9 @@ function QuestionNavButton({
     [isActive, theme.colors.foreground, theme.colors.foregroundMuted],
   );
 
-  return (
+  return wrapFocusSlot(
+    focusSlot,
+    { id: questionNavFocusId(index), onActivate: handlePress },
     <Pressable
       accessibilityRole="tab"
       accessibilityLabel={`Question ${index + 1} of ${total}`}
@@ -281,7 +320,7 @@ function QuestionNavButton({
       <Text style={textStyle} numberOfLines={1}>
         {header}
       </Text>
-    </Pressable>
+    </Pressable>,
   );
 }
 
@@ -293,6 +332,8 @@ interface QuestionNavProps {
   /** THOR(ux-v2/F-02): one row of pills that scrolls sideways inside the pagination row. */
   takeover?: boolean;
   onSelect: (index: number) => void;
+  /** THOR(ux-v2) S-12: wraps each pill for the lower screen's cursor. */
+  focusSlot?: FocusSlot;
 }
 
 // Titled tabs (one per question header) with a check on answered ones. Hidden for
@@ -304,6 +345,7 @@ function QuestionNav({
   isResponding,
   takeover = false,
   onSelect,
+  focusSlot,
 }: QuestionNavProps) {
   if (questions.length <= 1) {
     return null;
@@ -318,6 +360,7 @@ function QuestionNav({
       isAnswered={isAnswered(qIndex)}
       isResponding={isResponding}
       onSelect={onSelect}
+      focusSlot={focusSlot}
     />
   ));
   // THOR(ux-v2/F-02): the lower screen's pagination row is one fixed-height line, so the pills
@@ -705,6 +748,7 @@ export function QuestionFormCard({
   isResponding,
   responseError,
   readOnly = false,
+  focusSlot,
 }: QuestionFormCardProps) {
   const view = useQuestionFormView({
     permission,
@@ -718,13 +762,28 @@ export function QuestionFormCard({
     return null;
   }
   if (layout === "takeover") {
-    return <TakeoverQuestionCard view={view} queue={queue} badges={takeoverBadges} />;
+    return (
+      <TakeoverQuestionCard
+        view={view}
+        queue={queue}
+        badges={takeoverBadges}
+        focusSlot={focusSlot}
+      />
+    );
   }
   return <InlineQuestionCard view={view} />;
 }
 
 /** The pagination pills. The lower screen puts them on one row that scrolls sideways. */
-function QuestionNavRow({ view, takeover }: { view: QuestionFormView; takeover: boolean }) {
+function QuestionNavRow({
+  view,
+  takeover,
+  focusSlot,
+}: {
+  view: QuestionFormView;
+  takeover: boolean;
+  focusSlot?: FocusSlot;
+}) {
   return (
     <QuestionNav
       questions={view.questions}
@@ -733,6 +792,7 @@ function QuestionNavRow({ view, takeover }: { view: QuestionFormView; takeover: 
       isResponding={view.isInteractionLocked}
       takeover={takeover}
       onSelect={view.onSelectQuestion}
+      focusSlot={focusSlot}
     />
   );
 }
@@ -747,7 +807,15 @@ function QuestionPrompt({ view, takeover }: { view: QuestionFormView; takeover: 
 }
 
 /** The active question's option rows and its "other" input. */
-function QuestionAnswers({ view, takeover }: { view: QuestionFormView; takeover: boolean }) {
+function QuestionAnswers({
+  view,
+  takeover,
+  focusSlot,
+}: {
+  view: QuestionFormView;
+  takeover: boolean;
+  focusSlot?: FocusSlot;
+}) {
   const { t } = useTranslation();
   const activeQuestion = view.activeQuestion;
   if (!activeQuestion) {
@@ -775,27 +843,35 @@ function QuestionAnswers({ view, takeover }: { view: QuestionFormView; takeover:
               isResponding={view.isInteractionLocked}
               takeover={takeover}
               onToggle={view.onToggleOption}
+              focusSlot={focusSlot}
             />
           ))}
         </View>
       ) : null}
-      {view.showTextInput ? (
-        <QuestionOtherInput
-          key={questionInputKey(view.readOnly, view.activeIndex, view.otherText)}
-          qIndex={view.activeIndex}
-          inputRef={view.otherInputRef}
-          accessibilityLabel={activeQuestion.question}
-          value={view.otherText}
-          placeholder={getQuestionInputPlaceholder({
-            question: activeQuestion,
-            answerPlaceholder: t("message.question.answerPlaceholder"),
-            otherPlaceholder: t("message.question.otherPlaceholder"),
-          })}
-          isResponding={view.isInteractionLocked}
-          onChange={view.onChangeOtherText}
-          onSubmit={view.onPrimaryAction}
-        />
-      ) : null}
+      {view.showTextInput
+        ? wrapFocusSlot(
+            focusSlot,
+            {
+              id: `${QUESTION_OTHER_FOCUS_ID}-${view.activeIndex}`,
+              onActivate: () => view.otherInputRef.current?.focus(),
+            },
+            <QuestionOtherInput
+              key={questionInputKey(view.readOnly, view.activeIndex, view.otherText)}
+              qIndex={view.activeIndex}
+              inputRef={view.otherInputRef}
+              accessibilityLabel={activeQuestion.question}
+              value={view.otherText}
+              placeholder={getQuestionInputPlaceholder({
+                question: activeQuestion,
+                answerPlaceholder: t("message.question.answerPlaceholder"),
+                otherPlaceholder: t("message.question.otherPlaceholder"),
+              })}
+              isResponding={view.isInteractionLocked}
+              onChange={view.onChangeOtherText}
+              onSubmit={view.onPrimaryAction}
+            />,
+          )
+        : null}
     </View>
   );
 }
@@ -811,10 +887,12 @@ function TakeoverQuestionCard({
   view,
   queue,
   badges,
+  focusSlot,
 }: {
   view: QuestionFormView;
   queue?: { position: number; total: number };
   badges?: { deny: ReactElement; primary: ReactElement };
+  focusSlot?: FocusSlot;
 }) {
   const paginated = view.questions.length > 1;
   // THOR(ux-v2/F-02): the queue position replaces the card's own title row, which repeated the
@@ -830,7 +908,7 @@ function TakeoverQuestionCard({
     <View style={styles.takeoverCard} testID="question-form-card">
       {paginated ? (
         <View style={styles.takeoverNavRow} testID="question-form-nav-row">
-          <QuestionNavRow view={view} takeover />
+          <QuestionNavRow view={view} takeover focusSlot={focusSlot} />
           {queueBadge}
         </View>
       ) : null}
@@ -842,7 +920,7 @@ function TakeoverQuestionCard({
         testID="question-form-scroll"
       >
         <QuestionPrompt view={view} takeover />
-        <QuestionAnswers view={view} takeover />
+        <QuestionAnswers view={view} takeover focusSlot={focusSlot} />
       </ScrollView>
 
       {view.responseError ? (
@@ -852,30 +930,38 @@ function TakeoverQuestionCard({
       {view.readOnly ? null : (
         <View style={styles.takeoverActions} testID="question-form-actions">
           {paginated ? null : queueBadge}
-          <Button
-            variant="secondary"
-            leftIcon={badges?.deny}
-            onPress={view.onDismiss}
-            disabled={view.pendingAction === "dismiss"}
-            loading={view.pendingAction === "dismiss"}
-            accessibilityLabel={view.dismissLabel}
-            testID="question-form-dismiss"
-            style={styles.takeoverAction}
-          >
-            {view.dismissLabel}
-          </Button>
-          <Button
-            variant="default"
-            leftIcon={badges?.primary}
-            onPress={view.onPrimaryAction}
-            disabled={view.primaryDisabled}
-            loading={view.pendingAction === "submit"}
-            accessibilityLabel={view.primaryActionLabel}
-            testID="question-form-primary-action"
-            style={styles.takeoverAction}
-          >
-            {view.primaryActionLabel}
-          </Button>
+          {wrapFocusSlot(
+            focusSlot,
+            { id: QUESTION_DISMISS_FOCUS_ID, onActivate: view.onDismiss, stretch: true },
+            <Button
+              variant="secondary"
+              leftIcon={badges?.deny}
+              onPress={view.onDismiss}
+              disabled={view.pendingAction === "dismiss"}
+              loading={view.pendingAction === "dismiss"}
+              accessibilityLabel={view.dismissLabel}
+              testID="question-form-dismiss"
+              style={styles.takeoverAction}
+            >
+              {view.dismissLabel}
+            </Button>,
+          )}
+          {wrapFocusSlot(
+            focusSlot,
+            { id: QUESTION_PRIMARY_FOCUS_ID, onActivate: view.onPrimaryAction, stretch: true },
+            <Button
+              variant="default"
+              leftIcon={badges?.primary}
+              onPress={view.onPrimaryAction}
+              disabled={view.primaryDisabled}
+              loading={view.pendingAction === "submit"}
+              accessibilityLabel={view.primaryActionLabel}
+              testID="question-form-primary-action"
+              style={styles.takeoverAction}
+            >
+              {view.primaryActionLabel}
+            </Button>,
+          )}
         </View>
       )}
     </View>

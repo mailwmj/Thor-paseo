@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { ScrollView, Text, View, type LayoutChangeEvent } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import { PressHighlight } from "@/components/ui/press-highlight";
@@ -15,10 +15,29 @@ import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store"
 import { useVisibleWorkspace } from "../../shared/visible-workspace";
 import { THOR_BOTTOM, thorBottomType } from "../../shared/thor-ui";
 import { useThorTimeAgo } from "../../shared/relative-time";
+import { useThorFocusList } from "../../focus/thor-focus-list";
+import { useThorFocusable } from "../../focus/thor-focus-scope";
 import { ConsoleWorkspaceMenuButton } from "../workspace-menu-button";
 import { openBottomConversation } from "../conversation/open-conversation";
 import { StatusBucketIcon } from "../status-bucket-icon";
 import { useConsoleStatusModel } from "../status-model";
+
+/** The cursor id of one status row; the page's first stop is the first row's. */
+export function statusRowFocusId(workspaceKey: string): string {
+  return `console-status-focus-${workspaceKey}`;
+}
+
+/** `theme.borderRadius.lg`; a stylesheet value cannot be read outside one. */
+const ROW_RADIUS = 8;
+
+/** The first row the page draws: the pinned section first, then the first non-empty group's. */
+function statusInitialRowKey(
+  pinned: readonly SidebarWorkspaceEntry[],
+  groups: readonly { rows: readonly SidebarWorkspaceEntry[] }[],
+): string | null {
+  const first = pinned[0] ?? groups[0]?.rows[0];
+  return first?.workspaceKey ?? null;
+}
 
 /**
  * "状态" tab (UX-v2 card S-02): the sidebar's status grouping, drawn as the lower screen's own list.
@@ -39,6 +58,7 @@ function ConsoleStatusTabBody() {
   const { t } = useTranslation();
   const model = useConsoleStatusModel();
   const visible = useVisibleWorkspace();
+  const { scrollRef, trackRow, scrollTo } = useThorFocusList();
 
   // P2-UX §3c: a status row opens its agent's conversation on this screen. The workspace's agent
   // is the one the sidebar already derives for that workspace's status.
@@ -70,6 +90,9 @@ function ConsoleStatusTabBody() {
   // the rows that do exist.
   const groups = model.groups.filter((group) => group.rows.length > 0);
 
+  // UX-v2 card S-12: the rows are the page's stops and the first one is where the cursor starts.
+  const initialRowKey = statusInitialRowKey(model.pinnedWorkspaces, groups);
+
   const renderRow = (workspace: SidebarWorkspaceEntry) => (
     <ConsoleStatusRow
       key={workspace.workspaceKey}
@@ -80,12 +103,16 @@ function ConsoleStatusTabBody() {
         visible.selection?.serverId === workspace.serverId &&
         visible.selection?.workspaceId === workspace.workspaceId
       }
+      initial={workspace.workspaceKey === initialRowKey}
+      trackRow={trackRow}
+      scrollTo={scrollTo}
       onPress={handleWorkspacePress}
     />
   );
 
   return (
     <ScrollView
+      ref={scrollRef}
       style={styles.scrollView}
       contentContainerStyle={styles.scrollContent}
       testID="console-status-scroll"
@@ -145,11 +172,18 @@ function ConsoleStatusRow({
   workspace,
   iconDataUri,
   selected,
+  initial,
+  trackRow,
+  scrollTo,
   onPress,
 }: {
   workspace: SidebarWorkspaceEntry;
   iconDataUri: string | null;
   selected: boolean;
+  /** UX-v2 card S-12: this is the page's first stop. */
+  initial: boolean;
+  trackRow: (id: string, event: LayoutChangeEvent) => void;
+  scrollTo: (id: string) => void;
   onPress: (workspace: SidebarWorkspaceEntry) => void;
 }) {
   const { settings } = useAppSettings();
@@ -160,9 +194,22 @@ function ConsoleStatusRow({
   });
   const meta = [workspace.projectName, timeAgo].filter(Boolean).join(" · ");
   const handlePress = useCallback(() => onPress(workspace), [onPress, workspace]);
+  const focusId = statusRowFocusId(workspace.workspaceKey);
+  // UX-v2 card S-12: a row is one stop; A opens its agent's conversation like a tap does.
+  const focusable = useThorFocusable({
+    id: focusId,
+    onActivate: handlePress,
+    radius: ROW_RADIUS,
+    initial,
+    scrollIntoView: () => scrollTo(focusId),
+    // The row's own offset is what the list scrolls to, so the layout pass feeds both.
+    onLayout: (event) => trackRow(focusId, event),
+  });
 
   return (
     <PressHighlight
+      ref={focusable.ref}
+      onLayout={focusable.onLayout}
       accessibilityRole="button"
       aria-selected={selected}
       onPress={handlePress}

@@ -235,6 +235,92 @@ describe("the lower screen's focus cursor", () => {
     expect(store.getSnapshot().focusedId).toBe("card-title");
   });
 
+  it("starts a card on the stop the card declares, not the one that mounted first", () => {
+    const store = setup();
+    store.move("down");
+    expect(store.getSnapshot().focusedId).toBe("r1");
+
+    // The card's deny button registers before the Ⓐ one, and only Ⓐ says "start here".
+    store.register("card-deny", {
+      group: "content",
+      trapId: "card",
+      radius: 6,
+      onActivate: undefined,
+      onFocus: undefined,
+      scrollIntoView: undefined,
+    });
+    store.register("card-accept", {
+      group: "content",
+      trapId: "card",
+      initial: true,
+      radius: 6,
+      onActivate: undefined,
+      onFocus: undefined,
+      scrollIntoView: undefined,
+    });
+    store.setRect("card-deny", rect(270, 380, 200));
+    store.setRect("card-accept", rect(270, 380, 200));
+
+    store.openTrap("card");
+    store.enterTrap("card", null);
+    expect(store.getSnapshot().focusedId).toBe("card-accept");
+    expect(store.hasTrap()).toBe(true);
+
+    store.closeTrap("card");
+    expect(store.hasTrap()).toBe(false);
+  });
+
+  it("pulls a cursor left on the page into the card that took the screen", () => {
+    const store = setup();
+    store.move("down");
+    expect(store.getSnapshot().focusedId).toBe("r1");
+    store.register("card-option", {
+      group: "content",
+      trapId: "card",
+      initial: true,
+      radius: 6,
+      onActivate: undefined,
+      onFocus: undefined,
+      scrollIntoView: undefined,
+    });
+    store.setRect("card-option", rect(270, 300, 490));
+    // A card arrived while the ring was hidden by a touch, so `enterTrap` left the cursor alone.
+    store.openTrap("card");
+    store.move("down");
+    expect(store.getSnapshot().focusedId).toBe("card-option");
+  });
+
+  it("lands on the first stop a page declares even when it mounts after its siblings", () => {
+    const store = setup();
+    store.move("down");
+    store.move("down");
+    expect(store.getSnapshot().focusedId).toBe("r2");
+
+    // A page switch: the old page goes away, then the new one registers a workspace row before the
+    // agent row that is its first stop.
+    for (const id of ["r1", "r2", "r3"]) store.unregister(id);
+    store.register("page-workspace", {
+      group: "content",
+      trapId: null,
+      radius: 6,
+      onActivate: undefined,
+      onFocus: undefined,
+      scrollIntoView: undefined,
+    });
+    store.setRect("page-workspace", rect(270, 120, 490));
+    store.register("page-agent", {
+      group: "content",
+      trapId: null,
+      initial: true,
+      radius: 6,
+      onActivate: undefined,
+      onFocus: undefined,
+      scrollIntoView: undefined,
+    });
+    store.setRect("page-agent", rect(270, 200, 490));
+    expect(store.getSnapshot().focusedId).toBe("page-agent");
+  });
+
   it("publishes one snapshot per change, so a list of rows does not re-render on noise", () => {
     const store = setup();
     const listener = vi.fn();
