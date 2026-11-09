@@ -207,6 +207,44 @@ describe("approval takeover cards", () => {
     expect(within(container).getByRole("button", { name: "Deny" })).toBeTruthy();
   });
 
+  it("lays out provider actions in the takeover's two-column rows", () => {
+    render(
+      <ApprovalTakeoverCard
+        item={createItem(TOOL_PERMISSION)}
+        controller={createController()}
+        position={1}
+        total={1}
+      />,
+    );
+    const allow = container.querySelector(
+      '[data-testid="permission-request-action-allow"]',
+    ) as HTMLElement;
+    const actionRow = allow.parentElement as HTMLElement;
+    expect(allow.style.flexBasis).toBe("40%");
+    expect(allow.style.flexGrow).toBe("1");
+    expect(actionRow.style.flexDirection).toBe("row");
+    expect(actionRow.style.gap).toBe("8px");
+  });
+
+  it("lays out the question form's actions in the takeover's two-column rows", () => {
+    render(
+      <ApprovalTakeoverCard
+        item={createItem(QUESTION_PERMISSION)}
+        controller={createController()}
+        position={1}
+        total={1}
+      />,
+    );
+    const submit = container.querySelector(
+      '[data-testid="question-form-primary-action"]',
+    ) as HTMLElement;
+    const actionRow = submit.parentElement as HTMLElement;
+    expect(submit.style.flexBasis).toBe("40%");
+    expect(submit.style.flexGrow).toBe("1");
+    expect(actionRow.style.flexDirection).toBe("row");
+    expect(actionRow.style.gap).toBe("8px");
+  });
+
   it("passes the provider's action to the single controller", () => {
     const controller = createController();
     render(

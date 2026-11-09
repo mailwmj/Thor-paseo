@@ -236,6 +236,27 @@ describe("cross-host arrival order", () => {
     });
     expect(items.size).toBe(2);
   });
+
+  it("breaks ties inside one snapshot by serverId, then by map order", () => {
+    const tracker = createApprovalArrivalOrder();
+    const shared = createPermission("shared", "a");
+    const firstOnHost = createPermission("first", "b");
+    const secondOnHost = createPermission("second", "c");
+    tracker.observe({
+      z: {
+        pendingPermissions: new Map([
+          [firstOnHost.key, firstOnHost],
+          [secondOnHost.key, secondOnHost],
+        ]),
+      },
+      a: { pendingPermissions: new Map([[shared.key, shared]]) },
+    });
+    expect([
+      tracker.get(permissionIdentity("a", "shared")),
+      tracker.get(permissionIdentity("z", "first")),
+      tracker.get(permissionIdentity("z", "second")),
+    ]).toEqual([0, 1, 2]);
+  });
 });
 
 describe("approval selector", () => {
