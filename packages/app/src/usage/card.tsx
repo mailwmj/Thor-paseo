@@ -137,11 +137,11 @@ export function UsageCard({
           : null}
       </View>
 
-      {chrome.freshnessUnderTitle ? (
-        <UsageFreshness
+      {chrome.metaLine ? (
+        <UsageMetaLine
           successfulAt={successfulAt}
           retained={retained}
-          style={styles.freshnessConsole}
+          account={footer}
           testID="usage-freshness"
         />
       ) : null}
@@ -173,7 +173,7 @@ export function UsageCard({
       {details.length > 0 ? (
         <View style={styles.details}>
           {details.map((detail) => (
-            <View key={detail.id} style={styles.detailRow}>
+            <View key={detail.id} style={[styles.detailRow, chrome.detailRow]}>
               <Text style={styles.detailLabel} numberOfLines={1}>
                 {/* THOR(ux-v2 T-06): plugin detail rows ship their own English label, e.g. the
                     "Balance"/"Granted" pair the lower usage tab shows; word them like the rest. */}
@@ -187,7 +187,7 @@ export function UsageCard({
         </View>
       ) : null}
 
-      {footer || showsFreshnessInline ? (
+      {!chrome.metaLine && (footer || showsFreshnessInline) ? (
         <View style={styles.footerRow}>
           <Text style={styles.footer} numberOfLines={1}>
             {footer}
@@ -213,9 +213,9 @@ export function UsageCard({
 }
 
 /**
- * THOR(ux-v2) S-09: the two shapes `UsageCard` draws. The console card runs one size up, prints
- * the freshness under the title row, and keeps its errors to two readable lines; everything else
- * is the settings card the upper screen and the sidebar already use.
+ * THOR(ux-v2) S-09/R1-15: the two shapes `UsageCard` draws. The console card runs at the upstream
+ * size, prints the freshness and the account on one line, and keeps its errors to two readable
+ * lines; everything else is the settings card the upper screen and the sidebar already use.
  */
 function resolveCardChrome(variant: UsageCardVariant, showsFreshnessInline: boolean) {
   const isConsole = variant === "console";
@@ -223,9 +223,11 @@ function resolveCardChrome(variant: UsageCardVariant, showsFreshnessInline: bool
     container: isConsole ? styles.containerConsole : null,
     header: isConsole ? styles.headerConsole : null,
     name: isConsole ? styles.nameConsole : null,
+    detailRow: isConsole ? styles.detailRowConsole : null,
     error: isConsole ? styles.errorConsole : styles.error,
     errorLines: isConsole ? 2 : undefined,
-    freshnessUnderTitle: isConsole && showsFreshnessInline,
+    // R1-15: one line for "更新于 刚刚 · 账号" instead of two.
+    metaLine: isConsole && showsFreshnessInline,
     freshnessInFooter: showsFreshnessInline && !isConsole,
   };
 }
@@ -314,6 +316,18 @@ function UsageRefreshButton({
   );
 }
 
+/** The freshness wording, shared by the line on the settings card and the console's merged line. */
+function useFreshnessText(successfulAt: string | null, retained: boolean): string {
+  const { t } = useTranslation();
+  const now = useRelativeTimeTick({ enabled: successfulAt != null });
+  const relativeTime = formatAgo(successfulAt, now, t);
+  return relativeTime
+    ? t(retained ? "providerUsage.timing.lastUpdated" : "providerUsage.timing.updated", {
+        relativeTime,
+      })
+    : t("providerUsage.timing.noSuccessfulUpdate");
+}
+
 /** Its own component so the relative-time clock re-renders one `<Text>`, not the card. */
 function UsageFreshness({
   successfulAt,
@@ -326,17 +340,35 @@ function UsageFreshness({
   style: StyleProp<TextStyle>;
   testID: string;
 }) {
-  const { t } = useTranslation();
-  const now = useRelativeTimeTick({ enabled: successfulAt != null });
-  const relativeTime = formatAgo(successfulAt, now, t);
-  const freshness = relativeTime
-    ? t(retained ? "providerUsage.timing.lastUpdated" : "providerUsage.timing.updated", {
-        relativeTime,
-      })
-    : t("providerUsage.timing.noSuccessfulUpdate");
+  const freshness = useFreshnessText(successfulAt, retained);
   return (
     <Text style={style} numberOfLines={1} testID={testID}>
       {freshness}
+    </Text>
+  );
+}
+
+/**
+ * THOR(ux-v2) R1-15: the console card's one secondary line — "更新于 刚刚 · 账号".
+ * Two separate lines cost the second card its place on screen; the account name is the only
+ * other thing the footer carried, so it joins the freshness.
+ */
+function UsageMetaLine({
+  successfulAt,
+  retained,
+  account,
+  testID,
+}: {
+  successfulAt: string | null;
+  retained: boolean;
+  account: string | null;
+  testID: string;
+}) {
+  const freshness = useFreshnessText(successfulAt, retained);
+  const text = [freshness, account].filter(Boolean).join(" · ");
+  return (
+    <Text style={styles.metaConsole} numberOfLines={1} ellipsizeMode="tail" testID={testID}>
+      {text}
     </Text>
   );
 }
@@ -363,8 +395,10 @@ const styles = StyleSheet.create((theme) => ({
     gap: theme.spacing[3],
   },
   // THOR(ux-v2) S-09: the console tab's card owns no padding — the card frame in `UsageList` does.
+  // THOR(ux-v2) S-09/R1-15: the console tab's card owns no padding — the card frame in `UsageList`
+  // does. The 4dp gaps are what keeps a card with a two-line error at 122dp, under R1-15's 128dp.
   containerConsole: {
-    gap: theme.spacing[2],
+    gap: theme.spacing[1],
     paddingVertical: 0,
     paddingHorizontal: 0,
   },
@@ -382,9 +416,9 @@ const styles = StyleSheet.create((theme) => ({
     color: theme.colors.foreground,
     fontSize: theme.fontSize.base,
   },
-  // THOR(ux-v2) S-09: the lower screen names the provider one size up.
+  // THOR(ux-v2) R1-15: the provider name is a list title, not a big target — same as upstream.
   nameConsole: {
-    fontSize: theme.fontSize.lg,
+    fontSize: theme.fontSize.base,
   },
   headerSpacer: {
     flex: 1,
@@ -422,6 +456,11 @@ const styles = StyleSheet.create((theme) => ({
     justifyContent: "space-between",
     gap: theme.spacing[2],
   },
+  // THOR(ux-v2) R1-15: a balance row is one 20dp line on the console card.
+  detailRowConsole: {
+    height: 20,
+    alignItems: "center",
+  },
   detailLabel: {
     flexShrink: 1,
     color: theme.colors.foregroundMuted,
@@ -436,11 +475,16 @@ const styles = StyleSheet.create((theme) => ({
     fontSize: theme.fontSize.sm,
     lineHeight: theme.fontSize.sm * 1.4,
   },
+  // THOR(ux-v2) R1-15: the merged "更新于 刚刚 · 账号" line, one line, ellipsised.
+  metaConsole: {
+    color: theme.colors.foregroundMuted,
+    fontSize: theme.fontSize.sm,
+  },
   // THOR(ux-v2) S-09: readable at arm's length on the lower screen, and capped at two lines.
   errorConsole: {
     color: theme.colors.statusDanger,
-    fontSize: theme.fontSize.base,
-    lineHeight: theme.fontSize.base * 1.4,
+    fontSize: theme.fontSize.sm,
+    lineHeight: theme.fontSize.sm * 1.4,
   },
   footerRow: {
     flexDirection: "row",
@@ -454,11 +498,6 @@ const styles = StyleSheet.create((theme) => ({
   },
   freshness: {
     flexShrink: 0,
-    color: theme.colors.foregroundMuted,
-    fontSize: theme.fontSize.sm,
-  },
-  // THOR(ux-v2) S-09: the freshness sits under the title row on the console card.
-  freshnessConsole: {
     color: theme.colors.foregroundMuted,
     fontSize: theme.fontSize.sm,
   },
