@@ -1,3 +1,4 @@
+import { useApprovalTakeoverSelection } from "./agent-stream/approval-takeover-selection";
 import { THOR_DUAL_ENABLED } from "./dual-build-flag";
 
 /**
@@ -54,3 +55,18 @@ export const confirmBottomDialog:
       require("./dual-screen/overlays/bottom-confirm-dialog") as typeof import("./dual-screen/overlays/bottom-confirm-dialog")
     ).confirmBottomDialog
   : undefined;
+
+/**
+ * Records that the user changed the upper screen's target.
+ *
+ * THOR(approval-takeover): the takeover restores the tab the user left, but not over a choice the
+ * user made after it started. Every user entry point that retargets the upper screen calls this
+ * (`panels/agent-tracks.tsx`'s subagent rows, `subagents/parent/'s` way back to the parent, and the
+ * upper screen's own tab callbacks). The takeover's own navigation never does.
+ *
+ * Not gated on the switch: the state is a plain store and the upper screen calls it in ordinary
+ * builds too. What reads it — the takeover — only exists with the switch on.
+ */
+export function recordUserNavigation(): void {
+  useApprovalTakeoverSelection.getState().recordUserNavigation();
+}

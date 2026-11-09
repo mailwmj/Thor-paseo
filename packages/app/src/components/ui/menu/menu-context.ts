@@ -1,7 +1,17 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Platform, type View } from "react-native";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { useDismissKeyboardOnOpen } from "@/components/ui/keyboard-dismiss";
+// THOR(approval-takeover): a lower-surface approval closes the menus still open under it.
+import { useApprovalOverlayPreemption } from "@/agent-stream/approval-overlay-preemption";
 import {
   closeSubPage,
   goBack as goBackPath,
@@ -177,6 +187,14 @@ export function useMenuState({
   const prunePages = useCallback((hasPage: (id: string) => boolean) => {
     setPath((current) => pruneMissingPages(current, hasPage));
   }, []);
+
+  // THOR(approval-takeover): an open popover joins the lower surface's registry so a takeover can
+  // close it. A sheet presentation is the sheet's own registration, so it is skipped here.
+  const preemption = useApprovalOverlayPreemption();
+  useEffect(() => {
+    if (!isOpen || presentation !== "popover") return undefined;
+    return preemption?.register(() => setOpen(false));
+  }, [isOpen, preemption, presentation, setOpen]);
 
   return useMemo(
     () => ({

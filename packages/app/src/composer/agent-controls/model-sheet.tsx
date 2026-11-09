@@ -61,6 +61,7 @@ interface CompactModelSheetProps {
   /** False when the toolbar is too narrow for labels: the trigger shows the provider glyph only. */
   showLabels: boolean;
   canSwitchProvider: boolean;
+  // THOR(bottom-overlays): the lower screen is compact while the shared window is wide.
   /** Form factor of the surface that opened the sheet; defaults to the window breakpoint. */
   isCompactLayout?: boolean;
   children: ReactNode;
@@ -158,6 +159,7 @@ export function CompactModelSheet({
 }: CompactModelSheetProps) {
   const { t } = useTranslation();
   const windowCompact = useIsCompactFormFactor();
+  // THOR(bottom-overlays): a surface passes its own form factor; the window measures the upper one.
   const usesBottomSheet = isCompactLayout ?? windowCompact;
   const modelBrowserScrolling = resolveModelBrowserScrolling({
     isNative,

@@ -42,6 +42,7 @@ export function MenuRoot({
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
   compactMode?: MenuCompactMode;
+  // THOR(bottom-overlays): the lower screen is compact while the shared window is wide.
   /** Form factor of the surface this menu belongs to; defaults to the window breakpoint. */
   isCompactLayout?: boolean;
 }>): ReactElement {

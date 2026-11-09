@@ -4,6 +4,8 @@ import type { PanelDescriptor } from "@/panels/panel-registry";
 import { useLeaveSheet } from "@/screens/workspace/sheet-pane";
 import { useSessionStore } from "@/stores/session-store";
 import type { SidebarStateBucket } from "@/utils/sidebar-agent-state";
+// THOR(approval-takeover): going back to the parent is the user retargeting the upper screen.
+import { recordUserNavigation } from "@/dual-overlays";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
 
 export interface ParentAgent {
@@ -32,6 +34,7 @@ export function useParentAgent(serverId: string, parentAgentId: string): ParentA
   // may live anywhere, even another workspace, and navigateToAgent opens it wherever it is.
   const open = useCallback(() => {
     if (leaveSheet({ kind: "agent", agentId: parentAgentId })) return;
+    recordUserNavigation();
     navigateToAgent({ serverId, agentId: parentAgentId });
   }, [leaveSheet, parentAgentId, serverId]);
   return {

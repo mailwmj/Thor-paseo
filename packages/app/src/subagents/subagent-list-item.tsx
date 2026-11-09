@@ -1,3 +1,5 @@
+// THOR(bottom-workspaces): the row content and its press/hover chrome moved out of `track.tsx`
+// whole, so the console's workspace subagent rows and the composer's track render the same row.
 import type { AgentAddress } from "@getpaseo/protocol/addresses";
 import { useHosts } from "@/runtime/host-runtime";
 import { useCallback, useMemo, type ReactElement, type ReactNode } from "react";

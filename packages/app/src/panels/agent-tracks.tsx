@@ -22,7 +22,9 @@ import type { TodoEntry } from "@/types/stream";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
 // THOR(bottom-overlays): confirmations raised by the lower surface stay on the lower screen (O4).
 // The switch-off build gets `undefined` here and keeps the upstream `confirmDialog`.
-import { confirmBottomDialog } from "@/dual-overlays";
+// THOR(approval-takeover): a subagent chosen here retargets the upper screen, which the takeover
+// must treat as the user's own navigation and never undo.
+import { confirmBottomDialog, recordUserNavigation } from "@/dual-overlays";
 import { buildWorkspaceTabPersistenceKey, type WorkspaceTabTarget } from "@/workspace-tabs/model";
 import { openPreferredWorkspaceTarget } from "@/workspace-tabs/open-beside";
 import { openComposerChanges } from "@/workspace-tabs/open-supporting-view";
@@ -96,6 +98,7 @@ export const AgentTracks = memo(function AgentTracks({
   const detachSubagent = useDetachSubagent(confirm);
   const openSubagentTarget = useCallback(
     (target: WorkspaceTabTarget) => {
+      recordUserNavigation();
       openPreferredWorkspaceTarget({
         workspaceKey,
         target,
@@ -115,6 +118,7 @@ export const AgentTracks = memo(function AgentTracks({
         targetServerId !== serverId ||
         (agent?.workspaceId && agent.workspaceId !== workspaceId)
       ) {
+        recordUserNavigation();
         navigateToAgent({ serverId: targetServerId, agentId: subagentId });
         return;
       }

@@ -18,10 +18,12 @@ import type { ComposerTextSource } from "@/composer/text-source";
 import type { UserComposerAttachment } from "@/attachments/types";
 import {
   useComposerEditingSession,
-  useComposerFullscreen,
+  useComposerTabFullscreen,
   ComposerEditingScope,
+  ComposerEditingSession,
   WorkspaceComposerEditingSessionsProvider,
 } from "@/composer/editing-session";
+import type { ActiveWorkspaceSelection } from "@/stores/last-workspace-selection";
 import { useAgentInputDraft } from "@/composer/draft/input-draft";
 import { AgentTracks } from "@/panels/agent-tracks";
 import { useParentAgentId } from "@/subagents/parent";
@@ -35,6 +37,7 @@ import {
 } from "@/stores/workspace-layout-store";
 import { buildDraftStoreKey } from "@/stores/draft-keys";
 import { buildWorkspaceTabPersistenceKey, type WorkspaceTab } from "@/workspace-tabs/model";
+import type { WorkspaceLayout } from "@/stores/workspace-layout-actions";
 import { ConsoleShell } from "@/dual-screen/console";
 import { useBottomSurfaceMetrics, useDualActive } from "@/dual-screen/dual-screen-store";
 import { resolveOverlayCompactLayout } from "@/dual-screen/overlays/surface-compact";
@@ -75,34 +78,95 @@ export function BottomComposerScreen() {
   }, [layout]);
   const target = active ? resolveBottomComposerTarget(layout) : null;
   if (!active) return null;
-  const content =
-    selection && workspaceKey && tab && target ? (
-      <WorkspaceComposerEditingSessionsProvider workspaceKey={workspaceKey}>
-        <ComposerEditingScope tabId={tab.tabId} targetKey={JSON.stringify(tab.target)}>
-          <FocusedDock
-            key={`${workspaceKey}:${tab.tabId}:${JSON.stringify(tab.target)}`}
-            selection={selection}
-            workspaceKey={workspaceKey}
-            tab={tab}
-            commandTab={
-              target.kind === "agent" && tab.target.kind !== "agent"
-                ? findComposerAgentTab(layout!, target.agentId)
-                : tab
-            }
-            target={target}
-            compact={surface ? surface.widthDp < 600 : true}
-            surfaceHeight={surface?.heightDp}
-          />
-        </ComposerEditingScope>
-      </WorkspaceComposerEditingSessionsProvider>
-    ) : (
-      <EmptyDock
-        serverId={selection?.serverId ?? ""}
-        workspaceId={selection?.workspaceId}
+  return (
+    <BottomKeyboardShiftProvider>
+      <BottomDock
+        selection={selection}
+        workspaceKey={workspaceKey}
+        layout={layout}
+        tab={tab}
+        target={target}
         compact={surface ? surface.widthDp < 600 : true}
+        surfaceHeight={surface?.heightDp}
       />
-    );
-  return <BottomKeyboardShiftProvider>{content}</BottomKeyboardShiftProvider>;
+    </BottomKeyboardShiftProvider>
+  );
+}
+
+interface BottomDockProps {
+  selection: ActiveWorkspaceSelection | null;
+  workspaceKey: string | null;
+  layout: WorkspaceLayout | undefined;
+  tab: WorkspaceTab | null;
+  target: BottomComposerTarget | null;
+  compact: boolean;
+  surfaceHeight?: number;
+}
+
+/**
+ * The lower surface's single dock.
+ *
+ * THOR(approval-takeover): this component is not keyed and does not branch on the target, so
+ * `ConsoleShell` — and the approval takeover host with its queue and restore baseline inside it —
+ * keeps one instance while the upper screen changes tab, changes workspace, or drops into the gap
+ * before the next workspace is ready. Keying the dock by the target rebuilt the host at the agent
+ * it had just navigated to, so a finished takeover restored that agent instead of the tab the user
+ * left. Only the composer slot below is keyed, which is where a target change belongs.
+ */
+function BottomDock({
+  selection,
+  workspaceKey,
+  layout,
+  tab,
+  target,
+  compact,
+  surfaceHeight,
+}: BottomDockProps) {
+  const fullscreen = useComposerTabFullscreen(workspaceKey ?? "", tab?.tabId ?? null);
+  const focused =
+    selection && workspaceKey && layout && tab && target
+      ? {
+          selection,
+          workspaceKey,
+          layout,
+          tab,
+          target,
+          commandTab:
+            target.kind === "agent" && tab.target.kind !== "agent"
+              ? findComposerAgentTab(layout, target.agentId)
+              : tab,
+        }
+      : null;
+  return (
+    <WorkspaceComposerEditingSessionsProvider workspaceKey={workspaceKey ?? ""}>
+      <ComposerEditingScope
+        tabId={tab?.tabId ?? ""}
+        targetKey={tab ? JSON.stringify(tab.target) : ""}
+      >
+        <ComposerDock fullscreen={fullscreen} compactLayout={compact}>
+          <ConsoleShell showReservedInputArea={false} />
+          {focused ? (
+            <FocusedComposer
+              key={`${focused.workspaceKey}:${focused.tab.tabId}:${JSON.stringify(focused.tab.target)}`}
+              selection={focused.selection}
+              workspaceKey={focused.workspaceKey}
+              tab={focused.tab}
+              commandTab={focused.commandTab}
+              target={focused.target}
+              compact={compact}
+              surfaceHeight={surfaceHeight}
+            />
+          ) : (
+            <DisabledComposer
+              serverId={selection?.serverId ?? ""}
+              workspaceId={selection?.workspaceId}
+              compact={compact}
+            />
+          )}
+        </ComposerDock>
+      </ComposerEditingScope>
+    </WorkspaceComposerEditingSessionsProvider>
+  );
 }
 
 function DisabledComposer({
@@ -114,10 +178,15 @@ function DisabledComposer({
   workspaceId?: string;
   compact: boolean;
 }) {
+  // THOR(approval-takeover): the dock keeps one editing scope for the whole surface, so a disabled
+  // composer has to bring its own session; otherwise the scope would register a placeholder tab in
+  // the shared editing-session store while no workspace is focused.
+  const session = useMemo(() => new ComposerEditingSession(), []);
   return (
     <View pointerEvents="none" testID="bottom-composer-disabled">
       <Composer
         agentId=""
+        editingSession={session}
         serverId={serverId}
         workspaceId={workspaceId}
         isPaneFocused={false}
@@ -136,24 +205,7 @@ function DisabledComposer({
     </View>
   );
 }
-function EmptyDock({
-  serverId,
-  workspaceId,
-  compact,
-}: {
-  serverId: string;
-  workspaceId?: string;
-  compact: boolean;
-}) {
-  return (
-    <ComposerDock compactLayout={compact}>
-      <ConsoleShell showReservedInputArea={false} />
-      <DisabledComposer serverId={serverId} workspaceId={workspaceId} compact={compact} />
-    </ComposerDock>
-  );
-}
-
-function FocusedDock({
+function FocusedComposer({
   selection,
   workspaceKey,
   tab,
@@ -162,7 +214,7 @@ function FocusedDock({
   compact,
   surfaceHeight,
 }: {
-  selection: { serverId: string; workspaceId: string };
+  selection: ActiveWorkspaceSelection;
   workspaceKey: string;
   tab: WorkspaceTab;
   commandTab: WorkspaceTab | null;
@@ -171,7 +223,6 @@ function FocusedDock({
   surfaceHeight?: number;
 }) {
   const session = useComposerEditingSession("chat");
-  const fullscreen = useComposerFullscreen(session);
   const pane = useMemo<PaneContextValue>(() => {
     const store = useWorkspaceLayoutStore.getState();
     const open = (next: WorkspaceTab["target"]) => {
@@ -198,29 +249,26 @@ function FocusedDock({
   }, [selection, tab, commandTab, workspaceKey]);
   return (
     <PaneProvider value={pane}>
-      <ComposerDock fullscreen={fullscreen} compactLayout={compact}>
-        <ConsoleShell showReservedInputArea={false} />
-        {target.kind === "draft" ? (
-          <DraftForDock
-            target={target}
-            selection={selection}
-            session={session}
-            compact={compact}
-            surfaceHeight={surfaceHeight}
-          />
-        ) : (
-          <AgentComposer
-            key={`${selection.serverId}:${target.agentId}`}
-            serverId={selection.serverId}
-            workspaceId={selection.workspaceId}
-            agentId={target.agentId}
-            tabId={tab.tabId}
-            session={session}
-            compact={compact}
-            surfaceHeight={surfaceHeight}
-          />
-        )}
-      </ComposerDock>
+      {target.kind === "draft" ? (
+        <DraftForDock
+          target={target}
+          selection={selection}
+          session={session}
+          compact={compact}
+          surfaceHeight={surfaceHeight}
+        />
+      ) : (
+        <AgentComposer
+          key={`${selection.serverId}:${target.agentId}`}
+          serverId={selection.serverId}
+          workspaceId={selection.workspaceId}
+          agentId={target.agentId}
+          tabId={tab.tabId}
+          session={session}
+          compact={compact}
+          surfaceHeight={surfaceHeight}
+        />
+      )}
     </PaneProvider>
   );
 }

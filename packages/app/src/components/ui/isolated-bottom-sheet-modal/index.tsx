@@ -12,6 +12,8 @@ import {
   createBottomSheetVisibilityTracker,
 } from "./visibility-tracker";
 import { BottomSheetScope } from "@/components/ui/bottom-sheet-scope";
+// THOR(approval-takeover): a lower-surface approval closes the sheets still open under it.
+import { useApprovalOverlayPreemption } from "@/agent-stream/approval-overlay-preemption";
 import { SheetBackdrop } from "./sheet-backdrop";
 
 type GorhomBottomSheetModalMethods = ElementRef<typeof GorhomBottomSheetModal>;
@@ -163,6 +165,14 @@ export function useIsolatedBottomSheetVisibility({
   useEffect(() => {
     tracker.syncDesired({ visible, isEnabled });
   }, [isEnabled, tracker, visible]);
+
+  // THOR(approval-takeover): joining the lower surface's registry is what lets a takeover close
+  // this sheet. The upper screen has no provider, so its sheets never join.
+  const preemption = useApprovalOverlayPreemption();
+  useEffect(() => {
+    if (!visible || isEnabled === false) return undefined;
+    return preemption?.register(() => onCloseRef.current());
+  }, [isEnabled, preemption, visible]);
 
   return {
     sheetRef: setSheetRef,

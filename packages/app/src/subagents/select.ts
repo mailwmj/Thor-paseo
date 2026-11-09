@@ -47,6 +47,9 @@ export type SubagentRow = PaseoSubagentRow | ProviderSubagentRow;
  * The slice the subagent selectors read. The live stores satisfy these structurally, and a
  * caller that only has the maps (the bottom-screen workspaces model) can build one without
  * holding the whole store state.
+ *
+ * THOR(bottom-workspaces): widened from the store snapshot type so the lower console can select
+ * rows from a rebuilt map without holding `useSessionStore` state.
  */
 export interface SubagentSessionsState {
   sessions: Record<string, { agents: Map<string, Agent> }>;
@@ -187,6 +190,9 @@ export function selectProviderSubagentsForParent(
  * so a provider starting and a child spawning in the same millisecond stay stable.
  * Returns the managed rows untouched when there are no provider rows, so callers can keep the
  * previous array identity.
+ *
+ * THOR(bottom-workspaces): extracted from the track so the lower console's workspaces model can
+ * merge both row kinds without mounting a track.
  */
 export function mergeSubagentRows(
   paseoRows: SubagentRow[],
