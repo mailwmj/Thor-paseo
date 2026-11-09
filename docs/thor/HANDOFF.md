@@ -88,6 +88,8 @@
 
 **用户 11-09 夜定的流程（用户睡觉期间自动推进）**：P2-17 合并 → 关口 D 真机验收（`specs/GATE-D-device.md`）→ 家里 DeepSeek 画信息架构、页面跳转、按键跳转图并配真机截图（`specs/UX-MAP.md`，分支 `ux-map`）→ 公司新开 Opus 5.5 会话以资深设计师视角出 UX-v2 方案（`specs/UX-v2-design.md`，允许改 Paseo 原版设计、引入组件库和图标库）→ 按方案的卡片派家里 DeepSeek 实现。
 
+**发布与回滚（用户 11-09 夜）**：关口 D 通过后，在 `thor` 上打标签 `thor-v0.2.0` 并 push（家里把对应 APK 存为 `artifacts/thor-v0.2.0.apk`，记 sha256）。随后从这个标签新建集成分支 `ux-v2`，UX 优化的所有卡片都合进 `ux-v2`，**不合进 `thor`**；`ux-v2` 真机验收通过、用户确认后再合回 `thor`。要回滚就装回 `thor-v0.2.0` 的 APK。
+
 1. **用户充值 Codex 后**：Sol 核对 P2-06；Terra 核对 P2-05（对照 `docs/thor/reviews/P2-05-check.md`）、P2-07、P2-12。有问题退回修（P2-06 退给 Terra；P2-05/07/12 退给公司 DeepSeek），修好由你对照核对，合进 `thor`。合并顺序：P2-06 → P2-07；P2-05 和 P2-06 都改了 `subagents/track.tsx`，后合并的解决冲突。
 2. **用户把 Thor 上的 `sh.paseo.debug` 和一个 daemon 配对后**：执行关口 A（`docs/thor/specs/GATE-A-daily-use.md`）：家里新会话 DeepSeek 独立验收 + Terra 整体审查 → 交 APK 给用户日常使用。
 3. 之后按 PLAN 的卡片清单：P2-08、P2-09（含 P2-04 移交的缺口）、P2-10、P2-11、P2-15–P2-18、手柄 P2-13/14、发布 P2-21/22，最后 P2-19 阶段关口。
