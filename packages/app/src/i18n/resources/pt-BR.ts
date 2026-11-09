@@ -27,6 +27,10 @@ export const ptBR: TranslationResources = {
     total: "{{total}} correspondências",
   },
   console: {
+    files: {
+      sortBy: "Ordenar por",
+      moreActions: "Ações de arquivo",
+    },
     tabs: {
       input: "Entrada",
       projects: "Projetos",

@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
@@ -13,7 +13,6 @@ import {
   Settings,
   type LucideIcon,
 } from "lucide-react-native";
-import { FileExplorerPane } from "@/components/file-explorer-pane";
 import { HostStatusDot } from "@/components/host-status-dot";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { openHostOverview, openSettingsRoot } from "@/navigation/settings-navigation";
@@ -21,16 +20,12 @@ import { useHosts } from "@/runtime/host-runtime";
 import { SchedulesScreenContent } from "@/screens/schedules-screen";
 import { SessionsScreenContent } from "@/screens/sessions-screen";
 import { useKeyboardShortcutsStore } from "@/stores/keyboard-shortcuts-store";
-import { useWorkspaceDirectory } from "@/stores/session-store-hooks";
 import { density } from "@/styles/density";
-import { buildWorkspaceTabPersistenceKey } from "@/workspace-tabs/model";
-import { openWorkspaceTargetAtLocation } from "@/workspace-tabs/open-beside";
-import { useVisibleWorkspace } from "../../shared/visible-workspace";
 import { THOR_BOTTOM, thorBottomType } from "../../shared/thor-ui";
 import { useConsoleTabStore, type ConsoleMoreSubpage } from "../console-tab-store";
 import { ConsoleGitTab } from "../console-git-tab";
 import { ConsolePageHeader } from "../console-page-header";
-import { FilesServices } from "./files-services";
+import { MoreFilesPage } from "./files-page";
 
 /**
  * The pages this tab draws itself. `search` and `settings` are the upper screen's own surfaces and
@@ -178,25 +173,35 @@ function MoreEntryTile({
   );
 }
 
+/**
+ * Pages whose body draws the header itself, because the header carries something only the body
+ * knows: "文件" puts the explorer's commands there as one menu (S-05).
+ */
+function pageOwnsHeader(id: LowerMorePage): boolean {
+  return id === "files";
+}
+
 function MorePage({ id, onBack }: { id: LowerMorePage; onBack: () => void }) {
   const { t } = useTranslation();
   const entry = entryFor(id);
   return (
     <View style={styles.page} testID={`console-more-page-${id}`}>
-      <ConsolePageHeader
-        title={t(entry.labelKey)}
-        onBack={onBack}
-        backTestID={`console-more-back-${id}`}
-      />
-      <View style={styles.pageBody}>{renderPageBody(id)}</View>
+      {pageOwnsHeader(id) ? null : (
+        <ConsolePageHeader
+          title={t(entry.labelKey)}
+          onBack={onBack}
+          backTestID={`console-more-back-${id}`}
+        />
+      )}
+      <View style={styles.pageBody}>{renderPageBody(id, onBack)}</View>
     </View>
   );
 }
 
-function renderPageBody(id: LowerMorePage) {
+function renderPageBody(id: LowerMorePage, onBack: () => void) {
   switch (id) {
     case "files":
-      return <MoreFilesPage />;
+      return <MoreFilesPage onBack={onBack} />;
     case "git":
       return <ConsoleGitTab />;
     case "hosts":
@@ -206,52 +211,6 @@ function renderPageBody(id: LowerMorePage) {
     case "schedules":
       return <SchedulesScreenContent />;
   }
-}
-
-/**
- * The active workspace's file tree. Poses the same props `FilesPanel` gives the explorer on the
- * upper screen, and turns a file tap into a tab in the upper screen's main pane.
- */
-function MoreFilesPage() {
-  const visible = useVisibleWorkspace();
-  const selection = visible.ready ? visible.selection : null;
-  const serverId = selection?.serverId ?? null;
-  const workspaceId = selection?.workspaceId ?? null;
-  const workspaceRoot = useWorkspaceDirectory(serverId, workspaceId);
-  const workspaceKey = useMemo(
-    () =>
-      serverId && workspaceId ? buildWorkspaceTabPersistenceKey({ serverId, workspaceId }) : null,
-    [serverId, workspaceId],
-  );
-
-  const handleOpenFile = useCallback(
-    (filePath: string) => {
-      openWorkspaceTargetAtLocation({
-        workspaceKey,
-        target: { kind: "file", path: filePath },
-        location: "main",
-      });
-    },
-    [workspaceKey],
-  );
-
-  if (!selection || !workspaceRoot || !workspaceKey) {
-    return <View style={styles.pageEmpty} testID="console-more-files-empty" />;
-  }
-
-  return (
-    <View style={styles.filesPage}>
-      <FilesServices />
-      <View style={styles.filesTree}>
-        <FileExplorerPane
-          serverId={selection.serverId}
-          workspaceId={selection.workspaceId}
-          workspaceRoot={workspaceRoot}
-          onOpenFile={handleOpenFile}
-        />
-      </View>
-    </View>
-  );
 }
 
 /**

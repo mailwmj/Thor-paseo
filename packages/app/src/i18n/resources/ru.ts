@@ -27,6 +27,10 @@ export const ru: TranslationResources = {
     total: "Совпадений: {{total}}",
   },
   console: {
+    files: {
+      sortBy: "Сортировка",
+      moreActions: "Действия с файлами",
+    },
     tabs: {
       input: "Ввод",
       projects: "Проекты",

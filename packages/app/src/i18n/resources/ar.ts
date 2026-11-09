@@ -26,6 +26,10 @@ export const ar: TranslationResources = {
     total: "{{total}} تطابقات",
   },
   console: {
+    files: {
+      sortBy: "Sort by",
+      moreActions: "File actions",
+    },
     tabs: {
       input: "إدخال",
       projects: "المشاريع",

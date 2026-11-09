@@ -26,6 +26,10 @@ export const ko: TranslationResources = {
     total: "일치 항목 {{total}}개",
   },
   console: {
+    files: {
+      sortBy: "정렬 기준",
+      moreActions: "파일 작업",
+    },
     tabs: {
       input: "입력",
       projects: "프로젝트",

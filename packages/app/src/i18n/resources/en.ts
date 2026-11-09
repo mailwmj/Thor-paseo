@@ -22,6 +22,10 @@ export const en = {
     total: "{{total}} matches",
   },
   console: {
+    files: {
+      sortBy: "Sort by",
+      moreActions: "File actions",
+    },
     tabs: {
       input: "Input",
       projects: "Projects",

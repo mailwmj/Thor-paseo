@@ -409,6 +409,36 @@ interface FileExplorerPaneProps {
   onOpenFile?: (filePath: string) => void;
   onOpenFileToSide?: (filePath: string) => void;
   onAddToChat?: (path: string) => void;
+  /**
+   * THOR(ux-v2) card S-05: the lower screen has no room for the explorer's toolbar row, so it
+   * hides it and drives the same commands from a menu in the page header. Default: `inline`.
+   */
+  toolbar?: "inline" | "hidden";
+  /**
+   * THOR(ux-v2) card S-05: reports what the hidden toolbar would have drawn, so the caller's menu
+   * can run those commands. `null` while the pane cannot act or after it unmounts.
+   */
+  onToolbarCommandsChange?: (commands: FileExplorerToolbarCommands | null) => void;
+}
+
+/**
+ * THOR(ux-v2) card S-05: the explorer toolbar's commands, without its layout.
+ *
+ * Only the pane knows how to create an entry (it owns the draft row), refresh the tree and toggle
+ * hidden files with its expanded-directory restore, so a caller that hides the toolbar row gets the
+ * same callbacks here rather than re-deriving them.
+ */
+export interface FileExplorerToolbarCommands {
+  sortOption: SortOption;
+  setSortOption: (option: SortOption) => void;
+  showHiddenFiles: boolean;
+  toggleHiddenFiles: () => void;
+  /** False while the daemon has no file-entry capability. */
+  canCreateEntry: boolean;
+  createFile: () => void;
+  createFolder: () => void;
+  refresh: () => void;
+  isRefreshing: boolean;
 }
 
 export function FileExplorerPane({
@@ -418,6 +448,8 @@ export function FileExplorerPane({
   onOpenFile,
   onOpenFileToSide,
   onAddToChat,
+  toolbar = "inline",
+  onToolbarCommandsChange,
 }: FileExplorerPaneProps) {
   const { t } = useTranslation();
   const isCompact = useIsCompactFormFactor();
@@ -908,6 +940,37 @@ export function FileExplorerPane({
     void refetchExplorer();
   }, [refetchExplorer]);
 
+  // THOR(ux-v2) card S-05: the toolbar row's commands, published to a caller that hid the row.
+  const toolbarCommands = useMemo<FileExplorerToolbarCommands>(
+    () => ({
+      sortOption,
+      setSortOption,
+      showHiddenFiles,
+      toggleHiddenFiles: handleToggleHiddenFiles,
+      canCreateEntry: fsEntryOpsEnabled,
+      createFile: () => handleNewEntry(".", "file"),
+      createFolder: () => handleNewEntry(".", "directory"),
+      refresh: handleRefresh,
+      isRefreshing: isRefreshFetching,
+    }),
+    [
+      fsEntryOpsEnabled,
+      handleNewEntry,
+      handleRefresh,
+      handleToggleHiddenFiles,
+      isRefreshFetching,
+      setSortOption,
+      showHiddenFiles,
+      sortOption,
+    ],
+  );
+
+  useEffect(() => {
+    if (!onToolbarCommandsChange) return;
+    onToolbarCommandsChange(toolbar === "hidden" ? toolbarCommands : null);
+    return () => onToolbarCommandsChange(null);
+  }, [onToolbarCommandsChange, toolbar, toolbarCommands]);
+
   const sortLabels = useMemo(
     () => ({
       name: t("workspace.fileExplorer.sort.name"),
@@ -1075,6 +1138,7 @@ export function FileExplorerPane({
       <FileExplorerPaneContent
         error={error}
         isCompact={isCompact}
+        showToolbar={toolbar === "inline"}
         showInitialLoading={showInitialLoading}
         showBackFromError={showBackFromError}
         listRows={listRows}
@@ -1149,6 +1213,8 @@ function RootCreationContextTarget({
 interface FileExplorerPaneContentProps {
   error: string | null;
   isCompact: boolean;
+  /** False when the caller draws the toolbar's commands elsewhere (THOR(ux-v2) card S-05). */
+  showToolbar: boolean;
   showInitialLoading: boolean;
   showBackFromError: boolean;
   listRows: ExplorerListRow[];
@@ -1172,6 +1238,7 @@ function FileExplorerPaneContent(props: FileExplorerPaneContentProps) {
   const {
     error,
     isCompact,
+    showToolbar,
     showInitialLoading,
     showBackFromError,
     listRows,
@@ -1234,100 +1301,102 @@ function FileExplorerPaneContent(props: FileExplorerPaneContentProps) {
 
   return (
     <View style={[styles.treePane, styles.treePaneFill]}>
-      <PaneContentToolbar
-        style={[
-          styles.paneHeader,
-          { paddingRight: paneContentToolbarTrailingPadding(isCompact, "glyph") },
-        ]}
-        testID="files-pane-header"
-      >
-        <Pressable
-          onPress={handleSortCycle}
-          style={sortTriggerStyleProp}
-          testID="files-sort-trigger"
+      {showToolbar ? (
+        <PaneContentToolbar
+          style={[
+            styles.paneHeader,
+            { paddingRight: paneContentToolbarTrailingPadding(isCompact, "glyph") },
+          ]}
+          testID="files-pane-header"
         >
-          <Text style={styles.sortTriggerText} testID="files-sort-label">
-            {currentSortLabel}
-          </Text>
-          <ChevronDown size={12} color={theme.colors.foregroundMuted} />
-        </Pressable>
-        <ToolbarControls style={styles.headerActions}>
-          {onNewEntryAtRoot ? (
-            <>
-              <ToolbarButton
-                label={t("workspace.fileActions.newFile")}
-                compact={isCompact}
-                hitSlop={8}
-                testID="files-new-file"
-                onPress={handleNewFileAtRoot}
-              >
-                <FilePlus
-                  size={paneContentToolbarIconSize(isCompact)}
-                  color={theme.colors.foregroundExtraMuted}
-                />
-              </ToolbarButton>
-              <ToolbarButton
-                label={t("workspace.fileActions.newFolder")}
-                compact={isCompact}
-                hitSlop={8}
-                testID="files-new-folder"
-                onPress={handleNewFolderAtRoot}
-              >
-                <FolderPlus
-                  size={paneContentToolbarIconSize(isCompact)}
-                  color={theme.colors.foregroundExtraMuted}
-                />
-              </ToolbarButton>
-            </>
-          ) : null}
-          <ToolbarButton
-            label={hiddenFilesToggleAccessibilityLabel}
-            selected={!showHiddenFiles}
-            compact={isCompact}
-            hitSlop={8}
-            testID="files-hidden-toggle"
-            onPress={handleToggleHiddenFiles}
+          <Pressable
+            onPress={handleSortCycle}
+            style={sortTriggerStyleProp}
+            testID="files-sort-trigger"
           >
-            {showHiddenFiles ? (
-              <Eye
-                size={paneContentToolbarIconSize(isCompact)}
-                color={theme.colors.foregroundExtraMuted}
-              />
-            ) : (
-              <EyeOff
-                size={paneContentToolbarIconSize(isCompact)}
-                color={theme.colors.foregroundExtraMuted}
-              />
-            )}
-          </ToolbarButton>
-          <ToolbarButton
-            label={
-              isRefreshFetching
-                ? t("workspace.fileExplorer.actions.refreshing")
-                : t("workspace.fileExplorer.actions.refresh")
-            }
-            compact={isCompact}
-            disabled={isRefreshFetching}
-            hitSlop={8}
-            testID="files-refresh"
-            onPress={handleRefresh}
-          >
-            <View style={styles.refreshIcon}>
-              {isRefreshFetching ? (
-                <LoadingSpinner
+            <Text style={styles.sortTriggerText} testID="files-sort-label">
+              {currentSortLabel}
+            </Text>
+            <ChevronDown size={12} color={theme.colors.foregroundMuted} />
+          </Pressable>
+          <ToolbarControls style={styles.headerActions}>
+            {onNewEntryAtRoot ? (
+              <>
+                <ToolbarButton
+                  label={t("workspace.fileActions.newFile")}
+                  compact={isCompact}
+                  hitSlop={8}
+                  testID="files-new-file"
+                  onPress={handleNewFileAtRoot}
+                >
+                  <FilePlus
+                    size={paneContentToolbarIconSize(isCompact)}
+                    color={theme.colors.foregroundExtraMuted}
+                  />
+                </ToolbarButton>
+                <ToolbarButton
+                  label={t("workspace.fileActions.newFolder")}
+                  compact={isCompact}
+                  hitSlop={8}
+                  testID="files-new-folder"
+                  onPress={handleNewFolderAtRoot}
+                >
+                  <FolderPlus
+                    size={paneContentToolbarIconSize(isCompact)}
+                    color={theme.colors.foregroundExtraMuted}
+                  />
+                </ToolbarButton>
+              </>
+            ) : null}
+            <ToolbarButton
+              label={hiddenFilesToggleAccessibilityLabel}
+              selected={!showHiddenFiles}
+              compact={isCompact}
+              hitSlop={8}
+              testID="files-hidden-toggle"
+              onPress={handleToggleHiddenFiles}
+            >
+              {showHiddenFiles ? (
+                <Eye
                   size={paneContentToolbarIconSize(isCompact)}
                   color={theme.colors.foregroundExtraMuted}
                 />
               ) : (
-                <RotateCw
+                <EyeOff
                   size={paneContentToolbarIconSize(isCompact)}
                   color={theme.colors.foregroundExtraMuted}
                 />
               )}
-            </View>
-          </ToolbarButton>
-        </ToolbarControls>
-      </PaneContentToolbar>
+            </ToolbarButton>
+            <ToolbarButton
+              label={
+                isRefreshFetching
+                  ? t("workspace.fileExplorer.actions.refreshing")
+                  : t("workspace.fileExplorer.actions.refresh")
+              }
+              compact={isCompact}
+              disabled={isRefreshFetching}
+              hitSlop={8}
+              testID="files-refresh"
+              onPress={handleRefresh}
+            >
+              <View style={styles.refreshIcon}>
+                {isRefreshFetching ? (
+                  <LoadingSpinner
+                    size={paneContentToolbarIconSize(isCompact)}
+                    color={theme.colors.foregroundExtraMuted}
+                  />
+                ) : (
+                  <RotateCw
+                    size={paneContentToolbarIconSize(isCompact)}
+                    color={theme.colors.foregroundExtraMuted}
+                  />
+                )}
+              </View>
+            </ToolbarButton>
+          </ToolbarControls>
+        </PaneContentToolbar>
+      ) : null}
       <ContextMenu>
         <RootCreationContextTarget enabled={Boolean(onNewEntryAtRoot)}>
           {listRows.length === 0 ? (

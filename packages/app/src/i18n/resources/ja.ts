@@ -27,6 +27,10 @@ export const ja: TranslationResources = {
     total: "{{total}} 件の一致",
   },
   console: {
+    files: {
+      sortBy: "並べ替え",
+      moreActions: "ファイル操作",
+    },
     tabs: {
       input: "入力",
       projects: "プロジェクト",

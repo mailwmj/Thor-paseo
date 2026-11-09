@@ -27,6 +27,10 @@ export const es: TranslationResources = {
     total: "{{total}} coincidencias",
   },
   console: {
+    files: {
+      sortBy: "Ordenar por",
+      moreActions: "Acciones de archivo",
+    },
     tabs: {
       input: "Entrada",
       projects: "Proyectos",

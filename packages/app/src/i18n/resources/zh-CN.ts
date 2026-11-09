@@ -26,6 +26,10 @@ export const zhCN: TranslationResources = {
     total: "{{total}} 个匹配项",
   },
   console: {
+    files: {
+      sortBy: "排序方式",
+      moreActions: "文件操作",
+    },
     tabs: {
       input: "输入",
       projects: "项目",
