@@ -13,6 +13,13 @@ const providerUsageLabels = {
   monthly_credits: { label: "Monthly credits", key: "providerUsage.labels.monthlyCredits" },
 } as const;
 
+// THOR(ux-v2): usage sources are plugins and ship their own English labels, so the two balance
+// labels the lower screen shows are matched by text rather than by a protocol id.
+const translatedBalanceLabels: Record<string, string> = {
+  Balance: "providerUsage.labels.balance",
+  Granted: "providerUsage.labels.granted",
+};
+
 export function formatProviderUsageLabel(id: string, label: string, t: TFunction = i18n.t): string {
   const reviewPrefix = "Code review · ";
   if (id.startsWith("code_review:") && label.startsWith(reviewPrefix)) {
@@ -23,7 +30,9 @@ export function formatProviderUsageLabel(id: string, label: string, t: TFunction
   const standard =
     providerUsageLabels[id as keyof typeof providerUsageLabels] ??
     (id === "five_hour" ? providerUsageLabels.session : undefined);
-  return standard?.label === label ? t(standard.key) : label;
+  if (standard?.label === label) return t(standard.key);
+  const balanceKey = translatedBalanceLabels[label];
+  return balanceKey ? t(balanceKey) : label;
 }
 
 export function clampPct(value: number): number {

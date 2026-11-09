@@ -151,7 +151,7 @@ export const zhCN: TranslationResources = {
       desktop: "给 Agent 发消息，标记 @files，或使用 /commands 和 /skills",
       mobile: "发消息，@files，/commands",
       fallback: "输入消息...",
-      terminal: "Prompt",
+      terminal: "输入命令",
     },
     input: {
       accessibilityLabel: "给 Agent 发消息...",
@@ -238,7 +238,7 @@ export const zhCN: TranslationResources = {
       select: "选择 Agent Provider",
     },
     thinking: {
-      title: "Thinking",
+      title: "思考",
       unknown: "未知",
       extraHigh: "Extra high",
       select: "选择 thinking 选项",
@@ -845,24 +845,24 @@ export const zhCN: TranslationResources = {
         moreOptions: "更多选项",
         moreActions: "更多操作",
         commit: {
-          label: "Commit",
-          pending: "正在 commit...",
-          success: "已 commit",
+          label: "提交",
+          pending: "正在提交...",
+          success: "已提交",
         },
         pull: {
-          label: "Pull",
-          pending: "正在 pull...",
-          success: "已 pull",
+          label: "拉取",
+          pending: "正在拉取...",
+          success: "已拉取",
         },
         push: {
-          label: "Push",
-          pending: "正在 push...",
-          success: "已 push",
+          label: "推送",
+          pending: "正在推送...",
+          success: "已推送",
         },
         pullAndPush: {
-          label: "Pull 并 push",
-          pending: "正在 pull 并 push...",
-          success: "已 pull 并 push",
+          label: "拉取并推送",
+          pending: "正在拉取并推送...",
+          success: "已拉取并推送",
         },
         viewPr: "查看 PR",
         createPr: {
@@ -1282,7 +1282,7 @@ export const zhCN: TranslationResources = {
     actions: {
       addProject: "添加 project",
       newWorkspace: "新建工作区",
-      hosts: "Hosts",
+      hosts: "主机",
       settings: "设置",
       closeSidebar: "关闭侧边栏",
       moreActions: "更多操作",
@@ -2195,6 +2195,12 @@ export const zhCN: TranslationResources = {
       saveAccessibility: "保存 review 评论",
     },
   },
+  schedules: {
+    new: "新建计划",
+    empty: {
+      title: "暂无计划",
+    },
+  },
   providerUsage: {
     checkUsage: "检查用量",
     checkUsageHint: "在所有设备上应用于 {{host}}",
@@ -2243,6 +2249,8 @@ export const zhCN: TranslationResources = {
       codeReview: "代码审查",
       credits: "积分",
       monthlyCredits: "每月积分",
+      balance: "余额",
+      granted: "赠送额度",
     },
     duration: {
       days: "{{value}}天",

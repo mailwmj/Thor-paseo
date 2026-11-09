@@ -2253,6 +2253,12 @@ export const ru: TranslationResources = {
       saveAccessibility: "Сохранить комментарий к ревью",
     },
   },
+  schedules: {
+    new: "Новое расписание",
+    empty: {
+      title: "Нет активных расписаний",
+    },
+  },
   providerUsage: {
     checkUsage: "Проверять использование",
     checkUsageHint: "Применяется к {{host}} на всех устройствах",
@@ -2301,6 +2307,8 @@ export const ru: TranslationResources = {
       codeReview: "Проверка кода",
       credits: "Кредиты",
       monthlyCredits: "Ежемесячные кредиты",
+      balance: "Баланс",
+      granted: "Начислено",
     },
     duration: {
       days: "{{value}} дн.",

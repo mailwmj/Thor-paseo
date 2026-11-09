@@ -2218,6 +2218,12 @@ export const ar: TranslationResources = {
       saveAccessibility: "حفظ تعليق المراجعة",
     },
   },
+  schedules: {
+    new: "جدولة جديدة",
+    empty: {
+      title: "لا توجد جدولة نشطة",
+    },
+  },
   providerUsage: {
     checkUsage: "التحقق من الاستخدام",
     checkUsageHint: "ينطبق على {{host}} على جميع الأجهزة",
@@ -2266,6 +2272,8 @@ export const ar: TranslationResources = {
       codeReview: "مراجعة التعليمات البرمجية",
       credits: "الأرصدة",
       monthlyCredits: "أرصدة شهرية",
+      balance: "الرصيد",
+      granted: "الممنوح",
     },
     duration: {
       days: "{{value}} يوم",
