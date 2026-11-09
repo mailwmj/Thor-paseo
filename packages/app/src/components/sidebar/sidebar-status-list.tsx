@@ -1,6 +1,8 @@
 import {
+  createContext,
   memo,
   useCallback,
+  useContext,
   useMemo,
   useState,
   type MutableRefObject,
@@ -20,6 +22,7 @@ import { NestableScrollContainer } from "react-native-draggable-flatlist";
 import type { GestureType } from "react-native-gesture-handler";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
 import { useActiveWorkspaceSelection } from "@/stores/navigation-active-workspace-store";
+import type { ActiveWorkspaceSelection } from "@/stores/last-workspace-selection";
 import { type SidebarWorkspaceEntry } from "@/hooks/use-sidebar-workspaces-list";
 import type { StatusBucket } from "@/hooks/sidebar-status-view-model";
 import type { SidebarWorkspaceGroup } from "@/components/sidebar/sidebar-labels";
@@ -128,9 +131,28 @@ interface StatusWorkspaceListProps {
   sidebarFilterEmpty?: boolean;
   parentGestureRef?: MutableRefObject<GestureType | undefined>;
   dragGestureHostActive?: boolean;
+  // THOR(status-tab): 下屏是第二个 RN root，但按键 dispatcher 与上屏共享。行级 handlerId 需要
+  // 窗口前缀，否则同一个工作区的归档快捷键会在两个窗口之间互相覆盖。侧边栏不传，id 保持不变。
+  handlerScope?: string;
 }
 
-export function SidebarStatusWorkspaceList({
+// THOR(status-tab): 行级按键 handler 的窗口作用域。侧边栏不提供（保持原有 handlerId），下屏传入自己的前缀。
+const StatusRowHandlerScopeContext = createContext<string | null>(null);
+
+export function SidebarStatusWorkspaceList(props: StatusWorkspaceListProps) {
+  const activeWorkspaceSelection = useActiveWorkspaceSelection();
+  return (
+    <SidebarStatusWorkspaceListContent
+      {...props}
+      activeWorkspaceSelection={activeWorkspaceSelection}
+    />
+  );
+}
+
+// THOR(status-tab): 不读路由的版本——选中态由调用方注入，下屏没有 Router context，
+// 用不了 `useActiveWorkspaceSelection()`。做法同 P2-11 的 `ControlledChangesSurface`：
+// 原入口保留为读路由的 wrapper，行为不变。
+export function SidebarStatusWorkspaceListContent({
   groups,
   pinnedWorkspaces,
   projectIconByProjectViewKey,
@@ -145,9 +167,12 @@ export function SidebarStatusWorkspaceList({
   sidebarFilterEmpty = false,
   parentGestureRef,
   dragGestureHostActive,
-}: StatusWorkspaceListProps) {
+  handlerScope,
+  activeWorkspaceSelection,
+}: StatusWorkspaceListProps & {
+  activeWorkspaceSelection: ActiveWorkspaceSelection | null;
+}) {
   const { t } = useTranslation();
-  const activeWorkspaceSelection = useActiveWorkspaceSelection();
   const collapsedWorkspaceGroupKeys = useSidebarCollapsedSectionsStore(
     (state) => state.collapsedWorkspaceGroupKeys,
   );
@@ -186,6 +211,7 @@ export function SidebarStatusWorkspaceList({
         inStatusGroup={false}
         shortcutNumber={statusShortcutIndex.get(workspace.workspaceKey) ?? null}
         showShortcutBadge={showShortcutBadges}
+        selected={isStatusRowSelected(activeWorkspaceSelection, workspace)}
         canPin={supportsPinningByServerId.get(workspace.serverId) === true}
         onToggleWorkspacePin={onToggleWorkspacePin}
         onWorkspacePress={onWorkspacePress}
@@ -195,6 +221,7 @@ export function SidebarStatusWorkspaceList({
       />
     ),
     [
+      activeWorkspaceSelection,
       hostBadgeByServerId,
       onToggleWorkspacePin,
       onWorkspacePress,
@@ -260,6 +287,7 @@ export function SidebarStatusWorkspaceList({
       ) : (
         <StatusGroupList
           groups={groups}
+          activeWorkspaceSelection={activeWorkspaceSelection}
           collapsedWorkspaceGroupKeys={collapsedWorkspaceGroupKeys}
           projectIconByProjectViewKey={projectIconByProjectViewKey}
           shortcutIndex={statusShortcutIndex}
@@ -274,32 +302,35 @@ export function SidebarStatusWorkspaceList({
   );
 
   return (
-    <View style={styles.container}>
-      {platformIsNative ? (
-        <NestableScrollContainer
-          style={styles.list}
-          contentContainerStyle={styles.listContent}
-          showsVerticalScrollIndicator={false}
-          testID="sidebar-status-list-scroll"
-        >
-          {content}
-        </NestableScrollContainer>
-      ) : (
-        <ScrollView
-          style={styles.list}
-          contentContainerStyle={styles.listContent}
-          showsVerticalScrollIndicator={false}
-          testID="sidebar-status-list-scroll"
-        >
-          {content}
-        </ScrollView>
-      )}
-    </View>
+    <StatusRowHandlerScopeContext.Provider value={handlerScope ?? null}>
+      <View style={styles.container}>
+        {platformIsNative ? (
+          <NestableScrollContainer
+            style={styles.list}
+            contentContainerStyle={styles.listContent}
+            showsVerticalScrollIndicator={false}
+            testID="sidebar-status-list-scroll"
+          >
+            {content}
+          </NestableScrollContainer>
+        ) : (
+          <ScrollView
+            style={styles.list}
+            contentContainerStyle={styles.listContent}
+            showsVerticalScrollIndicator={false}
+            testID="sidebar-status-list-scroll"
+          >
+            {content}
+          </ScrollView>
+        )}
+      </View>
+    </StatusRowHandlerScopeContext.Provider>
   );
 }
 
 function StatusGroupList({
   groups,
+  activeWorkspaceSelection,
   collapsedWorkspaceGroupKeys,
   projectIconByProjectViewKey,
   shortcutIndex,
@@ -310,6 +341,7 @@ function StatusGroupList({
   onToggleWorkspacePin,
 }: {
   groups: SidebarWorkspaceGroup[];
+  activeWorkspaceSelection: ActiveWorkspaceSelection | null;
   collapsedWorkspaceGroupKeys: ReadonlySet<string>;
   projectIconByProjectViewKey: ReadonlyMap<string, string | null>;
   shortcutIndex: Map<string, number>;
@@ -325,6 +357,7 @@ function StatusGroupList({
         <StatusGroupRows
           key={group.key}
           group={group}
+          activeWorkspaceSelection={activeWorkspaceSelection}
           collapsed={collapsedWorkspaceGroupKeys.has(group.key)}
           projectIconByProjectViewKey={projectIconByProjectViewKey}
           shortcutIndex={shortcutIndex}
@@ -344,8 +377,18 @@ const STATUS_GROUP_VISIBILITY = {
   getStatusBucket: (workspace: SidebarWorkspaceEntry) => workspace.statusBucket,
 };
 
+function isStatusRowSelected(
+  selection: ActiveWorkspaceSelection | null,
+  workspace: SidebarWorkspaceEntry,
+): boolean {
+  return (
+    selection?.serverId === workspace.serverId && selection?.workspaceId === workspace.workspaceId
+  );
+}
+
 function StatusGroupRows({
   group,
+  activeWorkspaceSelection,
   collapsed,
   projectIconByProjectViewKey,
   shortcutIndex,
@@ -356,6 +399,7 @@ function StatusGroupRows({
   onToggleWorkspacePin,
 }: {
   group: SidebarWorkspaceGroup;
+  activeWorkspaceSelection: ActiveWorkspaceSelection | null;
   collapsed: boolean;
   projectIconByProjectViewKey: ReadonlyMap<string, string | null>;
   shortcutIndex: Map<string, number>;
@@ -365,7 +409,6 @@ function StatusGroupRows({
   supportsPinningByServerId: ReadonlyMap<string, boolean>;
   onToggleWorkspacePin: ToggleSidebarWorkspacePin;
 }) {
-  const activeWorkspaceSelection = useActiveWorkspaceSelection();
   const {
     leadingItem: leadingWorkspace,
     visibleItems: visibleWorkspaces,
@@ -390,6 +433,7 @@ function StatusGroupRows({
         })}
         shortcutNumber={shortcutIndex.get(workspace.workspaceKey) ?? null}
         showShortcutBadge={showShortcutBadges}
+        selected={isStatusRowSelected(activeWorkspaceSelection, workspace)}
         canPin={supportsPinningByServerId.get(workspace.serverId) === true}
         onToggleWorkspacePin={onToggleWorkspacePin}
         onWorkspacePress={onWorkspacePress}
@@ -537,6 +581,7 @@ const StatusWorkspaceRow = memo(function StatusWorkspaceRow({
   hostBadge,
   projectName,
   projectIconDataUri,
+  selected,
   shortcutNumber,
   showShortcutBadge,
   canPin,
@@ -551,6 +596,8 @@ const StatusWorkspaceRow = memo(function StatusWorkspaceRow({
   hostBadge: HostBadgeModel | null;
   projectName: string;
   projectIconDataUri: string | null;
+  // THOR(status-tab): 选中态由调用方注入（下屏没有 Router context）。
+  selected: boolean;
   shortcutNumber: number | null;
   showShortcutBadge: boolean;
   canPin: boolean;
@@ -566,11 +613,6 @@ const StatusWorkspaceRow = memo(function StatusWorkspaceRow({
   isDragging?: boolean;
   dragHandleProps?: DraggableListDragHandleProps;
 }) {
-  const activeWorkspaceSelection = useActiveWorkspaceSelection();
-  const selected =
-    activeWorkspaceSelection?.serverId === workspace.serverId &&
-    activeWorkspaceSelection?.workspaceId === workspace.workspaceId;
-
   const handlePress = useCallback(() => {
     if (!workspace.serverId) return;
     navigateToWorkspace({ serverId: workspace.serverId, workspaceId: workspace.workspaceId });
@@ -699,8 +741,12 @@ function StatusWorkspaceRowWithMenu({
     });
   }, [markUnread, toast]);
 
+  const handlerScope = useContext(StatusRowHandlerScopeContext);
   useKeyboardActionHandler({
-    handlerId: `workspace-archive-${workspace.workspaceKey}`,
+    // THOR(status-tab): 带窗口前缀，避免和另一个窗口里同一工作区的行抢同一个 handlerId。
+    handlerId: handlerScope
+      ? `${handlerScope}-workspace-archive-${workspace.workspaceKey}`
+      : `workspace-archive-${workspace.workspaceKey}`,
     actions: ["workspace.archive"],
     enabled: selected && !isArchiving,
     priority: 0,
