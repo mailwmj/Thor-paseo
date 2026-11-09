@@ -67,6 +67,12 @@ export const ru: TranslationResources = {
     },
   },
   common: {
+    relativeTime: {
+      justNow: "только что",
+      minutesAgo: "{{value}} мин назад",
+      hoursAgo: "{{value}} ч назад",
+      daysAgo: "{{value}} дн назад",
+    },
     bottomSheetBackdrop: "Фон нижней панели",
     back: "Назад",
     loading: "Загрузка...",

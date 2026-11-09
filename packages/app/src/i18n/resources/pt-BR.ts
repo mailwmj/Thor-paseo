@@ -67,6 +67,12 @@ export const ptBR: TranslationResources = {
     },
   },
   common: {
+    relativeTime: {
+      justNow: "agora mesmo",
+      minutesAgo: "há {{value}} min",
+      hoursAgo: "há {{value}} h",
+      daysAgo: "há {{value}} d",
+    },
     bottomSheetBackdrop: "Fundo do painel inferior",
     back: "Voltar",
     loading: "Carregando...",

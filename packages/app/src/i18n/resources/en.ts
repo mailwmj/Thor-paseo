@@ -80,6 +80,12 @@ export const en = {
       select: "Select",
       selectAll: "Select all",
     },
+    relativeTime: {
+      justNow: "just now",
+      minutesAgo: "{{value}}m ago",
+      hoursAgo: "{{value}}h ago",
+      daysAgo: "{{value}}d ago",
+    },
     placeholders: {
       search: "Search...",
     },

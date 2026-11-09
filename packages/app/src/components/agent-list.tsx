@@ -735,7 +735,8 @@ const styles = StyleSheet.create((theme) => ({
       md: 0,
     },
   },
-  // THOR(ux-v2): two-line history row for the lower screen; 64dp is THOR_BOTTOM.rowHeightTwoLine.
+  // THOR(ux-v2): two-line history row for the lower screen; 64dp mirrors
+  // THOR_BOTTOM.rowHeightTwoLine (not imported: upstream files stay free of dual-screen imports).
   rowStacked: {
     minHeight: 64,
     justifyContent: "center",

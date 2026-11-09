@@ -153,3 +153,37 @@ describe("formatMessageTimestamp", () => {
     expect(formatted).toMatch(/2026/);
   });
 });
+
+describe("localized relative labels", () => {
+  // The words come from the caller, so this stands in for i18next with the zh-CN wording.
+  const zh = {
+    language: "zh-CN",
+    t: (key: string, options?: Record<string, unknown>) => {
+      const table: Record<string, string> = {
+        "common.relativeTime.justNow": "刚刚",
+        "common.relativeTime.minuteAgo": `${options?.value} 分钟前`,
+        "common.relativeTime.hourAgo": `${options?.value} 小时前`,
+        "common.relativeTime.dayAgo": `${options?.value} 天前`,
+      };
+      return table[key] ?? key;
+    },
+  };
+
+  it("words a fresh timestamp in the caller's language", () => {
+    const now = new Date(2026, 10, 10, 12, 0);
+    expect(describeTimeAgo(new Date(2026, 10, 10, 11, 59, 40), now, zh).label).toBe("刚刚");
+  });
+
+  it("words elapsed minutes, hours and days in the caller's language", () => {
+    const now = new Date(2026, 10, 10, 12, 0);
+    expect(describeTimeAgo(new Date(2026, 10, 10, 11, 45), now, zh).label).toBe("15 分钟前");
+    expect(describeTimeAgo(new Date(2026, 10, 10, 9, 0), now, zh).label).toBe("3 小时前");
+    expect(describeTimeAgo(new Date(2026, 10, 7, 12, 0), now, zh).label).toBe("3 天前");
+  });
+
+  it("keeps English when no translator is supplied", () => {
+    const now = new Date(2026, 10, 10, 12, 0);
+    expect(describeTimeAgo(new Date(2026, 10, 10, 11, 45), now).label).toBe("15m ago");
+    expect(describeCompactTimeAgo(new Date(2026, 10, 10, 11, 59, 40), now).label).toBe("now");
+  });
+});

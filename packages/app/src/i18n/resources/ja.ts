@@ -67,6 +67,12 @@ export const ja: TranslationResources = {
     },
   },
   common: {
+    relativeTime: {
+      justNow: "たった今",
+      minutesAgo: "{{value}} 分前",
+      hoursAgo: "{{value}} 時間前",
+      daysAgo: "{{value}} 日前",
+    },
     bottomSheetBackdrop: "ボトムシートの背景",
     back: "戻る",
     loading: "読み込み中...",

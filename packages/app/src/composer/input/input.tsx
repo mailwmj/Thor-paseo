@@ -49,8 +49,6 @@ import {
   composerToolbarOverhang,
   resolveComposerLeadingEdge,
 } from "@/composer/input/toolbar-rails";
-// THOR(ux-v2 F-05): the lower surface does not render the dead attachment "+".
-import { resolveShowsAttachButton } from "@/composer/input/bottom-attachments";
 import { ArrowUp, Mic, MicOff, CornerDownLeft, Plus, Square } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 import { useDictation } from "@/hooks/use-dictation";
@@ -160,11 +158,6 @@ export interface MessageInputProps {
    * surface measures (`surface-compact.ts`), while `compactLayout` above keeps sizing by width.
    */
   overlayCompactLayout?: boolean;
-  /**
-   * THOR(ux-v2 F-05): the lower screen. Its attach menu never draws in that window, so the "+" is
-   * not rendered there instead of being left as a control that does nothing when pressed.
-   */
-  isBottomSurface?: boolean;
   surfaceHeight?: number;
   submissionError?: React.ReactNode;
   value: string;
@@ -2220,12 +2213,8 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
         focusInputKeys,
       ],
     );
-    const showsAttachButton = resolveShowsAttachButton({
-      showAttachments: mode.showAttachments,
-      isBottomSurface: props.isBottomSurface === true,
-    });
     const leadingEdge = resolveComposerLeadingEdge({
-      showsAttach: showsAttachButton,
+      showsAttach: mode.showAttachments,
       showsAgentControls: leftContent != null,
     });
     // The trailing control is always a disc: voice mode, then Send or Stop.
@@ -2246,7 +2235,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
           {/* Toolbar left: attachment button + agent controls */}
           <View style={styles.leftButtonGroup}>
             <AttachmentDropdown
-              visible={showsAttachButton}
+              visible={mode.showAttachments}
               isConnected={isConnected}
               disabled={disabled}
               attachButtonStyle={attachButtonStyle}
@@ -2281,7 +2270,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
       ),
       [
         buttonRowStyle,
-        showsAttachButton,
+        mode.showAttachments,
         isConnected,
         disabled,
         attachButtonStyle,

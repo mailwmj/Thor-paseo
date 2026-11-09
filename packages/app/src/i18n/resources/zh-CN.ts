@@ -84,6 +84,12 @@ export const zhCN: TranslationResources = {
       select: "选择",
       selectAll: "全选",
     },
+    relativeTime: {
+      justNow: "刚刚",
+      minutesAgo: "{{value}} 分钟前",
+      hoursAgo: "{{value}} 小时前",
+      daysAgo: "{{value}} 天前",
+    },
     placeholders: {
       search: "搜索...",
     },
