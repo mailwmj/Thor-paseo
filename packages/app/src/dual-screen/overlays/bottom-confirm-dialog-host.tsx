@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { Text, View } from "react-native";
+import { Text, useWindowDimensions, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { StyleSheet } from "react-native-unistyles";
+import { X } from "lucide-react-native";
 import { AdaptiveModalSheet } from "@/components/adaptive-modal-sheet";
 import { Button } from "@/components/ui/button";
+import { PressHighlight } from "@/components/ui/press-highlight";
+import { KeyHint } from "../shared/key-hint";
+import { THOR_BOTTOM } from "../shared/thor-ui";
 import {
   getBottomConfirmSnapshot,
   resetBottomConfirmDialogs,
@@ -16,6 +20,45 @@ interface PresentedConfirm {
   request: BottomConfirmRequest;
   /** False once this request is done and its sheet is animating out. */
   visible: boolean;
+}
+
+/** Drag handle (gorhom's own) above the content. */
+const SHEET_HANDLE_HEIGHT = 24;
+const TITLE_ROW_HEIGHT = 48;
+const LINE_HEIGHT = 24;
+/** Body bottom padding; the title row carries its own height. */
+const BODY_BOTTOM_PADDING = 12;
+/** Action bar: two 48dp buttons, 8dp above and below, plus the 1px top border. */
+const ACTION_BAR_HEIGHT = THOR_BOTTOM.actionButtonHeight + 16 + 1;
+/** The pad's two face buttons, drawn before the labels they trigger. */
+const CANCEL_KEY_HINT = <KeyHint letter="B" />;
+const CONFIRM_KEY_HINT = <KeyHint letter="A" tone="onAccent" />;
+const MIN_SNAP_PERCENT = 30;
+const MAX_SNAP_PERCENT = 90;
+
+/**
+ * The sheet height a structured confirmation needs, in dp.
+ *
+ * `AdaptiveModalSheet`'s compact branch sizes to its snap points rather than to its content
+ * (`enableDynamicSizing` is off for every sheet it draws), so the height is derived here from what
+ * the body will draw: a three-line commit confirmation is ~220dp instead of the 65% detent the
+ * dialog used to take (card S-07).
+ */
+export function confirmSheetHeightDp(lineCount: number): number {
+  return (
+    SHEET_HANDLE_HEIGHT +
+    TITLE_ROW_HEIGHT +
+    lineCount * LINE_HEIGHT +
+    BODY_BOTTOM_PADDING +
+    ACTION_BAR_HEIGHT
+  );
+}
+
+/** The line count's height as the snap point the compact sheet takes, clamped to a sane sheet. */
+export function confirmSheetSnapPercent(lineCount: number, windowHeight: number): number {
+  if (windowHeight <= 0) return MAX_SNAP_PERCENT;
+  const percent = Math.round((confirmSheetHeightDp(lineCount) / windowHeight) * 100);
+  return Math.min(MAX_SNAP_PERCENT, Math.max(MIN_SNAP_PERCENT, percent));
 }
 
 /**
@@ -35,6 +78,7 @@ interface PresentedConfirm {
  */
 export function BottomConfirmDialogHost() {
   const { t } = useTranslation();
+  const windowHeight = useWindowDimensions().height;
   const snapshot = useSyncExternalStore(
     subscribeBottomConfirm,
     getBottomConfirmSnapshot,
@@ -87,9 +131,84 @@ export function BottomConfirmDialogHost() {
 
   const title = request?.input.title ?? "";
   const header = useMemo(() => ({ title }), [title]);
+  const bodyLines = request?.input.bodyLines ?? null;
+  const snapPoints = useMemo(() => {
+    if (!bodyLines || bodyLines.length === 0) return undefined;
+    return [`${confirmSheetSnapPercent(bodyLines.length, windowHeight)}%`];
+  }, [bodyLines, windowHeight]);
+
+  const footer = useMemo(() => {
+    if (!bodyLines) return undefined;
+    return (
+      <>
+        <Button
+          variant="secondary"
+          style={styles.action}
+          leftIcon={CANCEL_KEY_HINT}
+          onPress={cancel}
+          testID="bottom-confirm-cancel"
+        >
+          {request?.input.cancelLabel ?? t("common.actions.cancel")}
+        </Button>
+        <Button
+          variant="default"
+          style={styles.action}
+          leftIcon={CONFIRM_KEY_HINT}
+          onPress={confirm}
+          testID="bottom-confirm-accept"
+        >
+          {request?.input.confirmLabel ?? t("common.actions.confirm")}
+        </Button>
+      </>
+    );
+  }, [bodyLines, cancel, confirm, request, t]);
 
   if (!presented || !request) return null;
   const { input } = request;
+  if (bodyLines) {
+    return (
+      <AdaptiveModalSheet
+        key={request.id}
+        visible={presented.visible}
+        isCompactLayout
+        onClose={cancel}
+        onDismiss={handleDismiss}
+        snapPoints={snapPoints}
+        contentStyle={styles.structuredContent}
+        footer={footer}
+        footerContainerStyle={styles.actionBar}
+        testID="bottom-confirm-dialog"
+      >
+        <View style={styles.titleRow}>
+          <Text style={styles.title} numberOfLines={1}>
+            {input.title}
+          </Text>
+          <PressHighlight
+            accessibilityRole="button"
+            accessibilityLabel={t("common.actions.close")}
+            onPress={cancel}
+            testID="bottom-confirm-close"
+            style={styles.closeButton}
+            highlightStyle={styles.closeButtonHighlight}
+          >
+            <X
+              size={styles.closeIcon.width}
+              color={styles.closeIcon.color}
+              strokeWidth={styles.closeIcon.strokeWidth}
+            />
+          </PressHighlight>
+        </View>
+        <View style={styles.lines} testID="bottom-confirm-lines">
+          {bodyLines.map((line, index) => (
+            <Text key={line} style={index === 0 ? styles.subjectLine : styles.detailLine}>
+              {line}
+            </Text>
+          ))}
+        </View>
+      </AdaptiveModalSheet>
+    );
+  }
+
   return (
     <AdaptiveModalSheet
       // One instance per request: no request inherits the previous sheet's tracker phase, and a
@@ -138,5 +257,64 @@ const styles = StyleSheet.create((theme) => ({
   },
   action: {
     flex: 1,
+    height: THOR_BOTTOM.actionButtonHeight,
+  },
+  // The sheet's own content inset is for a card body; this layout owns its rows' rails.
+  structuredContent: {
+    padding: 0,
+    gap: 0,
+  },
+  titleRow: {
+    height: TITLE_ROW_HEIGHT,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingLeft: THOR_BOTTOM.gutter,
+    paddingRight: theme.spacing[1],
+    gap: theme.spacing[2],
+  },
+  title: {
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 0,
+    fontSize: theme.fontSize.lg,
+    fontWeight: theme.fontWeight.medium,
+    color: theme.colors.foreground,
+  },
+  closeButton: {
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: theme.borderRadius.lg,
+  },
+  closeButtonHighlight: {
+    backgroundColor: theme.colors.interactionHighlight,
+  },
+  closeIcon: {
+    width: theme.iconSize.lg,
+    color: theme.colors.foregroundMuted,
+    strokeWidth: 1.5,
+  },
+  lines: {
+    paddingHorizontal: THOR_BOTTOM.gutter,
+    paddingBottom: BODY_BOTTOM_PADDING,
+    gap: theme.spacing[0.5],
+  },
+  subjectLine: {
+    fontSize: theme.fontSize.base,
+    lineHeight: LINE_HEIGHT,
+    color: theme.colors.foreground,
+  },
+  detailLine: {
+    fontSize: theme.fontSize.base,
+    lineHeight: LINE_HEIGHT,
+    color: theme.colors.foregroundMuted,
+  },
+  actionBar: {
+    height: ACTION_BAR_HEIGHT,
+    paddingVertical: theme.spacing[2],
+    paddingHorizontal: THOR_BOTTOM.gutter,
+    gap: theme.spacing[2],
+    justifyContent: "flex-start",
   },
 }));

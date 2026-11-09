@@ -41,6 +41,7 @@ export const ar: TranslationResources = {
       git: "Git",
     },
     git: {
+      commitsToPush: "{{count}} commits",
       filesChanged: "{{count}} ملفات معدّلة",
       commitMessageAuto: "تُنشأ رسالة الـ commit تلقائيًا",
     },

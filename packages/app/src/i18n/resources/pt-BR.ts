@@ -42,6 +42,7 @@ export const ptBR: TranslationResources = {
       git: "Git",
     },
     git: {
+      commitsToPush: "{{count}} commits",
       filesChanged: "{{count}} arquivos alterados",
       commitMessageAuto: "A mensagem do commit é gerada automaticamente",
     },

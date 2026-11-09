@@ -42,6 +42,7 @@ export const ja: TranslationResources = {
       git: "Git",
     },
     git: {
+      commitsToPush: "{{count}} 件のコミット",
       filesChanged: "{{count}} 件のファイルを変更",
       commitMessageAuto: "コミットメッセージは自動生成されます",
     },

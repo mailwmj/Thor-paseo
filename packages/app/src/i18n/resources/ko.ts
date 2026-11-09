@@ -41,6 +41,7 @@ export const ko: TranslationResources = {
       git: "Git",
     },
     git: {
+      commitsToPush: "{{count}}개 커밋",
       filesChanged: "변경된 파일 {{count}}개",
       commitMessageAuto: "커밋 메시지는 자동으로 생성됩니다",
     },

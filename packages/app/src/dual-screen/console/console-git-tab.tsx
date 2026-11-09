@@ -149,6 +149,7 @@ function GitConsole({
         branch: current.branchLabel,
         remote: resolveRemoteLabel(current.status?.upstreamRef),
         fileCount: current.fileCount,
+        commitsAhead: current.status?.aheadOfOrigin ?? current.status?.aheadBehind?.ahead ?? null,
       };
       return runConfirmedGitAction({
         scope,
@@ -166,6 +167,7 @@ function GitConsole({
               labels: {
                 filesChanged: (count) => t("console.git.filesChanged", { count }),
                 commitMessageAuto: t("console.git.commitMessageAuto"),
+                commitsToPush: (count) => t("console.git.commitsToPush", { count }),
               },
             }),
           ),

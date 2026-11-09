@@ -37,6 +37,7 @@ export const en = {
       git: "Git",
     },
     git: {
+      commitsToPush: "{{count}} commits",
       filesChanged: "{{count}} files changed",
       commitMessageAuto: "Commit message is generated automatically",
     },

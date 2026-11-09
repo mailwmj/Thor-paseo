@@ -41,6 +41,7 @@ export const zhCN: TranslationResources = {
       git: "Git",
     },
     git: {
+      commitsToPush: "{{count}} 个提交",
       filesChanged: "{{count}} 个文件有改动",
       commitMessageAuto: "提交信息自动生成",
     },

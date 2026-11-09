@@ -52,6 +52,8 @@ vi.mock("@/git/use-status-query", () => ({
       currentBranch: "main",
       isGit: true,
       isDirty: state.statusDirty,
+      aheadBehind: { ahead: 2, behind: 0 },
+      aheadOfOrigin: 2,
     },
   }),
 }));
@@ -357,6 +359,18 @@ describe("ConsoleGitTab", () => {
       "thor · main → origin/main\nconsole.git.filesChanged:3\nconsole.git.commitMessageAuto",
     );
     expect(commit.handler).not.toHaveBeenCalled();
+  });
+
+  it("asks a push with the count of commits it would send", async () => {
+    setActions();
+    render(<ConsoleGitTab onBack={noop} />);
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("console-git-push"));
+    });
+    expect(activeConfirm().input.bodyLines).toEqual([
+      "thor · main → origin/main",
+      "console.git.commitsToPush:2",
+    ]);
   });
 
   it.each(["commit", "push", "pull"] as const)(

@@ -27,8 +27,15 @@ function action(id: GitAction["id"], overrides: Partial<GitAction> = {}): GitAct
 const labels = {
   filesChanged: (count: number) => `${count} files changed`,
   commitMessageAuto: "auto message",
+  commitsToPush: (count: number) => `${count} commits`,
 };
-const confirmTarget = { repoName: "thor", branch: "main", remote: "origin/main", fileCount: 3 };
+const confirmTarget = {
+  repoName: "thor",
+  branch: "main",
+  remote: "origin/main",
+  fileCount: 3,
+  commitsAhead: 2,
+};
 
 describe("findGitAction", () => {
   it("finds an action whether the policy made it primary or secondary", () => {
@@ -68,16 +75,47 @@ describe("buildGitConfirmInput", () => {
     expect(input.message).toBe("thor · main → origin/main\nauto message");
   });
 
-  it("names only the target for a push and a pull", () => {
-    for (const actionId of ["push", "pull"] as const) {
-      const input = buildGitConfirmInput({
-        actionId,
-        actionLabel: actionId,
-        target: confirmTarget,
-        labels,
-      });
-      expect(input.message).toBe("thor · main → origin/main");
-    }
+  it("adds the commit count to a push and leaves a pull with only its target", () => {
+    const push = buildGitConfirmInput({
+      actionId: "push",
+      actionLabel: "push",
+      target: confirmTarget,
+      labels,
+    });
+    expect(push.message).toBe("thor · main → origin/main\n2 commits");
+
+    const pull = buildGitConfirmInput({
+      actionId: "pull",
+      actionLabel: "pull",
+      target: confirmTarget,
+      labels,
+    });
+    expect(pull.message).toBe("thor · main → origin/main");
+  });
+
+  it("leaves the commit count out of a push when the status does not say", () => {
+    const push = buildGitConfirmInput({
+      actionId: "push",
+      actionLabel: "push",
+      target: { ...confirmTarget, commitsAhead: null },
+      labels,
+    });
+    expect(push.message).toBe("thor · main → origin/main");
+  });
+
+  it("hands the sheet the same text as rows, subject first", () => {
+    const commit = buildGitConfirmInput({
+      actionId: "commit",
+      actionLabel: "Commit",
+      target: confirmTarget,
+      labels,
+    });
+    expect(commit.bodyLines).toEqual([
+      "thor · main → origin/main",
+      "3 files changed",
+      "auto message",
+    ]);
+    expect(commit.bodyLines.join("\n")).toBe(commit.message);
   });
 
   it("drops the arrow when the branch has no remote upstream", () => {
@@ -87,7 +125,7 @@ describe("buildGitConfirmInput", () => {
       target: { ...confirmTarget, remote: null },
       labels,
     });
-    expect(input.message).toBe("thor · main");
+    expect(input.bodyLines[0]).toBe("thor · main");
   });
 });
 

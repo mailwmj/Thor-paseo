@@ -27,20 +27,34 @@ export interface GitConfirmTarget {
   remote: string | null;
   /** Null while the diff is still loading. */
   fileCount: number | null;
+  /** Commits the push would send; null when the status does not say. */
+  commitsAhead: number | null;
 }
 
 interface GitConfirmLabels {
   filesChanged: (count: number) => string;
   commitMessageAuto: string;
+  commitsToPush: (count: number) => string;
 }
 
-/** "repo · branch → remote", then for a commit the file count and how the message is made. */
+/** The confirmation a Git action asks for: the shared contract, plus rows the lower sheet draws. */
+export interface GitConfirmInput extends ConfirmDialogInput {
+  bodyLines: string[];
+}
+
+/**
+ * "repo · branch → remote", then what the action will do: for a commit the file count and how the
+ * message is made, for a push how many commits it sends.
+ *
+ * `message` keeps the upstream one-string contract; `bodyLines` is the same text as rows, so the
+ * lower screen's sheet can set the subject line apart without parsing the message (card S-07).
+ */
 export function buildGitConfirmInput(input: {
   actionId: ConsoleGitActionId;
   actionLabel: string;
   target: GitConfirmTarget;
   labels: GitConfirmLabels;
-}): ConfirmDialogInput {
+}): GitConfirmInput {
   const { actionId, actionLabel, target, labels } = input;
   const lines = [
     [`${target.repoName} · ${target.branch}`, target.remote].filter(Boolean).join(" → "),
@@ -48,8 +62,15 @@ export function buildGitConfirmInput(input: {
   if (actionId === "commit") {
     if (target.fileCount !== null) lines.push(labels.filesChanged(target.fileCount));
     lines.push(labels.commitMessageAuto);
+  } else if (actionId === "push" && target.commitsAhead !== null) {
+    lines.push(labels.commitsToPush(target.commitsAhead));
   }
-  return { title: actionLabel, message: lines.join("\n"), confirmLabel: actionLabel };
+  return {
+    title: actionLabel,
+    message: lines.join("\n"),
+    bodyLines: lines,
+    confirmLabel: actionLabel,
+  };
 }
 
 /** Basename of the repository root; the workspace directory when the status has none. */
