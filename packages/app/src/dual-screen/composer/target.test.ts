@@ -47,13 +47,13 @@ describe("bottom composer target", () => {
       ),
     ).toEqual({ kind: "agent", tabId: "tab-1", agentId: "a" });
   });
-  it("does not infer a target for an unbound preview or terminal", () => {
+  it("does not infer a target for an unbound preview, and sends a focused terminal to itself", () => {
     expect(
       resolveBottomComposerTarget(layout(tab({ kind: "browser", browserId: "b" }))),
     ).toBeNull();
-    expect(
-      resolveBottomComposerTarget(layout(tab({ kind: "terminal", terminalId: "t" }))),
-    ).toBeNull();
+    expect(resolveBottomComposerTarget(layout(tab({ kind: "terminal", terminalId: "t" })))).toEqual(
+      { kind: "terminal", tabId: "tab-1", terminalId: "t" },
+    );
     expect(resolveBottomComposerTarget(undefined)).toBeNull();
   });
 });

@@ -71,6 +71,7 @@ import {
   TerminalStreamController,
   type TerminalStreamControllerStatus,
 } from "@/terminal/runtime/terminal-stream-controller";
+import { terminalSurfaceInput } from "@/terminal/runtime/terminal-surface-input";
 import { resolveTerminalRestoreOptions } from "@/terminal/runtime/terminal-restore-options";
 import { usePanelStore } from "@/stores/panel-store";
 import { useBlockMobilePanelOpenGestures } from "@/mobile-panels/provider";
@@ -868,6 +869,22 @@ export function TerminalPane({
       enqueuePendingTerminalInput(entry);
     }
   });
+
+  // THOR(terminal-pass-through): the lower screen's editor and key bar type into this terminal.
+  // Reusing these two paths keeps the live input mode and the attach queue.
+  useEffect(
+    () =>
+      terminalSurfaceInput.register(
+        { serverId, terminalId },
+        {
+          sendKey: sendTerminalKey,
+          sendText: (text) => {
+            void handleTerminalData(text);
+          },
+        },
+      ),
+    [handleTerminalData, sendTerminalKey, serverId, terminalId],
+  );
 
   const handleFilePaste = useStableEvent((file: Promise<TerminalFile | null>) => {
     filePastes.add(file, {

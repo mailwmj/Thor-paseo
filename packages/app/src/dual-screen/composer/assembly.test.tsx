@@ -595,7 +595,7 @@ describe("bottom composer assembly", () => {
       __setThorDualActiveForTest(null);
     }
   }, 30000);
-  it("mounts the original composer read-only for a terminal target", async () => {
+  it("gives a terminal target its own key bar and line editor", async () => {
     const serverId = "terminal-host";
     const workspaceId = "terminal-workspace";
     useSessionStore.setState({ sessions: {} });
@@ -633,8 +633,10 @@ describe("bottom composer assembly", () => {
           </BottomScreenProviders>,
         );
       });
-      expect(node.querySelector('[data-testid="bottom-composer-disabled"]')).not.toBeNull();
-      expect(node.querySelector('textarea, input, [contenteditable="true"]')).toBeNull();
+      // P2-10: a terminal target gets its own keys and line editor instead of the read-only stand-in.
+      expect(node.querySelector('[data-testid="terminal-special-keys"]')).not.toBeNull();
+      expect(node.querySelector('[data-testid="bottom-composer-disabled"]')).toBeNull();
+      expect(node.querySelector('textarea, input, [contenteditable="true"]')).not.toBeNull();
     } finally {
       await act(async () => root.unmount());
       release();
