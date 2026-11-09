@@ -317,7 +317,8 @@ const styles = StyleSheet.create((theme) => ({
   tileLabel: {
     flexShrink: 1,
     minWidth: 0,
-    fontSize: theme.fontSize[thorBottomType.primary],
+    // 卡片 R1-08: 入口块名称一屏只有七个，是下屏留在 `glance` 上的大目标之一。
+    fontSize: theme.fontSize[thorBottomType.glance],
     color: theme.colors.foreground,
   },
   tileCorner: {

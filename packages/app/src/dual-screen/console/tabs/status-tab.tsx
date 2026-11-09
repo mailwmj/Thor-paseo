@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { ScrollView, Text, View, type LayoutChangeEvent } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
@@ -12,6 +12,7 @@ import { useAppSettings } from "@/hooks/use-settings";
 import type { SidebarWorkspaceEntry } from "@/hooks/sidebar-workspaces-view-model";
 import { useSessionStore } from "@/stores/session-store";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
+import { useHosts, useHostRuntimeConnectionStatuses } from "@/runtime/host-runtime";
 import { useVisibleWorkspace } from "../../shared/visible-workspace";
 import { THOR_BOTTOM, thorBottomType } from "../../shared/thor-ui";
 import { useThorTimeAgo } from "../../shared/relative-time";
@@ -40,6 +41,23 @@ function statusInitialRowKey(
 }
 
 /**
+ * UX-v2 card R1-14: the host each row belongs to, or `null` when there is nothing to disambiguate.
+ *
+ * A user who is on the home machine and the work machine at once sees the same project name twice;
+ * the host name is the only thing telling those rows apart. With one connected host it is noise.
+ */
+function useStatusHostLabels(): ReadonlyMap<string, string> | null {
+  const hosts = useHosts();
+  const serverIds = useMemo(() => hosts.map((host) => host.serverId), [hosts]);
+  const connectionStatuses = useHostRuntimeConnectionStatuses(serverIds);
+  return useMemo(() => {
+    const connected = hosts.filter((host) => connectionStatuses.get(host.serverId) === "online");
+    if (connected.length < 2) return null;
+    return new Map(connected.map((host) => [host.serverId, host.label]));
+  }, [connectionStatuses, hosts]);
+}
+
+/**
  * "状态" tab (UX-v2 card S-02): the sidebar's status grouping, drawn as the lower screen's own list.
  *
  * The grouping itself is still the sidebar's — `useConsoleStatusModel` hands over the same buckets
@@ -58,6 +76,7 @@ function ConsoleStatusTabBody() {
   const { t } = useTranslation();
   const model = useConsoleStatusModel();
   const visible = useVisibleWorkspace();
+  const hostLabels = useStatusHostLabels();
   const { scrollRef, trackRow, scrollTo } = useThorFocusList();
 
   // P2-UX §3c: a status row opens its agent's conversation on this screen. The workspace's agent
@@ -107,6 +126,7 @@ function ConsoleStatusTabBody() {
       trackRow={trackRow}
       scrollTo={scrollTo}
       onPress={handleWorkspacePress}
+      hostLabels={hostLabels}
     />
   );
 
@@ -176,6 +196,7 @@ function ConsoleStatusRow({
   trackRow,
   scrollTo,
   onPress,
+  hostLabels,
 }: {
   workspace: SidebarWorkspaceEntry;
   iconDataUri: string | null;
@@ -185,6 +206,8 @@ function ConsoleStatusRow({
   trackRow: (id: string, event: LayoutChangeEvent) => void;
   scrollTo: (id: string) => void;
   onPress: (workspace: SidebarWorkspaceEntry) => void;
+  /** UX-v2 card R1-14: non-null only when more than one host is connected. */
+  hostLabels: ReadonlyMap<string, string> | null;
 }) {
   const { settings } = useAppSettings();
   const timeAgo = useThorTimeAgo(workspace.statusEnteredAt);
@@ -192,7 +215,11 @@ function ConsoleStatusRow({
     workspace,
     workspaceTitleSource: settings.workspaceTitleSource,
   });
-  const meta = [workspace.projectName, timeAgo].filter(Boolean).join(" · ");
+  // UX-v2 card R1-14: the second line says "host · project · time", and drops the project name
+  // when the row's title already is it (the main workspace usually is).
+  const hostLabel = hostLabels?.get(workspace.serverId ?? "") ?? null;
+  const projectName = label === workspace.projectName ? null : workspace.projectName;
+  const meta = [hostLabel, projectName, timeAgo].filter(Boolean).join(" · ");
   const handlePress = useCallback(() => onPress(workspace), [onPress, workspace]);
   const focusId = statusRowFocusId(workspace.workspaceKey);
   // UX-v2 card S-12: a row is one stop; A opens its agent's conversation like a tap does.

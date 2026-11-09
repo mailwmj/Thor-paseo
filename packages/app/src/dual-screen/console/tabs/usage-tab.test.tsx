@@ -189,4 +189,17 @@ describe("ConsoleUsageTab", () => {
     expect(screen.getByText("providerUsage.noHosts")).toBeTruthy();
     expect(screen.queryByTestId("console-usage-scroll")).toBeNull();
   });
+
+  it("keeps the card to one secondary line: the freshness and the account share it", () => {
+    // R1-15: two lines (freshness above, account in the footer) cost the second card its place on
+    // screen. One line carries both.
+    state.reportsByHost = { "host-a": [{ ...report("report-a"), account: { label: "work" } }] };
+    showWorkspace("host-a");
+    render(<ConsoleUsageTab />);
+
+    const lines = screen.getAllByTestId("usage-freshness");
+    expect(lines).toHaveLength(1);
+    expect(lines[0].textContent).toContain("providerUsage.timing");
+    expect(lines[0].textContent).toContain("work");
+  });
 });

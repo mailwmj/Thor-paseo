@@ -27,6 +27,12 @@ export interface SearchFieldProps {
   clearAccessibilityLabel: string;
   testID?: string;
   clearTestID?: string;
+  /**
+   * THOR(ux-v2) R1-16: the lower screen's history page gives the field a rail of its own, so the
+   * 420dp cap (which keeps it beside the host filter on the upper screen) comes off and the field
+   * grows to the 44dp touch minimum.
+   */
+  fullWidth?: boolean;
 }
 
 /**
@@ -44,6 +50,7 @@ export function SearchField({
   clearAccessibilityLabel,
   testID,
   clearTestID,
+  fullWidth = false,
 }: SearchFieldProps): ReactElement {
   const [isFocused, setIsFocused] = useState(false);
   const inputRef = useRef<EditingTextInputHandle>(null);
@@ -55,7 +62,7 @@ export function SearchField({
   }, [onChangeText]);
 
   return (
-    <View style={[styles.field, isFocused && styles.fieldFocused]}>
+    <View style={[styles.field, isFocused && styles.fieldFocused, fullWidth && styles.fieldFull]}>
       <ThemedSearch size={14} uniProps={mutedColorMapping} />
       <ThemedTextInput
         testID={testID}
@@ -106,6 +113,11 @@ const styles = StyleSheet.create((theme) => ({
   fieldFocused: {
     borderColor: theme.colors.borderAccent,
     backgroundColor: theme.colors.surface2,
+  },
+  // THOR(ux-v2) R1-16: full width, and tall enough to be a 44dp target on the lower screen.
+  fieldFull: {
+    maxWidth: "100%",
+    minHeight: 44,
   },
   input: {
     flex: 1,

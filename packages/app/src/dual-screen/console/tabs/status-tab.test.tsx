@@ -156,6 +156,25 @@ vi.mock("../../shared/visible-workspace", () => ({
   useVisibleWorkspace: () => mockVisibleWorkspace.current,
 }));
 
+// R1-14: the row's second line names the host only when more than one is connected. The real hooks
+// read the host runtime's store, which has no hosts under jsdom; this test drives them instead.
+const mockHosts = vi.hoisted(() => ({
+  hosts: [] as { serverId: string; label: string }[],
+  statuses: new Map<string, string>(),
+}));
+
+vi.mock("@/runtime/host-runtime", async (importOriginal) => {
+  const actual = (await importOriginal()) as Record<string, unknown>;
+  return {
+    ...actual,
+    useHosts: () => mockHosts.hosts,
+    useHostRuntimeConnectionStatuses: (serverIds: readonly string[]) =>
+      new Map(
+        serverIds.map((serverId) => [serverId, mockHosts.statuses.get(serverId) ?? "connecting"]),
+      ),
+  };
+});
+
 vi.stubGlobal("React", React);
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
@@ -179,12 +198,13 @@ function mockWorkspace(
   name: string,
   status: "failed" | "running" | "done",
   statusEnteredAt: Date | null = null,
+  projectDisplayName = "PaseoCore",
 ) {
   const descriptor: WorkspaceDescriptor = {
     id,
     name,
     projectId: "proj-1",
-    projectDisplayName: "PaseoCore",
+    projectDisplayName,
     projectRootPath: "/repo/p1",
     workspaceDirectory: `/repo/ws/${id}`,
     projectKind: "git",
@@ -234,6 +254,8 @@ describe("ConsoleStatusTab", () => {
     navigateToWorkspaceMock.mockClear();
     openBottomConversationMock.mockClear();
     mockVisibleWorkspace.current = { ready: true, selection: null };
+    mockHosts.hosts = [];
+    mockHosts.statuses = new Map();
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -326,6 +348,65 @@ describe("ConsoleStatusTab", () => {
     expect(row?.textContent).toContain("broken");
     expect(row?.textContent).toContain("PaseoCore");
     expect(row?.textContent).toContain("15 分钟前");
+  });
+
+  it("does not say the project twice when the row's title already is it", () => {
+    // R1-14: the main workspace's name and its project's name are the same, and the old row printed
+    // both ("harbor-web / harbor-web · 刚刚").
+    const entered = new Date(Date.now() - 15 * 60_000);
+    mockModel.current = baseModel({
+      groups: [failedGroup(mockWorkspace("ws-main", "PaseoCore", "failed", entered, "PaseoCore"))],
+    });
+
+    act(() => {
+      root?.render(<ConsoleStatusTab />);
+    });
+
+    const row = container?.querySelector('[data-testid="console-status-row-srv-1:ws-main"]');
+    expect(row?.textContent?.match(/PaseoCore/g)).toHaveLength(1);
+    expect(row?.textContent).toContain("15 分钟前");
+  });
+
+  it("names the host on the row when two hosts are connected", () => {
+    mockHosts.hosts = [
+      { serverId: "srv-1", label: "home" },
+      { serverId: "srv-2", label: "office" },
+    ];
+    mockHosts.statuses = new Map([
+      ["srv-1", "online"],
+      ["srv-2", "online"],
+    ]);
+    mockModel.current = baseModel({
+      groups: [failedGroup(mockWorkspace("ws-failed", "broken", "failed"))],
+    });
+
+    act(() => {
+      root?.render(<ConsoleStatusTab />);
+    });
+
+    const row = container?.querySelector('[data-testid="console-status-row-srv-1:ws-failed"]');
+    expect(row?.textContent).toContain("home · PaseoCore");
+
+    mockHosts.hosts = [];
+    mockHosts.statuses = new Map();
+  });
+
+  it("leaves the host off the row when it is the only one connected", () => {
+    mockHosts.hosts = [{ serverId: "srv-1", label: "home" }];
+    mockHosts.statuses = new Map([["srv-1", "online"]]);
+    mockModel.current = baseModel({
+      groups: [failedGroup(mockWorkspace("ws-failed", "broken", "failed"))],
+    });
+
+    act(() => {
+      root?.render(<ConsoleStatusTab />);
+    });
+
+    const row = container?.querySelector('[data-testid="console-status-row-srv-1:ws-failed"]');
+    expect(row?.textContent).not.toContain("home");
+
+    mockHosts.hosts = [];
+    mockHosts.statuses = new Map();
   });
 
   it("renders the pinned workspaces above the status groups", () => {

@@ -10,7 +10,7 @@ import { PressHighlight } from "@/components/ui/press-highlight";
 import { ThorFocusTrap } from "../focus/thor-focus-scope";
 import { ThorFocusTarget } from "../focus/thor-focus-target";
 import { KeyHint } from "../shared/key-hint";
-import { THOR_BOTTOM } from "../shared/thor-ui";
+import { THOR_BOTTOM, thorBottomType } from "../shared/thor-ui";
 import {
   getBottomConfirmSnapshot,
   resetBottomConfirmDialogs,
@@ -335,7 +335,8 @@ const styles = StyleSheet.create((theme) => ({
     flexGrow: 1,
     flexShrink: 1,
     minWidth: 0,
-    fontSize: theme.fontSize.lg,
+    // 卡片 R1-08: 下屏只剩 `glance` 还留在 `lg` 上，对话框标题是这块面板唯一的大目标。
+    fontSize: theme.fontSize[thorBottomType.glance],
     fontWeight: theme.fontWeight.medium,
     color: theme.colors.foreground,
   },

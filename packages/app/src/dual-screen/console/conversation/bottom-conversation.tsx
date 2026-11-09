@@ -242,7 +242,8 @@ const styles = StyleSheet.create((theme) => ({
     justifyContent: "center",
   },
   title: {
-    fontSize: theme.fontSize[thorBottomType.secondary],
+    // 卡片 R1-08: 页头标题和上游 `ScreenTitle` 一样是 `base`，和副标题（`sm`）拉开一级。
+    fontSize: theme.fontSize[thorBottomType.primary],
     fontWeight: theme.fontWeight.medium,
     color: theme.colors.foreground,
   },
@@ -279,7 +280,8 @@ const styles = StyleSheet.create((theme) => ({
     strokeWidth: 1.5,
   },
   openOnTopLabel: {
-    fontSize: theme.fontSize[thorBottomType.secondary],
+    // 卡片 R1-08: 这是按钮文字，不是列表行的次文字，尺寸留在上游的 `base`。
+    fontSize: theme.fontSize.base,
     color: theme.colors.foregroundMuted,
   },
   stream: {
