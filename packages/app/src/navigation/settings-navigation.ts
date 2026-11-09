@@ -21,6 +21,12 @@ export function openHostOverview(serverId: string): void {
   router.push(buildSettingsHostSectionRoute(serverId, "host"));
 }
 
+// THOR(more-tab): the lower screen's "More → Settings" entry opens the upstream settings screen
+// on the upper screen without importing expo-router into the bottom root.
+export function openSettingsRoot(): void {
+  router.push(buildSettingsRoute());
+}
+
 export function openProjectSettings(serverId: string, projectId: string): void {
   router.push(buildProjectSettingsRoute(serverId, projectId));
 }

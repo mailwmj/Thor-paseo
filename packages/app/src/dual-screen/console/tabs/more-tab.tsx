@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
-import { router } from "expo-router";
 import {
   ArrowLeft,
   CalendarClock,
@@ -18,36 +17,47 @@ import { FileExplorerPane } from "@/components/file-explorer-pane";
 import { HostStatusDot } from "@/components/host-status-dot";
 import { DensityIcon } from "@/components/ui/density-icon";
 import { PressHighlight } from "@/components/ui/press-highlight";
-import { openHostOverview } from "@/navigation/settings-navigation";
+import { openHostOverview, openSettingsRoot } from "@/navigation/settings-navigation";
 import { useHosts } from "@/runtime/host-runtime";
 import { SchedulesScreenContent } from "@/screens/schedules-screen";
 import { SessionsScreenContent } from "@/screens/sessions-screen";
 import { useKeyboardShortcutsStore } from "@/stores/keyboard-shortcuts-store";
 import { useWorkspaceDirectory } from "@/stores/session-store-hooks";
 import { density } from "@/styles/density";
-import { buildSettingsRoute } from "@/utils/host-routes";
 import { buildWorkspaceTabPersistenceKey } from "@/workspace-tabs/model";
 import { openWorkspaceTargetAtLocation } from "@/workspace-tabs/open-beside";
 import { useVisibleWorkspace } from "../../shared/visible-workspace";
 import { useConsoleTabStore, type ConsoleMoreSubpage } from "../console-tab-store";
 import { ConsoleGitTab } from "../console-git-tab";
 
-interface MoreEntryDescriptor {
-  id: ConsoleMoreSubpage;
+/**
+ * The pages this tab draws itself. `search` and `settings` are the upper screen's own surfaces and
+ * are listed as entries, but they are never a lower-screen page.
+ */
+const LOWER_PAGES = ["files", "git", "hosts", "history", "schedules"] as const;
+
+type LowerMorePage = (typeof LOWER_PAGES)[number];
+
+function isLowerPage(page: ConsoleMoreSubpage): page is LowerMorePage {
+  return (LOWER_PAGES as readonly string[]).includes(page);
+}
+
+interface MoreEntryBase {
   labelKey: string;
   icon: LucideIcon;
-  /**
-   * "subpage" opens on this screen under the entry list. "upper" opens the upstream surface on the
-   * upper screen, which owns its route; those two screens cannot be extracted without a rewrite.
-   */
-  opens: "subpage" | "upper";
 }
+
+type MoreEntry =
+  /** Opens a page under this list. */
+  | (MoreEntryBase & { id: LowerMorePage; opens: "subpage" })
+  /** Opens an upstream surface on the upper screen, which owns its route and its layout. */
+  | (MoreEntryBase & { id: "search" | "settings"; opens: "upper" });
 
 /**
  * P2-UX 3b: the lower screen's "More" tab. Entries reuse the upstream i18n labels so the wording
  * never drifts from the sidebar and the settings screens.
  */
-const MORE_ENTRIES: readonly MoreEntryDescriptor[] = [
+const MORE_ENTRIES: readonly MoreEntry[] = [
   { id: "files", labelKey: "console.tabs.files", icon: FolderTree, opens: "subpage" },
   { id: "git", labelKey: "console.tabs.git", icon: GitBranch, opens: "subpage" },
   { id: "hosts", labelKey: "sidebar.actions.hosts", icon: Server, opens: "subpage" },
@@ -62,50 +72,45 @@ const MORE_ENTRIES: readonly MoreEntryDescriptor[] = [
   { id: "settings", labelKey: "sidebar.actions.settings", icon: Settings, opens: "upper" },
 ] as const;
 
-function entryFor(id: ConsoleMoreSubpage): MoreEntryDescriptor {
-  const entry = MORE_ENTRIES.find((candidate) => candidate.id === id);
-  if (!entry) throw new Error(`unknown "more" entry: ${id}`);
+function entryFor(page: LowerMorePage): MoreEntryBase {
+  const entry = MORE_ENTRIES.find((candidate) => candidate.id === page);
+  if (!entry) throw new Error(`unknown "more" entry: ${page}`);
   return entry;
 }
 
 /**
  * The lower screen's "More" tab: one list of entries, each opening its own page with a back
- * button. `moreSubpage` in the tab store lets another surface (the diff-stat pill) open a page
- * directly; the value is consumed once so returning to the tab later starts on the list.
+ * button. The store holds which page is open, so another surface (the diff-stat pill) can land
+ * inside one; `setActiveTab` clears it, and going back clears it here.
  */
 export function ConsoleMoreTab() {
-  const requestedSubpage = useConsoleTabStore((state) => state.moreSubpage);
+  const requestedPage = useConsoleTabStore((state) => state.moreSubpage);
   const setMoreSubpage = useConsoleTabStore((state) => state.setMoreSubpage);
   const setCommandCenterOpen = useKeyboardShortcutsStore((state) => state.setCommandCenterOpen);
-  const [openSubpage, setOpenSubpage] = useState<ConsoleMoreSubpage | null>(null);
 
-  useEffect(() => {
-    if (!requestedSubpage) return;
-    setOpenSubpage(requestedSubpage);
-    setMoreSubpage(null);
-  }, [requestedSubpage, setMoreSubpage]);
+  // A request for an upper-screen page renders the list rather than an empty page: nothing sets
+  // one today, and this tab has no body for them.
+  const page = requestedPage && isLowerPage(requestedPage) ? requestedPage : null;
 
   const handleSelect = useCallback(
-    (entry: MoreEntryDescriptor) => {
+    (entry: MoreEntry) => {
       if (entry.opens === "subpage") {
-        setOpenSubpage(entry.id);
+        setMoreSubpage(entry.id);
         return;
       }
-      // The command center and the settings screens own routes, focus and layout on the upper
-      // screen; opening them there keeps one implementation of each.
       if (entry.id === "search") {
         setCommandCenterOpen(true);
         return;
       }
-      router.push(buildSettingsRoute());
+      openSettingsRoot();
     },
-    [setCommandCenterOpen],
+    [setCommandCenterOpen, setMoreSubpage],
   );
 
-  const handleBack = useCallback(() => setOpenSubpage(null), []);
+  const handleBack = useCallback(() => setMoreSubpage(null), [setMoreSubpage]);
 
-  if (openSubpage) {
-    return <MoreSubpage id={openSubpage} onBack={handleBack} />;
+  if (page) {
+    return <MorePage id={page} onBack={handleBack} />;
   }
 
   return (
@@ -125,8 +130,8 @@ function MoreEntryRow({
   entry,
   onSelect,
 }: {
-  entry: MoreEntryDescriptor;
-  onSelect: (entry: MoreEntryDescriptor) => void;
+  entry: MoreEntry;
+  onSelect: (entry: MoreEntry) => void;
 }) {
   const { t } = useTranslation();
   const handlePress = useCallback(() => onSelect(entry), [entry, onSelect]);
@@ -146,12 +151,12 @@ function MoreEntryRow({
   );
 }
 
-function MoreSubpage({ id, onBack }: { id: ConsoleMoreSubpage; onBack: () => void }) {
+function MorePage({ id, onBack }: { id: LowerMorePage; onBack: () => void }) {
   const { t } = useTranslation();
   const entry = entryFor(id);
   return (
-    <View style={styles.subpage} testID={`console-more-subpage-${id}`}>
-      <View style={styles.subpageHeader}>
+    <View style={styles.page} testID={`console-more-page-${id}`}>
+      <View style={styles.pageHeader}>
         <PressHighlight
           accessibilityRole="button"
           accessibilityLabel={t("common.actions.back")}
@@ -161,16 +166,16 @@ function MoreSubpage({ id, onBack }: { id: ConsoleMoreSubpage; onBack: () => voi
         >
           <DensityIcon icon={ArrowLeft} size="md" color="foregroundMuted" />
         </PressHighlight>
-        <Text style={styles.subpageTitle} numberOfLines={1}>
+        <Text style={styles.pageTitle} numberOfLines={1}>
           {t(entry.labelKey)}
         </Text>
       </View>
-      <View style={styles.subpageBody}>{renderSubpageBody(id)}</View>
+      <View style={styles.pageBody}>{renderPageBody(id)}</View>
     </View>
   );
 }
 
-function renderSubpageBody(id: ConsoleMoreSubpage) {
+function renderPageBody(id: LowerMorePage) {
   switch (id) {
     case "files":
       return <MoreFilesPage />;
@@ -182,10 +187,6 @@ function renderSubpageBody(id: ConsoleMoreSubpage) {
       return <SessionsScreenContent />;
     case "schedules":
       return <SchedulesScreenContent />;
-    case "search":
-    case "settings":
-      // These entries open on the upper screen; they never render a lower-screen page.
-      return null;
   }
 }
 
@@ -217,7 +218,7 @@ function MoreFilesPage() {
   );
 
   if (!selection || !workspaceRoot || !workspaceKey) {
-    return <View style={styles.subpageEmpty} testID="console-more-files-empty" />;
+    return <View style={styles.pageEmpty} testID="console-more-files-empty" />;
   }
 
   return (
@@ -298,11 +299,11 @@ const styles = StyleSheet.create((theme) => ({
     color: theme.colors.foreground,
     fontWeight: theme.fontWeight.medium,
   },
-  subpage: {
+  page: {
     flex: 1,
     minHeight: 0,
   },
-  subpageHeader: {
+  pageHeader: {
     flexDirection: "row",
     alignItems: "center",
     gap: theme.spacing[2],
@@ -317,17 +318,17 @@ const styles = StyleSheet.create((theme) => ({
     justifyContent: "center",
     borderRadius: theme.borderRadius.lg,
   },
-  subpageTitle: {
+  pageTitle: {
     flexShrink: 1,
     fontSize: theme.fontSize.base,
     color: theme.colors.foreground,
     fontWeight: theme.fontWeight.semibold,
   },
-  subpageBody: {
+  pageBody: {
     flex: 1,
     minHeight: 0,
   },
-  subpageEmpty: {
+  pageEmpty: {
     flex: 1,
   },
 }));

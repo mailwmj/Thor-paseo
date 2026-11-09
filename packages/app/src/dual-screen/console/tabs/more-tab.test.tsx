@@ -24,9 +24,7 @@ const HOSTS = [
 const spies = vi.hoisted(() => ({
   openWorkspaceTargetAtLocation: vi.fn(),
   openHostOverview: vi.fn(),
-  routerPush: vi.fn(),
-  sessionsHeader: [] as unknown[],
-  schedulesHeader: [] as unknown[],
+  openSettingsRoot: vi.fn(),
   fileExplorer: [] as {
     serverId: string;
     workspaceId?: string | null;
@@ -41,10 +39,7 @@ vi.mock("@/workspace-tabs/open-beside", () => ({
 
 vi.mock("@/navigation/settings-navigation", () => ({
   openHostOverview: (serverId: string) => spies.openHostOverview(serverId),
-}));
-
-vi.mock("expo-router", () => ({
-  router: { push: (href: string) => spies.routerPush(href) },
+  openSettingsRoot: () => spies.openSettingsRoot(),
 }));
 
 vi.mock("@/components/file-explorer-pane", () => ({
@@ -71,17 +66,11 @@ vi.mock("../console-git-tab", () => ({
 }));
 
 vi.mock("@/screens/sessions-screen", () => ({
-  SessionsScreenContent: ({ header }: { header?: unknown }) => {
-    spies.sessionsHeader.push(header);
-    return <div data-testid="sessions-content" />;
-  },
+  SessionsScreenContent: () => <div data-testid="sessions-content" />,
 }));
 
 vi.mock("@/screens/schedules-screen", () => ({
-  SchedulesScreenContent: ({ header }: { header?: unknown }) => {
-    spies.schedulesHeader.push(header);
-    return <div data-testid="schedules-content" />;
-  },
+  SchedulesScreenContent: () => <div data-testid="schedules-content" />,
 }));
 
 vi.mock("@/stores/session-store-hooks", () => ({
@@ -111,11 +100,10 @@ let unpublish: (() => void) | null = null;
 beforeEach(() => {
   spies.openWorkspaceTargetAtLocation.mockClear();
   spies.openHostOverview.mockClear();
-  spies.routerPush.mockClear();
+  spies.openSettingsRoot.mockClear();
   spies.fileExplorer.length = 0;
-  spies.sessionsHeader.length = 0;
-  spies.schedulesHeader.length = 0;
   useConsoleTabStore.getState().reset();
+  useConsoleTabStore.getState().setActiveTab("more");
   useKeyboardShortcutsStore.getState().setCommandCenterOpen(false);
   unpublish = visibleWorkspaceStore.publish({
     selection: { serverId: "host", workspaceId: "ws" },
@@ -157,23 +145,26 @@ describe("ConsoleMoreTab entry list", () => {
     press("console-more-entry-search");
 
     expect(useKeyboardShortcutsStore.getState().commandCenterOpen).toBe(true);
+    expect(useConsoleTabStore.getState().moreSubpage).toBeNull();
     expectEntryList();
   });
 
-  it("opens settings on the upper screen and stays on the entry list", () => {
+  it("opens settings on the upper screen through the navigation helper and stays on the list", () => {
     render(<ConsoleMoreTab />);
     press("console-more-entry-settings");
 
-    expect(spies.routerPush).toHaveBeenCalledWith("/settings");
+    expect(spies.openSettingsRoot).toHaveBeenCalledTimes(1);
+    expect(useConsoleTabStore.getState().moreSubpage).toBeNull();
     expectEntryList();
   });
 });
 
-describe("ConsoleMoreTab subpages", () => {
-  it("opens the files page for the visible workspace and back returns to the list", () => {
+describe("ConsoleMoreTab pages", () => {
+  it("opens files for the visible workspace, records the page, and back returns to the list", () => {
     render(<ConsoleMoreTab />);
     press("console-more-entry-files");
 
+    expect(useConsoleTabStore.getState().moreSubpage).toBe("files");
     const explorer = screen.getByTestId("file-explorer-pane");
     expect(explorer.getAttribute("data-server")).toBe("host");
     expect(explorer.getAttribute("data-workspace")).toBe("ws");
@@ -190,6 +181,7 @@ describe("ConsoleMoreTab subpages", () => {
     });
 
     press("console-more-back-files");
+    expect(useConsoleTabStore.getState().moreSubpage).toBeNull();
     expectEntryList();
   });
 
@@ -214,24 +206,22 @@ describe("ConsoleMoreTab subpages", () => {
     expect(spies.openHostOverview).toHaveBeenCalledWith("host-b");
   });
 
-  it("opens history without the upstream menu header and back returns to the list", () => {
+  it("opens history and back returns to the list", () => {
     render(<ConsoleMoreTab />);
     press("console-more-entry-history");
 
     expect(screen.getByTestId("sessions-content")).toBeTruthy();
-    expect(spies.sessionsHeader).toEqual([undefined]);
 
     press("console-more-back-history");
     expectEntryList();
     expect(screen.queryByTestId("sessions-content")).toBeNull();
   });
 
-  it("opens schedules without the upstream menu header and back returns to the list", () => {
+  it("opens schedules and back returns to the list", () => {
     render(<ConsoleMoreTab />);
     press("console-more-entry-schedules");
 
     expect(screen.getByTestId("schedules-content")).toBeTruthy();
-    expect(spies.schedulesHeader).toEqual([undefined]);
 
     press("console-more-back-schedules");
     expectEntryList();
@@ -239,24 +229,36 @@ describe("ConsoleMoreTab subpages", () => {
   });
 });
 
-describe("ConsoleMoreTab requested subpage", () => {
-  it("opens the Git page directly when the store asks for it, and clears the request", () => {
+describe("ConsoleMoreTab page requested by the store", () => {
+  it("opens the requested page directly and clears the request on back", () => {
     useConsoleTabStore.getState().setMoreSubpage("git");
     render(<ConsoleMoreTab />);
 
     expect(screen.getByTestId("console-git-tab")).toBeTruthy();
     expect(screen.queryByTestId("console-more-entries")).toBeNull();
-    expect(useConsoleTabStore.getState().moreSubpage).toBeNull();
 
-    // Leaving the page keeps the request consumed: the store is not re-armed.
     press("console-more-back-git");
-    expectEntryList();
     expect(useConsoleTabStore.getState().moreSubpage).toBeNull();
+    expectEntryList();
   });
 
-  it("shows the entry list when the store holds no request", () => {
+  it("entering the tab from the tab bar shows the list, not the last page", () => {
+    useConsoleTabStore.getState().setMoreSubpage("git");
+    act(() => useConsoleTabStore.getState().setActiveTab("more"));
+
     render(<ConsoleMoreTab />);
     expectEntryList();
     expect(screen.queryByTestId("console-git-tab")).toBeNull();
+  });
+
+  it("renders the list, not an empty page, when the request names an upper-screen surface", () => {
+    for (const page of ["search", "settings"] as const) {
+      useConsoleTabStore.getState().setMoreSubpage(page);
+      render(<ConsoleMoreTab />);
+
+      expectEntryList();
+      expect(screen.queryByTestId(`console-more-page-${page}`)).toBeNull();
+      cleanup();
+    }
   });
 });
