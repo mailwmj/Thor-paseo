@@ -26,6 +26,15 @@ export const ar: TranslationResources = {
     total: "{{total}} تطابقات",
   },
   console: {
+    approval: {
+      tool: {
+        runCommand: "تشغيل أمر",
+        editFile: "تحرير ملف",
+        writeFile: "كتابة ملف",
+        readFile: "قراءة ملف",
+        networkRequest: "طلب شبكة",
+      },
+    },
     files: {
       sortBy: "Sort by",
       moreActions: "File actions",

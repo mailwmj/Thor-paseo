@@ -27,6 +27,15 @@ export const es: TranslationResources = {
     total: "{{total}} coincidencias",
   },
   console: {
+    approval: {
+      tool: {
+        runCommand: "Ejecutar comando",
+        editFile: "Editar archivo",
+        writeFile: "Escribir archivo",
+        readFile: "Leer archivo",
+        networkRequest: "Solicitud de red",
+      },
+    },
     files: {
       sortBy: "Ordenar por",
       moreActions: "Acciones de archivo",

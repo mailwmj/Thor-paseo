@@ -105,6 +105,11 @@ export interface PermissionRequestCardProps {
   queue?: ApprovalQueuePosition;
   /** THOR(ux-v2/F-02): gamepad letters the lower screen draws on its two end actions. */
   takeoverBadges?: ApprovalTakeoverBadges;
+  /**
+   * THOR(ux-v2/R1-10): the tool's name as the lower screen prints it above a tool request. The
+   * upper screen keeps the provider's own title.
+   */
+  takeoverTitle?: string | null;
   /** THOR(ux-v2) S-12: wraps the card's actions for the lower screen's cursor. */
   focusSlot?: FocusSlot;
 }
@@ -137,6 +142,7 @@ export function PermissionRequestCard(props: PermissionRequestCardProps) {
         readOnly={props.readOnly}
         queue={props.queue}
         takeoverBadges={props.takeoverBadges}
+        takeoverTitle={props.takeoverTitle}
         focusSlot={props.focusSlot}
       />
     );
@@ -152,6 +158,7 @@ function OwnedPermissionRequestCard({
   layout,
   queue,
   takeoverBadges,
+  takeoverTitle,
   focusSlot,
 }: PermissionRequestCardProps) {
   const controller = usePermissionRequestControllerOwner({
@@ -169,6 +176,7 @@ function OwnedPermissionRequestCard({
       queue={queue}
       focusSlot={focusSlot}
       takeoverBadges={takeoverBadges}
+      takeoverTitle={takeoverTitle}
     />
   );
 }
@@ -181,6 +189,7 @@ function PermissionRequestCardBody({
   readOnly = false,
   queue,
   takeoverBadges,
+  takeoverTitle,
   focusSlot,
 }: {
   permission: PendingPermission;
@@ -190,6 +199,7 @@ function PermissionRequestCardBody({
   readOnly?: boolean;
   queue?: ApprovalQueuePosition;
   takeoverBadges?: ApprovalTakeoverBadges;
+  takeoverTitle?: string | null;
   focusSlot?: FocusSlot;
 }) {
   const { t } = useTranslation();
@@ -240,7 +250,7 @@ function PermissionRequestCardBody({
   // THOR(ux-v2/F-03): the lower screen's body is the tool's name and its arguments, not the
   // transcript's structured detail view.
   const preview = useMemo(
-    () => (isPlanRequest ? null : formatPermissionPreview(request.input)),
+    () => (isPlanRequest ? null : formatTakeoverPreview(request.input)),
     [isPlanRequest, request.input],
   );
   const planMarkdown = useMemo(() => {
@@ -368,6 +378,7 @@ function PermissionRequestCardBody({
     return (
       <TakeoverPermissionCard
         title={title}
+        toolTitle={takeoverTitle}
         description={description}
         preview={preview}
         queue={queue}
@@ -408,8 +419,8 @@ function PermissionRequestCardBody({
   );
 }
 
-/** THOR(ux-v2/F-03): eight lines of `fontSize.code` text (line height 18) plus 12dp padding. */
-export const TAKEOVER_PREVIEW_MAX_HEIGHT = 8 * 18 + 24;
+/** THOR(ux-v2/R1-10): six lines of `fontSize.code` text (line height 18) plus 12dp padding. */
+export const TAKEOVER_PREVIEW_MAX_HEIGHT = 6 * 18 + 24;
 
 /**
  * THOR(ux-v2/F-03): the tool's arguments as the provider passed them, printed as text. A tool with
@@ -422,6 +433,28 @@ export function formatPermissionPreview(
   const text = JSON.stringify(input, null, 2);
   if (!text || text === "{}") return null;
   return text;
+}
+
+/**
+ * THOR(ux-v2/R1-10): what the lower screen prints in the preview box.
+ *
+ * A command tool's arguments are the command; printing them as JSON wrapped the command in a
+ * `{ "command": … }` shell the user had to read past. Everything else keeps the JSON.
+ */
+export function formatTakeoverPreview(
+  input: Record<string, unknown> | null | undefined,
+): string | null {
+  return resolveCommandPreview(input) ?? formatPermissionPreview(input);
+}
+
+/** The command a tool is about to run, when its arguments carry one. */
+function resolveCommandPreview(input: Record<string, unknown> | null | undefined): string | null {
+  if (input == null) return null;
+  for (const key of ["command", "cmd"]) {
+    const value = input[key];
+    if (typeof value === "string" && value.trim().length > 0) return value;
+  }
+  return null;
 }
 
 interface TakeoverActionButton {
@@ -486,6 +519,7 @@ export function orderTakeoverActions(
  */
 function TakeoverPermissionCard({
   title,
+  toolTitle,
   description,
   preview,
   queue,
@@ -499,6 +533,7 @@ function TakeoverPermissionCard({
   focusSlot,
 }: {
   title: string;
+  toolTitle?: string | null;
   description: string;
   preview: string | null;
   queue?: ApprovalQueuePosition;
@@ -521,20 +556,32 @@ function TakeoverPermissionCard({
         testID="approval-takeover-scroll"
       >
         <View style={permissionStyles.takeoverTitleRow}>
-          <Text style={permissionStyles.takeoverTitle}>{title}</Text>
+          {/* R1-10: one line naming the tool, so the body starts with the arguments themselves. */}
+          <Text
+            style={permissionStyles.takeoverTitle}
+            numberOfLines={1}
+            testID="approval-takeover-tool"
+          >
+            {toolTitle ?? title}
+          </Text>
           {queue && queue.total > 1 ? (
             <View testID="approval-takeover-queue-badge">
               <StatusBadge variant="warning" size="sm" label={`${queue.position}/${queue.total}`} />
             </View>
           ) : null}
         </View>
-        {description ? <Text style={permissionStyles.description}>{description}</Text> : null}
+        {description ? (
+          <Text style={permissionStyles.description} numberOfLines={3}>
+            {description}
+          </Text>
+        ) : null}
         {preview ? (
           <ScrollableCodeSurface
             tone="surface2"
             bordered={false}
             horizontal={false}
             maxHeight={TAKEOVER_PREVIEW_MAX_HEIGHT}
+            style={permissionStyles.takeoverPreview}
             contentContainerStyle={permissionStyles.takeoverPreviewContent}
             testID="approval-takeover-preview"
           >
@@ -687,6 +734,10 @@ const permissionStyles = StyleSheet.create((theme) => ({
   },
   takeoverPreviewContent: {
     padding: theme.spacing[3],
+  },
+  // THOR(ux-v2/R1-10): a rounded box on `surface2`, without the border the shared surface adds.
+  takeoverPreview: {
+    borderRadius: theme.borderRadius.lg,
   },
   description: {
     fontSize: theme.fontSize.base,

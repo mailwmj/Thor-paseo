@@ -39,6 +39,11 @@ vi.mock("react-i18next", () => ({
         "message.question.responseFailed": "Could not send your response. Try again.",
         "message.question.submit": "Submit",
         "message.question.dismiss": "Dismiss",
+        "console.approval.tool.runCommand": "Run command",
+        "console.approval.tool.editFile": "Edit file",
+        "console.approval.tool.writeFile": "Write file",
+        "console.approval.tool.readFile": "Read file",
+        "console.approval.tool.networkRequest": "Network request",
       })[key] ??
       fallback ??
       key,
@@ -307,14 +312,71 @@ describe("approval takeover cards", () => {
     ) as HTMLElement;
     expect(preview).not.toBeNull();
     expect(preview.textContent).toContain("adb shell input keyevent KEYCODE_BACK");
-    // Eight lines of `fontSize.code` text plus its 12dp padding.
-    expect(TAKEOVER_PREVIEW_MAX_HEIGHT).toBe(168);
+    // R1-10: a command tool's arguments are the command, not `{ "command": … }` around it.
+    expect(preview.textContent).not.toContain("command");
+    // Six lines of `fontSize.code` text plus its 12dp padding.
+    expect(TAKEOVER_PREVIEW_MAX_HEIGHT).toBe(132);
     // The preview scrolls inside the body; the action bar stays pinned below it.
     const scroll = container.querySelector(
       '[data-testid="approval-takeover-scroll"]',
     ) as HTMLElement;
     expect(scroll.contains(preview)).toBe(true);
     expect(scroll.querySelector('[data-testid="permission-request-action-allow"]')).toBeNull();
+  });
+
+  it("keeps the JSON preview for a tool whose arguments carry no command", () => {
+    const permission: PendingPermission = {
+      ...TOOL_PERMISSION,
+      request: {
+        ...TOOL_PERMISSION.request,
+        name: "read_file",
+        input: { path: "src/index.ts", limit: 40 },
+      },
+    };
+    render(
+      <ApprovalTakeoverCard
+        item={createItem(permission)}
+        controller={createController()}
+        position={1}
+        total={1}
+      />,
+    );
+    const preview = container.querySelector(
+      '[data-testid="approval-takeover-preview"]',
+    ) as HTMLElement;
+    expect(preview.textContent).toContain('"path": "src/index.ts"');
+    expect(container.querySelector('[data-testid="approval-takeover-tool"]')?.textContent).toBe(
+      "Read file",
+    );
+  });
+
+  it("names the tool in one line above the provider's own description", () => {
+    const permission: PendingPermission = {
+      ...TOOL_PERMISSION,
+      request: {
+        ...TOOL_PERMISSION.request,
+        title: "Run command: adb shell input keyevent",
+      },
+    };
+    render(
+      <ApprovalTakeoverCard
+        item={createItem(permission)}
+        controller={createController()}
+        position={1}
+        total={1}
+      />,
+    );
+    // R1-10: the first line names the tool; the provider's title, arguments and all, no longer
+    // heads the card as a second copy of the preview underneath it.
+    const tool = container.querySelector('[data-testid="approval-takeover-tool"]') as HTMLElement;
+    expect(tool.textContent).toBe("Run command");
+    expect(container.textContent).not.toContain("Run command: adb shell input keyevent");
+    // One line: react-native-web's single-line text takes the nowrap/ellipsis pair.
+    expect(getComputedStyle(tool).whiteSpace).toBe("nowrap");
+    expect(getComputedStyle(tool).textOverflow).toBe("ellipsis");
+    // The provider's description is still the line under it. Its three-line clamp has no jsdom
+    // reading (`-webkit-line-clamp` is not in jsdom's computed style); screenshot 26 covers it.
+    expect(within(container).getByText("Run adb shell")).not.toBeNull();
   });
 
   it("gives the question form the action bar, with the pad's letters on its ends", () => {

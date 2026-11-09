@@ -27,6 +27,15 @@ export const ptBR: TranslationResources = {
     total: "{{total}} correspondências",
   },
   console: {
+    approval: {
+      tool: {
+        runCommand: "Executar comando",
+        editFile: "Editar arquivo",
+        writeFile: "Escrever arquivo",
+        readFile: "Ler arquivo",
+        networkRequest: "Requisição de rede",
+      },
+    },
     files: {
       sortBy: "Ordenar por",
       moreActions: "Ações de arquivo",

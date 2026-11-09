@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { ReactNode } from "react";
 import { Animated, Easing, Platform } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
+import { useTranslation } from "react-i18next";
 import { PermissionRequestCard } from "@/agent-stream/permission-request-card";
 import type {
   ApprovalQueuePosition,
@@ -13,6 +14,7 @@ import { KeyHint } from "../../shared/key-hint";
 import { ThorFocusScope } from "../../focus/thor-focus-scope";
 import { ThorFocusTarget } from "../../focus/thor-focus-target";
 import type { ApprovalQueueItem } from "./approval-takeover-model";
+import { resolveApprovalToolTitle } from "./approval-tool-title";
 
 interface ApprovalTakeoverCardProps {
   item: ApprovalQueueItem;
@@ -45,8 +47,15 @@ export function ApprovalTakeoverCard({
   total,
 }: ApprovalTakeoverCardProps) {
   const enterStyle = useEnterStyle();
+  const { t } = useTranslation();
   const queue = useMemo<ApprovalQueuePosition>(() => ({ position, total }), [position, total]);
   const badges = useTakeoverBadges();
+  // R1-10: the card's first line is the tool's name in the UI's language, not the provider's
+  // title with its arguments. The card itself cannot reach this tree, so the name is passed in.
+  const toolTitle = useMemo(
+    () => resolveApprovalToolTitle(item.permission.request, t),
+    [item.permission.request, t],
+  );
   // UX-v2 card S-12: the card owns the cross while it is up. Its own rows and buttons register
   // through this slot, so the card's file never imports the lower screen's focus tree; the first
   // stop is whichever element the card marks as its first (an option, else the Ⓐ button).
@@ -61,6 +70,7 @@ export function ApprovalTakeoverCard({
           layout="takeover"
           queue={queue}
           takeoverBadges={badges}
+          takeoverTitle={toolTitle}
           focusSlot={focusSlot}
         />
       </ThorFocusScope>

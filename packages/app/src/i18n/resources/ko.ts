@@ -26,6 +26,15 @@ export const ko: TranslationResources = {
     total: "일치 항목 {{total}}개",
   },
   console: {
+    approval: {
+      tool: {
+        runCommand: "명령 실행",
+        editFile: "파일 편집",
+        writeFile: "파일 쓰기",
+        readFile: "파일 읽기",
+        networkRequest: "네트워크 요청",
+      },
+    },
     files: {
       sortBy: "정렬 기준",
       moreActions: "파일 작업",
