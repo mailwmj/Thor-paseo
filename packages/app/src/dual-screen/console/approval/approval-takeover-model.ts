@@ -51,6 +51,7 @@ export interface ApprovalTakeoverSyncInput {
   bottomTab: ConsoleTabId;
   topSelection: ActiveWorkspaceSelection | null;
   topReady?: boolean;
+  restoreTimedOut?: boolean;
   topTarget: WorkspaceTabTarget | null;
   topTabId: string | null;
   topPaneId?: string | null;
@@ -97,24 +98,7 @@ export function syncApprovalTakeover(
   if (baseline) observeNavigation(baseline, input);
 
   if (queue.length === 0) {
-    if (currentKey !== null) {
-      if (baseline) {
-        if (!baseline.userChangedBottomTab) {
-          effects.restoreBottomTab = baseline.bottomTab;
-        }
-        if (!baseline.userMovedTop && baseline.topSelection) {
-          effects.restoreTop = {
-            selection: baseline.topSelection,
-            target: baseline.topTarget,
-            tabId: baseline.topTabId,
-            paneId: baseline.topPaneId,
-          };
-        }
-      }
-      currentKey = null;
-      baseline = null;
-    }
-    return { state: { queue, currentKey, baseline }, effects };
+    return finishTakeover(baseline, currentKey, input);
   }
 
   if (currentKey === null) {
@@ -153,6 +137,32 @@ export function syncApprovalTakeover(
   }
   currentKey = nextKey;
   return { state: { queue, currentKey, baseline }, effects };
+}
+
+function finishTakeover(
+  baseline: ApprovalTakeoverBaseline | null,
+  currentKey: string | null,
+  input: ApprovalTakeoverSyncInput,
+): ApprovalTakeoverSyncResult {
+  const effects: ApprovalTakeoverEffects = {};
+  if (baseline && currentKey !== null && !baseline.userChangedBottomTab) {
+    effects.restoreBottomTab = baseline.bottomTab;
+  }
+  if (baseline && !baseline.userMovedTop && baseline.topSelection) {
+    // Keep the baseline only until the new route is ready or the host's deadline expires.
+    if (input.topReady === false && !input.restoreTimedOut) {
+      return { state: { queue: [], currentKey: null, baseline }, effects };
+    }
+    if (input.topReady !== false && !input.restoreTimedOut && isOnExpectedTop(input, baseline)) {
+      effects.restoreTop = {
+        selection: baseline.topSelection,
+        target: baseline.topTarget,
+        tabId: baseline.topTabId,
+        paneId: baseline.topPaneId,
+      };
+    }
+  }
+  return { state: { queue: [], currentKey: null, baseline: null }, effects };
 }
 
 function observeNavigation(
@@ -222,9 +232,6 @@ function isOnExpectedTop(
 function targetMatchesAgent(target: WorkspaceTabTarget | null, agentId: string): boolean {
   if (!target) return false;
   if (target.kind === "agent") return target.agentId === agentId;
-  if (target.kind === "provider_subagent") {
-    return target.subagentId === agentId || target.parentAgentId === agentId;
-  }
   return false;
 }
 

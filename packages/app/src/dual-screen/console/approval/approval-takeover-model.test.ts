@@ -493,4 +493,30 @@ describe("syncApprovalTakeover", () => {
       paneId: null,
     });
   });
+  it("waits for readiness, then restores only if the last approval target is still focused", () => {
+    const item = createItem("p", "agent-target", "ws-2");
+    const entered = sync(createApprovalTakeoverState(), new Map([[item.key, item]]));
+    const waiting = sync(entered.state, new Map(), {
+      topReady: false,
+      topSelection: null,
+      topTarget: null,
+      topTabId: null,
+    });
+    expect(waiting.effects.restoreTop).toBeUndefined();
+    expect(waiting.state.baseline).not.toBeNull();
+    const landed = sync(waiting.state, new Map(), {
+      ...onAgent("agent-target", "ws-2"),
+      topReady: true,
+    });
+    expect(landed.effects.restoreTop?.selection).toEqual(TOP_SELECTION);
+    const other = sync(waiting.state, new Map(), {
+      ...onAgent("agent-other", "ws-2"),
+      topReady: true,
+    });
+    expect(other.effects.restoreTop).toBeUndefined();
+    expect(other.state.baseline).toBeNull();
+    const timeout = sync(waiting.state, new Map(), { topReady: false, restoreTimedOut: true });
+    expect(timeout.effects.restoreTop).toBeUndefined();
+    expect(timeout.state.baseline).toBeNull();
+  });
 });

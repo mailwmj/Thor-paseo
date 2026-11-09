@@ -190,6 +190,18 @@ vi.mock("../console/approval/approval-takeover-host", async (importOriginal) => 
     },
   };
 });
+// The unit runner cannot execute Metro's conditional require with the build flag on.
+// Retain the production helper's enabled branch while testing the real track callbacks.
+vi.mock("@/dual-overlays", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/dual-overlays")>();
+  const { useApprovalTakeoverSelection } =
+    await import("@/agent-stream/approval-takeover-selection");
+  return {
+    ...actual,
+    recordBottomUserNavigation: () =>
+      useApprovalTakeoverSelection.getState().recordUserNavigation(),
+  };
+});
 vi.mock("@/utils/navigate-to-agent", () => ({ navigateToAgent: navigation.agent }));
 vi.mock("@/stores/navigation-active-workspace-store", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -358,6 +370,13 @@ describe("approval takeover in bottom screen", () => {
         useSessionStore.getState().setPendingPermissions("host", new Map([[second.key, second]])),
       );
       await act(async () => useSessionStore.getState().setPendingPermissions("host", new Map()));
+      expect(navigation.workspace).not.toHaveBeenCalled();
+      await act(async () =>
+        visibleWorkspaceStore.publish({
+          selection: { serverId: "host", workspaceId: "two" },
+          ready: true,
+        }),
+      );
       expect(navigation.workspace).toHaveBeenCalledWith({ serverId: "host", workspaceId: "one" });
       expect(focused("one")).toBe(a);
       expect(navigation.dismissAll).toHaveBeenCalledTimes(1);
@@ -525,6 +544,111 @@ describe("approval takeover in bottom screen", () => {
       await act(async () => useSessionStore.getState().setPendingPermissions("host", new Map()));
       expect(node.querySelector('[data-testid="agent-controls-model-sheet"]')).toBeNull();
     } finally {
+      await act(async () => root.unmount());
+      release();
+      useDualScreenStore.getState().reset();
+      useSessionStore.setState({ sessions: {} });
+    }
+  }, 30000);
+  it.each(["new", "close"])(
+    "does not restore after a user %s changes the focused tab",
+    async (action) => {
+      const { store, b, root, release } = setup();
+      navigation.agent.mockReset();
+      navigation.workspace.mockReset();
+      navigation.agent.mockImplementation(() => {
+        visibleWorkspaceStore.publish({
+          selection: { serverId: "host", workspaceId: "two" },
+          ready: true,
+        });
+        store.focusTab("host:two", b);
+      });
+      try {
+        await act(async () =>
+          root.render(
+            <BottomScreenProviders>
+              <BottomComposerScreen />
+            </BottomScreenProviders>,
+          ),
+        );
+        await act(async () =>
+          useSessionStore
+            .getState()
+            .setPendingPermissions("host", new Map([[permission.key, permission]])),
+        );
+        const revision = useApprovalTakeoverSelection.getState().userNavigationRevision;
+        let other: string | null = null;
+        if (action === "close") {
+          await act(async () => {
+            other = store.openTab({
+              workspaceKey: "host:two",
+              target: { kind: "new_tab" },
+              intent: "new",
+            });
+            store.focusTab("host:two", b);
+          });
+          await act(async () => store.closeTab("host:two", b));
+        } else {
+          await act(async () => {
+            other = store.openTab({
+              workspaceKey: "host:two",
+              target: { kind: "new_tab" },
+              intent: "new",
+            });
+          });
+        }
+        const chosen = focused("two");
+        expect(useApprovalTakeoverSelection.getState().userNavigationRevision).toBe(revision);
+        expect(chosen).not.toBe(b);
+        if (action === "new") expect(chosen).toBe(other);
+        await act(async () => useSessionStore.getState().setPendingPermissions("host", new Map()));
+        expect(navigation.workspace).not.toHaveBeenCalled();
+        expect(focused("two")).toBe(chosen);
+      } finally {
+        await act(async () => root.unmount());
+        release();
+        useDualScreenStore.getState().reset();
+        useSessionStore.setState({ sessions: {} });
+      }
+    },
+    30000,
+  );
+  it("abandons a pending restore when the route never becomes ready before the deadline", async () => {
+    const { root, release } = setup();
+    navigation.agent.mockReset();
+    navigation.workspace.mockReset();
+    navigation.agent.mockImplementation(() =>
+      visibleWorkspaceStore.publish({
+        selection: { serverId: "host", workspaceId: "two" },
+        ready: false,
+      }),
+    );
+    try {
+      await act(async () =>
+        root.render(
+          <BottomScreenProviders>
+            <BottomComposerScreen />
+          </BottomScreenProviders>,
+        ),
+      );
+      vi.useFakeTimers();
+      await act(async () =>
+        useSessionStore
+          .getState()
+          .setPendingPermissions("host", new Map([[permission.key, permission]])),
+      );
+      await act(async () => useSessionStore.getState().setPendingPermissions("host", new Map()));
+      expect(navigation.workspace).not.toHaveBeenCalled();
+      await act(async () => vi.advanceTimersByTime(10_000));
+      await act(async () =>
+        visibleWorkspaceStore.publish({
+          selection: { serverId: "host", workspaceId: "two" },
+          ready: true,
+        }),
+      );
+      expect(navigation.workspace).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
       await act(async () => root.unmount());
       release();
       useDualScreenStore.getState().reset();

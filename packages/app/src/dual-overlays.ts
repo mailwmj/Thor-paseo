@@ -58,5 +58,6 @@ export const confirmBottomDialog:
 
 // THOR(approval-takeover): callers use this only for user navigation on the lower surface.
 export function recordBottomUserNavigation(): void {
+  if (!THOR_DUAL_ENABLED) return;
   useApprovalTakeoverSelection.getState().recordUserNavigation();
 }
