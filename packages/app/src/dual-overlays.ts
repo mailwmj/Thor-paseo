@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { THOR_DUAL_ENABLED } from "./dual-build-flag";
 
 /**
@@ -89,3 +90,51 @@ export const ThorTopWorkspaceIdentity:
       require("./dual-screen/top/workspace-identity") as typeof import("./dual-screen/top/workspace-identity")
     ).ThorTopWorkspaceIdentity
   : null;
+
+/**
+ * THOR(ux-v2) U-04: the upper screen's draft tab mirrors the lower composer — the labels it names
+ * come from there, and only a dual-screen build has anything to mirror. With the switch off the
+ * publish is a no-op and the resolution says nothing, so the draft composer behaves as it always
+ * did and nothing under `src/dual-screen/` is evaluated.
+ */
+export const publishDraftMirrorSelection: typeof import("./dual-screen/top/draft-mirror-store").publishDraftMirrorSelection =
+  THOR_DUAL_ENABLED
+    ? // oxlint-disable-next-line import/no-commonjs -- Conditional require keeps dual-screen out of ordinary builds.
+      (
+        require("./dual-screen/top/draft-mirror-store") as typeof import("./dual-screen/top/draft-mirror-store")
+      ).publishDraftMirrorSelection
+    : () => {};
+
+export const clearDraftMirrorSelection: typeof import("./dual-screen/top/draft-mirror-store").clearDraftMirrorSelection =
+  THOR_DUAL_ENABLED
+    ? // oxlint-disable-next-line import/no-commonjs -- Conditional require keeps dual-screen out of ordinary builds.
+      (
+        require("./dual-screen/top/draft-mirror-store") as typeof import("./dual-screen/top/draft-mirror-store")
+      ).clearDraftMirrorSelection
+    : () => {};
+
+const EMPTY_DRAFT_MIRROR_SELECTION: import("./dual-screen/top/draft-mirror-store").DraftMirrorSelection =
+  { providerLabel: null, modelLabel: null, thinkingLabel: null };
+
+export const resolveDraftMirrorSelection: typeof import("./dual-screen/top/draft-mirror-store").resolveDraftMirrorSelection =
+  THOR_DUAL_ENABLED
+    ? // oxlint-disable-next-line import/no-commonjs -- Conditional require keeps dual-screen out of ordinary builds.
+      (
+        require("./dual-screen/top/draft-mirror-store") as typeof import("./dual-screen/top/draft-mirror-store")
+      ).resolveDraftMirrorSelection
+    : () => EMPTY_DRAFT_MIRROR_SELECTION;
+
+/**
+ * THOR(ux-v2) U-04: the mirror itself. Renders nothing with the switch off, which is also where the
+ * caller never asks for it: only a dual-screen draft tab shows it.
+ */
+type DraftMirrorProps = Parameters<
+  typeof import("./dual-screen/top/draft-mirror").ThorTopDraftMirror
+>[0];
+
+export const ThorTopDraftMirror: (props: DraftMirrorProps) => ReactElement | null =
+  THOR_DUAL_ENABLED
+    ? // oxlint-disable-next-line import/no-commonjs -- Conditional require keeps dual-screen out of ordinary builds.
+      (require("./dual-screen/top/draft-mirror") as typeof import("./dual-screen/top/draft-mirror"))
+        .ThorTopDraftMirror
+    : () => null;

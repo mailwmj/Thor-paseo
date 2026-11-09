@@ -1,5 +1,6 @@
 import type { ComposerSendFeedback } from "@/composer/submit";
 import { resolveTopComposerFullscreen, useIsThorDualActive } from "@/dual-top-clean";
+import { ThorTopDraftMirror } from "@/dual-overlays";
 import { topComposerActions } from "@/composer/top-surface-actions";
 import { getHostRuntimeStore } from "@/runtime/host-runtime";
 import { Button } from "@/components/ui/button";
@@ -85,6 +86,7 @@ import {
   deriveRouteBottomAnchorRequest,
 } from "@/screens/agent/agent-ready-screen-bottom-anchor";
 import { WorkspaceDraftComposer } from "@/composer/draft/workspace-tab";
+
 import { type DraftConversation, useDraftTimeline } from "@/composer/draft/timeline";
 import { AgentTracks } from "@/panels/agent-tracks";
 import { ParentAgentCallout, useParentAgentId } from "@/subagents/parent";
@@ -1273,13 +1275,26 @@ const ChatAgentReadyContent = memo(function ChatAgentReadyContent({
     </>
   );
 
+  // THOR(ux-v2) U-04: a draft with no pending create has nothing of its own to show once its
+  // composer moves to the lower screen, so the upper tab mirrors what will be created instead.
+  const draftTimeline = useDraftTimeline({ serverId, draft });
+  const mirroredDraft = resolveMirroredDraft({
+    dualActive,
+    draft,
+    hasDraftTimeline: draftTimeline !== null,
+  });
+
   const dock = (
     <ChatSurface
       disabled={isArchivingCurrentAgent}
       fullscreen={isComposerFullscreen}
       hideComposer={dualActive}
     >
-      {dockContent}
+      {mirroredDraft ? (
+        <ThorTopDraftMirror serverId={serverId} workspaceId={workspaceId} draft={mirroredDraft} />
+      ) : (
+        dockContent
+      )}
       {composerSection}
       {dockOverlay}
     </ChatSurface>
@@ -1336,6 +1351,20 @@ function wrapAgentCommandProvider({
       {children}
     </AgentCommandsProvider>
   );
+}
+
+/**
+ * THOR(ux-v2) U-04: the draft whose mirror replaces the empty timeline. Only a draft — an agent tab
+ * keeps its stream — and only while it has no pending create to show, which the stream still owns.
+ */
+function resolveMirroredDraft(input: {
+  dualActive: boolean;
+  draft: DraftConversation | null;
+  hasDraftTimeline: boolean;
+}): DraftConversation | null {
+  if (!input.dualActive) return null;
+  if (input.draft === null) return null;
+  return input.hasDraftTimeline ? null : input.draft;
 }
 
 // THOR(bottom-composer): Shared dock surface exposes the editor-placement boundary for testing.

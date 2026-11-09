@@ -71,7 +71,12 @@ export function SchedulesScreen(): ReactElement {
 }
 
 // THOR(more-tab): exported for the lower screen's "More → Schedules" page, which has no Router.
-export function SchedulesScreenContent(): ReactElement {
+// THOR(ux-v2) S-10: `emptyState="console"` draws the lower screen's two-item empty state.
+export function SchedulesScreenContent({
+  emptyState = "default",
+}: {
+  emptyState?: "default" | "console";
+} = {}): ReactElement {
   const { loadState, hostErrors, isError, refetch } = useSchedules();
   const schedules = loadState.status === "loaded" ? loadState.data : EMPTY_SCHEDULES;
   const { agents } = useAggregatedAgents({ includeArchived: true });
@@ -188,6 +193,7 @@ export function SchedulesScreenContent(): ReactElement {
         onRetry={refetch}
         onCreate={openCreate}
         onEdit={openEdit}
+        emptyState={emptyState}
       />
       <ScheduleFormSheet
         serverId={form.mode === "edit" ? form.serverId : undefined}
@@ -214,6 +220,7 @@ function SchedulesScreenBody({
   onRetry,
   onCreate,
   onEdit,
+  emptyState,
 }: {
   rows: ScheduleRowView[];
   loadState: AggregateLoadState<AggregatedSchedule>;
@@ -228,6 +235,7 @@ function SchedulesScreenBody({
   onRetry: () => void;
   onCreate: () => void;
   onEdit: (schedule: AggregatedSchedule) => void;
+  emptyState: "default" | "console";
 }): ReactElement {
   const { t } = useTranslation();
   const bodyState = resolveSchedulesScreenBodyState({ loadState, showLoadError });
@@ -255,7 +263,7 @@ function SchedulesScreenBody({
     return (
       <View style={styles.centered}>
         {hostErrors.length > 0 ? <ScheduleHostErrorsBanner errors={hostErrors} /> : null}
-        <SchedulesEmptyState onCreate={onCreate} testID="schedules-empty" />
+        <SchedulesEmptyState onCreate={onCreate} testID="schedules-empty" variant={emptyState} />
       </View>
     );
   }
@@ -268,7 +276,7 @@ function SchedulesScreenBody({
   } else {
     schedulesContent = (
       <View style={styles.filterEmpty}>
-        <SchedulesEmptyState onCreate={onCreate} testID="schedules-empty" />
+        <SchedulesEmptyState onCreate={onCreate} testID="schedules-empty" variant={emptyState} />
       </View>
     );
   }
@@ -313,11 +321,25 @@ function SchedulesScreenBody({
 function SchedulesEmptyState({
   onCreate,
   testID,
+  variant = "default",
 }: {
   onCreate: () => void;
   testID?: string;
+  variant?: "default" | "console";
 }): ReactElement {
   const { t } = useTranslation();
+  // THOR(ux-v2) S-10: the lower screen has neither room nor a Router for the docs link, so the
+  // empty state is the sentence and the one action that leaves it.
+  if (variant === "console") {
+    return (
+      <View style={styles.emptyStateConsole} testID={testID}>
+        <Text style={styles.emptyMessageConsole}>{t("schedules.empty.title")}</Text>
+        <Button variant="secondary" onPress={onCreate} testID="schedules-empty-new">
+          {t("schedules.new")}
+        </Button>
+      </View>
+    );
+  }
   return (
     <View style={styles.emptyState} testID={testID}>
       <CalendarClock size={styles.emptyIcon.width} color={styles.emptyIcon.color} />
@@ -425,6 +447,18 @@ const styles = StyleSheet.create((theme) => ({
     gap: theme.spacing[4],
     maxWidth: 420,
     width: "100%",
+  },
+  // THOR(ux-v2) S-10: message and button, 16dp apart, centred in whatever height is left.
+  emptyStateConsole: {
+    alignItems: "center",
+    maxWidth: 420,
+    width: "100%",
+  },
+  emptyMessageConsole: {
+    color: theme.colors.foregroundMuted,
+    fontSize: theme.fontSize.base,
+    textAlign: "center",
+    marginBottom: theme.spacing[4],
   },
   endedEmptyState: {
     alignItems: "center",

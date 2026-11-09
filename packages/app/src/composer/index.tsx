@@ -1011,6 +1011,11 @@ interface ComposerProps {
   /** Overrides the mode's default placeholder, for text only the caller can build. */
   placeholder?: string;
   /**
+   * THOR(ux-v2) S-11: a glyph at the text column's left edge, inside the input box. The lower
+   * screen's terminal editor marks a live pass-through with it; other composers pass nothing.
+   */
+  inputLeading?: React.ReactNode;
+  /**
    * The host that also lays out the dock and chrome shares this session so its
    * fullscreen state and the composer's agree. Defaults to the tab's session for
    * `inputMode`.
@@ -1302,6 +1307,7 @@ function ComposerContentImpl({
   inputWrapperStyle,
   isCompactLayout: isCompactLayoutOverride,
   inputMode = "chat",
+  inputLeading,
   editingSession: providedEditingSession,
   readOnly = false,
   submitLabel,
@@ -2585,6 +2591,7 @@ function ComposerContentImpl({
                   onHeightChange={onComposerHeightChange}
                   inputWrapperStyle={inputWrapperStyle}
                   attachmentSlot={attachmentTray}
+                  inputLeading={inputLeading}
                   inputMode={inputMode}
                   readOnly={readOnly}
                   textReplacement={textReplacement}

@@ -15,6 +15,8 @@ interface ComposerStubProps {
   onSubmitMessage: (payload: MessagePayload) => Promise<void>;
   onSendStart?: ComposerSendFeedback;
   editingSession: ComposerEditingSession;
+  /** S-11: the pass-through mark the editor draws in front of the text column. */
+  inputLeading?: React.ReactNode;
 }
 
 const composerProps = vi.hoisted(() => ({ current: null as ComposerStubProps | null }));
@@ -38,6 +40,7 @@ vi.mock("@/dual-screen/native", () => ({
   },
 }));
 
+import { terminalPassThroughMode } from "../keys/terminal-pass-through-mode";
 import { TerminalComposer } from "./terminal-composer";
 
 interface Sent {
@@ -77,6 +80,7 @@ describe("lower terminal composer", () => {
     sent.length = 0;
     composerProps.current = null;
     padHandlers.current = [];
+    terminalPassThroughMode.reset();
     release = terminalSurfaceInput.register(
       { serverId: "host", terminalId: "term-1" },
       {
@@ -89,6 +93,7 @@ describe("lower terminal composer", () => {
   afterEach(() => {
     release?.();
     release = null;
+    terminalPassThroughMode.reset();
   });
 
   it("shows the special keys and sends each one straight to the terminal", async () => {
@@ -114,6 +119,25 @@ describe("lower terminal composer", () => {
       node.querySelector<HTMLElement>('[data-testid="terminal-key-esc"]')!.click();
     });
     expect(sent.map(terminalData)).toEqual(["\x1b"]);
+    await act(async () => root.unmount());
+  });
+
+  it("marks the editor while the pad types into the terminal, and unmarks it when muted", async () => {
+    const node = document.createElement("div");
+    const root = createRoot(node);
+    await render(node, root, { compact: true });
+    // L3 starts on: the pad owns the terminal, so the editor shows the pass-through glyph.
+    expect(composerProps.current!.inputLeading).toBeTruthy();
+
+    await act(async () => {
+      terminalPassThroughMode.toggle();
+    });
+    expect(composerProps.current!.inputLeading).toBeUndefined();
+
+    await act(async () => {
+      terminalPassThroughMode.toggle();
+    });
+    expect(composerProps.current!.inputLeading).toBeTruthy();
     await act(async () => root.unmount());
   });
 

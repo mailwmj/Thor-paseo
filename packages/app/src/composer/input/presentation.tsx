@@ -40,6 +40,7 @@ export function ComposerInputPresentation({
   inputWrapperStyle,
   inputPointerEvents,
   attachmentSlot,
+  inputLeading,
   showFullscreenButton,
   onEnter,
   overlay,
@@ -57,6 +58,8 @@ export function ComposerInputPresentation({
   inputWrapperStyle: ViewProps["style"];
   inputPointerEvents: ViewProps["pointerEvents"];
   attachmentSlot: ReactNode;
+  /** THOR(ux-v2) S-11: a glyph in front of the text column, inside the input box. */
+  inputLeading: ReactNode;
   showFullscreenButton: boolean;
   onEnter: () => void;
   overlay: ReactNode;
@@ -112,7 +115,25 @@ export function ComposerInputPresentation({
           pointerEvents={inputPointerEvents}
         >
           {fullscreen ? null : attachmentSlot}
-          <View style={fullscreen ? styles.fullscreenTextSurface : styles.inlineTextSurface}>
+          <View
+            style={
+              fullscreen
+                ? styles.fullscreenTextSurface
+                : [
+                    styles.inlineTextSurface,
+                    inputLeading != null && styles.inlineTextSurfaceLeading,
+                  ]
+            }
+          >
+            {/*
+              THOR(ux-v2) S-11: the glyph is drawn over the input's own left padding; the text column
+              keeps its right edge, so only callers that pass one see any difference.
+            */}
+            {inputLeading != null ? (
+              <View style={styles.inlineLeading} pointerEvents="none">
+                {inputLeading}
+              </View>
+            ) : null}
             {surface}
             {showFullscreenButton && !fullscreen ? (
               <Button
@@ -146,6 +167,9 @@ export function ComposerInputPresentation({
 const styles = StyleSheet.create((theme) => ({
   inline: { flexShrink: 1, position: "relative" },
   inlineTextSurface: { flexShrink: 1, position: "relative" },
+  // THOR(ux-v2) S-11: room for the 18dp pass-through glyph plus 8dp before the text column.
+  inlineTextSurfaceLeading: { paddingLeft: 26 },
+  inlineLeading: { position: "absolute", left: 0, top: 0 },
   iconButton: {
     width: TOOLBAR_CONTROL_HEIGHT,
     height: TOOLBAR_CONTROL_HEIGHT,

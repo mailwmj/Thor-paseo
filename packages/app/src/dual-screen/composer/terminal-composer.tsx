@@ -1,7 +1,8 @@
 // THOR(terminal-pass-through): the lower input area when the upper screen shows a terminal. The
 // typed line and the special keys go to that terminal instead of an agent (P2-UX §5 flow 5).
-import { useCallback, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { View } from "react-native";
+import { Gamepad2 } from "lucide-react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { Button } from "@/components/ui/button";
 import { Composer } from "@/composer";
@@ -20,6 +21,8 @@ import {
   terminalKeyBarControlLabel,
   type TerminalKeyBarControl,
 } from "./terminal-input-model";
+import { THOR_BOTTOM } from "../shared/thor-ui";
+import { terminalPassThroughMode } from "../keys/terminal-pass-through-mode";
 
 const noop = () => {};
 const noAttachments: UserComposerAttachment[] = [];
@@ -52,6 +55,12 @@ export function TerminalComposer({
   const [textReplacement, setTextReplacement] = useState(INITIAL_TEXT_REPLACEMENT);
   const replacementSeq = useRef(0);
   const [, commit] = useReducer((revision: number) => revision + 1, 0);
+  // L3 flips the pass-through from the one key host; the border and the glyph follow it.
+  const passThrough = useSyncExternalStore(
+    terminalPassThroughMode.subscribe,
+    terminalPassThroughMode.getEnabled,
+    terminalPassThroughMode.getEnabled,
+  );
   const textSource = useMemo<ComposerTextSource>(
     () => ({
       getSnapshot: () => textRef.current,
@@ -96,6 +105,12 @@ export function TerminalComposer({
     if (result.input) terminalSurfaceInput.sendKey(targetRef.current, result.input);
   }, []);
 
+  // S-11: while the pad types into this terminal, the editor says so in front of the text.
+  const inputLeading = useMemo(
+    () => (passThrough ? <Gamepad2 size={18} color={styles.passThroughGlyph.color} /> : undefined),
+    [passThrough],
+  );
+
   // P2-UX §4: the pad reaches this terminal through the one gamepad subscriber in
   // `dual-screen/keys` (P2-13b). A second subscriber here would act on the same press twice.
 
@@ -118,6 +133,7 @@ export function TerminalComposer({
                 key={terminalKeyBarControlId(control)}
                 control={control}
                 active={control.type === "modifier" && ctrlActive}
+                passThrough={passThrough}
                 onPress={pressControl}
               />
             ))}
@@ -142,6 +158,7 @@ export function TerminalComposer({
         cwd=""
         clearDraft={noop}
         submitIcon="return"
+        inputLeading={inputLeading}
       />
     </View>
   );
@@ -151,21 +168,27 @@ export function TerminalComposer({
 function TerminalKeyButton({
   control,
   active,
+  passThrough,
   onPress,
 }: {
   control: TerminalKeyBarControl;
   active: boolean;
+  /** S-11: the pad is typing into the terminal, so every key carries the accent border. */
+  passThrough: boolean;
   onPress: (control: TerminalKeyBarControl) => void;
 }) {
   const handlePress = useCallback(() => onPress(control), [control, onPress]);
   const accessibilityState = useMemo(() => ({ selected: active }), [active]);
   return (
     <Button
-      variant="outline"
+      variant="ghost"
       // THOR(terminal-composer): two rows of touch-sized keys plus the line editor do not fit above
       // the keyboard, so the pad uses the design system's tight-chrome size.
       size="sm"
-      style={styles.keyButton}
+      // THOR(ux-v2) S-11: 36dp filled keys, no border, and the accent border only while the pad
+      // owns the terminal.
+      style={[styles.keyButton, passThrough && styles.keyButtonPassThrough]}
+      textStyle={styles.keyText}
       accessibilityLabel={terminalKeyBarControlLabel(control)}
       accessibilityState={accessibilityState}
       testID={`terminal-key-${terminalKeyBarControlId(control)}`}
@@ -178,17 +201,38 @@ function TerminalKeyButton({
 
 const styles = StyleSheet.create((theme) => ({
   container: { flexGrow: 1, flexShrink: 1 },
+  // THOR(ux-v2) S-11: the pad sits on the screen's gutter rail, 8dp above the input box, with no
+  // padding above it — the pair has to stay inside 176dp.
   keyBar: {
     flexShrink: 0,
     width: "100%",
-    gap: theme.spacing[1],
-    paddingHorizontal: theme.spacing[2],
-    paddingTop: theme.spacing[2],
+    gap: theme.spacing[1.5],
+    paddingHorizontal: THOR_BOTTOM.gutter,
+    paddingBottom: theme.spacing[2],
   },
   keyBarRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: theme.spacing[1],
+    gap: theme.spacing[1.5],
   },
-  keyButton: { flex: 1, minWidth: 0 },
+  keyButton: {
+    flex: 1,
+    minWidth: 0,
+    height: 36,
+    borderRadius: theme.borderRadius.full,
+    backgroundColor: theme.colors.surface2,
+  },
+  keyButtonPassThrough: {
+    borderWidth: 2,
+    borderColor: theme.colorScheme === "dark" ? theme.colors.accentBright : theme.colors.accent,
+  },
+  keyText: {
+    color: theme.colors.foreground,
+    fontSize: theme.fontSize.base,
+    fontWeight: theme.fontWeight.medium,
+  },
+  // Read by the Gamepad2 glyph; the same colour as the border it marks.
+  passThroughGlyph: {
+    color: theme.colorScheme === "dark" ? theme.colors.accentBright : theme.colors.accent,
+  },
 }));
