@@ -27,6 +27,15 @@ export const fr: TranslationResources = {
     total: "{{total}} résultats",
   },
   console: {
+    approval: {
+      tool: {
+        runCommand: "Exécuter une commande",
+        editFile: "Modifier le fichier",
+        writeFile: "Écrire un fichier",
+        readFile: "Lire le fichier",
+        networkRequest: "Requête réseau",
+      },
+    },
     files: {
       sortBy: "Trier par",
       moreActions: "Actions de fichier",

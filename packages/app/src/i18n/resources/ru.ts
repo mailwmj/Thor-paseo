@@ -27,6 +27,15 @@ export const ru: TranslationResources = {
     total: "Совпадений: {{total}}",
   },
   console: {
+    approval: {
+      tool: {
+        runCommand: "Выполнить команду",
+        editFile: "Изменить файл",
+        writeFile: "Записать файл",
+        readFile: "Прочитать файл",
+        networkRequest: "Сетевой запрос",
+      },
+    },
     files: {
       sortBy: "Сортировка",
       moreActions: "Действия с файлами",

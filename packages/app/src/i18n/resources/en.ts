@@ -22,6 +22,15 @@ export const en = {
     total: "{{total}} matches",
   },
   console: {
+    approval: {
+      tool: {
+        runCommand: "Run command",
+        editFile: "Edit file",
+        writeFile: "Write file",
+        readFile: "Read file",
+        networkRequest: "Network request",
+      },
+    },
     files: {
       sortBy: "Sort by",
       moreActions: "File actions",

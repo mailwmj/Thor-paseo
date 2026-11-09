@@ -26,6 +26,15 @@ export const zhCN: TranslationResources = {
     total: "{{total}} 个匹配项",
   },
   console: {
+    approval: {
+      tool: {
+        runCommand: "运行命令",
+        editFile: "编辑文件",
+        writeFile: "写入文件",
+        readFile: "读取文件",
+        networkRequest: "网络请求",
+      },
+    },
     files: {
       sortBy: "排序方式",
       moreActions: "文件操作",

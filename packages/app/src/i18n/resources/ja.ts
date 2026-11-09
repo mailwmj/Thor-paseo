@@ -27,6 +27,15 @@ export const ja: TranslationResources = {
     total: "{{total}} 件の一致",
   },
   console: {
+    approval: {
+      tool: {
+        runCommand: "コマンド実行",
+        editFile: "ファイル編集",
+        writeFile: "ファイル書き込み",
+        readFile: "ファイル読み込み",
+        networkRequest: "ネットワーク要求",
+      },
+    },
     files: {
       sortBy: "並べ替え",
       moreActions: "ファイル操作",
