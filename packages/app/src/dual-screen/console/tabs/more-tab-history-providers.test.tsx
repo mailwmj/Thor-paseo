@@ -42,9 +42,11 @@ vi.mock("@floating-ui/react-native", () => ({
 
 // Everything the page needs for its data and its rows is stubbed, so the only real upstream pieces
 // left in the tree are the ones that read the add-host flow: `useImportSession` → `useHostChooser`.
+const historyListProps = vi.hoisted(() => ({ layout: undefined as string | undefined }));
+
 vi.mock("@/hooks/use-agent-history", () => ({
   useAgentHistory: () => ({
-    agents: [],
+    agents: [{ serverId: "server-1", id: "agent-1", lastActivityAt: new Date(0) }],
     hasMore: false,
     isInitialLoad: false,
     isLoadingMore: false,
@@ -56,7 +58,12 @@ vi.mock("@/hooks/use-agent-history", () => ({
     refreshAll: noop,
   }),
 }));
-vi.mock("@/components/agent-list", () => ({ AgentList: () => null }));
+vi.mock("@/components/agent-list", () => ({
+  AgentList: ({ layout }: { layout?: string }) => {
+    historyListProps.layout = layout;
+    return null;
+  },
+}));
 vi.mock("@/components/hosts/host-filter", () => ({ HostFilter: () => null }));
 
 import { useAddHost } from "@/hosts/add-host";
@@ -90,6 +97,18 @@ describe("ConsoleMoreTab history page providers", () => {
     );
 
     expect(screen.getByTestId("console-more-page-history")).toBeTruthy();
+  });
+
+  it("asks the history list for the two-line layout", () => {
+    historyListProps.layout = undefined;
+
+    render(
+      <BottomScreenProviders>
+        <ConsoleMoreTab />
+      </BottomScreenProviders>,
+    );
+
+    expect(historyListProps.layout).toBe("stacked");
   });
 
   it("gives the lower screen the upper root's add-host flow, not a private copy", () => {
