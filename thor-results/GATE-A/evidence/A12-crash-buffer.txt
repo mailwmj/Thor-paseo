@@ -1,0 +1,301 @@
+--------- beginning of crash
+11-09 09:15:26.553 21891 21918 E AndroidRuntime: FATAL EXCEPTION: mqt_v_native
+11-09 09:15:26.553 21891 21918 E AndroidRuntime: Process: sh.paseo.debug, PID: 21891
+11-09 09:15:26.553 21891 21918 E AndroidRuntime: com.facebook.react.common.JavascriptException: TypeError: Cannot read property 'surfaceVisible' of undefined
+11-09 09:15:26.553 21891 21918 E AndroidRuntime: 
+11-09 09:15:26.553 21891 21918 E AndroidRuntime: This error is located at:
+11-09 09:15:26.553 21891 21918 E AndroidRuntime:     at BottomComposerScreen (address at index.android.bundle:1:7318237)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime:     at BottomPortalHost (address at index.android.bundle:1:7316229)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime:     at RCTView (<anonymous>)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime:     at View (address at index.android.bundle:1:3015878)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime:     at View (address at index.android.bundle:1:7666864)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime:     at SheetHostScope (address at index.android.bundle:1:4532970)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime:     at FloatingPanelPortalHostNameProvider (address at index.android.bundle:1:5830871)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime:     at PortalProviderComponent (address at index.android.bundle:1:4075483)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime:     at BottomSheetModalProviderWrapper (address at index.android.bundle:1:4491548)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime:     at PortalProviderComponent (address at index.android.bundle:1:4075483)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime:     at ToastApiProvider (address at index.android.bundle:1:4347310)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime:     at ToastProvider (address at index.android.bundle:1:4065132)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime:     at OverlayProviders (address at index.android.bundle:1:7315848)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime:     at ComposerEditingSessionsProvider (address at index.android.bundle:1:5233202)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime:     at CommandCenterProvider (address at index.android.bundle:1:5389388)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime:     at KeyboardActionDispatcherProvider (address at index.android.bundle:1:5388612)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime:     at LucideProvider (address at index.android.bundle:1:4311991)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime:     at RNCSafeAreaProvider (<anonymous>)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime:     at SafeAreaProvider (address at index.android.bundle:1:3764216)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime:     at I18nextProvider (address at index.android.bundle:1:4060764)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime:     at I18nProvider (address at index.android.bundle:1:4023234)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime:     at QueryClientProvider (address at index.android.bundle:1:4020104)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime:     at DataProviders (address at index.android.bundle:1:7315619)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime:     at BottomScreenProviders (address at index.android.bundle:1:7315344)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime:     at RNGestureHandlerRootView (<anonymous>)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime:     at GestureHandlerRootView (address at index.android.bundle:1:4459261)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime:     at BottomScreenRoot (address at index.android.bundle:1:7315115)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime:     at RCTView (<anonymous>)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime:     at View (address at index.android.bundle:1:3015878)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime:     at AppContainer (address at index.android.bundle:1:3214185), stack:
+11-09 09:15:26.553 21891 21918 E AndroidRuntime: _temp@1:4797128
+11-09 09:15:26.553 21891 21918 E AndroidRuntime: anonymous@1:7925996
+11-09 09:15:26.553 21891 21918 E AndroidRuntime: useSyncExternalStore@1:3163442
+11-09 09:15:26.553 21891 21918 E AndroidRuntime: anonymous@1:3020914
+11-09 09:15:26.553 21891 21918 E AndroidRuntime: useBoundStore@1:7926142
+11-09 09:15:26.553 21891 21918 E AndroidRuntime: useDualActive@1:4797112
+11-09 09:15:26.553 21891 21918 E AndroidRuntime: BottomComposerScreen@1:7318266
+11-09 09:15:26.553 21891 21918 E AndroidRuntime: renderWithHooks@1:3076693
+11-09 09:15:26.553 21891 21918 E AndroidRuntime: beginWork@1:3109637
+11-09 09:15:26.553 21891 21918 E AndroidRuntime: workLoopSync@1:3135958
+11-09 09:15:26.553 21891 21918 E AndroidRuntime: renderRootSync@1:3135765
+11-09 09:15:26.553 21891 21918 E AndroidRuntime: performWorkOnRoot@1:3130454
+11-09 09:15:26.553 21891 21918 E AndroidRuntime: performWorkOnRootViaSchedulerTask@1:3072390
+11-09 09:15:26.553 21891 21918 E AndroidRuntime: 
+11-09 09:15:26.553 21891 21918 E AndroidRuntime: 	at com.facebook.react.modules.core.ExceptionsManagerModule.reportException(ExceptionsManagerModule.kt:52)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime: 	at com.facebook.jni.NativeRunnable.run(Native Method)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime: 	at android.os.Handler.handleCallback(Handler.java:942)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime: 	at com.facebook.react.bridge.queue.MessageQueueThreadHandler.dispatchMessage(MessageQueueThreadHandler.kt:21)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime: 	at android.os.Looper.loopOnce(Looper.java:201)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:288)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime: 	at com.facebook.react.bridge.queue.MessageQueueThreadImpl$Companion.startNewBackgroundThread$lambda$0(MessageQueueThreadImpl.kt:152)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime: 	at com.facebook.react.bridge.queue.MessageQueueThreadImpl$Companion.$r8$lambda$YYXYCFexeoKtAeDpeNYkxZZlpbA(Unknown Source:0)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime: 	at com.facebook.react.bridge.queue.MessageQueueThreadImpl$Companion$$ExternalSyntheticLambda0.run(D8$$SyntheticClass:0)
+11-09 09:15:26.553 21891 21918 E AndroidRuntime: 	at java.lang.Thread.run(Thread.java:1012)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime: FATAL EXCEPTION: mqt_v_native
+11-09 09:15:46.455 22067 22097 E AndroidRuntime: Process: sh.paseo.debug, PID: 22067
+11-09 09:15:46.455 22067 22097 E AndroidRuntime: com.facebook.react.common.JavascriptException: TypeError: Cannot read property 'surfaceVisible' of undefined
+11-09 09:15:46.455 22067 22097 E AndroidRuntime: 
+11-09 09:15:46.455 22067 22097 E AndroidRuntime: This error is located at:
+11-09 09:15:46.455 22067 22097 E AndroidRuntime:     at BottomComposerScreen (address at index.android.bundle:1:7318237)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime:     at BottomPortalHost (address at index.android.bundle:1:7316229)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime:     at RCTView (<anonymous>)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime:     at View (address at index.android.bundle:1:3015878)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime:     at View (address at index.android.bundle:1:7666864)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime:     at SheetHostScope (address at index.android.bundle:1:4532970)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime:     at FloatingPanelPortalHostNameProvider (address at index.android.bundle:1:5830871)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime:     at PortalProviderComponent (address at index.android.bundle:1:4075483)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime:     at BottomSheetModalProviderWrapper (address at index.android.bundle:1:4491548)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime:     at PortalProviderComponent (address at index.android.bundle:1:4075483)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime:     at ToastApiProvider (address at index.android.bundle:1:4347310)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime:     at ToastProvider (address at index.android.bundle:1:4065132)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime:     at OverlayProviders (address at index.android.bundle:1:7315848)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime:     at ComposerEditingSessionsProvider (address at index.android.bundle:1:5233202)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime:     at CommandCenterProvider (address at index.android.bundle:1:5389388)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime:     at KeyboardActionDispatcherProvider (address at index.android.bundle:1:5388612)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime:     at LucideProvider (address at index.android.bundle:1:4311991)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime:     at RNCSafeAreaProvider (<anonymous>)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime:     at SafeAreaProvider (address at index.android.bundle:1:3764216)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime:     at I18nextProvider (address at index.android.bundle:1:4060764)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime:     at I18nProvider (address at index.android.bundle:1:4023234)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime:     at QueryClientProvider (address at index.android.bundle:1:4020104)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime:     at DataProviders (address at index.android.bundle:1:7315619)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime:     at BottomScreenProviders (address at index.android.bundle:1:7315344)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime:     at RNGestureHandlerRootView (<anonymous>)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime:     at GestureHandlerRootView (address at index.android.bundle:1:4459261)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime:     at BottomScreenRoot (address at index.android.bundle:1:7315115)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime:     at RCTView (<anonymous>)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime:     at View (address at index.android.bundle:1:3015878)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime:     at AppContainer (address at index.android.bundle:1:3214185), stack:
+11-09 09:15:46.455 22067 22097 E AndroidRuntime: _temp@1:4797128
+11-09 09:15:46.455 22067 22097 E AndroidRuntime: anonymous@1:7925996
+11-09 09:15:46.455 22067 22097 E AndroidRuntime: useSyncExternalStore@1:3163442
+11-09 09:15:46.455 22067 22097 E AndroidRuntime: anonymous@1:3020914
+11-09 09:15:46.455 22067 22097 E AndroidRuntime: useBoundStore@1:7926142
+11-09 09:15:46.455 22067 22097 E AndroidRuntime: useDualActive@1:4797112
+11-09 09:15:46.455 22067 22097 E AndroidRuntime: BottomComposerScreen@1:7318266
+11-09 09:15:46.455 22067 22097 E AndroidRuntime: renderWithHooks@1:3076693
+11-09 09:15:46.455 22067 22097 E AndroidRuntime: beginWork@1:3109637
+11-09 09:15:46.455 22067 22097 E AndroidRuntime: workLoopSync@1:3135958
+11-09 09:15:46.455 22067 22097 E AndroidRuntime: renderRootSync@1:3135765
+11-09 09:15:46.455 22067 22097 E AndroidRuntime: performWorkOnRoot@1:3130454
+11-09 09:15:46.455 22067 22097 E AndroidRuntime: performWorkOnRootViaSchedulerTask@1:3072390
+11-09 09:15:46.455 22067 22097 E AndroidRuntime: 
+11-09 09:15:46.455 22067 22097 E AndroidRuntime: 	at com.facebook.react.modules.core.ExceptionsManagerModule.reportException(ExceptionsManagerModule.kt:52)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime: 	at com.facebook.jni.NativeRunnable.run(Native Method)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime: 	at android.os.Handler.handleCallback(Handler.java:942)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime: 	at com.facebook.react.bridge.queue.MessageQueueThreadHandler.dispatchMessage(MessageQueueThreadHandler.kt:21)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime: 	at android.os.Looper.loopOnce(Looper.java:201)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:288)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime: 	at com.facebook.react.bridge.queue.MessageQueueThreadImpl$Companion.startNewBackgroundThread$lambda$0(MessageQueueThreadImpl.kt:152)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime: 	at com.facebook.react.bridge.queue.MessageQueueThreadImpl$Companion.$r8$lambda$YYXYCFexeoKtAeDpeNYkxZZlpbA(Unknown Source:0)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime: 	at com.facebook.react.bridge.queue.MessageQueueThreadImpl$Companion$$ExternalSyntheticLambda0.run(D8$$SyntheticClass:0)
+11-09 09:15:46.455 22067 22097 E AndroidRuntime: 	at java.lang.Thread.run(Thread.java:1012)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime: FATAL EXCEPTION: mqt_v_native
+11-09 09:17:23.496 22476 22505 E AndroidRuntime: Process: sh.paseo.debug, PID: 22476
+11-09 09:17:23.496 22476 22505 E AndroidRuntime: com.facebook.react.common.JavascriptException: TypeError: Cannot read property 'surfaceVisible' of undefined
+11-09 09:17:23.496 22476 22505 E AndroidRuntime: 
+11-09 09:17:23.496 22476 22505 E AndroidRuntime: This error is located at:
+11-09 09:17:23.496 22476 22505 E AndroidRuntime:     at BottomComposerScreen (address at index.android.bundle:1:7318237)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime:     at BottomPortalHost (address at index.android.bundle:1:7316229)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime:     at RCTView (<anonymous>)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime:     at View (address at index.android.bundle:1:3015878)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime:     at View (address at index.android.bundle:1:7666864)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime:     at SheetHostScope (address at index.android.bundle:1:4532970)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime:     at FloatingPanelPortalHostNameProvider (address at index.android.bundle:1:5830871)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime:     at PortalProviderComponent (address at index.android.bundle:1:4075483)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime:     at BottomSheetModalProviderWrapper (address at index.android.bundle:1:4491548)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime:     at PortalProviderComponent (address at index.android.bundle:1:4075483)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime:     at ToastApiProvider (address at index.android.bundle:1:4347310)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime:     at ToastProvider (address at index.android.bundle:1:4065132)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime:     at OverlayProviders (address at index.android.bundle:1:7315848)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime:     at ComposerEditingSessionsProvider (address at index.android.bundle:1:5233202)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime:     at CommandCenterProvider (address at index.android.bundle:1:5389388)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime:     at KeyboardActionDispatcherProvider (address at index.android.bundle:1:5388612)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime:     at LucideProvider (address at index.android.bundle:1:4311991)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime:     at RNCSafeAreaProvider (<anonymous>)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime:     at SafeAreaProvider (address at index.android.bundle:1:3764216)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime:     at I18nextProvider (address at index.android.bundle:1:4060764)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime:     at I18nProvider (address at index.android.bundle:1:4023234)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime:     at QueryClientProvider (address at index.android.bundle:1:4020104)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime:     at DataProviders (address at index.android.bundle:1:7315619)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime:     at BottomScreenProviders (address at index.android.bundle:1:7315344)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime:     at RNGestureHandlerRootView (<anonymous>)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime:     at GestureHandlerRootView (address at index.android.bundle:1:4459261)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime:     at BottomScreenRoot (address at index.android.bundle:1:7315115)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime:     at RCTView (<anonymous>)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime:     at View (address at index.android.bundle:1:3015878)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime:     at AppContainer (address at index.android.bundle:1:3214185), stack:
+11-09 09:17:23.496 22476 22505 E AndroidRuntime: _temp@1:4797128
+11-09 09:17:23.496 22476 22505 E AndroidRuntime: anonymous@1:7925996
+11-09 09:17:23.496 22476 22505 E AndroidRuntime: useSyncExternalStore@1:3163442
+11-09 09:17:23.496 22476 22505 E AndroidRuntime: anonymous@1:3020914
+11-09 09:17:23.496 22476 22505 E AndroidRuntime: useBoundStore@1:7926142
+11-09 09:17:23.496 22476 22505 E AndroidRuntime: useDualActive@1:4797112
+11-09 09:17:23.496 22476 22505 E AndroidRuntime: BottomComposerScreen@1:7318266
+11-09 09:17:23.496 22476 22505 E AndroidRuntime: renderWithHooks@1:3076693
+11-09 09:17:23.496 22476 22505 E AndroidRuntime: beginWork@1:3109637
+11-09 09:17:23.496 22476 22505 E AndroidRuntime: workLoopSync@1:3135958
+11-09 09:17:23.496 22476 22505 E AndroidRuntime: renderRootSync@1:3135765
+11-09 09:17:23.496 22476 22505 E AndroidRuntime: performWorkOnRoot@1:3130454
+11-09 09:17:23.496 22476 22505 E AndroidRuntime: performWorkOnRootViaSchedulerTask@1:3072390
+11-09 09:17:23.496 22476 22505 E AndroidRuntime: 
+11-09 09:17:23.496 22476 22505 E AndroidRuntime: 	at com.facebook.react.modules.core.ExceptionsManagerModule.reportException(ExceptionsManagerModule.kt:52)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime: 	at com.facebook.jni.NativeRunnable.run(Native Method)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime: 	at android.os.Handler.handleCallback(Handler.java:942)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime: 	at com.facebook.react.bridge.queue.MessageQueueThreadHandler.dispatchMessage(MessageQueueThreadHandler.kt:21)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime: 	at android.os.Looper.loopOnce(Looper.java:201)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:288)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime: 	at com.facebook.react.bridge.queue.MessageQueueThreadImpl$Companion.startNewBackgroundThread$lambda$0(MessageQueueThreadImpl.kt:152)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime: 	at com.facebook.react.bridge.queue.MessageQueueThreadImpl$Companion.$r8$lambda$YYXYCFexeoKtAeDpeNYkxZZlpbA(Unknown Source:0)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime: 	at com.facebook.react.bridge.queue.MessageQueueThreadImpl$Companion$$ExternalSyntheticLambda0.run(D8$$SyntheticClass:0)
+11-09 09:17:23.496 22476 22505 E AndroidRuntime: 	at java.lang.Thread.run(Thread.java:1012)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime: FATAL EXCEPTION: mqt_v_native
+11-09 09:18:02.945 22912 22941 E AndroidRuntime: Process: sh.paseo.debug, PID: 22912
+11-09 09:18:02.945 22912 22941 E AndroidRuntime: com.facebook.react.common.JavascriptException: TypeError: Cannot read property 'surfaceVisible' of undefined
+11-09 09:18:02.945 22912 22941 E AndroidRuntime: 
+11-09 09:18:02.945 22912 22941 E AndroidRuntime: This error is located at:
+11-09 09:18:02.945 22912 22941 E AndroidRuntime:     at BottomComposerScreen (address at index.android.bundle:1:7318237)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime:     at BottomPortalHost (address at index.android.bundle:1:7316229)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime:     at RCTView (<anonymous>)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime:     at View (address at index.android.bundle:1:3015878)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime:     at View (address at index.android.bundle:1:7666864)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime:     at SheetHostScope (address at index.android.bundle:1:4532970)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime:     at FloatingPanelPortalHostNameProvider (address at index.android.bundle:1:5830871)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime:     at PortalProviderComponent (address at index.android.bundle:1:4075483)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime:     at BottomSheetModalProviderWrapper (address at index.android.bundle:1:4491548)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime:     at PortalProviderComponent (address at index.android.bundle:1:4075483)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime:     at ToastApiProvider (address at index.android.bundle:1:4347310)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime:     at ToastProvider (address at index.android.bundle:1:4065132)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime:     at OverlayProviders (address at index.android.bundle:1:7315848)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime:     at ComposerEditingSessionsProvider (address at index.android.bundle:1:5233202)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime:     at CommandCenterProvider (address at index.android.bundle:1:5389388)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime:     at KeyboardActionDispatcherProvider (address at index.android.bundle:1:5388612)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime:     at LucideProvider (address at index.android.bundle:1:4311991)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime:     at RNCSafeAreaProvider (<anonymous>)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime:     at SafeAreaProvider (address at index.android.bundle:1:3764216)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime:     at I18nextProvider (address at index.android.bundle:1:4060764)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime:     at I18nProvider (address at index.android.bundle:1:4023234)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime:     at QueryClientProvider (address at index.android.bundle:1:4020104)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime:     at DataProviders (address at index.android.bundle:1:7315619)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime:     at BottomScreenProviders (address at index.android.bundle:1:7315344)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime:     at RNGestureHandlerRootView (<anonymous>)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime:     at GestureHandlerRootView (address at index.android.bundle:1:4459261)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime:     at BottomScreenRoot (address at index.android.bundle:1:7315115)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime:     at RCTView (<anonymous>)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime:     at View (address at index.android.bundle:1:3015878)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime:     at AppContainer (address at index.android.bundle:1:3214185), stack:
+11-09 09:18:02.945 22912 22941 E AndroidRuntime: _temp@1:4797128
+11-09 09:18:02.945 22912 22941 E AndroidRuntime: anonymous@1:7925996
+11-09 09:18:02.945 22912 22941 E AndroidRuntime: useSyncExternalStore@1:3163442
+11-09 09:18:02.945 22912 22941 E AndroidRuntime: anonymous@1:3020914
+11-09 09:18:02.945 22912 22941 E AndroidRuntime: useBoundStore@1:7926142
+11-09 09:18:02.945 22912 22941 E AndroidRuntime: useDualActive@1:4797112
+11-09 09:18:02.945 22912 22941 E AndroidRuntime: BottomComposerScreen@1:7318266
+11-09 09:18:02.945 22912 22941 E AndroidRuntime: renderWithHooks@1:3076693
+11-09 09:18:02.945 22912 22941 E AndroidRuntime: beginWork@1:3109637
+11-09 09:18:02.945 22912 22941 E AndroidRuntime: workLoopSync@1:3135958
+11-09 09:18:02.945 22912 22941 E AndroidRuntime: renderRootSync@1:3135765
+11-09 09:18:02.945 22912 22941 E AndroidRuntime: performWorkOnRoot@1:3130454
+11-09 09:18:02.945 22912 22941 E AndroidRuntime: performWorkOnRootViaSchedulerTask@1:3072390
+11-09 09:18:02.945 22912 22941 E AndroidRuntime: 
+11-09 09:18:02.945 22912 22941 E AndroidRuntime: 	at com.facebook.react.modules.core.ExceptionsManagerModule.reportException(ExceptionsManagerModule.kt:52)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime: 	at com.facebook.jni.NativeRunnable.run(Native Method)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime: 	at android.os.Handler.handleCallback(Handler.java:942)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime: 	at com.facebook.react.bridge.queue.MessageQueueThreadHandler.dispatchMessage(MessageQueueThreadHandler.kt:21)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime: 	at android.os.Looper.loopOnce(Looper.java:201)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:288)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime: 	at com.facebook.react.bridge.queue.MessageQueueThreadImpl$Companion.startNewBackgroundThread$lambda$0(MessageQueueThreadImpl.kt:152)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime: 	at com.facebook.react.bridge.queue.MessageQueueThreadImpl$Companion.$r8$lambda$YYXYCFexeoKtAeDpeNYkxZZlpbA(Unknown Source:0)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime: 	at com.facebook.react.bridge.queue.MessageQueueThreadImpl$Companion$$ExternalSyntheticLambda0.run(D8$$SyntheticClass:0)
+11-09 09:18:02.945 22912 22941 E AndroidRuntime: 	at java.lang.Thread.run(Thread.java:1012)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime: FATAL EXCEPTION: mqt_v_native
+11-09 09:19:58.497 23706 23735 E AndroidRuntime: Process: sh.paseo.debug, PID: 23706
+11-09 09:19:58.497 23706 23735 E AndroidRuntime: com.facebook.react.common.JavascriptException: TypeError: Cannot read property 'surfaceVisible' of undefined
+11-09 09:19:58.497 23706 23735 E AndroidRuntime: 
+11-09 09:19:58.497 23706 23735 E AndroidRuntime: This error is located at:
+11-09 09:19:58.497 23706 23735 E AndroidRuntime:     at BottomComposerScreen (address at index.android.bundle:1:7318237)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime:     at BottomPortalHost (address at index.android.bundle:1:7316229)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime:     at RCTView (<anonymous>)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime:     at View (address at index.android.bundle:1:3015878)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime:     at View (address at index.android.bundle:1:7666864)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime:     at SheetHostScope (address at index.android.bundle:1:4532970)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime:     at FloatingPanelPortalHostNameProvider (address at index.android.bundle:1:5830871)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime:     at PortalProviderComponent (address at index.android.bundle:1:4075483)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime:     at BottomSheetModalProviderWrapper (address at index.android.bundle:1:4491548)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime:     at PortalProviderComponent (address at index.android.bundle:1:4075483)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime:     at ToastApiProvider (address at index.android.bundle:1:4347310)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime:     at ToastProvider (address at index.android.bundle:1:4065132)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime:     at OverlayProviders (address at index.android.bundle:1:7315848)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime:     at ComposerEditingSessionsProvider (address at index.android.bundle:1:5233202)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime:     at CommandCenterProvider (address at index.android.bundle:1:5389388)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime:     at KeyboardActionDispatcherProvider (address at index.android.bundle:1:5388612)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime:     at LucideProvider (address at index.android.bundle:1:4311991)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime:     at RNCSafeAreaProvider (<anonymous>)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime:     at SafeAreaProvider (address at index.android.bundle:1:3764216)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime:     at I18nextProvider (address at index.android.bundle:1:4060764)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime:     at I18nProvider (address at index.android.bundle:1:4023234)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime:     at QueryClientProvider (address at index.android.bundle:1:4020104)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime:     at DataProviders (address at index.android.bundle:1:7315619)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime:     at BottomScreenProviders (address at index.android.bundle:1:7315344)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime:     at RNGestureHandlerRootView (<anonymous>)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime:     at GestureHandlerRootView (address at index.android.bundle:1:4459261)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime:     at BottomScreenRoot (address at index.android.bundle:1:7315115)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime:     at RCTView (<anonymous>)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime:     at View (address at index.android.bundle:1:3015878)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime:     at AppContainer (address at index.android.bundle:1:3214185), stack:
+11-09 09:19:58.497 23706 23735 E AndroidRuntime: _temp@1:4797128
+11-09 09:19:58.497 23706 23735 E AndroidRuntime: anonymous@1:7925996
+11-09 09:19:58.497 23706 23735 E AndroidRuntime: useSyncExternalStore@1:3163442
+11-09 09:19:58.497 23706 23735 E AndroidRuntime: anonymous@1:3020914
+11-09 09:19:58.497 23706 23735 E AndroidRuntime: useBoundStore@1:7926142
+11-09 09:19:58.497 23706 23735 E AndroidRuntime: useDualActive@1:4797112
+11-09 09:19:58.497 23706 23735 E AndroidRuntime: BottomComposerScreen@1:7318266
+11-09 09:19:58.497 23706 23735 E AndroidRuntime: renderWithHooks@1:3076693
+11-09 09:19:58.497 23706 23735 E AndroidRuntime: beginWork@1:3109637
+11-09 09:19:58.497 23706 23735 E AndroidRuntime: workLoopSync@1:3135958
+11-09 09:19:58.497 23706 23735 E AndroidRuntime: renderRootSync@1:3135765
+11-09 09:19:58.497 23706 23735 E AndroidRuntime: performWorkOnRoot@1:3130454
+11-09 09:19:58.497 23706 23735 E AndroidRuntime: performWorkOnRootViaSchedulerTask@1:3072390
+11-09 09:19:58.497 23706 23735 E AndroidRuntime: 
+11-09 09:19:58.497 23706 23735 E AndroidRuntime: 	at com.facebook.react.modules.core.ExceptionsManagerModule.reportException(ExceptionsManagerModule.kt:52)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime: 	at com.facebook.jni.NativeRunnable.run(Native Method)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime: 	at android.os.Handler.handleCallback(Handler.java:942)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime: 	at com.facebook.react.bridge.queue.MessageQueueThreadHandler.dispatchMessage(MessageQueueThreadHandler.kt:21)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime: 	at android.os.Looper.loopOnce(Looper.java:201)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:288)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime: 	at com.facebook.react.bridge.queue.MessageQueueThreadImpl$Companion.startNewBackgroundThread$lambda$0(MessageQueueThreadImpl.kt:152)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime: 	at com.facebook.react.bridge.queue.MessageQueueThreadImpl$Companion.$r8$lambda$YYXYCFexeoKtAeDpeNYkxZZlpbA(Unknown Source:0)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime: 	at com.facebook.react.bridge.queue.MessageQueueThreadImpl$Companion$$ExternalSyntheticLambda0.run(D8$$SyntheticClass:0)
+11-09 09:19:58.497 23706 23735 E AndroidRuntime: 	at java.lang.Thread.run(Thread.java:1012)

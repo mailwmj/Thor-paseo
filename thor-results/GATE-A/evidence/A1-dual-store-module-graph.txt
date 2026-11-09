@@ -1,0 +1,25 @@
+# 证据：dual build 的 JS 模块图（不是 Gradle/Metro 缓存产物）
+
+命令（仓库根目录，PowerShell，通过 scripts/thor/env.ps1 加载工具链）：
+  $env:EXPO_PUBLIC_THOR_DUAL='1'; $env:APP_VARIANT='development'
+  cd packages\app; npx.cmd expo export --platform android --dev --output-dir artifacts/export-dev
+
+输出：artifacts/export-dev/_expo/static/js/android/index-*.js（54MB，未提交，artifacts/ 被忽略）
+
+在该 bundle 里查模块注册尾部 `}, <id>, [<deps>], "<path>")`：
+
+  id=4576 deps=[953,4577,4578] path=src/dual-top-clean.ts
+  id=4578 deps=[953,4336,4579] path=src/dual-screen/dual-screen-store.ts
+  id=4579 deps=[4,4579]       path=src/dual-screen/native.android.ts
+
+读法：
+- 4578（dual-screen-store）对 `./native` 的依赖是 4579，即 native.android.ts。
+- 4579（native.android.ts）对 `./native` 的依赖也是 4579，**指向自己**。
+- 全 bundle 里没有 `src/dual-screen/native.ts`（`grep -c "dual-screen/native.ts"` = 0），
+  所以 IDLE_DUAL_STATE / ZERO_IME_INSET 在 Android 包里没有任何定义。
+
+后果：dual-screen-store 初始化时 `dual: IDLE_DUAL_STATE` 得到 undefined，
+`computeDualActive(state.dual)` 读 `.surfaceVisible` 即抛 TypeError。
+
+说明：TypeScript 与 vitest 把 `./native` 解析成 native.ts（无平台后缀优先级），
+因此 tsc 与单元测试都看不到这个问题；只有 Metro 的 Android 平台解析会自引用。

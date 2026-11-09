@@ -1,0 +1,33 @@
+# 一次完整冷启动的 JS 栈（attempt 09:17，双屏开关打开）
+11-09 09:17:23.357 22476 22504 E ReactNativeJS: '[RootErrorBoundary] Unhandled render error', { error: 'Name: TypeError\n\nMessage: Cannot read property \'surfaceVisible\' of undefined\n\nStack:\nTypeError: Cannot read property \'surfaceVisible\' of undefined\n    at _temp (address at index.android.bundle:1:4797128)\n    at anonymous (address at index.android.bundle:1:7925996)\n    at useSyncExternalStore (address at index.android.bundle:1:3163442)\n    at anonymous (address at index.android.bundle:1:3020914)\n    at useBoundStore (address at index.android.bundle:1:7926142)\n    at useDualActive (address at index.android.bundle:1:4797112)\n    at useIsThorDualActive (address at index.android.bundle:1:4796727)\n    at AppContainer (address at index.android.bundle:1:4500902)\n    at renderWithHooks (address at index.android.bundle:1:3076693)\n    at beginWork (address at index.android.bundle:1:3109637)\n    at workLoopSync (address at index.android.bundle:1:3136009)\n    at renderRootSync (address at index.android.bundle:1:3135765)\n    at performWorkOnRoot (address at index.android.bundle:1:3130454)\n    at flushSyncWorkAcrossRoots_impl (address at index.android.bundle:1:3070926)\n    at flushPassiveEffects (address at index.android.bundle:1:3149541)\n    at anonymous (address at index.android.bundle:1:7390099)\n\nFields:\n{\n  "componentStack": "\\n    at AppContainer (address at index.android.bundle:1:4500425)\\n    at AppWithSidebar (address at index.android.bundle:1:4506502)\\n    at HorizontalScrollProvider (address at index.android.bundle:1:5734076)\\n    at MobilePanelsProvider (address at index.android.bundle:1:5734637)\\n    at AppShell (address at index.android.bundle:1:4508062)\\n    at VoiceProvider (address at index.android.bundle:1:6033498)\\n    at AppearanceProvider (address at index.android.bundle:1:5235621)\\n    at ProvidersWrapper (address at index.android.bundle:1:4505550)\\n    at SidebarCalloutProvider (address at index.android.bundle:1:5518969)\\n    at HostRuntimeBootstrapProvider (address at index.android.bundle:1:4498694)\\n    at RuntimeProviders (address at index.android.bundle:1:4508613)\\n    at PortalProviderComponent (address at index.android.bundle:1:4075483)\\n    at BottomSheetModalProviderWrapper (address at index.android.bundle:1:4491548)\\n    at PortalProviderComponent (address at index.android.bundle:1:4075483)\\n    at ToastApiProvider (address at index.android.bundle:1:4347310)\\n    at ToastProvider (address at index.android.bundle:1:4065132)\\n    at RootOverlayProviders (address at index.android.bundle:1:4508839)\\n    at KeyboardShiftProvider (address at index.android.bundle:1:5870721)\\n    at KeyboardControllerView (<anonymous>)\\n    at Animated(Anonymous) (address at index.android.bundle:1:7417716)\\n    at AnimatedComponent(Animated(Anonymous)) (address at index.android.bundle:1:7722074)\\n    at Animated(Anonymous) (address at index.android.bundle:1:7722131)\\n    at KeyboardProvider (address at index.android.bundle:1:4535345)\\n    at WindowChromeProvider (address at index.android.bundle:1:5013625)\\n    at WindowLayoutProvider (address at index.android.bundle:1:4510111)\\n    at KeyboardActionDispatcherProvider (address at index.android.bundle:1:5388612)\\n    at RootProviders (address at index.android.bundle:1:4509086)\\n    at AddHostProvider (address at index.android.bundle:1:4513744)\\n    at LucideProvider (address at index.android.bundle:1:4311991)\\n    at RCTView (<anonymous>)\\n    at View (address at index.android.bundle:1:3015878)\\n    at View (address at index.android.bundle:1:7666864)\\n    at RNGestureHandlerRootView (<anonymous>)\\n    at GestureHandlerRootView (address at index.android.bundle:1:4459261)\\n    at RootAppTree (address at index.android.bundle:1:4509364)\\n    at RootLayout (address at index.android.bundle:1:4509678)\\n    at WrappedScreenComponent (address at index.android.bundle:1:7591536)\\n    at Suspense (<anonymous>)\\n    at ZoomTransitionTargetContextProvider (address at index.android.bundle:1:3852204)\
+
+# attempt 09:12（装好双屏包后的第一次冷启动）
+11-09 09:12:43.733 20702 20732 E AndroidRuntime: FATAL EXCEPTION: mqt_v_native
+11-09 09:12:43.733 20702 20732 E AndroidRuntime: Process: sh.paseo.debug, PID: 20702
+11-09 09:12:43.734  2127  6865 W ActivityTaskManager:   Force finishing activity sh.paseo.debug/.MainActivity
+11-09 09:13:32.191 21206 21236 E AndroidRuntime: FATAL EXCEPTION: mqt_v_native
+11-09 09:13:32.191 21206 21236 E AndroidRuntime: Process: sh.paseo.debug, PID: 21206
+11-09 09:13:32.194  2127 12797 W ActivityTaskManager:   Force finishing activity sh.paseo.debug/.MainActivity
+11-09 09:15:18.229  2127 12797 W WindowManager:   Force finishing activity sh.paseo.debug/.MainActivity
+11-09 09:15:26.553 21891 21918 E AndroidRuntime: FATAL EXCEPTION: mqt_v_native
+11-09 09:15:26.553 21891 21918 E AndroidRuntime: Process: sh.paseo.debug, PID: 21891
+11-09 09:15:26.555  2127  6871 W ActivityTaskManager:   Force finishing activity sh.paseo.debug/.MainActivity
+11-09 09:15:46.455 22067 22097 E AndroidRuntime: FATAL EXCEPTION: mqt_v_native
+11-09 09:15:46.455 22067 22097 E AndroidRuntime: Process: sh.paseo.debug, PID: 22067
+11-09 09:15:46.457  2127 11562 W ActivityTaskManager:   Force finishing activity sh.paseo.debug/.MainActivity
+11-09 09:17:23.496 22476 22505 E AndroidRuntime: FATAL EXCEPTION: mqt_v_native
+11-09 09:17:23.496 22476 22505 E AndroidRuntime: Process: sh.paseo.debug, PID: 22476
+11-09 09:17:23.498  2127 12327 W ActivityTaskManager:   Force finishing activity sh.paseo.debug/.MainActivity
+11-09 09:18:02.945 22912 22941 E AndroidRuntime: FATAL EXCEPTION: mqt_v_native
+11-09 09:18:02.945 22912 22941 E AndroidRuntime: Process: sh.paseo.debug, PID: 22912
+11-09 09:18:02.946  2127  3139 W ActivityTaskManager:   Force finishing activity sh.paseo.debug/.MainActivity
+11-09 09:19:58.497 23706 23735 E AndroidRuntime: FATAL EXCEPTION: mqt_v_native
+11-09 09:19:58.497 23706 23735 E AndroidRuntime: Process: sh.paseo.debug, PID: 23706
+11-09 09:19:58.499  2127 12327 W ActivityTaskManager:   Force finishing activity sh.paseo.debug/.MainActivity
+
+# attempt-0917
+11-09 09:17:23.496 22476 22505 E AndroidRuntime: FATAL EXCEPTION: mqt_v_native
+11-09 09:17:23.496 22476 22505 E AndroidRuntime: Process: sh.paseo.debug, PID: 22476
+11-09 09:17:23.498  2127 12327 W ActivityTaskManager:   Force finishing activity sh.paseo.debug/.MainActivity
+
+# attempt-0918-双屏关闭

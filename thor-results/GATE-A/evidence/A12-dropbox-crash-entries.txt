@@ -1,0 +1,13 @@
+# dumpsys dropbox --print | grep -E "^2026-11-09.*(data_app_crash|data_app_anr)"（设备本地时间）
+
+2026-11-09 09:12:43 data_app_crash (text, 3620 bytes)
+2026-11-09 09:13:32 data_app_crash (text, 3621 bytes)
+2026-11-09 09:15:26 data_app_crash (text, 3620 bytes)
+2026-11-09 09:15:46 data_app_crash (text, 3620 bytes)
+2026-11-09 09:17:23 data_app_crash (text, 3621 bytes)
+2026-11-09 09:18:02 data_app_crash (text, 3621 bytes)
+
+对应 logcat crash 缓冲区的 FATAL EXCEPTION（见 A12-crash-buffer.txt）：
+  09:15:26 PID 21891 / 09:15:46 PID 22067 / 09:17:23 PID 22476 / 09:18:02 PID 22912
+全部是 com.facebook.react.common.JavascriptException:
+TypeError: Cannot read property 'surfaceVisible' of undefined

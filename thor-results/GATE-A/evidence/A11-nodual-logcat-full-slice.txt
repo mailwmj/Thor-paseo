@@ -1,0 +1,709 @@
+11-09 09:18:45.484  2549  4854 D PowerUI : can't show warning due to - plugged: true status unknown: false
+11-09 09:18:46.882  2127  6269 I PowerGroup: Waking up power group from Asleep (groupId=0, uid=1000, reason=WAKE_REASON_WAKE_KEY, details=android.policy:KEY)...
+11-09 09:18:46.882  2127  6269 I PowerManagerService: Waking up from Asleep (uid=1000, reason=WAKE_REASON_WAKE_KEY, details=android.policy:KEY)...
+11-09 09:18:46.883  2127  2127 E ActivityManager: Cancel pending or running compactions as system is awake
+11-09 09:18:46.886  2127  2184 I DisplayPowerController[0]: Blocking screen on until initial contents have been drawn.
+11-09 09:18:46.888  2127  2184 D ActivityTaskManager: Top Process State changed to PROCESS_STATE_TOP
+11-09 09:18:46.890  2127  2162 I ActivityManager: updateOomAdj start time is before than pendingPid added, don't delete it
+11-09 09:18:46.894  2127  2173 E system_server: Cannot read thread CPU times for PID 2127
+11-09 09:18:46.898  1243  1243 E ANDR-PERF-LM: PrefAppsFeature: getData() 322: Could not get preferred apps, Prefered apps list is empty or device is low on memory.
+11-09 09:18:46.898  2127  2184 V DisplayPowerController[0]: Brightness [0.5984252] reason changing to: 'manual', previous reason: 'screen_off'.,,mScreenBrightnessDefault = 0.5984252
+11-09 09:18:46.898  2127  2184 I DisplayPowerController[0]: BrightnessEvent: disp=0, physDisp=local:4630946441858561667, brt=0.5984252, initBrt=0.0, rcmdBrt=NaN, preBrt=NaN, lux=0.0, preLux=0.0, hbmMax=1.0, hbmMode=off, rbcStrength=50, powerFactor=1.0, thrmMax=1.0, wasShortTermModelActive=false, flags=, reason=manual, autoBrightness=false
+11-09 09:18:46.899  2127  2184 I DisplayPowerController[4]: Blocking screen on until initial contents have been drawn.
+11-09 09:18:46.901  2259  2259 W SurfaceFlinger: Multiple displays claim to accept input for the same layer stack: 4294967295
+11-09 09:18:46.904  2127  2184 V DisplayPowerController[4]: Brightness [0.5984252] reason changing to: 'manual', previous reason: 'screen_off'.,,mScreenBrightnessDefault = 0.5984252
+11-09 09:18:46.904  2127  2184 I DisplayPowerController[4]: BrightnessEvent: disp=4, physDisp=local:4630946482288158084, brt=0.5984252, initBrt=0.0, rcmdBrt=NaN, preBrt=NaN, lux=0.0, preLux=0.0, hbmMax=1.0, hbmMode=off, rbcStrength=-1, powerFactor=1.0, thrmMax=1.0, wasShortTermModelActive=false, flags=, reason=manual, autoBrightness=false
+11-09 09:18:46.904  2127  2184 I DisplayPowerController[0]: BrightnessEvent: disp=0, physDisp=local:4630946441858561667, brt=0.5984252, initBrt=0.5984252, rcmdBrt=NaN, preBrt=NaN, lux=0.0, preLux=0.0, hbmMax=1.0, hbmMode=off, rbcStrength=50, powerFactor=1.0, thrmMax=1.0, wasShortTermModelActive=false, flags=, reason=manual, autoBrightness=false
+11-09 09:18:46.904  1163  1163 I QTI PowerHAL: Power setMode: 7 to: 1
+11-09 09:18:46.905  2127  2184 I DisplayPowerController[4]: BrightnessEvent: disp=4, physDisp=local:4630946482288158084, brt=0.5984252, initBrt=0.5984252, rcmdBrt=NaN, preBrt=NaN, lux=0.0, preLux=0.0, hbmMax=1.0, hbmMode=off, rbcStrength=-1, powerFactor=1.0, thrmMax=1.0, wasShortTermModelActive=false, flags=, reason=manual, autoBrightness=false
+11-09 09:18:46.905  2127  2184 I DisplayPowerController[4]: Unblocked screen on after 6 ms
+11-09 09:18:46.906  1163  1163 I QTI PowerHAL: Got set_interactive hint
+11-09 09:18:46.906  2259  2259 D SurfaceFlinger: Setting power mode 2 on display 4630946441858561667
+11-09 09:18:46.907  2127  2184 I DisplayPowerController[4]: BrightnessEvent: disp=4, physDisp=local:4630946482288158084, brt=0.5984252, initBrt=0.5984252, rcmdBrt=NaN, preBrt=NaN, lux=0.0, preLux=0.0, hbmMax=1.0, hbmMode=off, rbcStrength=-1, powerFactor=1.0, thrmMax=1.0, wasShortTermModelActive=false, flags=, reason=manual, autoBrightness=false
+11-09 09:18:46.908  2127  2156 I DisplayDeviceRepository: Display device changed state: "内置屏幕", ON
+11-09 09:18:46.909  2766  2766 E rsinput : setScreenStatus(383)setScreenStatus() mScreenOn=0, screenOn=1
+11-09 09:18:46.909  2766  2766 E rsinput : key_value_init(962)x_max 1471 x_min 8 y_max 1513 y_min 2
+11-09 09:18:46.910 23163 23163 I ActivityThread: performResumeActivity com.android.launcher3 displayId 0
+11-09 09:18:46.910 23163 23163 I ActivityThread: getDefaultLauncherPackage pkn com.android.launcher3
+11-09 09:18:46.910 23163 23163 I ActivityThread: isImeFixed false
+11-09 09:18:46.912  2127  2156 I InputManager-JNI: Viewport [0] to add: local:4630946441858561667, isActive: true
+11-09 09:18:46.912  2127  2156 I InputManager-JNI: Viewport [1] to add: local:4630946482288158084, isActive: false
+11-09 09:18:46.913  2127  2157 I DisplayDevice: [0] Layerstack set to 0 for local:4630946441858561667
+11-09 09:18:46.914  2127  2424 I InputReader: Reconfiguring input devices, changes=DISPLAY_INFO | 
+11-09 09:18:46.915  2127  2424 I InputReader: Device reconfigured: id=7, name='fts_ts', size 1080x1920, orientation 0, mode 1, display id 0
+11-09 09:18:46.916  2127  6871 E ActivityTaskManager: START u0 {flg=0x10000000 cmp=sh.paseo.debug/.MainActivity} from uid 2000
+11-09 09:18:46.916  2127  6871 D CompatibilityChangeReporter: Compat change id reported: 265464455; UID 10128; state: DISABLED
+11-09 09:18:46.916  2127  6871 D CompatibilityChangeReporter: Compat change id reported: 265452344; UID 10128; state: DISABLED
+11-09 09:18:46.916  2127  6871 D CompatibilityChangeReporter: Compat change id reported: 266124927; UID 10128; state: DISABLED
+11-09 09:18:46.916  2127  6871 D CompatibilityChangeReporter: Compat change id reported: 265451093; UID 10128; state: DISABLED
+11-09 09:18:46.916  2127  6871 D CompatibilityChangeReporter: Compat change id reported: 265456536; UID 10128; state: DISABLED
+11-09 09:18:46.916  2127  6871 D CompatibilityChangeReporter: Compat change id reported: 255940284; UID 10128; state: DISABLED
+11-09 09:18:46.916  2127  6871 D CompatibilityChangeReporter: Compat change id reported: 236283604; UID 10128; state: DISABLED
+11-09 09:18:46.916  2127  6871 D CompatibilityChangeReporter: Compat change id reported: 263959004; UID 10128; state: DISABLED
+11-09 09:18:46.916  2127  6871 D CompatibilityChangeReporter: Compat change id reported: 264304459; UID 10128; state: DISABLED
+11-09 09:18:46.916  2127  2424 I InputReader: Disabling fts_ts_3 (device 6) because the associated viewport is not active
+11-09 09:18:46.916  2127  6871 D CompatibilityChangeReporter: Compat change id reported: 264301586; UID 10128; state: DISABLED
+11-09 09:18:46.916  2127  6871 D CompatibilityChangeReporter: Compat change id reported: 254631730; UID 10128; state: DISABLED
+11-09 09:18:46.917  2127  6871 D CompatibilityChangeReporter: Compat change id reported: 273509367; UID 10128; state: DISABLED
+11-09 09:18:46.917  2127  6871 D CompatibilityChangeReporter: Compat change id reported: 263259275; UID 10128; state: DISABLED
+11-09 09:18:46.918  2127  2162 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.USER_PRESENT flg=0x24200010 } to com.google.android.gms/.auth.setup.devicesignals.LockScreenReceiver
+11-09 09:18:46.918  2127  2162 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.USER_PRESENT flg=0x24200010 } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
+11-09 09:18:46.918  2127  6871 D CompatibilityChangeReporter: Compat change id reported: 194480991; UID 10128; state: ENABLED
+11-09 09:18:46.918 17582 21500 I NearbySharing: Screen is unlocked
+11-09 09:18:46.918 17582 21500 I NearbySharing: Uwb feature is off.
+11-09 09:18:46.918 17582 21500 I NearbySharing: Uwb feature is off.
+11-09 09:18:46.918 17582 21500 I NearbySharing: Stopping scanning because Bluetooth is disabled.
+11-09 09:18:46.918  2127  6871 E CellBroadcastUtils: getDefaultCellBroadcastReceiverPackageName: no package found
+11-09 09:18:46.919  3418  3418 D SYS_EVENT: send event 64 notification to client
+11-09 09:18:46.920 17582 21500 I NearbySharing: Stopping Fast Init advertisement because Bluetooth is off.
+11-09 09:18:46.920 17582 21500 I NearbySharing: Stopping advertising because Bluetooth is disabled.
+11-09 09:18:46.920  2127  6871 D CompatibilityChangeReporter: Compat change id reported: 197654537; UID 10128; state: ENABLED
+11-09 09:18:46.921  2127  6871 D CompatibilityChangeReporter: Compat change id reported: 205907456; UID 10128; state: ENABLED
+11-09 09:18:46.921  2127  6871 D ActivityTrigger: ActivityTrigger activityPauseTrigger 
+11-09 09:18:46.922 17824 17824 I PkModeUpdater: PkModeUpdater.refreshDevices():212 refreshing devices
+11-09 09:18:46.922 17824 17824 I PkModeUpdater: PkModeUpdater.refreshDevices():212 refreshing devices
+11-09 09:18:46.925 17582 21500 I NearbySharing: Fast Initiation Scanning has stopped
+11-09 09:18:46.925 17582 21500 I NearbySharing: Stopping FastInitiation scanning because Bluetooth is disabled.
+11-09 09:18:46.926 23163 23183 E OpenGLRenderer: Unable to match the desired swap behavior.
+11-09 09:18:46.926  2127  2156 D CompatibilityChangeReporter: Compat change id reported: 135634846; UID 10128; state: DISABLED
+11-09 09:18:46.926  2127  2156 D CompatibilityChangeReporter: Compat change id reported: 177438394; UID 10128; state: DISABLED
+11-09 09:18:46.926  2127  2156 D CompatibilityChangeReporter: Compat change id reported: 135772972; UID 10128; state: DISABLED
+11-09 09:18:46.926  2127  2156 D CompatibilityChangeReporter: Compat change id reported: 135754954; UID 10128; state: ENABLED
+11-09 09:18:46.927  2127  2163 D CompatibilityChangeReporter: Compat change id reported: 143937733; UID 10128; state: ENABLED
+11-09 09:18:46.927 17582 21500 I NearbySharing: Dismissing HUN as there's no device nearby.
+11-09 09:18:46.929  2549  2549 D CentralSurfaces: updateQsExpansionEnabled - QS Expand enabled: true
+11-09 09:18:46.935  1810  1810 D Zygote  : Forked child process 23294
+11-09 09:18:46.936  2127  2163 I ActivityManager: Start proc 23294:sh.paseo.debug/u0a128 for next-top-activity {sh.paseo.debug/sh.paseo.debug.MainActivity}
+11-09 09:18:46.937  2127 23295 W ContextImpl: Calling a method in the system process without a qualified user: android.app.ContextImpl.sendBroadcast:1189 com.qualcomm.qti.Performance$SendGameLaunchBroadcast.run:248 java.lang.Thread.run:1012 <bottom of call stack> <bottom of call stack> 
+11-09 09:18:46.938  2549  2673 D Tile.PerformanceTile: handleUpdateState text = 性能,,isOpen = true,,currValue = 0,,secondaryLabel = 正常模式
+11-09 09:18:46.939 23294 23294 I Zygote  : seccomp disabled by setenforce 0
+11-09 09:18:46.940  1163  1163 I QTI PowerHAL: Power createHintSession
+11-09 09:18:46.941  1168  1168 E Diag_Lib: diag: Diag_LSM_Init: invoked for pid: 1168 with init_count: 0
+11-09 09:18:46.941  1168  1168 E Diag_Lib: diag:failed to connect to diag socket
+11-09 09:18:46.941  1168  1168 E Diag_Lib:  Diag_LSM_Init: Failed to open handle to diag driver, error = 111
+11-09 09:18:46.943  2127  6871 D CoreBackPreview: Window{38ec143 u0 Splash Screen sh.paseo.debug}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@c11a8f9, mPriority=0}
+11-09 09:18:46.944 17582 23293 I NearbyMediums: ModuleInitializer handles incoming intent android.intent.action.USER_PRESENT
+11-09 09:18:46.946  1931  1987 I adbd    : jdwp connection from 23294
+11-09 09:18:46.948 17582 17582 I RCNIntentOperation: RCN is disabled on this network.
+11-09 09:18:46.950 17582 23311 I PersonalSafety: ConnectivityProtectionLockingIntentOperation: cancelled task [CONTEXT service_id=310 ]
+11-09 09:18:46.951 17582 17582 D BoundBrokerSvc: onBind: Intent { act=com.google.android.gms.pay.service.BIND dat=chimera-action:/... cmp=com.google.android.gms/.chimera.GmsApiService }
+11-09 09:18:46.951 17582 17582 D BoundBrokerSvc: Loading bound service for intent: Intent { act=com.google.android.gms.pay.service.BIND dat=chimera-action:/... cmp=com.google.android.gms/.chimera.GmsApiService }
+11-09 09:18:46.953  2549  3016 E OpenGLRenderer: Unable to match the desired swap behavior.
+11-09 09:18:46.958 23294 23294 D CompatibilityChangeReporter: Compat change id reported: 171979766; UID 10128; state: ENABLED
+11-09 09:18:46.960  2756  2756 I PServiceBridgeV2: Send code=0, data=[echo 1 > /sys/class/qcom-battery/usb_charge_now, 0]
+11-09 09:18:46.955  2756  2756 I m.odin.settings: type=1400 audit(0.0:8024): avc: denied { call } for scontext=u:r:system_app:s0 tcontext=u:r:pservice:s0 tclass=binder permissive=1
+11-09 09:18:46.955 23327 23327 I binder:1418_6: type=1400 audit(0.0:8025): avc: denied { execute } for name="sh" dev="dm-14" ino=1587 scontext=u:r:pservice:s0 tcontext=u:object_r:shell_exec:s0 tclass=file permissive=1
+11-09 09:18:46.955 23327 23327 I binder:1418_6: type=1400 audit(0.0:8026): avc: denied { read open } for path="/system/bin/sh" dev="dm-14" ino=1587 scontext=u:r:pservice:s0 tcontext=u:object_r:shell_exec:s0 tclass=file permissive=1
+11-09 09:18:46.955 23327 23327 I binder:1418_6: type=1400 audit(0.0:8027): avc: denied { execute_no_trans } for path="/system/bin/sh" dev="dm-14" ino=1587 scontext=u:r:pservice:s0 tcontext=u:object_r:shell_exec:s0 tclass=file permissive=1
+11-09 09:18:46.955 23327 23327 I sh      : type=1400 audit(0.0:8028): avc: denied { map } for path="/system/bin/sh" dev="dm-14" ino=1587 scontext=u:r:pservice:s0 tcontext=u:object_r:shell_exec:s0 tclass=file permissive=1
+11-09 09:18:46.955 23327 23327 I sh      : type=1400 audit(0.0:8029): avc: denied { getattr } for path="/system/bin/sh" dev="dm-14" ino=1587 scontext=u:r:pservice:s0 tcontext=u:object_r:shell_exec:s0 tclass=file permissive=1
+11-09 09:18:46.955 23327 23327 I sh      : type=1400 audit(0.0:8030): avc: denied { write } for name="usb_charge_now" dev="sysfs" ino=131114 scontext=u:r:pservice:s0 tcontext=u:object_r:sysfs:s0 tclass=file permissive=1
+11-09 09:18:46.955 23327 23327 I sh      : type=1400 audit(0.0:8031): avc: denied { open } for path="/sys/class/qcom-battery/usb_charge_now" dev="sysfs" ino=131114 scontext=u:r:pservice:s0 tcontext=u:object_r:sysfs:s0 tclass=file permissive=1
+11-09 09:18:46.965 23294 23294 I Perf    : Connecting to perf service.
+11-09 09:18:46.966 23163 23163 I LauncherAppWidgetHostView: App widget created with id: 2
+11-09 09:18:46.966 23163 23163 I LauncherAppWidgetHostView: App widget with id: 2 loaded
+11-09 09:18:46.966 23294 23294 V GraphicsEnvironment: ANGLE Developer option for 'sh.paseo.debug' set to: 'default'
+11-09 09:18:46.966 23294 23294 V GraphicsEnvironment: ANGLE GameManagerService for sh.paseo.debug: false
+11-09 09:18:46.966 23294 23294 V GraphicsEnvironment: Updatable production driver is not supported on the device.
+11-09 09:18:46.967 23294 23294 D NetworkSecurityConfig: No Network Security Config specified, using platform default
+11-09 09:18:46.967 23294 23294 D NetworkSecurityConfig: No Network Security Config specified, using platform default
+11-09 09:18:46.969 23294 23294 W FirebaseApp: Default FirebaseApp failed to initialize because no default options were found. This usually means that com.google.gms:google-services was not applied to your gradle project.
+11-09 09:18:46.969 23294 23294 I FirebaseInitProvider: FirebaseApp initialization unsuccessful
+11-09 09:18:46.976  2549  4857 D PowerUI : can't show warning due to - plugged: true status unknown: false
+11-09 09:18:46.977 23294 23294 W SoLoader: Initializing SoLoader: 0
+11-09 09:18:46.977 23294 23294 W SoLoader: Recording new base apk path: /data/app/~~lya0Zk4BSndXZSoTTmsIhA==/sh.paseo.debug-y0GV3VUor3lhAY3QkmpjnQ==/base.apk
+11-09 09:18:46.977 23294 23294 W SoLoader: Previously recorded 0 base apk paths.
+11-09 09:18:46.977 23294 23294 I SoLoader: Preparing SO source: DirectorySoSource[root = /vendor/lib64 flags = 2]
+11-09 09:18:46.977 23294 23294 I SoLoader: Preparing SO source: DirectorySoSource[root = /system/lib64 flags = 2]
+11-09 09:18:46.977 23294 23294 I SoLoader: Preparing SO source: DirectApkSoSource[root = [/data/app/~~lya0Zk4BSndXZSoTTmsIhA==/sh.paseo.debug-y0GV3VUor3lhAY3QkmpjnQ==/base.apk!/lib/arm64-v8a]]
+11-09 09:18:46.981 23294 23294 I SoLoader: Preparing SO source: ApplicationSoSource[DirectorySoSource[root = /data/app/~~lya0Zk4BSndXZSoTTmsIhA==/sh.paseo.debug-y0GV3VUor3lhAY3QkmpjnQ==/lib/arm64 flags = 0]]
+11-09 09:18:46.981 23294 23294 I SoLoader: init finish: 4 SO sources prepared
+11-09 09:18:46.981 23294 23294 W SoLoader: SoLoader initialized: 8
+11-09 09:18:46.988 23294 23294 D jni_lib_merge: Entering merged library JNI_OnLoad.
+11-09 09:18:46.988 23294 23294 D jni_lib_merge: Preparing 13 pre-merged libs (including stub)
+11-09 09:18:46.988 23294 23294 D jni_lib_merge: Preparing to register libfabricjni_so.  onload_func: 0x76f6fda5e8
+11-09 09:18:46.988 23294 23294 D jni_lib_merge: Preparing to register libreact_devsupportjni_so.  onload_func: 0x76f70aec4c
+11-09 09:18:46.988 23294 23294 D jni_lib_merge: Preparing to register libreact_featureflagsjni_so.  onload_func: 0x76f70cb068
+11-09 09:18:46.988 23294 23294 D jni_lib_merge: Preparing to register libreact_newarchdefaults_so.  onload_func: 0x76f710edd4
+11-09 09:18:46.988 23294 23294 D jni_lib_merge: Preparing to register libreact_tracingjni_so.  onload_func: 0x76f71f99c0
+11-09 09:18:46.988 23294 23294 D jni_lib_merge: Preparing to register libreactnativeblob_so.  onload_func: 0x76f71fec54
+11-09 09:18:46.988 23294 23294 D jni_lib_merge: Preparing to register libreactnativejni_so.  onload_func: 0x76f720ac58
+11-09 09:18:46.988 23294 23294 D jni_lib_merge: Preparing to register libreactnativejni_common_so.  onload_func: 0x76f720db1c
+11-09 09:18:46.988 23294 23294 D jni_lib_merge: Preparing to register librninstance_so.  onload_func: 0x76f7233164
+11-09 09:18:46.988 23294 23294 D jni_lib_merge: Preparing to register libturbomodulejsijni_so.  onload_func: 0x76f72de580
+11-09 09:18:46.988 23294 23294 D jni_lib_merge: Preparing to register libuimanagerjni_so.  onload_func: 0x76f72e4f94
+11-09 09:18:46.988 23294 23294 D jni_lib_merge: Preparing to register libyoga_so.  onload_func: 0x76f72ec56c
+11-09 09:18:46.988 23294 23294 D jni_lib_merge: About to register 12 actual methods.
+11-09 09:18:46.989  2655  4057 D QCNEJ/NativeHalConnector: -> SND notifyDefaultNetworkChanged(1)
+11-09 09:18:46.990 23294 23294 D jni_lib_merge: Entering merged library JNI_OnLoad.
+11-09 09:18:46.990 23294 23294 D jni_lib_merge: Preparing 13 pre-merged libs (including stub)
+11-09 09:18:46.990 23294 23294 D jni_lib_merge: Preparing to register libfabricjni_so.  onload_func: 0x76f6fda5e8
+11-09 09:18:46.990 23294 23294 D jni_lib_merge: Preparing to register libreact_devsupportjni_so.  onload_func: 0x76f70aec4c
+11-09 09:18:46.990 23294 23294 D jni_lib_merge: Preparing to register libreact_featureflagsjni_so.  onload_func: 0x76f70cb068
+11-09 09:18:46.990 23294 23294 D jni_lib_merge: Preparing to register libreact_newarchdefaults_so.  onload_func: 0x76f710edd4
+11-09 09:18:46.990 23294 23294 D jni_lib_merge: Preparing to register libreact_tracingjni_so.  onload_func: 0x76f71f99c0
+11-09 09:18:46.990 23294 23294 D jni_lib_merge: Preparing to register libreactnativeblob_so.  onload_func: 0x76f71fec54
+11-09 09:18:46.990 23294 23294 D jni_lib_merge: Preparing to register libreactnativejni_so.  onload_func: 0x76f720ac58
+11-09 09:18:46.990 23294 23294 D jni_lib_merge: Preparing to register libreactnativejni_common_so.  onload_func: 0x76f720db1c
+11-09 09:18:46.990 23294 23294 D jni_lib_merge: Preparing to register librninstance_so.  onload_func: 0x76f7233164
+11-09 09:18:46.990 23294 23294 D jni_lib_merge: Preparing to register libturbomodulejsijni_so.  onload_func: 0x76f72de580
+11-09 09:18:46.990 23294 23294 D jni_lib_merge: Preparing to register libuimanagerjni_so.  onload_func: 0x76f72e4f94
+11-09 09:18:46.990 23294 23294 D jni_lib_merge: Preparing to register libyoga_so.  onload_func: 0x76f72ec56c
+11-09 09:18:46.990 23294 23294 D jni_lib_merge: About to register 12 actual methods.
+11-09 09:18:46.990 23294 23294 D jni_lib_merge: Entering merged library JNI_OnLoad.
+11-09 09:18:46.990 23294 23294 D jni_lib_merge: Preparing 13 pre-merged libs (including stub)
+11-09 09:18:46.990 23294 23294 D jni_lib_merge: Preparing to register libfabricjni_so.  onload_func: 0x76f6fda5e8
+11-09 09:18:46.990 23294 23294 D jni_lib_merge: Preparing to register libreact_devsupportjni_so.  onload_func: 0x76f70aec4c
+11-09 09:18:46.990 23294 23294 D jni_lib_merge: Preparing to register libreact_featureflagsjni_so.  onload_func: 0x76f70cb068
+11-09 09:18:46.990 23294 23294 D jni_lib_merge: Preparing to register libreact_newarchdefaults_so.  onload_func: 0x76f710edd4
+11-09 09:18:46.990 23294 23294 D jni_lib_merge: Preparing to register libreact_tracingjni_so.  onload_func: 0x76f71f99c0
+11-09 09:18:46.991 23294 23294 D jni_lib_merge: Preparing to register libreactnativeblob_so.  onload_func: 0x76f71fec54
+11-09 09:18:46.991 23294 23294 D jni_lib_merge: Preparing to register libreactnativejni_so.  onload_func: 0x76f720ac58
+11-09 09:18:46.991 23294 23294 D jni_lib_merge: Preparing to register libreactnativejni_common_so.  onload_func: 0x76f720db1c
+11-09 09:18:46.991 23294 23294 D jni_lib_merge: Preparing to register librninstance_so.  onload_func: 0x76f7233164
+11-09 09:18:46.991 23294 23294 D jni_lib_merge: Preparing to register libturbomodulejsijni_so.  onload_func: 0x76f72de580
+11-09 09:18:46.991 23294 23294 D jni_lib_merge: Preparing to register libuimanagerjni_so.  onload_func: 0x76f72e4f94
+11-09 09:18:46.991 23294 23294 D jni_lib_merge: Preparing to register libyoga_so.  onload_func: 0x76f72ec56c
+11-09 09:18:46.991 23294 23294 D jni_lib_merge: About to register 12 actual methods.
+11-09 09:18:46.991  2549  2673 D SlaveWifiSignalController: WifiTrafficStateCallbacknull
+11-09 09:18:46.991 23294 23294 D jni_lib_merge: Entering merged library JNI_OnLoad.
+11-09 09:18:46.991 23294 23294 D jni_lib_merge: Preparing 13 pre-merged libs (including stub)
+11-09 09:18:46.991 23294 23294 D jni_lib_merge: Preparing to register libfabricjni_so.  onload_func: 0x76f6fda5e8
+11-09 09:18:46.991 23294 23294 D jni_lib_merge: Preparing to register libreact_devsupportjni_so.  onload_func: 0x76f70aec4c
+11-09 09:18:46.991 23294 23294 D jni_lib_merge: Preparing to register libreact_featureflagsjni_so.  onload_func: 0x76f70cb068
+11-09 09:18:46.991 23294 23294 D jni_lib_merge: Preparing to register libreact_newarchdefaults_so.  onload_func: 0x76f710edd4
+11-09 09:18:46.991 23294 23294 D jni_lib_merge: Preparing to register libreact_tracingjni_so.  onload_func: 0x76f71f99c0
+11-09 09:18:46.991 23294 23294 D jni_lib_merge: Preparing to register libreactnativeblob_so.  onload_func: 0x76f71fec54
+11-09 09:18:46.991 23294 23294 D jni_lib_merge: Preparing to register libreactnativejni_so.  onload_func: 0x76f720ac58
+11-09 09:18:46.991 23294 23294 D jni_lib_merge: Preparing to register libreactnativejni_common_so.  onload_func: 0x76f720db1c
+11-09 09:18:46.991 23294 23294 D jni_lib_merge: Preparing to register librninstance_so.  onload_func: 0x76f7233164
+11-09 09:18:46.991 23294 23294 D jni_lib_merge: Preparing to register libturbomodulejsijni_so.  onload_func: 0x76f72de580
+11-09 09:18:46.991 23294 23294 D jni_lib_merge: Preparing to register libuimanagerjni_so.  onload_func: 0x76f72e4f94
+11-09 09:18:46.991 23294 23294 D jni_lib_merge: Preparing to register libyoga_so.  onload_func: 0x76f72ec56c
+11-09 09:18:46.991 23294 23294 D jni_lib_merge: About to register 12 actual methods.
+11-09 09:18:46.991  2127  2475 D ConnectivityService: NetReassign [no changes]
+11-09 09:18:46.992 17582 21500 I NearbyMediums: Wifi changed new SSID: <unknown ssid>
+11-09 09:18:46.993 17582 21500 I NearbyMediums: WifiLanConnectivityInfo is not changed, skip notify.
+11-09 09:18:46.998  2646  2646 I PServiceBridgeV2: Send code=0, data=[setprop persist.sys.volume.skip 0, 0]
+11-09 09:18:47.007 23294 23294 I ActivityThread: performLaunchActivity sh.paseo.debug displayId 0
+11-09 09:18:47.009  2127  2127 D FastPairService: onReceive: ACTION_SCREEN_ON or boot complete.
+11-09 09:18:47.009 23294 23294 I ActivityThread: getDefaultLauncherPackage pkn com.android.launcher3
+11-09 09:18:47.009  2127  2127 V FastPairService: invalidateScan: scan is disabled
+11-09 09:18:47.009  2127  2127 E NearbyManager: Cannot stop scan with this callback because it is never registered.
+11-09 09:18:47.009 23294 23294 D AppCompatDelegate: Checking for metadata for AppLocalesMetadataHolderService : Service not found
+11-09 09:18:47.009  2680  2680 I txpwradmin: Received action android.intent.action.SCREEN_ON
+11-09 09:18:47.010  3418  3418 D SYS_EVENT: send event 16 notification to client
+11-09 09:18:47.011  3398  3398 D PASRDozeReceiver: Received Intent Intent { act=android.intent.action.SCREEN_ON flg=0x50200010 }
+11-09 09:18:47.011  3398  3398 D PASRDozeReceiver: Sent intent Successfully
+11-09 09:18:47.011  3398  3398 D PASRService: PASRService started
+11-09 09:18:47.011  3398  3398 D PASRService: OnStartteett, Intent: android.intent.action.SCREEN_ON
+11-09 09:18:47.011  3398  3398 D PASRService: Screen Off timer prop: 0. val: 0
+11-09 09:18:47.012  3398  3398 I android_os_HwBinder: HwBinder: Starting thread pool for getting: vendor.qti.memory.pasrmanager@1.0::IPasrManager/pasrhal
+11-09 09:18:47.013  3398  3398 D PASRService: is ActiveMode Enabled: true
+11-09 09:18:47.013  3398  3398 D PASRService: State is now: -10
+11-09 09:18:47.013  2646  2646 D n       : refreshVisibility() -> isVisible = false
+11-09 09:18:47.015 17824 20616 I DeviceStatusMonitor: DeviceStatusMonitor.handleBroadcast():184 onReceive() : Action = android.intent.action.SCREEN_ON
+11-09 09:18:47.016 17824 17824 I InputBundle: InputBundle.switchToKeyboardDirectly():531 switchToKeyboardDirectly(): KeyboardTypeAndPayload(keyboardType=prime, payload=null)
+11-09 09:18:47.016 17824 17824 I InputBundle: InputBundle.switchToKeyboardDirectly():531 switchToKeyboardDirectly(): KeyboardTypeAndPayload(keyboardType=prime, payload=null)
+11-09 09:18:47.016 17824 17824 I InputBundle: InputBundle.switchToKeyboardDirectly():531 switchToKeyboardDirectly(): KeyboardTypeAndPayload(keyboardType=prime, payload=null)
+11-09 09:18:47.016 17824 17824 I InputBundle: InputBundle.switchToKeyboardDirectly():531 switchToKeyboardDirectly(): KeyboardTypeAndPayload(keyboardType=prime, payload=null)
+11-09 09:18:47.016 17824 17824 I InputBundle: InputBundle.switchToKeyboardDirectly():531 switchToKeyboardDirectly(): KeyboardTypeAndPayload(keyboardType=prime, payload=null)
+11-09 09:18:47.016 17824 17824 I InputBundle: InputBundle.switchToKeyboardDirectly():531 switchToKeyboardDirectly(): KeyboardTypeAndPayload(keyboardType=prime, payload=null)
+11-09 09:18:47.016 17824 20616 I DeviceStatusMonitor: DeviceStatusMonitor.updateCountryInfo():200 updateCountryInfo(), notifyAnyway = false
+11-09 09:18:47.016 17824 17824 I InputBundle: InputBundle.switchToKeyboardDirectly():531 switchToKeyboardDirectly(): KeyboardTypeAndPayload(keyboardType=prime, payload=null)
+11-09 09:18:47.016 17824 20615 I DeviceStatusMonitor: DeviceStatusMonitor.handleBroadcast():184 onReceive() : Action = android.intent.action.SCREEN_ON
+11-09 09:18:47.017 17914 20638 I DeviceStatusMonitor: DeviceStatusMonitor.handleBroadcast():184 onReceive() : Action = android.intent.action.SCREEN_ON
+11-09 09:18:47.017 17914 20638 I DeviceStatusMonitor: DeviceStatusMonitor.updateCountryInfo():200 updateCountryInfo(), notifyAnyway = false
+11-09 09:18:47.017 17824 20615 I DeviceStatusMonitor: DeviceStatusMonitor.updateCountryInfo():200 updateCountryInfo(), notifyAnyway = false
+11-09 09:18:47.017 17824 17824 I InputBundle: InputBundle.switchToKeyboardDirectly():531 switchToKeyboardDirectly(): KeyboardTypeAndPayload(keyboardType=prime, payload=null)
+11-09 09:18:47.017 17824 17824 I InputBundle: InputBundle.switchToKeyboardDirectly():531 switchToKeyboardDirectly(): KeyboardTypeAndPayload(keyboardType=prime, payload=null)
+11-09 09:18:47.017 17824 17824 I InputBundle: InputBundle.switchToKeyboardDirectly():531 switchToKeyboardDirectly(): KeyboardTypeAndPayload(keyboardType=prime, payload=null)
+11-09 09:18:47.017 17824 17824 I InputBundle: InputBundle.switchToKeyboardDirectly():531 switchToKeyboardDirectly(): KeyboardTypeAndPayload(keyboardType=prime, payload=null)
+11-09 09:18:47.018 17824 17824 I InputBundle: InputBundle.switchToKeyboardDirectly():531 switchToKeyboardDirectly(): KeyboardTypeAndPayload(keyboardType=prime, payload=null)
+11-09 09:18:47.018 17824 17824 I InputBundle: InputBundle.switchToKeyboardDirectly():531 switchToKeyboardDirectly(): KeyboardTypeAndPayload(keyboardType=prime, payload=null)
+11-09 09:18:47.018 17824 17824 I InputBundle: InputBundle.switchToKeyboardDirectly():531 switchToKeyboardDirectly(): KeyboardTypeAndPayload(keyboardType=prime, payload=null)
+11-09 09:18:47.022  2756  2914 D FanBase : mSmartAction temp control curve; result /sys/devices/virtual/thermal/   null result.temperature = 42.35555648803711 speedPercentage = 20 smartSpeed = 10000
+11-09 09:18:47.025 23294 23294 W unknown:BridgelessReact: ReactHost{0}.startSurface(surfaceId = 0): Schedule
+11-09 09:18:47.025 23294 23294 W unknown:BridgelessReact: ReactHost{0}.attachSurface(surfaceId = 0)
+11-09 09:18:47.025 23294 23340 W unknown:BridgelessReact: ReactHost{0}.getOrCreateReactInstanceTask()
+11-09 09:18:47.026 23294 23340 W unknown:BridgelessReact: ReactHost{0}.getOrCreateReactInstanceTask(): Start
+11-09 09:18:47.026 23294 23340 W unknown:BridgelessReact: ReactHost{0}.getJSBundleLoader()
+11-09 09:18:47.026 23294 23340 W unknown:BridgelessReact: ReactHost{0}.getOrCreateReactInstanceTask(): Creating BridgelessReactContext
+11-09 09:18:47.026 23294 23340 W unknown:BridgelessReact: ReactHost{0}.getOrCreateReactInstanceTask(): Creating ReactInstance
+11-09 09:18:47.028 23294 23294 W unknown:BridgelessReact: ReactHost{0}.onHostResume(activity)
+11-09 09:18:47.028 23294 23294 W unknown:BridgelessReact: ReactHost{0}.ReactContext.onHostResume()
+11-09 09:18:47.028 23294 23294 I ActivityThread: performResumeActivity sh.paseo.debug displayId 0
+11-09 09:18:47.028 23294 23294 I ActivityThread: getDefaultLauncherPackage pkn com.android.launcher3
+11-09 09:18:47.029 23294 23294 D CompatibilityChangeReporter: Compat change id reported: 237531167; UID 10128; state: DISABLED
+11-09 09:18:47.031 23294 23340 D jni_lib_merge: Entering merged library JNI_OnLoad.
+11-09 09:18:47.031 23294 23340 D jni_lib_merge: Preparing 4 pre-merged libs (including stub)
+11-09 09:18:47.031 23294 23340 D jni_lib_merge: Preparing to register libhermes_executor_so.  onload_func: 0x76e47e8eec
+11-09 09:18:47.031 23294 23340 D jni_lib_merge: Preparing to register libhermesinstancejni_so.  onload_func: 0x76e47f069c
+11-09 09:18:47.031 23294 23340 D jni_lib_merge: Preparing to register libjsijniprofiler_so.  onload_func: 0x76e47f0f44
+11-09 09:18:47.031 23294 23340 D jni_lib_merge: About to register 3 actual methods.
+11-09 09:18:47.032  1163  1163 I QTI PowerHAL: Power createHintSession
+11-09 09:18:47.033  2127  6863 D CoreBackPreview: Window{1954daa u0 sh.paseo.debug/sh.paseo.debug.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@4653538, mPriority=0}
+11-09 09:18:47.036  2127  2184 I DisplayPowerController[0]: Unblocked screen on after 150 ms
+11-09 09:18:47.036  1168  1168 E Diag_Lib: diag: Diag_LSM_Init: invoked for pid: 1168 with init_count: 0
+11-09 09:18:47.037  1168  1168 E Diag_Lib: diag:failed to connect to diag socket
+11-09 09:18:47.037  1168  1168 E Diag_Lib:  Diag_LSM_Init: Failed to open handle to diag driver, error = 111
+11-09 09:18:47.037  2127  2184 I DisplayPowerController[0]: BrightnessEvent: disp=0, physDisp=local:4630946441858561667, brt=0.5984252, initBrt=0.5984252, rcmdBrt=NaN, preBrt=NaN, lux=0.0, preLux=0.0, hbmMax=1.0, hbmMode=off, rbcStrength=50, powerFactor=1.0, thrmMax=1.0, wasShortTermModelActive=false, flags=, reason=manual, autoBrightness=false
+11-09 09:18:47.117 23294 23340 I ExpoModulesCore: ✅ AppContext was initialized
+11-09 09:18:47.131 23294 23340 W unknown:BridgelessReact: ReactHost{0}.getOrCreateReactInstanceTask(): Loading JS Bundle
+11-09 09:18:47.131 23294 23340 W unknown:BridgelessReact: ReactHost{0}.getOrCreateReactInstanceTask(): DevSupportManager.onNewReactContextCreated()
+11-09 09:18:47.131 23294 23340 W unknown:BridgelessReact: ReactHost{0}.startSurface(surfaceId = 0): Execute
+11-09 09:18:47.136 23294 23342 I unistylesOnLoad: Loading unistyles C++ library...
+11-09 09:18:47.143 23294 23342 I unistylesOnLoad: Successfully loaded unistyles C++ library!
+11-09 09:18:47.146 23294 23341 W BridgelessReactContext: [WARNING] Bridgeless doesn't support CatalystInstance. Accessing an API that's not part of the new architecture is not encouraged usage.
+11-09 09:18:47.149 23294 23341 I ExpoModulesCore: ✅ JSI interop was installed
+11-09 09:18:47.150  2127  2556 D CompatibilityChangeReporter: Compat change id reported: 161145287; UID 10128; state: DISABLED
+11-09 09:18:47.152 23294 23341 I ExpoModulesCore: ✅ Constants were exported
+11-09 09:18:47.157  1233  1551 I SDM     : PipeAllocSdma2::CalculatePipeNumToDedicate: num_vig: 0, num_dma: 1
+11-09 09:18:47.158  2259  2259 D DisplayDevice: getVsyncPeriodFromHWC: Called HWC getDisplayVsyncPeriod. No error. period=16666666
+11-09 09:18:47.158  2259  2259 D SurfaceFlinger: Finished setting power mode 2 on display 4630946441858561667
+11-09 09:18:47.159  2127  2515 D SurfaceControl: Excessive delay in setPowerMode()
+11-09 09:18:47.159  2127  2156 I DisplayDeviceRepository: Display device changed state: "内置屏幕", ON
+11-09 09:18:47.160  2127  2184 I DisplayPowerController[0]: BrightnessEvent: disp=0, physDisp=local:4630946441858561667, brt=0.5984252, initBrt=0.5984252, rcmdBrt=NaN, preBrt=NaN, lux=0.0, preLux=0.0, hbmMax=1.0, hbmMode=off, rbcStrength=50, powerFactor=1.0, thrmMax=1.0, wasShortTermModelActive=false, flags=, reason=manual, autoBrightness=false
+11-09 09:18:47.161 23294 23335 I AdrenoGLES-0: QUALCOMM build                   : 69e13475cb, I1df7ad3aa9
+11-09 09:18:47.161 23294 23335 I AdrenoGLES-0: Build Date                       : 12/27/23
+11-09 09:18:47.161 23294 23335 I AdrenoGLES-0: OpenGL ES Shader Compiler Version: E031.41.03.47
+11-09 09:18:47.161 23294 23335 I AdrenoGLES-0: Local Branch                     : 
+11-09 09:18:47.161 23294 23335 I AdrenoGLES-0: Remote Branch                    : refs/tags/AU_LINUX_ANDROID_LA.VENDOR.13.2.0.11.00.00.855.759
+11-09 09:18:47.161 23294 23335 I AdrenoGLES-0: Remote Branch                    : NONE
+11-09 09:18:47.161 23294 23335 I AdrenoGLES-0: Reconstruct Branch               : NOTHING
+11-09 09:18:47.161 23294 23335 I AdrenoGLES-0: Build Config                     : S P 14.1.4 AArch64
+11-09 09:18:47.161 23294 23335 I AdrenoGLES-0: Driver Path                      : /vendor/lib64/egl/libGLESv2_adreno.so
+11-09 09:18:47.161 23294 23335 I AdrenoGLES-0: Driver Version                   : 0676.53
+11-09 09:18:47.161  1826  2634 D AudioAnalytics: gc(1700, 2000): log size:1700 item map size:7, item map items:1700
+11-09 09:18:47.164 23294 23342 W BridgelessReactContext: [WARNING] Bridgeless doesn't support CatalystInstance. Accessing an API that's not part of the new architecture is not encouraged usage.
+11-09 09:18:47.167 23294 23335 I AdrenoGLES-0: PFP: 0x01740168, ME: 0x00000000
+11-09 09:18:47.171  2259  2259 D SurfaceFlinger: Setting power mode 2 on display 4630946482288158084
+11-09 09:18:47.171  2259  2259 W SurfaceFlinger: Trying to change power mode on non active display while the active display is ON
+11-09 09:18:47.172  2127  2156 I DisplayDeviceRepository: Display device changed state: "Screen-2", ON
+11-09 09:18:47.172  2127  2156 I InputManager-JNI: Viewport [0] to add: local:4630946441858561667, isActive: true
+11-09 09:18:47.172  2127  2156 I InputManager-JNI: Viewport [1] to add: local:4630946482288158084, isActive: true
+11-09 09:18:47.173  2127  2424 I InputReader: Reconfiguring input devices, changes=DISPLAY_INFO | 
+11-09 09:18:47.173  2127  2424 I InputReader: Device reconfigured: id=6, name='fts_ts_3', size 1080x1240, orientation 0, mode 1, display id 4
+11-09 09:18:47.173 23294 23335 I AdrenoUtils: <ReadGpuID:407>: Reading chip ID through GSL
+11-09 09:18:47.174  2127  2154 V WindowManager: Display 4 state is now (2), so update recording?
+11-09 09:18:47.174  1243  1243 E ANDR-PERF-LM: PrefAppsFeature: getData() 322: Could not get preferred apps, Prefered apps list is empty or device is low on memory.
+11-09 09:18:47.175  2127  2157 I DisplayDevice: [4] Layerstack set to 4 for local:4630946482288158084
+11-09 09:18:47.177 23163 23163 I ActivityThread: performResumeActivity com.android.launcher3 displayId 4
+11-09 09:18:47.177 23163 23163 I ActivityThread: getDefaultLauncherPackage pkn com.android.launcher3
+11-09 09:18:47.177 23163 23163 I ActivityThread: isImeFixed false
+11-09 09:18:47.178 17824 17824 I PkModeUpdater: PkModeUpdater.refreshDevices():212 refreshing devices
+11-09 09:18:47.178 17824 17824 I PkModeUpdater: PkModeUpdater.refreshDevices():212 refreshing devices
+11-09 09:18:47.181 23294 23341 D CompatibilityChangeReporter: Compat change id reported: 210923482; UID 10128; state: ENABLED
+11-09 09:18:47.184 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class expo.modules.kotlin.views.GroupViewManagerWrapper
+11-09 09:18:47.185 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.facebook.react.uimanager.LayoutShadowNode
+11-09 09:18:47.185 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.reactnativekeyboardcontroller.OverKeyboardViewManager
+11-09 09:18:47.186 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.reactnativekeyboardcontroller.views.overlay.OverKeyboardHostShadowNode
+11-09 09:18:47.186 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.reactnativekeyboardcontroller.KeyboardToolbarGroupViewManager
+11-09 09:18:47.186 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.rnscreens.ScreenContainerViewManager
+11-09 09:18:47.186 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.reanimated.view.REASharedTransitionBoundaryManager
+11-09 09:18:47.187 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.rnscreens.gamma.tabs.host.TabsHostViewManager
+11-09 09:18:47.188 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.rnscreens.ScreenStackHeaderConfigViewManager
+11-09 09:18:47.188 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.rnscreens.ScreenStackHeaderSubviewManager
+11-09 09:18:47.188 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.rnscreens.gamma.modals.formsheet.FormSheetHostViewManager
+11-09 09:18:47.188 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.reactnativekeyboardcontroller.KeyboardBackgroundViewManager
+11-09 09:18:47.189 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.enriched.markdown.EnrichedMarkdownTextManager
+11-09 09:18:47.190 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class java.com.reactnativekeyboardcontroller.ClippingScrollViewDecoratorViewManager
+11-09 09:18:47.191 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.shopify.reactnative.skia.SkiaPictureViewManager
+11-09 09:18:47.191 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.rnscreens.gamma.scrollviewmarker.ScrollViewMarkerViewManager
+11-09 09:18:47.191 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.rnscreens.gamma.modals.formsheet.FormSheetContentWrapperViewManager
+11-09 09:18:47.192 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.enriched.markdown.EnrichedMarkdownManager
+11-09 09:18:47.192 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.rnscreens.ScreenContentWrapperManager
+11-09 09:18:47.192 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.rnscreens.gamma.stack.screen.StackScreenViewManager
+11-09 09:18:47.193 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.th3rdwave.safeareacontext.SafeAreaViewManager
+11-09 09:18:47.193 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.th3rdwave.safeareacontext.SafeAreaViewShadowNode
+11-09 09:18:47.194 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.rnscreens.ScreenViewManager
+11-09 09:18:47.194 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.rnscreens.gamma.stack.header.config.StackHeaderConfigViewManager
+11-09 09:18:47.194 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.shopify.reactnative.skia.WebGPUViewManager
+11-09 09:18:47.194 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.th3rdwave.safeareacontext.SafeAreaProviderManager
+11-09 09:18:47.194 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.rnscreens.SearchBarManager
+11-09 09:18:47.195 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.rnscreens.gamma.stack.host.StackHostViewManager
+11-09 09:18:47.195 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.enriched.markdown.input.EnrichedMarkdownTextInputManager
+11-09 09:18:47.196 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.rnscreens.ScreenFooterManager
+11-09 09:18:47.196 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.rnscreens.ModalScreenViewManager
+11-09 09:18:47.196 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.reactnativekeyboardcontroller.KeyboardGestureAreaViewManager
+11-09 09:18:47.196 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.rnscreens.safearea.SafeAreaViewManager
+11-09 09:18:47.197 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.mattermost.pasteinputtext.PasteTextInputManager
+11-09 09:18:47.198 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.rnscreens.ScreenStackViewManager
+11-09 09:18:47.198 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.rnscreens.gamma.stack.header.subview.StackHeaderSubviewViewManager
+11-09 09:18:47.198 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.reactnativecommunity.webview.RNCWebViewManager
+11-09 09:18:47.199 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.reactnativekeyboardcontroller.KeyboardControllerViewManager
+11-09 09:18:47.199 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class org.reactnative.maskedview.RNCMaskedViewManager
+11-09 09:18:47.199 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.rnscreens.gamma.tabs.screen.TabsScreenViewManager
+11-09 09:18:47.244 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.horcrux.svg.RenderableViewManager$DefsViewManager
+11-09 09:18:47.244 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.horcrux.svg.VirtualViewManager$RenderableShadowNode
+11-09 09:18:47.245 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.horcrux.svg.RenderableViewManager$FeMergeManager
+11-09 09:18:47.246 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.facebook.react.views.safeareaview.ReactSafeAreaViewManager
+11-09 09:18:47.246 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.horcrux.svg.RenderableViewManager$LinearGradientManager
+11-09 09:18:47.247 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.horcrux.svg.RenderableViewManager$FeGaussianBlurManager
+11-09 09:18:47.248 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.facebook.react.views.progressbar.ReactProgressBarViewManager
+11-09 09:18:47.248 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.facebook.react.views.scroll.ReactHorizontalScrollViewManager
+11-09 09:18:47.249 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.facebook.react.views.text.ReactTextViewManager
+11-09 09:18:47.250 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.horcrux.svg.RenderableViewManager$FeColorMatrixManager
+11-09 09:18:47.250 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.facebook.react.views.scroll.ReactHorizontalScrollContainerViewManager
+11-09 09:18:47.251 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.horcrux.svg.RenderableViewManager$ClipPathViewManager
+11-09 09:18:47.252 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.horcrux.svg.RenderableViewManager$SymbolManager
+11-09 09:18:47.252 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.horcrux.svg.RenderableViewManager$PatternManager
+11-09 09:18:47.253 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.horcrux.svg.RenderableViewManager$FeBlendManager
+11-09 09:18:47.254 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.facebook.react.views.view.ReactViewManager
+11-09 09:18:47.254 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.horcrux.svg.SvgViewManager
+11-09 09:18:47.255 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.facebook.react.views.switchview.ReactSwitchManager
+11-09 09:18:47.256 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.horcrux.svg.RenderableViewManager$UseViewManager
+11-09 09:18:47.256 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.horcrux.svg.RenderableViewManager$CircleViewManager
+11-09 09:18:47.257 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.horcrux.svg.RenderableViewManager$TSpanViewManager
+11-09 09:18:47.258 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.horcrux.svg.RenderableViewManager$FilterManager
+11-09 09:18:47.259 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.horcrux.svg.RenderableViewManager$MarkerManager
+11-09 09:18:47.259 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.gesturehandler.react.RNGestureHandlerButtonViewManager
+11-09 09:18:47.261 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.facebook.react.views.modal.ReactModalHostManager
+11-09 09:18:47.261 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.horcrux.svg.RenderableViewManager$ForeignObjectManager
+11-09 09:18:47.262 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.horcrux.svg.RenderableViewManager$EllipseViewManager
+11-09 09:18:47.263 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.horcrux.svg.RenderableViewManager$LineViewManager
+11-09 09:18:47.263 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.horcrux.svg.RenderableViewManager$FeFloodManager
+11-09 09:18:47.264 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.horcrux.svg.RenderableViewManager$GroupViewManager
+11-09 09:18:47.265 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.horcrux.svg.RenderableViewManager$TextViewManager
+11-09 09:18:47.265 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.horcrux.svg.RenderableViewManager$ImageViewManager
+11-09 09:18:47.266 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.horcrux.svg.RenderableViewManager$FeCompositeManager
+11-09 09:18:47.266 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.facebook.react.views.image.ReactImageManager
+11-09 09:18:47.267 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.horcrux.svg.RenderableViewManager$RadialGradientManager
+11-09 09:18:47.268 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.horcrux.svg.RenderableViewManager$MaskManager
+11-09 09:18:47.269 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.facebook.react.views.unimplementedview.ReactUnimplementedViewManager
+11-09 09:18:47.269 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.horcrux.svg.RenderableViewManager$RectViewManager
+11-09 09:18:47.270 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.horcrux.svg.RenderableViewManager$TextPathViewManager
+11-09 09:18:47.271 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class sh.paseo.scroll.PaseoScrollViewManager
+11-09 09:18:47.271 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.horcrux.svg.RenderableViewManager$FeOffsetManager
+11-09 09:18:47.272 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.horcrux.svg.RenderableViewManager$PathViewManager
+11-09 09:18:47.273 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.facebook.react.views.drawer.ReactDrawerLayoutManager
+11-09 09:18:47.273 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.facebook.react.views.swiperefresh.SwipeRefreshLayoutManager
+11-09 09:18:47.274 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.facebook.react.views.textinput.ReactTextInputManager
+11-09 09:18:47.275 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.facebook.react.views.text.SelectableTextViewManager
+11-09 09:18:47.275 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.gesturehandler.react.RNGestureHandlerRootViewManager
+11-09 09:18:47.276 23294 23341 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.facebook.react.views.virtual.view.ReactVirtualViewManager
+11-09 09:18:47.280 23294 23341 I NitroModules: Loading NitroModules C++ library...
+11-09 09:18:47.281 23294 23341 I NitroModules: Successfully loaded NitroModules C++ library!
+11-09 09:18:47.370  1233  1551 I SDM     : PipeAllocSdma2::CalculatePipeNumToDedicate: num_vig: 0, num_dma: 1
+11-09 09:18:47.371  2259  2259 D SurfaceFlinger: Finished setting power mode 2 on display 4630946482288158084
+11-09 09:18:47.371  2127  2517 D SurfaceControl: Excessive delay in setPowerMode()
+11-09 09:18:47.372  2127  2156 I DisplayDeviceRepository: Display device changed state: "Screen-2", ON
+11-09 09:18:47.372  2127  2184 I DisplayPowerController[4]: BrightnessEvent: disp=4, physDisp=local:4630946482288158084, brt=0.5984252, initBrt=0.5984252, rcmdBrt=NaN, preBrt=NaN, lux=0.0, preLux=0.0, hbmMax=1.0, hbmMode=off, rbcStrength=-1, powerFactor=1.0, thrmMax=1.0, wasShortTermModelActive=false, flags=, reason=manual, autoBrightness=false
+11-09 09:18:47.372  2127  2184 W PowerManagerService: Screen on took 491 ms
+11-09 09:18:47.374 23294 23335 E OpenGLRenderer: Unable to match the desired swap behavior.
+11-09 09:18:47.375  2259  2259 E BpTransactionCompletedListener: Failed to transact (-32)
+11-09 09:18:47.376   700   700 I servicemanager: Could not find android.hardware.graphics.allocator.IAllocator/default in the VINTF manifest.
+11-09 09:18:47.377  2127  2154 V WindowManager: Display 4 state is now (2), so update recording?
+11-09 09:18:47.379 23163 23183 E OpenGLRenderer: Unable to match the desired swap behavior.
+11-09 09:18:47.383 23294 23294 W unknown:BridgelessReact: ReactHost{0}.ReactContext.onHostResume()
+11-09 09:18:47.384 23294 23294 W unknown:BridgelessReact: ReactHost{0}.getOrCreateReactInstanceTask(): Executing ReactInstanceEventListeners
+11-09 09:18:47.399  2549  2549 W SysUiState: Ignoring flag update for display: 4
+11-09 09:18:47.399  2549  2549 W SysUiState: java.lang.Throwable
+11-09 09:18:47.399  2549  2549 W SysUiState: 	at com.android.systemui.model.SysUiState.commitUpdate(SysUiState.java:15)
+11-09 09:18:47.399  2549  2549 W SysUiState: 	at com.android.systemui.navigationbar.NavigationBar.updateSystemUiStateFlags(NavigationBar.java:83)
+11-09 09:18:47.399  2549  2549 W SysUiState: 	at com.android.systemui.navigationbar.NavigationBar.setWindowState(NavigationBar.java:13)
+11-09 09:18:47.399  2549  2549 W SysUiState: 	at com.android.systemui.statusbar.CommandQueue$H.handleMessage(CommandQueue.java:2035)
+11-09 09:18:47.399  2549  2549 W SysUiState: 	at android.os.Handler.dispatchMessage(Handler.java:106)
+11-09 09:18:47.399  2549  2549 W SysUiState: 	at android.os.Looper.loopOnce(Looper.java:201)
+11-09 09:18:47.399  2549  2549 W SysUiState: 	at android.os.Looper.loop(Looper.java:288)
+11-09 09:18:47.399  2549  2549 W SysUiState: 	at android.app.ActivityThread.main(ActivityThread.java:8195)
+11-09 09:18:47.399  2549  2549 W SysUiState: 	at java.lang.reflect.Method.invoke(Native Method)
+11-09 09:18:47.399  2549  2549 W SysUiState: 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:548)
+11-09 09:18:47.399  2549  2549 W SysUiState: 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:942)
+11-09 09:18:47.399  2549  2549 W SysUiState: Ignoring flag update for display: 4
+11-09 09:18:47.399  2549  2549 W SysUiState: java.lang.Throwable
+11-09 09:18:47.399  2549  2549 W SysUiState: 	at com.android.systemui.model.SysUiState.commitUpdate(SysUiState.java:15)
+11-09 09:18:47.399  2549  2549 W SysUiState: 	at com.android.systemui.navigationbar.NavigationBar.updateSystemUiStateFlags(NavigationBar.java:83)
+11-09 09:18:47.399  2549  2549 W SysUiState: 	at com.android.systemui.navigationbar.NavigationBar.onSystemBarAttributesChanged(NavigationBar.java:81)
+11-09 09:18:47.399  2549  2549 W SysUiState: 	at com.android.systemui.statusbar.CommandQueue$H.handleMessage(CommandQueue.java:2242)
+11-09 09:18:47.399  2549  2549 W SysUiState: 	at android.os.Handler.dispatchMessage(Handler.java:106)
+11-09 09:18:47.399  2549  2549 W SysUiState: 	at android.os.Looper.loopOnce(Looper.java:201)
+11-09 09:18:47.399  2549  2549 W SysUiState: 	at android.os.Looper.loop(Looper.java:288)
+11-09 09:18:47.399  2549  2549 W SysUiState: 	at android.app.ActivityThread.main(ActivityThread.java:8195)
+11-09 09:18:47.399  2549  2549 W SysUiState: 	at java.lang.reflect.Method.invoke(Native Method)
+11-09 09:18:47.399  2549  2549 W SysUiState: 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:548)
+11-09 09:18:47.399  2549  2549 W SysUiState: 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:942)
+11-09 09:18:47.401 23294 23294 I ExpoModulesCore: ✅ JSI interop was installed
+11-09 09:18:47.467 23294 23341 I ReactNativeJS: Running "main"
+11-09 09:18:47.469  2127  6865 D CompatibilityChangeReporter: Compat change id reported: 149924527; UID 10128; state: ENABLED
+11-09 09:18:47.469  2127  6865 D CompatibilityChangeReporter: Compat change id reported: 132649864; UID 10128; state: DISABLED
+11-09 09:18:47.469  2127  6865 D CompatibilityChangeReporter: Compat change id reported: 182734110; UID 10128; state: ENABLED
+11-09 09:18:47.470  3389  8799 W MediaProvider: isAppCloneUserPair for user 0: false
+11-09 09:18:47.471  3389  8799 V MediaProvider: Inserted id:1000106062 less than next row id backup:1000107000.
+11-09 09:18:47.475  3389  8799 D MediaProvider: Open with FUSE. FilePath: /storage/emulated/0/Download/Paseo diagnostics/paseo-diagnostics-1794187127467-41ed2b90-0.jsonl. Uid: 10128. Media Capabilities Uid: 0. ShouldRedact: false. ShouldTranscode: false
+11-09 09:18:47.491 17582 19106 I NearbySharing: Network state changed: NetworkState(isRestricted=false, isOnline=true, isCongested=false, isMetered=false, isWifiConnected=true)
+11-09 09:18:47.493  2127  2423 I InputManager: isFocusWinChanged curId 0 mLastFocusDisplay 0
+11-09 09:18:47.493  2127  2423 I InputManager: notifyFocusChanged
+11-09 09:18:47.495  2127  7695 D CompatibilityChangeReporter: Compat change id reported: 214016041; UID 10128; state: ENABLED
+11-09 09:18:47.495  2127  7695 I InputMethodManagerService: isImeFixed false
+11-09 09:18:47.495  2127  2153 E ActivityTaskManager: Displayed sh.paseo.debug/.MainActivity: +565ms
+11-09 09:18:47.501  2127  6865 I WindowManager: updateInputMethodTargetWindow getDisplayId 0
+11-09 09:18:47.502 17824 17824 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1552 onStartInput(EditorInfo{EditorInfo{packageName=sh.paseo.debug, inputType=0, inputTypeString=NULL, enableLearning=false, autoCorrection=false, autoComplete=false, imeOptions=0, privateImeOptions=null, actionName=UNSPECIFIED, actionLabel=null, initialSelStart=-1, initialSelEnd=-1, initialCapsMode=0, label=null, fieldId=-1, fieldName=null, extras=null, hintText=null, hintLocales=[]}}, false)
+11-09 09:18:47.502 23294 23294 I InsetsSourceConsumer: setControl gSourceControl control InsetsSourceControl: {type=ITYPE_IME, mSurfacePosition=Point(591, 969), mInsetsHint=Insets{left=0, top=0, right=0, bottom=111}}
+11-09 09:18:47.503 17824 17824 W LatinInputMethodServiceBase: LatinInputMethodServiceBase.updateInputViewCoverNavigation():365 Null input view, cannot update padding!
+11-09 09:18:47.505 17824 20635 I Module  : DeviceLockedStatusModuleProvider$Module.updateDeviceLockedStatusInternal():119 repeatCheckTimes = 1, locked = false
+11-09 09:18:47.509  3389  8799 I MediaProvider: Deleted 1 0 0 0 0 0 0 items on external due to sh.paseo.debug
+11-09 09:18:47.523  3389  3636 V MediaProvider: Inserted id:1000106062 less than next row id backup:1000107000.
+11-09 09:18:47.528  2549  2611 I ViewRootImpl: doDie
+11-09 09:18:47.528  2549  2611 I ViewRootImpl: destroy SettingsObserver
+11-09 09:18:47.529  2127  6871 D CoreBackPreview: Window{38ec143 u0 Splash Screen sh.paseo.debug}: Setting back callback null
+11-09 09:18:47.530  2127  6865 W InputManager-JNI: Input channel object '38ec143 Splash Screen sh.paseo.debug (client)' was disposed without first being removed with the input manager!
+11-09 09:18:47.533 17582 17633 I FontLog : (REDACTED) Received query %s, URI %s
+11-09 09:18:47.533 17582 17633 I FontLog : (REDACTED) Query [%s] resolved to %s
+11-09 09:18:47.534 17582 17633 I FontLog : (REDACTED) Fetch %s end status %s
+11-09 09:18:47.535 17582 18208 I FontLog : (REDACTED) Pulling font file for id = %d, cache size = %d
+11-09 09:18:47.537 17582 18208 I FontLog : (REDACTED) Pulling font file for id = %d, cache size = %d
+11-09 09:18:47.580  2766  2972 E rsinput : processData(406)rev_times=762518 data0=0x1, length=1
+11-09 09:18:47.581  2766  2972 E rsinput : get_joystick_frame(554)rate:0
+11-09 09:18:47.604  2766  2972 E rsinput : processData(406)rev_times=762520 data0=0x5, length=1
+11-09 09:18:47.613  2766  2972 E rsinput : processData(406)rev_times=762522 data0=0x6, length=2
+11-09 09:18:47.613  2766  2972 E rsinput : processData(437)mcu app flash size=22528
+11-09 09:18:47.624  2766  2972 E rsinput : processData(406)rev_times=762524 data0=0x2, length=34
+11-09 09:18:47.633  2766  2972 E rsinput : processVersion(368)mcu version=V02.09.001.01 2025-09-05 10:35:50, length=33
+11-09 09:18:47.634  2766  2972 E rsinput : openUpgradeFileInfo(442)pBuf=20250905_103550
+11-09 09:18:47.634  2766  2972 E rsinput : appmd5sum=4a95145374070f3b89793a4483ab99e3, bufTemp=20250905_103550
+11-09 09:18:47.634  2766  2972 E rsinput : openUpgradeFileInfo(444)mcu的版本已经是最新的了 version=V02.09.001.01 2025-09-05 10:35:50
+11-09 09:18:47.635  2766  2972 E rsinput : openUpgradeFileInfo(445)upgrade version is same, Don`t need upgrade
+11-09 09:18:47.794 23294 23294 I ReactNative: [GESTURE HANDLER] Initialize gesture handler for root view com.facebook.react.runtime.ReactSurfaceView{a08645a V.E...... .......D 0,0-1920,1080 #1}
+11-09 09:18:48.013  3389  8799 D MediaProvider: Open with FUSE. FilePath: /storage/emulated/0/Download/Paseo diagnostics/paseo-diagnostics-1794187127467-41ed2b90-0.jsonl. Uid: 10128. Media Capabilities Uid: 0. ShouldRedact: false. ShouldTranscode: false
+11-09 09:18:48.015 23294 23294 D CompatibilityChangeReporter: Compat change id reported: 171228096; UID 10128; state: ENABLED
+11-09 09:18:48.024  3389  3636 V MediaProvider: Inserted id:1000106062 less than next row id backup:1000107000.
+11-09 09:18:48.030 23294 23342 I WebViewFactory: Loading com.android.webview version 109.0.5414.123 (code 541412303)
+11-09 09:18:48.031 23294 23341 I ReactNativeJNI: instanceHandle is null, event of type topWillAppear will be dropped
+11-09 09:18:48.032 23294 23342 D nativeloader: classloader namespace configured for unbundled product apk. library_path=/product/app/webview/lib/arm64:/product/app/webview/webview.apk!/lib/arm64-v8a:/product/lib64:/system/product/lib64
+11-09 09:18:48.040 23294 23342 I cr_WVCFactoryProvider: Loaded version=109.0.5414.123 minSdkVersion=24 isBundle=false multiprocess=true packageId=2
+11-09 09:18:48.046 23294 23342 I cr_LibraryLoader: Successfully loaded native library
+11-09 09:18:48.046 23294 23342 I cr_CachingUmaRecorder: Flushed 9 samples from 9 histograms.
+11-09 09:18:48.057 23294 23382 D TrafficStats: tagSocket(136) with statsTag=0xffffffff, statsUid=-1
+11-09 09:18:48.062 23294 23341 D jni_lib_merge: Entering merged library JNI_OnLoad.
+11-09 09:18:48.062 23294 23341 D jni_lib_merge: Preparing 13 pre-merged libs (including stub)
+11-09 09:18:48.062 23294 23341 D jni_lib_merge: Preparing to register libfabricjni_so.  onload_func: 0x76f6fda5e8
+11-09 09:18:48.062 23294 23341 D jni_lib_merge: Preparing to register libreact_devsupportjni_so.  onload_func: 0x76f70aec4c
+11-09 09:18:48.062 23294 23341 D jni_lib_merge: Preparing to register libreact_featureflagsjni_so.  onload_func: 0x76f70cb068
+11-09 09:18:48.062 23294 23341 D jni_lib_merge: Preparing to register libreact_newarchdefaults_so.  onload_func: 0x76f710edd4
+11-09 09:18:48.062 23294 23341 D jni_lib_merge: Preparing to register libreact_tracingjni_so.  onload_func: 0x76f71f99c0
+11-09 09:18:48.062 23294 23341 D jni_lib_merge: Preparing to register libreactnativeblob_so.  onload_func: 0x76f71fec54
+11-09 09:18:48.062 23294 23341 D jni_lib_merge: Preparing to register libreactnativejni_so.  onload_func: 0x76f720ac58
+11-09 09:18:48.062 23294 23341 D jni_lib_merge: Preparing to register libreactnativejni_common_so.  onload_func: 0x76f720db1c
+11-09 09:18:48.062 23294 23341 D jni_lib_merge: Preparing to register librninstance_so.  onload_func: 0x76f7233164
+11-09 09:18:48.062 23294 23341 D jni_lib_merge: Preparing to register libturbomodulejsijni_so.  onload_func: 0x76f72de580
+11-09 09:18:48.062 23294 23341 D jni_lib_merge: Preparing to register libuimanagerjni_so.  onload_func: 0x76f72e4f94
+11-09 09:18:48.062 23294 23341 D jni_lib_merge: Preparing to register libyoga_so.  onload_func: 0x76f72ec56c
+11-09 09:18:48.062 23294 23341 D jni_lib_merge: About to register 12 actual methods.
+11-09 09:18:48.063 23294 23341 W ReactNativeJS: '[HostRuntime] bootstrap probe failed', { endpoint: 'localhost:6767',
+11-09 09:18:48.063 23294 23341 W ReactNativeJS:   error: 
+11-09 09:18:48.063 23294 23341 W ReactNativeJS:    { [DaemonConnectionTestError: Failed to connect to localhost/127.0.0.1:6767]
+11-09 09:18:48.063 23294 23341 W ReactNativeJS:      name: 'DaemonConnectionTestError',
+11-09 09:18:48.063 23294 23341 W ReactNativeJS:      reason: 'Failed to connect to localhost/127.0.0.1:6767',
+11-09 09:18:48.063 23294 23341 W ReactNativeJS:      lastError: 'Failed to connect to localhost/127.0.0.1:6767',
+11-09 09:18:48.063 23294 23341 W ReactNativeJS:      authFailureReason: null } }
+11-09 09:18:48.069 23294 23379 D TrafficStats: tagSocket(103) with statsTag=0xffffffff, statsUid=-1
+11-09 09:18:48.268  3389  8799 D MediaProvider: Open with FUSE. FilePath: /storage/emulated/0/Download/Paseo diagnostics/paseo-diagnostics-1794187127467-41ed2b90-0.jsonl. Uid: 10128. Media Capabilities Uid: 0. ShouldRedact: false. ShouldTranscode: false
+11-09 09:18:48.286  3389  3636 V MediaProvider: Inserted id:1000106062 less than next row id backup:1000107000.
+11-09 09:18:48.523  3389  8799 D MediaProvider: Open with FUSE. FilePath: /storage/emulated/0/Download/Paseo diagnostics/paseo-diagnostics-1794187127467-41ed2b90-0.jsonl. Uid: 10128. Media Capabilities Uid: 0. ShouldRedact: false. ShouldTranscode: false
+11-09 09:18:48.536  3389  3636 V MediaProvider: Inserted id:1000106062 less than next row id backup:1000107000.
+11-09 09:18:48.953  2646 13801 D ScreenStateReceiver: onReceive ACTION_SCREEN_ON 1
+11-09 09:18:50.432  2127  3405 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+11-09 09:18:51.044  2756  2914 D FanBase : mSmartAction temp control curve; result /sys/devices/virtual/thermal/   null result.temperature = 34.13888931274414 speedPercentage = 20 smartSpeed = 10000
+11-09 09:18:51.955 23410 23410 I me.Stats.Thread: type=1400 audit(0.0:8053): avc: denied { execute_no_trans } for path="/system/bin/service" dev="dm-14" ino=1578 scontext=u:r:system_server:s0 tcontext=u:object_r:system_file:s0 tclass=file permissive=1
+11-09 09:18:52.804 23294 23421 D ProfileInstaller: Installing profile for sh.paseo.debug
+11-09 09:18:53.657 17582 17582 D BoundBrokerSvc: onUnbind: Intent { act=com.google.android.gms.auth.aang.events.services.START dat=chimera-action:/... cmp=com.google.android.gms/.chimera.PersistentApiService }
+11-09 09:18:53.760 17582 17582 D BoundBrokerSvc: onUnbind: Intent { act=com.google.android.gms.feedback.internal.IFeedbackService dat=chimera-action:/... cmp=com.google.android.gms/.chimera.GmsApiService }
+11-09 09:18:53.786  3389  8799 D MediaProvider: Open with FUSE. FilePath: /storage/emulated/0/Download/Paseo diagnostics/paseo-diagnostics-1794187127467-41ed2b90-0.jsonl. Uid: 10128. Media Capabilities Uid: 0. ShouldRedact: false. ShouldTranscode: false
+11-09 09:18:53.808  3389  3636 V MediaProvider: Inserted id:1000106062 less than next row id backup:1000107000.
+11-09 09:18:53.954  2127  2156 I InputManager-JNI: Viewport [0] to add: local:4630946441858561667, isActive: true
+11-09 09:18:53.954  2127  2156 I InputManager-JNI: Viewport [1] to add: local:4630946482288158084, isActive: true
+11-09 09:18:53.956  2127  2424 I InputReader: Reconfiguring input devices, changes=DISPLAY_INFO | 
+11-09 09:18:53.957  2127  2424 I InputReader: Device reconfigured: id=7, name='fts_ts', size 1080x1920, orientation 0, mode 1, display id 0
+11-09 09:18:53.957  2127  2424 I InputReader: Device reconfigured: id=6, name='fts_ts_3', size 1080x1240, orientation 0, mode 1, display id 4
+11-09 09:18:53.964 17824 17824 I PkModeUpdater: PkModeUpdater.refreshDevices():212 refreshing devices
+11-09 09:18:53.965 17824 17824 I PkModeUpdater: PkModeUpdater.refreshDevices():212 refreshing devices
+11-09 09:18:53.970 17824 17824 I PkModeUpdater: PkModeUpdater.refreshDevices():212 refreshing devices
+11-09 09:18:55.057  2756  2914 D FanBase : mSmartAction temp control curve; result /sys/devices/virtual/thermal/   null result.temperature = 35.338890075683594 speedPercentage = 20 smartSpeed = 10000
+11-09 09:18:56.466  1418  1621 D pservice: cpu_init boot_completed cpugpumode=0
+11-09 09:18:56.471 23443 23443 I sh      : type=1400 audit(0.0:8054): avc: denied { dac_override } for capability=1 scontext=u:r:pservice:s0 tcontext=u:r:pservice:s0 tclass=capability permissive=1
+11-09 09:18:56.471 23443 23443 I sh      : type=1400 audit(0.0:8055): avc: denied { write } for name="scaling_min_freq" dev="sysfs" ino=76234 scontext=u:r:pservice:s0 tcontext=u:object_r:sysfs_devices_system_cpu:s0 tclass=file permissive=1
+11-09 09:18:56.527 23449 23449 I sh      : type=1400 audit(0.0:8056): avc: denied { write } for name="min_pwrlevel" dev="sysfs" ino=124339 scontext=u:r:pservice:s0 tcontext=u:object_r:vendor_sysfs_kgsl:s0 tclass=file permissive=1
+11-09 09:18:56.527 23449 23449 I sh      : type=1400 audit(0.0:8057): avc: denied { open } for path="/sys/devices/platform/soc/3d00000.qcom,kgsl-3d0/kgsl/kgsl-3d0/min_pwrlevel" dev="sysfs" ino=124339 scontext=u:r:pservice:s0 tcontext=u:object_r:vendor_sysfs_kgsl:s0 tclass=file permissive=1
+11-09 09:18:57.016 17582 19106 I NearbyPresence: (REDACTED) %s verified [==] new request %s equals to the old request
+11-09 09:18:57.030  2127  2156 I InputManager-JNI: Viewport [0] to add: local:4630946441858561667, isActive: true
+11-09 09:18:57.030  2127  2156 I InputManager-JNI: Viewport [1] to add: local:4630946482288158084, isActive: true
+11-09 09:18:57.032  2127  2424 I InputReader: Reconfiguring input devices, changes=DISPLAY_INFO | 
+11-09 09:18:57.032  2127  2424 I InputReader: Device reconfigured: id=7, name='fts_ts', size 1080x1920, orientation 0, mode 1, display id 0
+11-09 09:18:57.033  2127  2424 I InputReader: Device reconfigured: id=6, name='fts_ts_3', size 1080x1240, orientation 0, mode 1, display id 4
+11-09 09:18:57.036 17824 17824 I PkModeUpdater: PkModeUpdater.refreshDevices():212 refreshing devices
+11-09 09:18:57.038 17824 17824 I PkModeUpdater: PkModeUpdater.refreshDevices():212 refreshing devices
+11-09 09:18:57.039 17824 17824 I PkModeUpdater: PkModeUpdater.refreshDevices():212 refreshing devices
+11-09 09:18:57.084 23294 23312 W sh.paseo.debug: Cleared Reference was only reachable from finalizer (only reported once)
+11-09 09:18:57.090 23294 23314 W System  : A resource failed to call release. 
+11-09 09:18:58.057  3389  8799 D MediaProvider: Open with FUSE. FilePath: /storage/emulated/0/Download/Paseo diagnostics/paseo-diagnostics-1794187127467-41ed2b90-0.jsonl. Uid: 10128. Media Capabilities Uid: 0. ShouldRedact: false. ShouldTranscode: false
+11-09 09:18:58.066  3389  3636 V MediaProvider: Inserted id:1000106062 less than next row id backup:1000107000.
+11-09 09:18:58.655 23294 23341 W ReactNativeJS: 'relay_e2ee_channel_error', { err: 
+11-09 09:18:58.655 23294 23341 W ReactNativeJS:    { name: 'Error',
+11-09 09:18:58.655 23294 23341 W ReactNativeJS:      message: 'WebSocket not open (readyState=2)',
+11-09 09:18:58.655 23294 23341 W ReactNativeJS:      stack: 'Error: WebSocket not open (readyState=2)\n    at send (address at index.android.bundle:1:11882990)\n    at send (address at index.android.bundle:1:10575276)\n    at sendHello (address at index.android.bundle:1:12489969)\n    at anonymous (address at index.android.bundle:1:12490077)' } }
+11-09 09:18:58.815  3389  8799 D MediaProvider: Open with FUSE. FilePath: /storage/emulated/0/Download/Paseo diagnostics/paseo-diagnostics-1794187127467-41ed2b90-0.jsonl. Uid: 10128. Media Capabilities Uid: 0. ShouldRedact: false. ShouldTranscode: false
+11-09 09:18:58.829  3389  3636 V MediaProvider: Inserted id:1000106062 less than next row id backup:1000107000.
+11-09 09:18:59.074  2756  2914 D FanBase : mSmartAction temp control curve; result /sys/devices/virtual/thermal/   null result.temperature = 33.82777786254883 speedPercentage = 20 smartSpeed = 10000
+11-09 09:18:59.670 23294 23341 W ReactNativeJS: 'relay_e2ee_channel_error', { err: 
+11-09 09:18:59.670 23294 23341 W ReactNativeJS:    { name: 'Error',
+11-09 09:18:59.670 23294 23341 W ReactNativeJS:      message: 'WebSocket not open (readyState=2)',
+11-09 09:18:59.670 23294 23341 W ReactNativeJS:      stack: 'Error: WebSocket not open (readyState=2)\n    at send (address at index.android.bundle:1:11882990)\n    at send (address at index.android.bundle:1:10575276)\n    at sendHello (address at index.android.bundle:1:12489969)\n    at anonymous (address at index.android.bundle:1:12490077)' } }
+11-09 09:19:00.061  2127  2156 I InputManager-JNI: Viewport [0] to add: local:4630946441858561667, isActive: true
+11-09 09:19:00.062  2127  2156 I InputManager-JNI: Viewport [1] to add: local:4630946482288158084, isActive: true
+11-09 09:19:00.064  2127  2424 I InputReader: Reconfiguring input devices, changes=DISPLAY_INFO | 
+11-09 09:19:00.065  2127  2424 I InputReader: Device reconfigured: id=7, name='fts_ts', size 1080x1920, orientation 0, mode 1, display id 0
+11-09 09:19:00.066  2127  2424 I InputReader: Device reconfigured: id=6, name='fts_ts_3', size 1080x1240, orientation 0, mode 1, display id 4
+11-09 09:19:00.075 17824 17824 I PkModeUpdater: PkModeUpdater.refreshDevices():212 refreshing devices
+11-09 09:19:00.076 17824 17824 I PkModeUpdater: PkModeUpdater.refreshDevices():212 refreshing devices
+11-09 09:19:00.077 17824 17824 I PkModeUpdater: PkModeUpdater.refreshDevices():212 refreshing devices
+11-09 09:19:00.102 23294 23382 D TrafficStats: tagSocket(5) with statsTag=0xffffffff, statsUid=-1
+11-09 09:19:00.325  3389  8799 D MediaProvider: Open with FUSE. FilePath: /storage/emulated/0/Download/Paseo diagnostics/paseo-diagnostics-1794187127467-41ed2b90-0.jsonl. Uid: 10128. Media Capabilities Uid: 0. ShouldRedact: false. ShouldTranscode: false
+11-09 09:19:00.341  3389  3636 V MediaProvider: Inserted id:1000106062 less than next row id backup:1000107000.
+11-09 09:19:00.834  3389  8799 D MediaProvider: Open with FUSE. FilePath: /storage/emulated/0/Download/Paseo diagnostics/paseo-diagnostics-1794187127467-41ed2b90-0.jsonl. Uid: 10128. Media Capabilities Uid: 0. ShouldRedact: false. ShouldTranscode: false
+11-09 09:19:00.848  3389  3636 V MediaProvider: Inserted id:1000106062 less than next row id backup:1000107000.
+11-09 09:19:01.967 17582 17582 D BoundBrokerSvc: onUnbind: Intent { act=com.google.android.gms.pay.service.BIND dat=chimera-action:/... cmp=com.google.android.gms/.chimera.GmsApiService }
+11-09 09:19:02.308 23471 23471 W ProcessState: Extra binder thread started, but 0 threads requested. Do not use *startThreadPool when zero threads are requested.
+11-09 09:19:02.342   700   700 I servicemanager: Could not find android.hardware.graphics.allocator.IAllocator/default in the VINTF manifest.
+11-09 09:19:02.344 23471 23473 I AdrenoUtils: <ReadGpuID:407>: Reading chip ID through GSL
+11-09 09:19:02.459  3389  3389 I com.android.providers.media.module: type=1400 audit(0.0:8058): avc: denied { search } for comm=4173796E635461736B202331 name="tmp" dev="dm-21" ino=99 scontext=u:r:mediaprovider_app:s0:c109,c256,c512,c768 tcontext=u:object_r:shell_data_file:s0 tclass=dir permissive=1 app=com.android.providers.media.module
+11-09 09:19:02.465  3389  4372 I MediaProvider: Begin Intent { act=android.intent.action.MEDIA_SCANNER_SCAN_FILE dat=file:///... flg=0x1400010 cmp=com.android.providers.media.module/com.android.providers.media.MediaService }
+11-09 09:19:02.459  3389  3389 I com.android.providers.media.module: type=1400 audit(0.0:8059): avc: denied { read } for comm=4173796E635461736B202331 name="a11-top.png" dev="dm-21" ino=5234 scontext=u:r:mediaprovider_app:s0:c109,c256,c512,c768 tcontext=u:object_r:shell_data_file:s0 tclass=file permissive=1 app=com.android.providers.media.module
+11-09 09:19:02.459  3389  3389 I com.android.providers.media.module: type=1400 audit(0.0:8060): avc: denied { open } for comm=4173796E635461736B202331 path="/data/local/tmp/a11-top.png" dev="dm-21" ino=5234 scontext=u:r:mediaprovider_app:s0:c109,c256,c512,c768 tcontext=u:object_r:shell_data_file:s0 tclass=file permissive=1 app=com.android.providers.media.module
+11-09 09:19:02.473  3389  4372 W ModernMediaScanner: Failed to apply ContentProviderOperation(type=insert uri=content://media/internal/file values={instance_id=null, compilation=null, disc_number=null, duration=null, album_artist=null, description=null, resolution=1920×1080, orientation=null, artist=null, author=null, height=1080, is_drm=0, date_modified=1770366536, writer=null, composer=null, _modifier=3, datetaken=null, mime_type=image/png, bitrate=null, cd_track_number=null, xmp=[], year=null, _data=/data/local/tmp/a11-top.png, _size=126222, album=null, genre=null, title=a11-top, width=1920, document_id=null, capture_framerate=null, _special_format=0, num_tracks=null, original_document_id=null, media_type=1} exceptionAllowed)
+11-09 09:19:02.473  3389  4372 W ModernMediaScanner: java.lang.IllegalArgumentException: Requested path /data/local/tmp/a11-top.png doesn't appear under [/system/media, /oem/media, /product/media]
+11-09 09:19:02.473  3389  4372 W ModernMediaScanner: 	at com.android.providers.media.MediaProvider.insert(MediaProvider.java:4658)
+11-09 09:19:02.473  3389  4372 W ModernMediaScanner: 	at android.content.ContentProviderOperation.applyInternal(ContentProviderOperation.java:375)
+11-09 09:19:02.473  3389  4372 W ModernMediaScanner: 	at android.content.ContentProviderOperation.apply(ContentProviderOperation.java:347)
+11-09 09:19:02.473  3389  4372 W ModernMediaScanner: 	at android.content.ContentProvider.applyBatch(ContentProvider.java:2485)
+11-09 09:19:02.473  3389  4372 W ModernMediaScanner: 	at com.android.providers.media.MediaProvider.applyBatch(MediaProvider.java:5001)
+11-09 09:19:02.473  3389  4372 W ModernMediaScanner: 	at android.content.ContentProvider.applyBatch(ContentProvider.java:2476)
+11-09 09:19:02.473  3389  4372 W ModernMediaScanner: 	at android.content.ContentResolver.applyBatch(ContentResolver.java:2233)
+11-09 09:19:02.473  3389  4372 W ModernMediaScanner: 	at com.android.providers.media.scan.ModernMediaScanner$Scan.applyPending(ModernMediaScanner.java:935)
+11-09 09:19:02.473  3389  4372 W ModernMediaScanner: 	at com.android.providers.media.scan.ModernMediaScanner$Scan.walkFileTree(ModernMediaScanner.java:454)
+11-09 09:19:02.473  3389  4372 W ModernMediaScanner: 	at com.android.providers.media.scan.ModernMediaScanner$Scan.runInternal(ModernMediaScanner.java:416)
+11-09 09:19:02.473  3389  4372 W ModernMediaScanner: 	at com.android.providers.media.scan.ModernMediaScanner$Scan.run(ModernMediaScanner.java:405)
+11-09 09:19:02.473  3389  4372 W ModernMediaScanner: 	at com.android.providers.media.scan.ModernMediaScanner.scanFile(ModernMediaScanner.java:271)
+11-09 09:19:02.473  3389  4372 W ModernMediaScanner: 	at com.android.providers.media.MediaProvider.scanFile(MediaProvider.java:1694)
+11-09 09:19:02.473  3389  4372 W ModernMediaScanner: 	at com.android.providers.media.MediaService.onScanFile(MediaService.java:225)
+11-09 09:19:02.473  3389  4372 W ModernMediaScanner: 	at com.android.providers.media.MediaService.onHandleWork(MediaService.java:85)
+11-09 09:19:02.473  3389  4372 W ModernMediaScanner: 	at androidx.core.app.JobIntentService$CommandProcessor.doInBackground(JobIntentService.java:396)
+11-09 09:19:02.473  3389  4372 W ModernMediaScanner: 	at androidx.core.app.JobIntentService$CommandProcessor.doInBackground(JobIntentService.java:387)
+11-09 09:19:02.473  3389  4372 W ModernMediaScanner: 	at android.os.AsyncTask$3.call(AsyncTask.java:394)
+11-09 09:19:02.473  3389  4372 W ModernMediaScanner: 	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+11-09 09:19:02.473  3389  4372 W ModernMediaScanner: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1137)
+11-09 09:19:02.473  3389  4372 W ModernMediaScanner: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:637)
+11-09 09:19:02.473  3389  4372 W ModernMediaScanner: 	at java.lang.Thread.run(Thread.java:1012)
+11-09 09:19:02.475  3389  4372 I MediaProvider: End Intent { act=android.intent.action.MEDIA_SCANNER_SCAN_FILE dat=file:///... flg=0x1400010 cmp=com.android.providers.media.module/com.android.providers.media.MediaService }
+11-09 09:19:02.597 23479 23479 W ProcessState: Extra binder thread started, but 0 threads requested. Do not use *startThreadPool when zero threads are requested.
+11-09 09:19:02.630   700   700 I servicemanager: Could not find android.hardware.graphics.allocator.IAllocator/default in the VINTF manifest.
+11-09 09:19:02.633 23479 23481 I AdrenoUtils: <ReadGpuID:407>: Reading chip ID through GSL
+11-09 09:19:02.769  3389  4372 I MediaProvider: Begin Intent { act=android.intent.action.MEDIA_SCANNER_SCAN_FILE dat=file:///... flg=0x1400010 cmp=com.android.providers.media.module/com.android.providers.media.MediaService }
+11-09 09:19:02.777  3389  4372 W ModernMediaScanner: Failed to apply ContentProviderOperation(type=insert uri=content://media/internal/file values={instance_id=null, compilation=null, disc_number=null, duration=null, album_artist=null, description=null, resolution=1240×1080, orientation=null, artist=null, author=null, height=1080, is_drm=0, date_modified=1770366536, writer=null, composer=null, _modifier=3, datetaken=null, mime_type=image/png, bitrate=null, cd_track_number=null, xmp=[], year=null, _data=/data/local/tmp/a11-bottom.png, _size=559608, album=null, genre=null, title=a11-bottom, width=1240, document_id=null, capture_framerate=null, _special_format=0, num_tracks=null, original_document_id=null, media_type=1} exceptionAllowed)
+11-09 09:19:02.777  3389  4372 W ModernMediaScanner: java.lang.IllegalArgumentException: Requested path /data/local/tmp/a11-bottom.png doesn't appear under [/system/media, /oem/media, /product/media]
+11-09 09:19:02.777  3389  4372 W ModernMediaScanner: 	at com.android.providers.media.MediaProvider.insert(MediaProvider.java:4658)
+11-09 09:19:02.777  3389  4372 W ModernMediaScanner: 	at android.content.ContentProviderOperation.applyInternal(ContentProviderOperation.java:375)
+11-09 09:19:02.777  3389  4372 W ModernMediaScanner: 	at android.content.ContentProviderOperation.apply(ContentProviderOperation.java:347)
+11-09 09:19:02.777  3389  4372 W ModernMediaScanner: 	at android.content.ContentProvider.applyBatch(ContentProvider.java:2485)
+11-09 09:19:02.777  3389  4372 W ModernMediaScanner: 	at com.android.providers.media.MediaProvider.applyBatch(MediaProvider.java:5001)
+11-09 09:19:02.777  3389  4372 W ModernMediaScanner: 	at android.content.ContentProvider.applyBatch(ContentProvider.java:2476)
+11-09 09:19:02.777  3389  4372 W ModernMediaScanner: 	at android.content.ContentResolver.applyBatch(ContentResolver.java:2233)
+11-09 09:19:02.777  3389  4372 W ModernMediaScanner: 	at com.android.providers.media.scan.ModernMediaScanner$Scan.applyPending(ModernMediaScanner.java:935)
+11-09 09:19:02.777  3389  4372 W ModernMediaScanner: 	at com.android.providers.media.scan.ModernMediaScanner$Scan.walkFileTree(ModernMediaScanner.java:454)
+11-09 09:19:02.777  3389  4372 W ModernMediaScanner: 	at com.android.providers.media.scan.ModernMediaScanner$Scan.runInternal(ModernMediaScanner.java:416)
+11-09 09:19:02.777  3389  4372 W ModernMediaScanner: 	at com.android.providers.media.scan.ModernMediaScanner$Scan.run(ModernMediaScanner.java:405)
+11-09 09:19:02.777  3389  4372 W ModernMediaScanner: 	at com.android.providers.media.scan.ModernMediaScanner.scanFile(ModernMediaScanner.java:271)
+11-09 09:19:02.777  3389  4372 W ModernMediaScanner: 	at com.android.providers.media.MediaProvider.scanFile(MediaProvider.java:1694)
+11-09 09:19:02.777  3389  4372 W ModernMediaScanner: 	at com.android.providers.media.MediaService.onScanFile(MediaService.java:225)
+11-09 09:19:02.777  3389  4372 W ModernMediaScanner: 	at com.android.providers.media.MediaService.onHandleWork(MediaService.java:85)
+11-09 09:19:02.777  3389  4372 W ModernMediaScanner: 	at androidx.core.app.JobIntentService$CommandProcessor.doInBackground(JobIntentService.java:396)
+11-09 09:19:02.777  3389  4372 W ModernMediaScanner: 	at androidx.core.app.JobIntentService$CommandProcessor.doInBackground(JobIntentService.java:387)
+11-09 09:19:02.777  3389  4372 W ModernMediaScanner: 	at android.os.AsyncTask$3.call(AsyncTask.java:394)
+11-09 09:19:02.777  3389  4372 W ModernMediaScanner: 	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+11-09 09:19:02.777  3389  4372 W ModernMediaScanner: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1137)
+11-09 09:19:02.777  3389  4372 W ModernMediaScanner: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:637)
+11-09 09:19:02.777  3389  4372 W ModernMediaScanner: 	at java.lang.Thread.run(Thread.java:1012)
+11-09 09:19:02.779  3389  4372 I MediaProvider: End Intent { act=android.intent.action.MEDIA_SCANNER_SCAN_FILE dat=file:///... flg=0x1400010 cmp=com.android.providers.media.module/com.android.providers.media.MediaService }
+11-09 09:19:03.094  2756  2914 D FanBase : mSmartAction temp control curve; result /sys/devices/virtual/thermal/   null result.temperature = 34.516666412353516 speedPercentage = 20 smartSpeed = 10000
+11-09 09:19:03.087  2756  2756 I pool-2-thread-4: type=1400 audit(0.0:8061): avc: denied { write } for name="duty" dev="sysfs" ino=99179 scontext=u:r:system_app:s0 tcontext=u:object_r:sysfs:s0 tclass=file permissive=1
+11-09 09:19:03.087  2756  2756 I pool-2-thread-4: type=1400 audit(0.0:8062): avc: denied { read } for name="duty" dev="sysfs" ino=99179 scontext=u:r:system_app:s0 tcontext=u:object_r:sysfs:s0 tclass=file permissive=1
+11-09 09:19:03.108  2127  2156 I InputManager-JNI: Viewport [0] to add: local:4630946441858561667, isActive: true
+11-09 09:19:03.108  2127  2156 I InputManager-JNI: Viewport [1] to add: local:4630946482288158084, isActive: true
+11-09 09:19:03.109  2127  2424 I InputReader: Reconfiguring input devices, changes=DISPLAY_INFO | 
+11-09 09:19:03.109  2127  2424 I InputReader: Device reconfigured: id=7, name='fts_ts', size 1080x1920, orientation 0, mode 1, display id 0
+11-09 09:19:03.109  2127  2424 I InputReader: Device reconfigured: id=6, name='fts_ts_3', size 1080x1240, orientation 0, mode 1, display id 4
+11-09 09:19:03.112 17824 17824 I PkModeUpdater: PkModeUpdater.refreshDevices():212 refreshing devices
+11-09 09:19:03.113 17824 17824 I PkModeUpdater: PkModeUpdater.refreshDevices():212 refreshing devices
+11-09 09:19:03.114 17824 17824 I PkModeUpdater: PkModeUpdater.refreshDevices():212 refreshing devices
+11-09 09:19:04.208 16255 16255 I Finsky  : [2] SCH: job service start with id 9072.
+11-09 09:19:04.213 17582 23499 I Authzen : [DeviceStateSyncManager] The server is in sync with current state. Nothing to do
+11-09 09:19:04.215 16255 23226 I Finsky  : [173] SCH: Satisfied jobs for 9072 are: 12-1
+11-09 09:19:04.216 16255 23501 I Finsky  : [180] SCH: Job 12-1 starting
+11-09 09:19:04.216 16255 16255 I Finsky  : [2] WM::SCH: Logging work start for 12-1
+11-09 09:19:04.216 16255 16255 I Finsky  : [2] [ContentSync] job started
+11-09 09:19:04.284 16255 23502 E Finsky  : [181] [Counters] attempted to use a non-positive increment for: 9200
+11-09 09:19:04.284 16255 23502 I Finsky  : [181] App states replicator found 23 unowned apps
+11-09 09:19:04.288 16255 16300 I Finsky  : [47] Completed 0 account content syncs with 0 successful.
+11-09 09:19:04.288 16255 16255 I Finsky  : [2] [ContentSync] Installation state replication succeeded.
+11-09 09:19:04.288 16255 16255 I Finsky  : [2] SCH: jobFinished: 12-1. TimeElapsed: 72ms.
+11-09 09:19:04.288 16255 16255 I Finsky  : [2] WM::SCH: Logging work end for 12-1
+11-09 09:19:04.291 16255 16300 I Finsky  : [47] SCH: Scheduling phonesky job Id: 1-1337, CT: 1794167599791, Constraints: [{ L: 34071845, D: 77271845, C: CHARGING_NONE, I: IDLE_NONE, N: NET_ANY, B: BATTERY_ANY }]
+11-09 09:19:04.293 16255 16302 I Finsky  : [48] SCH: Scheduling 1 system job(s)
+11-09 09:19:04.293 16255 16302 I Finsky  : [48] SCH: Scheduling system job Id: 9075, L: 14527343, D: 57727343, C: false, I: false, N: 1
+11-09 09:19:04.296 16255 23501 I Finsky  : [180] SCH: job service finished with id 9072.
+11-09 09:19:04.592 23163 23171 W droid.launcher3: Cleared Reference was only reachable from finalizer (only reported once)
+11-09 09:19:06.161  2127  2156 I InputManager-JNI: Viewport [0] to add: local:4630946441858561667, isActive: true
+11-09 09:19:06.161  2127  2156 I InputManager-JNI: Viewport [1] to add: local:4630946482288158084, isActive: true
+11-09 09:19:06.162  2127  2424 I InputReader: Reconfiguring input devices, changes=DISPLAY_INFO | 
+11-09 09:19:06.163  2127  2424 I InputReader: Device reconfigured: id=7, name='fts_ts', size 1080x1920, orientation 0, mode 1, display id 0
+11-09 09:19:06.163  2127  2424 I InputReader: Device reconfigured: id=6, name='fts_ts_3', size 1080x1240, orientation 0, mode 1, display id 4
+11-09 09:19:06.168 17824 17824 I PkModeUpdater: PkModeUpdater.refreshDevices():212 refreshing devices
+11-09 09:19:06.168 17824 17824 I PkModeUpdater: PkModeUpdater.refreshDevices():212 refreshing devices
+11-09 09:19:06.169 17824 17824 I PkModeUpdater: PkModeUpdater.refreshDevices():212 refreshing devices
+11-09 09:19:06.565  1418  1621 D pservice: cpu_init boot_completed cpugpumode=0
+11-09 09:19:06.563 23509 23509 I pservice: type=1400 audit(0.0:8066): avc: denied { execute } for name="sh" dev="dm-14" ino=1587 scontext=u:r:pservice:s0 tcontext=u:object_r:shell_exec:s0 tclass=file permissive=1
+11-09 09:19:06.563 23509 23509 I pservice: type=1400 audit(0.0:8067): avc: denied { read open } for path="/system/bin/sh" dev="dm-14" ino=1587 scontext=u:r:pservice:s0 tcontext=u:object_r:shell_exec:s0 tclass=file permissive=1
+11-09 09:19:06.563 23509 23509 I pservice: type=1400 audit(0.0:8068): avc: denied { execute_no_trans } for path="/system/bin/sh" dev="dm-14" ino=1587 scontext=u:r:pservice:s0 tcontext=u:object_r:shell_exec:s0 tclass=file permissive=1
+11-09 09:19:06.563 23509 23509 I sh      : type=1400 audit(0.0:8069): avc: denied { map } for path="/system/bin/sh" dev="dm-14" ino=1587 scontext=u:r:pservice:s0 tcontext=u:object_r:shell_exec:s0 tclass=file permissive=1
+11-09 09:19:06.563 23509 23509 I sh      : type=1400 audit(0.0:8070): avc: denied { getattr } for path="/system/bin/sh" dev="dm-14" ino=1587 scontext=u:r:pservice:s0 tcontext=u:object_r:shell_exec:s0 tclass=file permissive=1
+11-09 09:19:07.108  2756  2914 D FanBase : mSmartAction temp control curve; result /sys/devices/virtual/thermal/   null result.temperature = 34.161109924316406 speedPercentage = 20 smartSpeed = 10000
+11-09 09:19:09.209  2127  2156 I InputManager-JNI: Viewport [0] to add: local:4630946441858561667, isActive: true
+11-09 09:19:09.209  2127  2156 I InputManager-JNI: Viewport [1] to add: local:4630946482288158084, isActive: true
+11-09 09:19:09.211  2127  2424 I InputReader: Reconfiguring input devices, changes=DISPLAY_INFO | 
+11-09 09:19:09.211  2127  2424 I InputReader: Device reconfigured: id=7, name='fts_ts', size 1080x1920, orientation 0, mode 1, display id 0
+11-09 09:19:09.211  2127  2424 I InputReader: Device reconfigured: id=6, name='fts_ts_3', size 1080x1240, orientation 0, mode 1, display id 4
+11-09 09:19:09.219 17824 17824 I PkModeUpdater: PkModeUpdater.refreshDevices():212 refreshing devices
+11-09 09:19:09.223 17824 17824 I PkModeUpdater: PkModeUpdater.refreshDevices():212 refreshing devices
+11-09 09:19:09.224 17824 17824 I PkModeUpdater: PkModeUpdater.refreshDevices():212 refreshing devices
+11-09 09:19:10.105  3389  8799 D MediaProvider: Open with FUSE. FilePath: /storage/emulated/0/Download/Paseo diagnostics/paseo-diagnostics-1794187127467-41ed2b90-0.jsonl. Uid: 10128. Media Capabilities Uid: 0. ShouldRedact: false. ShouldTranscode: false
+11-09 09:19:10.117  3389  3636 V MediaProvider: Inserted id:1000106062 less than next row id backup:1000107000.
+11-09 09:19:10.150 23294 23379 D TrafficStats: tagSocket(100) with statsTag=0xffffffff, statsUid=-1
+11-09 09:19:10.364  3389  8799 D MediaProvider: Open with FUSE. FilePath: /storage/emulated/0/Download/Paseo diagnostics/paseo-diagnostics-1794187127467-41ed2b90-0.jsonl. Uid: 10128. Media Capabilities Uid: 0. ShouldRedact: false. ShouldTranscode: false
+11-09 09:19:10.377  3389  3636 V MediaProvider: Inserted id:1000106062 less than next row id backup:1000107000.
+11-09 09:19:10.528 23294 23341 W ReactNativeJS: 'relay_e2ee_channel_error', { err: 
+11-09 09:19:10.528 23294 23341 W ReactNativeJS:    { name: 'Error',
+11-09 09:19:10.528 23294 23341 W ReactNativeJS:      message: 'WebSocket not open (readyState=2)',
+11-09 09:19:10.528 23294 23341 W ReactNativeJS:      stack: 'Error: WebSocket not open (readyState=2)\n    at send (address at index.android.bundle:1:11882990)\n    at send (address at index.android.bundle:1:10575276)\n    at sendHello (address at index.android.bundle:1:12489969)\n    at anonymous (address at index.android.bundle:1:12490077)' } }
+11-09 09:19:10.873  3389  8799 D MediaProvider: Open with FUSE. FilePath: /storage/emulated/0/Download/Paseo diagnostics/paseo-diagnostics-1794187127467-41ed2b90-0.jsonl. Uid: 10128. Media Capabilities Uid: 0. ShouldRedact: false. ShouldTranscode: false
+11-09 09:19:10.881  3389  3636 V MediaProvider: Inserted id:1000106062 less than next row id backup:1000107000.
+11-09 09:19:11.119  2756  2914 D FanBase : mSmartAction temp control curve; result /sys/devices/virtual/thermal/   null result.temperature = 34.56111145019531 speedPercentage = 20 smartSpeed = 10000
+11-09 09:19:11.111  2756  2756 I pool-2-thread-2: type=1400 audit(0.0:8079): avc: denied { write } for name="duty" dev="sysfs" ino=99179 scontext=u:r:system_app:s0 tcontext=u:object_r:sysfs:s0 tclass=file permissive=1
+11-09 09:19:11.111  2756  2756 I pool-2-thread-2: type=1400 audit(0.0:8080): avc: denied { read } for name="duty" dev="sysfs" ino=99179 scontext=u:r:system_app:s0 tcontext=u:object_r:sysfs:s0 tclass=file permissive=1
+11-09 09:19:11.115  2756  2756 I pool-2-thread-2: type=1400 audit(0.0:8081): avc: denied { open } for path="/sys/class/gpio5_pwm2/duty" dev="sysfs" ino=99179 scontext=u:r:system_app:s0 tcontext=u:object_r:sysfs:s0 tclass=file permissive=1
+11-09 09:19:11.115  2756  2756 I pool-2-thread-2: type=1400 audit(0.0:8082): avc: denied { getattr } for path="/sys/class/gpio5_pwm2/duty" dev="sysfs" ino=99179 scontext=u:r:system_app:s0 tcontext=u:object_r:sysfs:s0 tclass=file permissive=1
+11-09 09:19:11.546 23294 23341 W ReactNativeJS: 'relay_e2ee_channel_error', { err: 
+11-09 09:19:11.546 23294 23341 W ReactNativeJS:    { name: 'Error',
+11-09 09:19:11.546 23294 23341 W ReactNativeJS:      message: 'WebSocket not open (readyState=2)',
+11-09 09:19:11.546 23294 23341 W ReactNativeJS:      stack: 'Error: WebSocket not open (readyState=2)\n    at send (address at index.android.bundle:1:11882990)\n    at send (address at index.android.bundle:1:10575276)\n    at sendHello (address at index.android.bundle:1:12489969)\n    at anonymous (address at index.android.bundle:1:12490077)' } }
+11-09 09:19:12.267  2127  2156 I InputManager-JNI: Viewport [0] to add: local:4630946441858561667, isActive: true
+11-09 09:19:12.267  2127  2156 I InputManager-JNI: Viewport [1] to add: local:4630946482288158084, isActive: true
+11-09 09:19:12.269  2127  2424 I InputReader: Reconfiguring input devices, changes=DISPLAY_INFO | 
+11-09 09:19:12.269  2127  2424 I InputReader: Device reconfigured: id=7, name='fts_ts', size 1080x1920, orientation 0, mode 1, display id 0
+11-09 09:19:12.269  2127  2424 I InputReader: Device reconfigured: id=6, name='fts_ts_3', size 1080x1240, orientation 0, mode 1, display id 4
+11-09 09:19:12.273 17824 17824 I PkModeUpdater: PkModeUpdater.refreshDevices():212 refreshing devices
+11-09 09:19:12.273 17824 17824 I PkModeUpdater: PkModeUpdater.refreshDevices():212 refreshing devices
+11-09 09:19:12.278 17824 17824 I PkModeUpdater: PkModeUpdater.refreshDevices():212 refreshing devices
+11-09 09:19:12.562 23294 23341 W ReactNativeJS: 'relay_e2ee_channel_error', { err: 
+11-09 09:19:12.562 23294 23341 W ReactNativeJS:    { name: 'Error',
+11-09 09:19:12.562 23294 23341 W ReactNativeJS:      message: 'WebSocket not open (readyState=2)',
+11-09 09:19:12.562 23294 23341 W ReactNativeJS:      stack: 'Error: WebSocket not open (readyState=2)\n    at send (address at index.android.bundle:1:11882990)\n    at send (address at index.android.bundle:1:10575276)\n    at sendHello (address at index.android.bundle:1:12489969)\n    at anonymous (address at index.android.bundle:1:12490077)' } }
