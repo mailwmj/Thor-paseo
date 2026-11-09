@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/icon-button-chrome";
 import { useVisibleWorkspace } from "../shared/visible-workspace";
 import { useConsoleTabStore, type ConsoleTabId } from "./console-tab-store";
-import { startNewAgentDraft } from "./open-new-agent-draft";
+import { startNewAgentFromConsole } from "./open-new-agent-draft";
 
 interface TabDescriptor {
   id: ConsoleTabId;
@@ -119,19 +119,13 @@ export function ConsoleTabBar({
 function AddAgentButton() {
   const { t } = useTranslation();
   const selection = useVisibleWorkspace().selection;
-  const closeConversation = useConsoleTabStore((state) => state.closeConversation);
-  const openNewAgentPicker = useConsoleTabStore((state) => state.openNewAgentPicker);
   const label = t("console.tabs.newAgent");
 
+  // The same entry Start uses (P2-UX §4): the conversation page steps aside, then the draft or the
+  // workspace picker.
   const handlePress = useCallback(() => {
-    // P2-UX §3c: the lower conversation page steps aside before anything else happens here.
-    closeConversation();
-    if (!selection) {
-      openNewAgentPicker();
-      return;
-    }
-    startNewAgentDraft(selection);
-  }, [closeConversation, openNewAgentPicker, selection]);
+    startNewAgentFromConsole(selection);
+  }, [selection]);
 
   return (
     <ToolbarButton label={label} onPress={handlePress} testID="console-tab-new-agent">

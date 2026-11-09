@@ -1,16 +1,41 @@
 /**
  * THOR(gamepad-keys): the one table of gamepad keys, and the one place that decides what a press
- * means (P2-UX §4, P2-13).
+ * means (P2-UX §4, P2-13, P2-13b).
  *
  * Native publishes every gamepad button press and swallows the event itself, so JS never has to
  * defend against a press falling through to the system. The only question left is which screen a
  * press talks to, and that answer is a pure function of the key plus what the lower screen is
- * showing: an approval card owns A/B, an overlay owns every key but B, and a free screen gets the
- * navigation keys.
+ * showing: an approval card owns A/B, an overlay owns every key but B, a terminal owns the face
+ * buttons and the cross, and a free screen gets the navigation keys.
  */
+import type {
+  TerminalSurfaceKeyInput,
+  TerminalSurfaceTarget,
+} from "@/terminal/runtime/terminal-surface-input";
 
-/** The keys P2-13 gives a meaning to. Everything else native forwards is left alone. */
-export type ThorKeyId = "a" | "b" | "x" | "y" | "l1" | "r1" | "l2" | "r2" | "select" | "start";
+/**
+ * The keys this table has an opinion on: P2-13's navigation keys, the cross and L3 the terminal
+ * pass-through adds. Everything else native forwards is left alone.
+ */
+export type ThorKeyId =
+  | "a"
+  | "b"
+  | "x"
+  | "y"
+  | "dpad-up"
+  | "dpad-down"
+  | "dpad-left"
+  | "dpad-right"
+  | "l1"
+  | "r1"
+  | "l2"
+  | "r2"
+  | "l3"
+  | "select"
+  | "start";
+
+/** The cross. Only the terminal pass-through claims it; everywhere else it is the system's. */
+type ThorDpadKeyId = "dpad-up" | "dpad-down" | "dpad-left" | "dpad-right";
 
 interface ThorKeyBinding {
   id: ThorKeyId;
@@ -19,10 +44,15 @@ interface ThorKeyBinding {
 }
 
 export const THOR_KEY_TABLE: readonly ThorKeyBinding[] = [
+  { id: "dpad-up", keyName: "DPAD_UP" },
+  { id: "dpad-down", keyName: "DPAD_DOWN" },
+  { id: "dpad-left", keyName: "DPAD_LEFT" },
+  { id: "dpad-right", keyName: "DPAD_RIGHT" },
   { id: "l1", keyName: "BUTTON_L1" },
   { id: "r1", keyName: "BUTTON_R1" },
   { id: "l2", keyName: "BUTTON_L2" },
   { id: "r2", keyName: "BUTTON_R2" },
+  { id: "l3", keyName: "BUTTON_THUMBL" },
   { id: "select", keyName: "BUTTON_SELECT" },
   { id: "start", keyName: "BUTTON_START" },
   { id: "x", keyName: "BUTTON_X" },
@@ -56,7 +86,9 @@ export type ThorKeyIntent =
   | { kind: "close-conversation" }
   | { kind: "close-more-subpage" }
   | { kind: "approval-allow" }
-  | { kind: "approval-deny" };
+  | { kind: "approval-deny" }
+  | { kind: "terminal-key"; target: TerminalSurfaceTarget; input: TerminalSurfaceKeyInput }
+  | { kind: "toggle-terminal-pass-through" };
 
 /** What the lower screen is showing right now. Read at press time, never from a render. */
 export interface ThorKeyContext {
@@ -70,6 +102,13 @@ export interface ThorKeyContext {
   conversationOpen: boolean;
   /** The lower screen is inside a "more" subpage. */
   moreSubpageOpen: boolean;
+  /**
+   * The terminal the lower editor is typing into — the upper screen's focused tab, unless the lower
+   * conversation page has taken the editor over. `null` when the editor talks to anything else.
+   */
+  terminal: TerminalSurfaceTarget | null;
+  /** L3's switch: false means the pad drives the lower screen even while a terminal has the editor. */
+  terminalPassThrough: boolean;
 }
 
 export interface ThorKeyPress extends ThorKeyContext {
@@ -108,7 +147,10 @@ function backIntent(press: ThorKeyPress): ThorKeyIntent {
 }
 
 /** Every key's job on a free lower screen. A has nothing to confirm until a card offers it. */
-const FREE_SCREEN_INTENTS: Record<ThorKeyId, (press: ThorKeyPress) => ThorKeyIntent> = {
+const FREE_SCREEN_INTENTS: Record<
+  Exclude<ThorKeyId, ThorDpadKeyId>,
+  (press: ThorKeyPress) => ThorKeyIntent
+> = {
   a: () => NONE,
   b: backIntent,
   x: () => ({ kind: "focus-input" }),
@@ -117,13 +159,84 @@ const FREE_SCREEN_INTENTS: Record<ThorKeyId, (press: ThorKeyPress) => ThorKeyInt
   r1: () => ({ kind: "top-tab", delta: 1 }),
   l2: () => ({ kind: "workspace", delta: -1 }),
   r2: () => ({ kind: "workspace", delta: 1 }),
+  // L3 has one job, and it needs a terminal: everywhere else the press is consumed doing nothing.
+  l3: () => NONE,
   select: () => ({ kind: "previous-top-tab" }),
   start: () => ({ kind: "new-agent" }),
 };
 
+const DPAD_KEY_IDS = new Set<ThorKeyId>(["dpad-up", "dpad-down", "dpad-left", "dpad-right"]);
+
+function isDpadKeyId(key: ThorKeyId): key is ThorDpadKeyId {
+  return DPAD_KEY_IDS.has(key);
+}
+
 /**
- * The priority, in the order the card fixes it: approval card, then overlay, then the free screen.
- * A key this table does not hold returns `null` and is left alone.
+ * A free lower screen leaves the cross to the system: it is ordinary navigation there, and P2-13
+ * never claimed it.
+ */
+function freeScreenIntent(key: ThorKeyId, press: ThorKeyPress): ThorKeyIntent | null {
+  if (isDpadKeyId(key)) return null;
+  return FREE_SCREEN_INTENTS[key](press);
+}
+
+/**
+ * The keys that type into the terminal instead of navigating (P2-UX §4, the mapping P2-10 fixed):
+ * the face buttons and the cross. `null` for the keys that keep their ordinary job there — L1/R1,
+ * L2/R2, Select and Start — so there is always a way off the terminal tab.
+ */
+function terminalInputFor(key: ThorKeyId): TerminalSurfaceKeyInput | null {
+  switch (key) {
+    case "a":
+      return { key: "Enter", ctrl: false, shift: false, alt: false };
+    case "b":
+      return { key: "Escape", ctrl: false, shift: false, alt: false };
+    case "x":
+      return { key: "Tab", ctrl: false, shift: false, alt: false };
+    case "y":
+      return { key: "c", ctrl: true, shift: false, alt: false };
+    case "dpad-up":
+      return { key: "ArrowUp", ctrl: false, shift: false, alt: false };
+    case "dpad-down":
+      return { key: "ArrowDown", ctrl: false, shift: false, alt: false };
+    case "dpad-left":
+      return { key: "ArrowLeft", ctrl: false, shift: false, alt: false };
+    case "dpad-right":
+      return { key: "ArrowRight", ctrl: false, shift: false, alt: false };
+    case "l1":
+    case "r1":
+    case "l2":
+    case "r2":
+    case "l3":
+    case "select":
+    case "start":
+      return null;
+  }
+}
+
+/**
+ * The upper screen shows a terminal the lower editor types into: the face buttons and the cross
+ * reach that terminal, L3 flips pass-through off and on, and every other key keeps its ordinary
+ * job. With pass-through off this is the free screen again, which is how the user gets the
+ * navigation keys back without leaving the terminal tab.
+ */
+function terminalIntent(
+  key: ThorKeyId,
+  press: ThorKeyPress,
+  target: TerminalSurfaceTarget,
+): ThorKeyIntent | null {
+  if (key === "l3") return { kind: "toggle-terminal-pass-through" };
+  if (press.terminalPassThrough) {
+    const input = terminalInputFor(key);
+    if (input) return { kind: "terminal-key", target, input };
+  }
+  return freeScreenIntent(key, press);
+}
+
+/**
+ * The priority, in the order the cards fix it: approval card, then overlay, then the terminal
+ * pass-through, then the free screen. A key this table does not hold returns `null` and is left
+ * alone.
  */
 export function resolveThorKeyIntent(press: ThorKeyPress): ThorKeyIntent | null {
   const key = findThorKeyId(press.keyName);
@@ -133,5 +246,6 @@ export function resolveThorKeyIntent(press: ThorKeyPress): ThorKeyIntent | null 
   if (press.action !== "down" || press.repeatCount > 0) return NONE;
   if (press.approvalVisible) return approvalIntent(key);
   if (press.overlayVisible) return overlayIntent(key, press);
-  return FREE_SCREEN_INTENTS[key](press);
+  if (press.terminal) return terminalIntent(key, press, press.terminal);
+  return freeScreenIntent(key, press);
 }

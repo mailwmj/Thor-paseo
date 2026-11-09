@@ -27,6 +27,7 @@ vi.mock("@/composer", () => ({
   },
 }));
 
+/** Subscriptions the composer must not make any more (P2-13b). */
 const padHandlers = vi.hoisted(() => ({ current: [] as ((event: GamepadKeyEvent) => void)[] }));
 vi.mock("@/dual-screen/native", () => ({
   subscribeGamepadKey: (handler: (event: GamepadKeyEvent) => void) => {
@@ -50,19 +51,6 @@ let release: (() => void) | null = null;
 
 function terminalData(entry: Sent): string {
   return entry.type === "text" ? (entry.text ?? "") : encodeTerminalKeyInput(entry.input!);
-}
-
-function pad(overrides: Partial<GamepadKeyEvent>): GamepadKeyEvent {
-  return {
-    keyCode: 0,
-    keyName: "BUTTON_A",
-    action: "down",
-    repeatCount: 0,
-    window: "bottom",
-    deviceName: "pad",
-    synthetic: false,
-    ...overrides,
-  };
 }
 
 function render(
@@ -173,19 +161,13 @@ describe("lower terminal composer", () => {
     await act(async () => root.unmount());
   });
 
-  it("forwards the pad while the terminal is the target", async () => {
+  it("leaves the pad to the one key host, so a press never lands twice", async () => {
     const node = document.createElement("div");
     const root = createRoot(node);
     await render(node, root, { compact: true });
-    expect(padHandlers.current).toHaveLength(1);
-    await act(async () => {
-      padHandlers.current[0]!(pad({ keyName: "BUTTON_A" }));
-      padHandlers.current[0]!(pad({ keyName: "DPAD_DOWN" }));
-      padHandlers.current[0]!(pad({ keyName: "BUTTON_A", window: "top" }));
-      padHandlers.current[0]!(pad({ keyName: "BUTTON_A", action: "up" }));
-      padHandlers.current[0]!(pad({ keyName: "START" }));
-    });
-    expect(sent.map(terminalData)).toEqual(["\r", "\x1b[B"]);
+    // P2-13b: `dual-screen/keys` is the only `subscribeGamepadKey` caller; a second subscription
+    // here would both send the terminal key and act on the console for the same press.
+    expect(padHandlers.current).toHaveLength(0);
     await act(async () => root.unmount());
   });
 

@@ -19,7 +19,8 @@ vi.mock("@/stores/navigation-active-workspace-store", async () => {
   };
 });
 
-import { openNewAgentDraft } from "./open-new-agent-draft";
+import { useConsoleTabStore } from "./console-tab-store";
+import { openNewAgentDraft, startNewAgentFromConsole } from "./open-new-agent-draft";
 
 describe("openNewAgentDraft", () => {
   beforeEach(() => {
@@ -51,5 +52,44 @@ describe("openNewAgentDraft", () => {
     expect(draftIds[0]).toBeTruthy();
     expect(draftIds[1]).toBeTruthy();
     expect(draftIds[0]).not.toBe(draftIds[1]);
+  });
+});
+
+describe("startNewAgentFromConsole", () => {
+  beforeEach(() => {
+    openTabMock.mockReset();
+    openTabMock.mockReturnValue("tab-1");
+    useConsoleTabStore.getState().reset();
+  });
+
+  it("closes the conversation page the lower screen was on", () => {
+    useConsoleTabStore.getState().openConversation({
+      serverId: "srv-1",
+      workspaceId: "ws-1",
+      agentId: "agt-1",
+    });
+    startNewAgentFromConsole({ serverId: "srv-1", workspaceId: "ws-1" });
+    expect(useConsoleTabStore.getState().conversation).toBeNull();
+    expect(openTabMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens the draft and parks the console on its input tab when a workspace is shown", () => {
+    useConsoleTabStore.getState().setActiveTab("more");
+    startNewAgentFromConsole({ serverId: "srv-1", workspaceId: "ws-1" });
+    expect(openTabMock).toHaveBeenCalledTimes(1);
+    expect(useConsoleTabStore.getState().activeTab).toBe("input");
+    expect(useConsoleTabStore.getState().newAgentPicker).toBe(false);
+  });
+
+  it("asks which workspace first when the upper screen shows none", () => {
+    useConsoleTabStore.getState().openConversation({
+      serverId: "srv-1",
+      workspaceId: "ws-1",
+      agentId: "agt-1",
+    });
+    startNewAgentFromConsole(null);
+    expect(openTabMock).not.toHaveBeenCalled();
+    expect(useConsoleTabStore.getState().newAgentPicker).toBe(true);
+    expect(useConsoleTabStore.getState().conversation).toBeNull();
   });
 });

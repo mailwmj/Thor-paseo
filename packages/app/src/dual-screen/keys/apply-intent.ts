@@ -1,3 +1,7 @@
+import type {
+  TerminalSurfaceKeyInput,
+  TerminalSurfaceTarget,
+} from "@/terminal/runtime/terminal-surface-input";
 import type { ThorKeyIntent } from "./key-table";
 
 /**
@@ -25,6 +29,10 @@ export interface ThorKeyHandlers {
   closeMoreSubpage(): void;
   approvalAllow(): void;
   approvalDeny(): void;
+  /** A key the upper terminal owns, at that terminal. */
+  terminalKey(target: TerminalSurfaceTarget, input: TerminalSurfaceKeyInput): void;
+  /** L3: hand the pad to the terminal, or take it back. */
+  toggleTerminalPassThrough(): void;
 }
 
 export function applyThorKeyIntent(intent: ThorKeyIntent, handlers: ThorKeyHandlers): void {
@@ -66,6 +74,12 @@ export function applyThorKeyIntent(intent: ThorKeyIntent, handlers: ThorKeyHandl
       return;
     case "approval-deny":
       handlers.approvalDeny();
+      return;
+    case "terminal-key":
+      handlers.terminalKey(intent.target, intent.input);
+      return;
+    case "toggle-terminal-pass-through":
+      handlers.toggleTerminalPassThrough();
       return;
   }
 }

@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { encodeTerminalKeyInput } from "@getpaseo/protocol/terminal-key-input";
-import type { GamepadKeyEvent } from "@/dual-screen/native-contract";
 import {
   IDLE_TERMINAL_KEY_BAR_STATE,
   pressStickyCtrl,
   pressTerminalKeyBarControl,
-  resolveGamepadTerminalInput,
   TERMINAL_ENTER_INPUT,
   TERMINAL_KEY_BAR_ROWS,
   terminalKeyBarControlId,
@@ -28,19 +26,6 @@ function pressAndEncode(id: string, state: TerminalKeyBarState = IDLE_TERMINAL_K
   return {
     state: pressed.state,
     data: pressed.input ? encodeTerminalKeyInput(pressed.input) : null,
-  };
-}
-
-function gamepad(overrides: Partial<GamepadKeyEvent>): GamepadKeyEvent {
-  return {
-    keyCode: 0,
-    keyName: "BUTTON_A",
-    action: "down",
-    repeatCount: 0,
-    window: "bottom",
-    deviceName: "pad",
-    synthetic: false,
-    ...overrides,
   };
 }
 
@@ -92,35 +77,5 @@ describe("lower terminal key bar", () => {
 
   it("sends a submitted line as its text followed by enter", () => {
     expect(encodeTerminalKeyInput(TERMINAL_ENTER_INPUT)).toBe("\r");
-  });
-});
-
-describe("pad keys while the terminal is the target", () => {
-  it("maps the lower screen's pad to the same keys the bar shows", () => {
-    expect(resolveGamepadTerminalInput(gamepad({ keyName: "BUTTON_A" }))).toMatchObject({
-      key: "Enter",
-    });
-    expect(resolveGamepadTerminalInput(gamepad({ keyName: "BUTTON_B" }))).toMatchObject({
-      key: "Escape",
-    });
-    expect(resolveGamepadTerminalInput(gamepad({ keyName: "BUTTON_X" }))).toMatchObject({
-      key: "Tab",
-    });
-    expect(
-      encodeTerminalKeyInput(resolveGamepadTerminalInput(gamepad({ keyName: "BUTTON_Y" }))!),
-    ).toBe("\x03");
-    expect(
-      encodeTerminalKeyInput(resolveGamepadTerminalInput(gamepad({ keyName: "DPAD_LEFT" }))!),
-    ).toBe("\x1b[D");
-    expect(
-      encodeTerminalKeyInput(resolveGamepadTerminalInput(gamepad({ keyName: "DPAD_RIGHT" }))!),
-    ).toBe("\x1b[C");
-  });
-
-  it("ignores the upper window, releases and keys it does not own", () => {
-    expect(resolveGamepadTerminalInput(gamepad({ window: "top" }))).toBeNull();
-    expect(resolveGamepadTerminalInput(gamepad({ action: "up" }))).toBeNull();
-    expect(resolveGamepadTerminalInput(gamepad({ keyName: "START" }))).toBeNull();
-    expect(resolveGamepadTerminalInput(gamepad({ keyName: "BUTTON_L1" }))).toBeNull();
   });
 });

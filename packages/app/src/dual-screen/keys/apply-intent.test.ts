@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { applyThorKeyIntent, type ThorKeyHandlers } from "./apply-intent";
 import type { ThorKeyIntent } from "./key-table";
 
+const TERMINAL = { serverId: "srv_1", terminalId: "term_1" };
+
 function createHandlers() {
   return {
     topTab: vi.fn(),
@@ -16,6 +18,8 @@ function createHandlers() {
     closeMoreSubpage: vi.fn(),
     approvalAllow: vi.fn(),
     approvalDeny: vi.fn(),
+    terminalKey: vi.fn(),
+    toggleTerminalPassThrough: vi.fn(),
   } satisfies ThorKeyHandlers;
 }
 
@@ -41,6 +45,16 @@ describe("applying a key intent", () => {
     [{ kind: "close-more-subpage" }, "closeMoreSubpage", []],
     [{ kind: "approval-allow" }, "approvalAllow", []],
     [{ kind: "approval-deny" }, "approvalDeny", []],
+    [{ kind: "toggle-terminal-pass-through" }, "toggleTerminalPassThrough", []],
+    [
+      {
+        kind: "terminal-key",
+        target: TERMINAL,
+        input: { key: "Enter", ctrl: false, shift: false, alt: false },
+      },
+      "terminalKey",
+      [TERMINAL, { key: "Enter", ctrl: false, shift: false, alt: false }],
+    ],
   ];
 
   it.each(cases)("%s reaches only its own handler", (intent, handler, args) => {

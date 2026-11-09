@@ -4,7 +4,12 @@ import { dispatchTopOverlayKeyDown, hasActiveOverlay, type KeyboardInputEvent } 
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
 import { findPaneById, useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
 import { buildWorkspaceTabPersistenceKey } from "@/workspace-tabs/model";
+import { resolveBottomComposerTarget } from "@/workspace-tabs/bottom-composer-target";
 import { revealWorkspaceTab } from "@/workspace-tabs/navigation";
+import {
+  terminalSurfaceInput,
+  type TerminalSurfaceTarget,
+} from "@/terminal/runtime/terminal-surface-input";
 import {
   getRelativeSidebarShortcutTarget,
   type SidebarShortcutWorkspaceTarget,
@@ -13,7 +18,7 @@ import { bottomSurfaceFocus } from "@/composer/bottom-surface-focus";
 import { approvalKeyActions } from "../console/approval/approval-key-actions";
 import { useBottomApprovalStore } from "../console/approval/bottom-approval-store";
 import { useConsoleTabStore } from "../console/console-tab-store";
-import { openNewAgentDraft } from "../console/open-new-agent-draft";
+import { startNewAgentFromConsole } from "../console/open-new-agent-draft";
 import { useConsoleWorkspacesModel } from "../console/workspaces-model";
 import { useDualScreenStore } from "../dual-screen-store";
 import { subscribeGamepadKey } from "../native";
@@ -21,6 +26,7 @@ import { sharedRootInstances } from "../shared/instances";
 import { visibleWorkspaceStore } from "../shared/visible-workspace";
 import { applyThorKeyIntent, type ThorKeyHandlers } from "./apply-intent";
 import { resolveThorKeyIntent, type ThorKeyContext } from "./key-table";
+import { terminalPassThroughMode } from "./terminal-pass-through-mode";
 import { topTabHistory, firstLiveTopTabEntry, type TopTabEntry } from "./top-tab-history";
 
 /** The overlays' own close key: the registry already routes Escape to the topmost entry. */
@@ -98,12 +104,9 @@ export function ThorKeyHost() {
         revealWorkspaceTab(workspaceKey, entry.tabId);
       },
       newAgent: () => {
-        const selection = readVisibleSelection();
-        if (!selection) return;
-        // The lower "+" and Start are the same action: open the draft tab, park the console on the
-        // input surface (`ConsoleTabBar`'s `AddAgentButton` does exactly these two calls).
-        openNewAgentDraft(selection);
-        useConsoleTabStore.getState().setActiveTab("input");
+        // The lower "+" and Start are the same entry (P2-UX §4): with an upper workspace it opens
+        // the draft and parks the console on the input tab, without one it asks which workspace.
+        startNewAgentFromConsole(visibleWorkspaceStore.getSnapshot().selection);
       },
       focusInput: () => {
         bottomSurfaceFocus.focus();
@@ -129,6 +132,12 @@ export function ThorKeyHost() {
       approvalDeny: () => {
         approvalKeyActions.respond("deny");
       },
+      terminalKey: (target, input) => {
+        terminalSurfaceInput.sendKey(target, input);
+      },
+      toggleTerminalPassThrough: () => {
+        terminalPassThroughMode.toggle();
+      },
     };
 
     return subscribeGamepadKey((event) => {
@@ -139,6 +148,7 @@ export function ThorKeyHost() {
   }, []);
 
   useEffect(() => recordFocusedTopTab(), []);
+  useEffect(() => resetPassThroughWhenTerminalChanges(), []);
 
   return null;
 }
@@ -149,6 +159,30 @@ function readVisibleSelection(): SidebarShortcutWorkspaceTarget | null {
   return { serverId: visible.selection.serverId, workspaceId: visible.selection.workspaceId };
 }
 
+/**
+ * The terminal the lower editor types into, or null. It is the upper screen's focused tab unless the
+ * lower conversation page has taken the editor over, which is why the conversation page wins here
+ * exactly as it does in `BottomComposerScreen`.
+ */
+function readTerminalTarget(): TerminalSurfaceTarget | null {
+  const visible = visibleWorkspaceStore.getSnapshot();
+  if (!visible.ready || !visible.selection) return null;
+  if (useConsoleTabStore.getState().conversation !== null) return null;
+  const workspaceKey = buildWorkspaceTabPersistenceKey(visible.selection);
+  if (!workspaceKey) return null;
+  const layout = useWorkspaceLayoutStore.getState().layoutByWorkspace[workspaceKey];
+  const target = resolveBottomComposerTarget(layout);
+  return target?.kind === "terminal"
+    ? { serverId: visible.selection.serverId, terminalId: target.terminalId }
+    : null;
+}
+
+/** A stable identity for that terminal, so a change is visible as one string or null. */
+function readTerminalTargetKey(): string | null {
+  const target = readTerminalTarget();
+  return target ? JSON.stringify([target.serverId, target.terminalId]) : null;
+}
+
 function readContext(): ThorKeyContext {
   const tabs = useConsoleTabStore.getState();
   return {
@@ -157,6 +191,8 @@ function readContext(): ThorKeyContext {
     overlayVisible: hasOverlay(),
     conversationOpen: tabs.conversation !== null,
     moreSubpageOpen: tabs.moreSubpage !== null,
+    terminal: readTerminalTarget(),
+    terminalPassThrough: terminalPassThroughMode.getEnabled(),
   };
 }
 
@@ -190,5 +226,27 @@ function recordFocusedTopTab(): () => void {
   return () => {
     unsubscribeLayout();
     unsubscribeVisible();
+  };
+}
+
+/**
+ * P2-UX §4: L3's switch belongs to one terminal. Arriving at another — or at none — starts from the
+ * default (passing through), so a muted terminal never mutes the next one.
+ */
+function resetPassThroughWhenTerminalChanges(): () => void {
+  let current = readTerminalTargetKey();
+  const sync = () => {
+    const next = readTerminalTargetKey();
+    if (next === current) return;
+    current = next;
+    terminalPassThroughMode.reset();
+  };
+  const unsubscribeLayout = useWorkspaceLayoutStore.subscribe(sync);
+  const unsubscribeVisible = visibleWorkspaceStore.subscribe(sync);
+  const unsubscribeTabs = useConsoleTabStore.subscribe(sync);
+  return () => {
+    unsubscribeLayout();
+    unsubscribeVisible();
+    unsubscribeTabs();
   };
 }

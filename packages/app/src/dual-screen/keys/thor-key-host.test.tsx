@@ -18,7 +18,14 @@ const mocks = vi.hoisted(() => ({
   navigateToWorkspace: vi.fn(),
   revealWorkspaceTab: vi.fn(),
   dispatch: vi.fn(),
-  openNewAgentDraft: vi.fn(),
+  startNewAgent: vi.fn(),
+  sendTerminalKey: vi.fn(),
+  layouts: {} as Record<string, unknown>,
+  listeners: {
+    layout: new Set<() => void>(),
+    visible: new Set<() => void>(),
+    tabs: new Set<() => void>(),
+  },
   focusBottomInput: vi.fn(),
   dismissKeyboard: vi.fn(),
   dismissOverlay: vi.fn(),
@@ -93,11 +100,18 @@ vi.mock("../console/console-tab-store", () => ({
         mocks.setMoreSubpage(subpage);
       },
     }),
+    subscribe: (listener: () => void) => subscribeTo("tabs", listener),
   },
 }));
 
 vi.mock("../console/open-new-agent-draft", () => ({
-  openNewAgentDraft: (selection: unknown) => mocks.openNewAgentDraft(selection),
+  startNewAgentFromConsole: (selection: unknown) => mocks.startNewAgent(selection),
+}));
+
+vi.mock("@/terminal/runtime/terminal-surface-input", () => ({
+  terminalSurfaceInput: {
+    sendKey: (target: unknown, input: unknown) => mocks.sendTerminalKey(target, input),
+  },
 }));
 
 vi.mock("../console/workspaces-model", () => ({
@@ -111,7 +125,7 @@ vi.mock("../shared/instances", () => ({
 vi.mock("../shared/visible-workspace", () => ({
   visibleWorkspaceStore: {
     getSnapshot: () => ({ ready: true, selection: mocks.selection }),
-    subscribe: () => () => {},
+    subscribe: (listener: () => void) => subscribeTo("visible", listener),
   },
 }));
 
@@ -122,10 +136,10 @@ vi.mock("@/stores/navigation-active-workspace-store", () => ({
 vi.mock("@/stores/workspace-layout-store", () => ({
   useWorkspaceLayoutStore: {
     getState: () => ({
-      layoutByWorkspace: {},
+      layoutByWorkspace: mocks.layouts,
       getTabDestination: () => null,
     }),
-    subscribe: () => () => {},
+    subscribe: (listener: () => void) => subscribeTo("layout", listener),
   },
   findPaneById: () => null,
 }));
@@ -155,7 +169,39 @@ vi.mock("react-native", () => ({
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
+function subscribeTo(store: keyof typeof mocks.listeners, listener: () => void) {
+  mocks.listeners[store].add(listener);
+  return () => {
+    mocks.listeners[store].delete(listener);
+  };
+}
+
+/** A store change the host observes: what the upper screen (or the lower page) now shows. */
+function notify(store: keyof typeof mocks.listeners) {
+  for (const listener of mocks.listeners[store]) listener();
+}
+
 import { ThorKeyHost } from "./thor-key-host";
+import { terminalPassThroughMode } from "./terminal-pass-through-mode";
+
+/** The upper screen's focused tab, as the closed layout store hands it to `resolveBottomComposerTarget`. */
+function layoutWithFocusedTab(target: Record<string, unknown>) {
+  return {
+    root: {
+      kind: "pane",
+      pane: {
+        id: "main",
+        tabIds: ["tab_1"],
+        focusedTabId: "tab_1",
+        tabs: [{ tabId: "tab_1", target, createdAt: 1 }],
+      },
+    },
+    focusedPaneId: "main",
+  };
+}
+
+const TERMINAL_TAB = { kind: "terminal", terminalId: "term_1" };
+const TERMINAL_TARGET = { serverId: "srv_1", terminalId: "term_1" };
 
 function press(keyName: string, action: "down" | "up" = "down", repeatCount = 0) {
   const handler = mocks.keyHandler;
@@ -177,7 +223,8 @@ function resetCalls() {
   for (const spy of [
     mocks.navigateToWorkspace,
     mocks.dispatch,
-    mocks.openNewAgentDraft,
+    mocks.startNewAgent,
+    mocks.sendTerminalKey,
     mocks.focusBottomInput,
     mocks.dismissKeyboard,
     mocks.dismissOverlay,
@@ -200,6 +247,9 @@ beforeEach(() => {
   mocks.tabs.conversation = null;
   mocks.tabs.moreSubpage = null;
   mocks.selection = { serverId: "srv_1", workspaceId: "wks_a" };
+  mocks.layouts = {};
+  for (const listeners of Object.values(mocks.listeners)) listeners.clear();
+  terminalPassThroughMode.reset();
   // The real call switches the visible workspace; the next press starts from there.
   mocks.navigateToWorkspace.mockImplementation(
     (input: { serverId: string; workspaceId: string }) => {
@@ -260,13 +310,19 @@ describe("gamepad key host", () => {
     });
   });
 
-  it("opens the same draft tab the lower + opens with Start", () => {
+  it("goes through the same new-agent entry the lower + uses with Start", () => {
     press("BUTTON_START");
-    expect(mocks.openNewAgentDraft).toHaveBeenCalledWith({
+    expect(mocks.startNewAgent).toHaveBeenCalledWith({
       serverId: "srv_1",
       workspaceId: "wks_a",
     });
-    expect(mocks.setActiveTab).toHaveBeenCalledWith("input");
+  });
+
+  it("hands Start the empty selection when no workspace is on the upper screen", () => {
+    mocks.selection = null;
+    press("BUTTON_START");
+    // The shared entry opens the workspace picker for the empty selection.
+    expect(mocks.startNewAgent).toHaveBeenCalledWith(null);
   });
 
   it("focuses the lower input with X", () => {
@@ -316,6 +372,7 @@ describe("gamepad key host", () => {
 
   it("answers the approval card with A and B, and nothing else moves the upper screen", () => {
     mocks.approval = { item: { key: "perm_1" } };
+    mocks.layouts = { "srv_1:wks_a": layoutWithFocusedTab(TERMINAL_TAB) };
     press("BUTTON_A");
     press("BUTTON_B");
     press("BUTTON_R1");
@@ -324,7 +381,9 @@ describe("gamepad key host", () => {
     expect(mocks.respondApproval.mock.calls).toEqual([["allow"], ["deny"]]);
     expect(mocks.dispatch).not.toHaveBeenCalled();
     expect(mocks.navigateToWorkspace).not.toHaveBeenCalled();
-    expect(mocks.openNewAgentDraft).not.toHaveBeenCalled();
+    expect(mocks.startNewAgent).not.toHaveBeenCalled();
+    // A card on top of a terminal still owns A and B.
+    expect(mocks.sendTerminalKey).not.toHaveBeenCalled();
   });
 
   it("keeps the navigation keys inert while an overlay is open", () => {
@@ -340,6 +399,80 @@ describe("gamepad key host", () => {
     expect(mocks.dispatch).not.toHaveBeenCalled();
     expect(mocks.navigateToWorkspace).not.toHaveBeenCalled();
     expect(mocks.focusBottomInput).not.toHaveBeenCalled();
+  });
+
+  it("types into the upper terminal with the face buttons while it holds the editor", () => {
+    mocks.layouts = { "srv_1:wks_a": layoutWithFocusedTab(TERMINAL_TAB) };
+    press("BUTTON_A");
+    press("BUTTON_Y");
+    expect(mocks.sendTerminalKey.mock.calls).toEqual([
+      [TERMINAL_TARGET, { key: "Enter", ctrl: false, shift: false, alt: false }],
+      [TERMINAL_TARGET, { key: "c", ctrl: true, shift: false, alt: false }],
+    ]);
+  });
+
+  it("sends only Esc on B over a terminal: no keyboard, no page, no workspace", () => {
+    mocks.layouts = { "srv_1:wks_a": layoutWithFocusedTab(TERMINAL_TAB) };
+    mocks.imeBottomPx = 120;
+    press("BUTTON_B");
+    expect(mocks.sendTerminalKey).toHaveBeenCalledTimes(1);
+    expect(mocks.sendTerminalKey).toHaveBeenCalledWith(TERMINAL_TARGET, {
+      key: "Escape",
+      ctrl: false,
+      shift: false,
+      alt: false,
+    });
+    expect(mocks.dismissKeyboard).not.toHaveBeenCalled();
+    expect(mocks.dismissOverlay).not.toHaveBeenCalled();
+    expect(mocks.closeConversation).not.toHaveBeenCalled();
+    expect(mocks.navigateToWorkspace).not.toHaveBeenCalled();
+  });
+
+  it("still switches the upper tab with L1 over a terminal", () => {
+    mocks.layouts = { "srv_1:wks_a": layoutWithFocusedTab(TERMINAL_TAB) };
+    press("BUTTON_L1");
+    expect(mocks.dispatch).toHaveBeenCalledWith({
+      id: "workspace.tab.navigate-relative",
+      scope: "workspace",
+      delta: -1,
+    });
+    expect(mocks.sendTerminalKey).not.toHaveBeenCalled();
+  });
+
+  it("gives B back to the lower screen once L3 muted the pass-through", () => {
+    mocks.layouts = { "srv_1:wks_a": layoutWithFocusedTab(TERMINAL_TAB) };
+    press("BUTTON_THUMBL");
+    expect(mocks.sendTerminalKey).not.toHaveBeenCalled();
+    mocks.tabs.conversation = { agentId: "agt_1" };
+    press("BUTTON_B");
+    expect(mocks.sendTerminalKey).not.toHaveBeenCalled();
+    expect(mocks.closeConversation).toHaveBeenCalledTimes(1);
+    // A second L3 brings the pass-through back.
+    press("BUTTON_THUMBL");
+    press("BUTTON_B");
+    expect(mocks.sendTerminalKey).toHaveBeenCalledWith(TERMINAL_TARGET, {
+      key: "Escape",
+      ctrl: false,
+      shift: false,
+      alt: false,
+    });
+  });
+
+  it("starts the next terminal from the default even after L3 muted this one", () => {
+    mocks.layouts = { "srv_1:wks_a": layoutWithFocusedTab(TERMINAL_TAB) };
+    press("BUTTON_THUMBL");
+    // The upper screen leaves the terminal, then comes back to it.
+    mocks.layouts = { "srv_1:wks_a": layoutWithFocusedTab({ kind: "agent", agentId: "agt_1" }) };
+    act(() => notify("layout"));
+    mocks.layouts = { "srv_1:wks_a": layoutWithFocusedTab(TERMINAL_TAB) };
+    act(() => notify("layout"));
+    press("BUTTON_A");
+    expect(mocks.sendTerminalKey).toHaveBeenCalledWith(TERMINAL_TARGET, {
+      key: "Enter",
+      ctrl: false,
+      shift: false,
+      alt: false,
+    });
   });
 
   it("ignores key ups, repeats and controls this card does not use", () => {

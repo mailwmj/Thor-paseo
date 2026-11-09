@@ -30,3 +30,19 @@ export function startNewAgentDraft(selection: ActiveWorkspaceSelection): void {
   openNewAgentDraft(selection);
   useConsoleTabStore.getState().setActiveTab("input");
 }
+
+/**
+ * THOR(gamepad-keys): the console's one "new agent" entry, shared by the tab bar's "+" and Start
+ * (P2-UX §4). A draft needs an upper workspace: with one the draft tab opens, without one the lower
+ * screen asks which workspace first (card step 1). Either way the conversation page steps aside
+ * first (P2-UX §3c), which is what Start used to skip.
+ */
+export function startNewAgentFromConsole(selection: ActiveWorkspaceSelection | null): void {
+  const tabs = useConsoleTabStore.getState();
+  tabs.closeConversation();
+  if (!selection) {
+    tabs.openNewAgentPicker();
+    return;
+  }
+  startNewAgentDraft(selection);
+}

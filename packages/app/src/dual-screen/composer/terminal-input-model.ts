@@ -1,6 +1,6 @@
-// THOR(terminal-pass-through): the key set and key mapping the lower screen adds for a terminal
-// target. The keys reuse the labels the upper key bar already uses; `|~/-` fill the 2x6 grid.
-import type { GamepadKeyEvent } from "@/dual-screen/native-contract";
+// THOR(terminal-pass-through): the key bar the lower screen adds for a terminal target. The keys
+// reuse the labels the upper key bar already uses; `|~/-` fill the 2x6 grid. The pad's mapping to
+// these keys lives with the other gamepad keys, in `dual-screen/keys/key-table.ts` (P2-13b).
 import type { TerminalSurfaceKeyInput } from "@/terminal/runtime/terminal-surface-input";
 
 export interface TerminalKeyBarButton {
@@ -101,26 +101,4 @@ function singleAppendedCharacter(current: string, next: string): string | null {
   return next.length === current.length + 1 && next.startsWith(current)
     ? next.slice(current.length)
     : null;
-}
-
-/**
- * P2-UX §4/§3: while the upper screen shows a terminal, the lower screen's pad drives it. Text keys
- * never reach here — native only emits `onGamepadKey` for the buttons the router claims.
- */
-const GAMEPAD_TERMINAL_KEYS: Record<string, TerminalSurfaceKeyInput> = {
-  BUTTON_A: { key: "Enter", ctrl: false, shift: false, alt: false },
-  BUTTON_B: { key: "Escape", ctrl: false, shift: false, alt: false },
-  BUTTON_X: { key: "Tab", ctrl: false, shift: false, alt: false },
-  BUTTON_Y: { key: "c", ctrl: true, shift: false, alt: false },
-  DPAD_UP: { key: "ArrowUp", ctrl: false, shift: false, alt: false },
-  DPAD_DOWN: { key: "ArrowDown", ctrl: false, shift: false, alt: false },
-  DPAD_LEFT: { key: "ArrowLeft", ctrl: false, shift: false, alt: false },
-  DPAD_RIGHT: { key: "ArrowRight", ctrl: false, shift: false, alt: false },
-};
-
-export function resolveGamepadTerminalInput(
-  event: GamepadKeyEvent,
-): TerminalSurfaceKeyInput | null {
-  if (event.window !== "bottom" || event.action !== "down") return null;
-  return GAMEPAD_TERMINAL_KEYS[event.keyName] ?? null;
 }

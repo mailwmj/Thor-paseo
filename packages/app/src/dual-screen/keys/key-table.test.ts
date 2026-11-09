@@ -8,12 +8,16 @@ import {
   type ThorKeyPress,
 } from "./key-table";
 
+const TERMINAL = { serverId: "srv_1", terminalId: "term_1" };
+
 const FREE: ThorKeyContext = {
   keyboardVisible: false,
   approvalVisible: false,
   overlayVisible: false,
   conversationOpen: false,
   moreSubpageOpen: false,
+  terminal: null,
+  terminalPassThrough: true,
 };
 
 function press(keyName: string, context: Partial<ThorKeyContext> = {}): ThorKeyIntent | null {
@@ -28,18 +32,38 @@ function press(keyName: string, context: Partial<ThorKeyContext> = {}): ThorKeyI
 }
 
 describe("gamepad key table", () => {
-  it("lists every key P2-13 binds, once each", () => {
+  it("lists every key the cards bind, once each", () => {
     const ids = THOR_KEY_TABLE.map((binding) => binding.id);
     const names = THOR_KEY_TABLE.map((binding) => binding.keyName);
     expect(new Set(ids).size).toBe(ids.length);
     expect(new Set(names).size).toBe(names.length);
-    expect(ids.sort()).toEqual(["a", "b", "l1", "l2", "r1", "r2", "select", "start", "x", "y"]);
+    expect(ids.sort()).toEqual([
+      "a",
+      "b",
+      "dpad-down",
+      "dpad-left",
+      "dpad-right",
+      "dpad-up",
+      "l1",
+      "l2",
+      "l3",
+      "r1",
+      "r2",
+      "select",
+      "start",
+      "x",
+      "y",
+    ]);
   });
 
-  it("resolves native key names and ignores controls the card does not use", () => {
+  it("resolves native key names and ignores controls the cards do not use", () => {
     expect(findThorKeyId("BUTTON_L1")).toBe("l1");
+    expect(findThorKeyId("BUTTON_L3")).toBeNull();
+    expect(findThorKeyId("BUTTON_THUMBL")).toBe("l3");
     expect(findThorKeyId("BUTTON_SELECT")).toBe("select");
-    expect(findThorKeyId("DPAD_UP")).toBeNull();
+    expect(findThorKeyId("DPAD_UP")).toBe("dpad-up");
+    expect(findThorKeyId("BUTTON_MODE")).toBeNull();
+    // The cross is ordinary navigation away from a terminal, so the press is left alone.
     expect(press("DPAD_UP")).toBeNull();
   });
 });
@@ -75,6 +99,10 @@ describe("a free screen", () => {
     expect(press("BUTTON_A")).toEqual({ kind: "none" });
   });
 
+  it("has nothing for L3 either: pass-through needs a terminal", () => {
+    expect(press("BUTTON_THUMBL")).toEqual({ kind: "none" });
+  });
+
   it("acts once per press: a key up or a repeat does nothing", () => {
     const base = { ...FREE, keyName: "BUTTON_R1", repeatCount: 0 };
     expect(resolveThorKeyIntent({ ...base, action: "up" })).toEqual({ kind: "none" });
@@ -90,6 +118,81 @@ describe("a free screen", () => {
         keyName: "BUTTON_A",
       }),
     ).toEqual({ kind: "none" });
+  });
+});
+
+describe("a terminal the lower editor types into", () => {
+  it("types with the face buttons and the cross, keeping the mapping P2-10 fixed", () => {
+    const typed = (keyName: string) => press(keyName, { terminal: TERMINAL });
+    expect(typed("BUTTON_A")).toEqual({
+      kind: "terminal-key",
+      target: TERMINAL,
+      input: { key: "Enter", ctrl: false, shift: false, alt: false },
+    });
+    expect(typed("BUTTON_B")).toEqual({
+      kind: "terminal-key",
+      target: TERMINAL,
+      input: { key: "Escape", ctrl: false, shift: false, alt: false },
+    });
+    expect(typed("BUTTON_X")).toEqual({
+      kind: "terminal-key",
+      target: TERMINAL,
+      input: { key: "Tab", ctrl: false, shift: false, alt: false },
+    });
+    expect(typed("BUTTON_Y")).toEqual({
+      kind: "terminal-key",
+      target: TERMINAL,
+      input: { key: "c", ctrl: true, shift: false, alt: false },
+    });
+    expect(typed("DPAD_UP")).toMatchObject({ input: { key: "ArrowUp" } });
+    expect(typed("DPAD_DOWN")).toMatchObject({ input: { key: "ArrowDown" } });
+    expect(typed("DPAD_LEFT")).toMatchObject({ input: { key: "ArrowLeft" } });
+    expect(typed("DPAD_RIGHT")).toMatchObject({ input: { key: "ArrowRight" } });
+  });
+
+  it("leaves the tab keys and Start their ordinary job, so there is a way off the terminal", () => {
+    expect(press("BUTTON_L1", { terminal: TERMINAL })).toEqual({ kind: "top-tab", delta: -1 });
+    expect(press("BUTTON_R1", { terminal: TERMINAL })).toEqual({ kind: "top-tab", delta: 1 });
+    expect(press("BUTTON_L2", { terminal: TERMINAL })).toEqual({ kind: "workspace", delta: -1 });
+    expect(press("BUTTON_R2", { terminal: TERMINAL })).toEqual({ kind: "workspace", delta: 1 });
+    expect(press("BUTTON_SELECT", { terminal: TERMINAL })).toEqual({ kind: "previous-top-tab" });
+    expect(press("BUTTON_START", { terminal: TERMINAL })).toEqual({ kind: "new-agent" });
+  });
+
+  it("toggles pass-through with L3, whichever way the switch is", () => {
+    expect(press("BUTTON_THUMBL", { terminal: TERMINAL })).toEqual({
+      kind: "toggle-terminal-pass-through",
+    });
+    expect(press("BUTTON_THUMBL", { terminal: TERMINAL, terminalPassThrough: false })).toEqual({
+      kind: "toggle-terminal-pass-through",
+    });
+  });
+
+  it("gives the navigation keys back once L3 turned pass-through off", () => {
+    const muted = { terminal: TERMINAL, terminalPassThrough: false };
+    expect(press("BUTTON_A", muted)).toEqual({ kind: "none" });
+    expect(press("BUTTON_X", muted)).toEqual({ kind: "focus-input" });
+    expect(press("BUTTON_Y", muted)).toEqual({ kind: "back-to-input" });
+    expect(press("BUTTON_B", { ...muted, conversationOpen: true })).toEqual({
+      kind: "close-conversation",
+    });
+    expect(press("BUTTON_B", muted)).toEqual({ kind: "none" });
+    expect(press("DPAD_UP", muted)).toBeNull();
+  });
+
+  it("gives the approval card and an overlay the keys back first", () => {
+    expect(press("BUTTON_A", { terminal: TERMINAL, approvalVisible: true })).toEqual({
+      kind: "approval-allow",
+    });
+    expect(press("BUTTON_B", { terminal: TERMINAL, approvalVisible: true })).toEqual({
+      kind: "approval-deny",
+    });
+    expect(press("BUTTON_A", { terminal: TERMINAL, overlayVisible: true })).toEqual({
+      kind: "none",
+    });
+    expect(press("BUTTON_B", { terminal: TERMINAL, overlayVisible: true })).toEqual({
+      kind: "dismiss-overlay",
+    });
   });
 });
 
@@ -172,14 +275,26 @@ describe("B walks back one layer at a time and never leaves the app", () => {
   });
 
   it("has no intent that exits: every state B can be in is a dismissal", () => {
-    // One state per combination of the five facts the lower screen can report.
-    const states: ThorKeyContext[] = Array.from({ length: 32 }, (_unused, index) => ({
-      keyboardVisible: (index & 1) !== 0,
-      approvalVisible: (index & 2) !== 0,
-      overlayVisible: (index & 4) !== 0,
-      conversationOpen: (index & 8) !== 0,
-      moreSubpageOpen: (index & 16) !== 0,
-    }));
+    // One state per combination of the five facts the lower screen can report — with and without a
+    // terminal holding the editor, and with pass-through on and off.
+    const facts: Array<Pick<ThorKeyContext, "terminal" | "terminalPassThrough">> = [
+      { terminal: null, terminalPassThrough: true },
+      { terminal: TERMINAL, terminalPassThrough: true },
+      { terminal: TERMINAL, terminalPassThrough: false },
+    ];
+    const states: ThorKeyContext[] = [];
+    for (const extra of facts) {
+      for (let index = 0; index < 32; index += 1) {
+        states.push({
+          keyboardVisible: (index & 1) !== 0,
+          approvalVisible: (index & 2) !== 0,
+          overlayVisible: (index & 4) !== 0,
+          conversationOpen: (index & 8) !== 0,
+          moreSubpageOpen: (index & 16) !== 0,
+          ...extra,
+        });
+      }
+    }
     const allowed = new Set([
       "none",
       "dismiss-keyboard",
@@ -187,11 +302,14 @@ describe("B walks back one layer at a time and never leaves the app", () => {
       "close-conversation",
       "close-more-subpage",
       "approval-deny",
+      "terminal-key",
     ]);
     for (const context of states) {
       const intent = press("BUTTON_B", context);
       expect(intent).not.toBeNull();
       expect(allowed.has(intent!.kind)).toBe(true);
+      // The one key B can send to a terminal is its own Escape, never something that leaves.
+      if (intent!.kind === "terminal-key") expect(intent!.input.key).toBe("Escape");
     }
   });
 });

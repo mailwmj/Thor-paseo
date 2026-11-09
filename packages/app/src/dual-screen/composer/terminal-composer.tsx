@@ -1,6 +1,6 @@
 // THOR(terminal-pass-through): the lower input area when the upper screen shows a terminal. The
 // typed line and the special keys go to that terminal instead of an agent (P2-UX §5 flow 5).
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useMemo, useReducer, useRef, useState } from "react";
 import { View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { Button } from "@/components/ui/button";
@@ -9,13 +9,11 @@ import type { ComposerEditingSession } from "@/composer/editing-session";
 import type { ComposerTextSource } from "@/composer/text-source";
 import type { TextReplacement } from "@/composer/types";
 import type { UserComposerAttachment } from "@/attachments/types";
-import { subscribeGamepadKey } from "@/dual-screen/native";
 import { terminalSurfaceInput } from "@/terminal/runtime/terminal-surface-input";
 import {
   IDLE_TERMINAL_KEY_BAR_STATE,
   pressStickyCtrl,
   pressTerminalKeyBarControl,
-  resolveGamepadTerminalInput,
   TERMINAL_ENTER_INPUT,
   TERMINAL_KEY_BAR_ROWS,
   terminalKeyBarControlId,
@@ -89,15 +87,8 @@ export function TerminalComposer({
     if (result.input) terminalSurfaceInput.sendKey(targetRef.current, result.input);
   }, []);
 
-  // P2-UX §4: the pad drives the upper terminal while it is the lower screen's target.
-  useEffect(
-    () =>
-      subscribeGamepadKey((event) => {
-        const input = resolveGamepadTerminalInput(event);
-        if (input) terminalSurfaceInput.sendKey(targetRef.current, input);
-      }),
-    [],
-  );
+  // P2-UX §4: the pad reaches this terminal through the one gamepad subscriber in
+  // `dual-screen/keys` (P2-13b). A second subscriber here would act on the same press twice.
 
   const submitLine = useCallback(async () => {
     const line = textRef.current;
