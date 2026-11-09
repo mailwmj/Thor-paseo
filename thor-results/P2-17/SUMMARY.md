@@ -123,12 +123,12 @@ PRESENTATION 数、wakefulness）：
 | 采样           | socket             | 进程 CPU（utime+stime，ticks，100 Hz） | 屏幕   |
 | -------------- | ------------------ | -------------------------------------- | ------ |
 | T0（前台）     | `ACD0` ESTABLISHED | 1231+175 = 1406                        | Awake  |
-| T1（+16 秒）   | `ACD0` ESTABLISHED | 2640+356 = 2996                        | Asleep |
-| T5（+4.4 分）  | `ACD0` ESTABLISHED | 2755+373 = 3128                        | Asleep |
-| T10（+9.2 分） | `ACD0` ESTABLISHED | 2885+394 = 3279                        | Asleep |
+| T1（+19 秒）   | `ACD0` ESTABLISHED | 2640+356 = 2996                        | Asleep |
+| T5（+4.3 分）  | `ACD0` ESTABLISHED | 2755+373 = 3128                        | Asleep |
+| T10（+9.3 分） | `ACD0` ESTABLISHED | 2885+394 = 3279                        | Asleep |
 
 同一个本地端口从进后台到 10 分钟没变 → 没有重连；回前台后仍是 `ACD0`，`keep alive tick stop`，
-generation 保持 1。后台 9.2 分钟的进程 CPU 增量 283 ticks = **2.83 秒**（约单核的 0.5%）；
+generation 保持 1。T1→T10 这 9.0 分钟里进程 CPU 增量 283 ticks = **2.83 秒**（约单核的 0.5%）；
 前一版 APK（`fda2bb1`，`evidence/final-10min.txt`）同一口径是 358 ticks = 3.6 秒 / 9.4 分钟。
 `isForeground=true foregroundId=5889`（`paseo_connection` 渠道）全程不变。
 
