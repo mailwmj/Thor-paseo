@@ -145,6 +145,25 @@ describe("pages reused from the upper screen", () => {
     expect(screen.queryByTestId("upstream-menu-header")).toBeNull();
   });
 
+  it("gives the lower screen's schedules empty state the sentence and one action", () => {
+    render(<ConsoleMoreTab />);
+    press("console-more-entry-schedules");
+
+    expect(screen.getByTestId("schedules-empty")).toBeTruthy();
+    expect(screen.getByText("schedules.empty.title")).toBeTruthy();
+    expect(screen.getByTestId("schedules-empty-new")).toBeTruthy();
+    // No docs link and no "Schedules run agents on a cadence." on the lower screen.
+    expect(screen.queryByText("See docs")).toBeNull();
+    expect(screen.queryByText("Schedules run agents on a cadence.")).toBeNull();
+  });
+
+  it("keeps the upper screen's fuller empty state", () => {
+    render(<SchedulesScreenContent />);
+
+    expect(screen.getByText("Schedules run agents on a cadence.")).toBeTruthy();
+    expect(screen.getByText("See docs")).toBeTruthy();
+  });
+
   it("keeps the menu header on the upper screen's route wrappers", () => {
     render(<SessionsScreen />);
     expect(screen.getByTestId("upstream-menu-header")).toBeTruthy();

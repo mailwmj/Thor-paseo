@@ -178,7 +178,8 @@ function renderPageBody(id: LowerMorePage) {
     case "history":
       return <SessionsScreenContent listLayout="stacked" />;
     case "schedules":
-      return <SchedulesScreenContent />;
+      // THOR(ux-v2) S-10: the lower screen's empty state is the sentence and "新建计划".
+      return <SchedulesScreenContent emptyState="console" />;
   }
 }
 
