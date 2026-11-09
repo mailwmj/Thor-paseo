@@ -2443,6 +2443,11 @@ const styles = StyleSheet.create((theme: Theme) => ({
   textInputScrollWrapper: {
     flexShrink: 1,
     position: "relative",
+    // THOR(ux-v2): the text row is floored here, not only on the input itself. A native multiline
+    // input with no text reports a zero-height row inside a shrinkable wrapper, so the lower
+    // screen's composer collapsed to padding + toolbar and the placeholder painted over the
+    // toolbar. The read-only text already had this floor, which made the two states 30dp apart.
+    minHeight: MIN_INPUT_HEIGHT,
   },
   focusHintText: {
     position: "absolute",

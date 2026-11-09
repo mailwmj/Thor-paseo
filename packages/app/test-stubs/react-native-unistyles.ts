@@ -22,6 +22,8 @@ const testTheme = {
     statusDotRunning: "#268ae0",
     accent: "#2563eb",
     accentForeground: "#ffffff",
+    // UX-v2: the focus ring draws the element's highlight in these colours.
+    interactionHighlight: "rgba(0, 0, 0, 0.06)",
     destructive: "#dc2626",
     destructiveForeground: "#ffffff",
     surface1: "#fafafa",
@@ -45,6 +47,11 @@ const testTheme = {
     xs: 12,
     sm: 14,
     base: 16,
+    // UX-v2: the lower screen's "升一级" roles (`thorBottomType`) name `lg`/`base`/`sm`, and the
+    // focused-tab mirrors use `xl`/`2xl`; every theme tier must resolve or styles come out empty.
+    lg: 18,
+    xl: 20,
+    "2xl": 22,
   },
   lineHeight: lightTheme.lineHeight,
   fontFamily: {
@@ -62,7 +69,7 @@ const testTheme = {
     xl: 12,
     full: 9999,
   },
-  iconSize: { sm: 16, md: 20 },
+  iconSize: { sm: 16, md: 20, lg: 24 },
   opacity: { 50: 0.5 },
   shadow: {
     sm: {

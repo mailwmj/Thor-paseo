@@ -146,6 +146,7 @@ export const ptBR: TranslationResources = {
       sent: "Entregue ✓",
       failed: "Falhou, toque para tentar novamente",
       draftPlaceholder: "Primeira instrução para o novo agente…",
+      noTarget: "Sem destinatário",
       start: "Iniciar",
     },
     placeholders: {

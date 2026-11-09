@@ -146,6 +146,7 @@ export const es: TranslationResources = {
       sent: "Entregado ✓",
       failed: "Error, toca para reintentar",
       draftPlaceholder: "Primera instrucción para el nuevo agente…",
+      noTarget: "Sin destinatario",
       start: "Iniciar",
     },
     placeholders: {

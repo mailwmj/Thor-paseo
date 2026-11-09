@@ -18,6 +18,8 @@ function createHandlers() {
     closeMoreSubpage: vi.fn(),
     approvalAllow: vi.fn(),
     approvalDeny: vi.fn(),
+    focusMove: vi.fn(),
+    focusActivate: vi.fn(),
     terminalKey: vi.fn(),
     toggleTerminalPassThrough: vi.fn(),
   } satisfies ThorKeyHandlers;
@@ -45,6 +47,8 @@ describe("applying a key intent", () => {
     [{ kind: "close-more-subpage" }, "closeMoreSubpage", []],
     [{ kind: "approval-allow" }, "approvalAllow", []],
     [{ kind: "approval-deny" }, "approvalDeny", []],
+    [{ kind: "focus-move", direction: "down" }, "focusMove", ["down"]],
+    [{ kind: "focus-activate" }, "focusActivate", []],
     [{ kind: "toggle-terminal-pass-through" }, "toggleTerminalPassThrough", []],
     [
       {

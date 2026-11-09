@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { View } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
@@ -19,6 +19,9 @@ import {
   mutedIconColorMapping,
 } from "@/components/ui/icon-button-chrome";
 import { useVisibleWorkspace } from "../shared/visible-workspace";
+import { THOR_BOTTOM } from "../shared/thor-ui";
+import { thorFocus } from "../focus/focus-store";
+import { useThorFocusRegistration } from "../focus/thor-focus-scope";
 import { useConsoleTabStore, type ConsoleTabId } from "./console-tab-store";
 import { startNewAgentFromConsole } from "./open-new-agent-draft";
 
@@ -45,12 +48,19 @@ const ThemedPlus = withUnistyles(Plus);
 
 interface ConsoleTabBarProps {
   alertCount?: number;
+  /**
+   * Tone of the "input" count badge. It is `warning` while at least one reminder waits on the user
+   * or has failed, and neutral when the count is only finished agents asking to be looked at
+   * (UX-v2 card T-02).
+   */
+  alertTone?: "warning" | "muted";
   activeTab?: ConsoleTabId;
   onTabChange?: (tab: ConsoleTabId) => void;
 }
 
 export function ConsoleTabBar({
   alertCount = 0,
+  alertTone = "muted",
   activeTab: activeTabProp,
   onTabChange,
 }: ConsoleTabBarProps) {
@@ -71,6 +81,26 @@ export function ConsoleTabBar({
     setMoreSubpage(null);
   }, [currentTab, moreSubpage, setMoreSubpage]);
 
+  // UX-v2 card T-04: the cross moves between the segments, and moving onto one selects it — that is
+  // "← → directly switch tabs, focus follows". ``↑`` from the page lands on the tab on screen.
+  useEffect(() => {
+    thorFocus.declareInitial("tabbar", tabFocusId(currentTab));
+  }, [currentTab]);
+  const focusHandlers = useMemo(
+    () =>
+      CONSOLE_TABS.map((tab) => ({
+        id: tabFocusId(tab.id),
+        select: () => handleSelectTab(tab.id),
+      })),
+    [handleSelectTab],
+  );
+  const handleSegmentRect = useCallback(
+    (value: ConsoleTabId, rect: { x: number; y: number; width: number; height: number }) => {
+      thorFocus.setRect(tabFocusId(value), rect);
+    },
+    [],
+  );
+
   const options = useMemo<SegmentedControlOption<ConsoleTabId>[]>(
     () =>
       CONSOLE_TABS.map((tab) => {
@@ -83,7 +113,7 @@ export function ConsoleTabBar({
           badge:
             isInput && alertCount > 0 ? (
               <StatusBadge
-                variant="warning"
+                variant={alertTone}
                 size="xs"
                 label={alertCount > 99 ? "99+" : String(alertCount)}
               />
@@ -91,16 +121,20 @@ export function ConsoleTabBar({
           testID: `console-tab-${tab.id}`,
         };
       }),
-    [t, alertCount],
+    [t, alertCount, alertTone],
   );
 
   return (
     <View style={styles.tabBar} testID="console-tabbar-container">
+      {focusHandlers.map((segment) => (
+        <ThorTabSegment key={segment.id} id={segment.id} select={segment.select} />
+      ))}
       <SegmentedControl
         options={options}
         value={currentTab}
         onValueChange={handleSelectTab}
         onSelectedPress={handleSelectedPress}
+        onSegmentRect={handleSegmentRect}
         size="md"
         style={styles.segmentedOverride}
         testID="console-tabbar"
@@ -108,6 +142,27 @@ export function ConsoleTabBar({
       <AddAgentButton />
     </View>
   );
+}
+
+/** The cursor id of a tab's segment; the ring and the store both key off it. */
+function tabFocusId(tab: ConsoleTabId): string {
+  return `console-tab-focus-${tab}`;
+}
+
+/**
+ * A segment's registration, kept out of the option list: `SegmentedControl` draws the segments
+ * itself, so the cursor is registered beside it and measured from the rect it reports.
+ */
+function ThorTabSegment({ id, select }: { id: string; select: () => void }) {
+  useThorFocusRegistration({
+    id,
+    onActivate: select,
+    // Moving onto a segment selects its tab, which is what makes ← → switch tabs.
+    onFocus: select,
+    // A segment is a full pill; the ring's radius grows it by 4.
+    radius: THOR_BOTTOM.tabSegmentHeight / 2,
+  });
+  return null;
 }
 
 /**
@@ -128,7 +183,7 @@ function AddAgentButton() {
   }, [selection]);
 
   return (
-    <ToolbarButton label={label} onPress={handlePress} testID="console-tab-new-agent">
+    <ToolbarButton label={label} onPress={handlePress} round testID="console-tab-new-agent">
       <ThemedPlus
         size={iconButtonChromeGlyphSize("small")}
         strokeWidth={1.5}
@@ -140,11 +195,13 @@ function AddAgentButton() {
 
 const styles = StyleSheet.create((theme) => ({
   tabBar: {
+    // UX-v2 card T-02: 52dp total, the 1px baseline included, so the line below the tab bar lands
+    // where the cards say it should on every page.
+    height: THOR_BOTTOM.tabBarHeight,
     backgroundColor: theme.colors.surface1,
-    borderBottomWidth: 1,
+    borderBottomWidth: theme.borderWidth[1],
     borderColor: theme.colors.border,
-    paddingVertical: theme.spacing[1.5],
-    paddingHorizontal: theme.spacing[3],
+    paddingHorizontal: THOR_BOTTOM.gutter,
     flexDirection: "row",
     alignItems: "center",
     gap: theme.spacing[2],
@@ -153,5 +210,10 @@ const styles = StyleSheet.create((theme) => ({
   segmentedOverride: {
     gap: theme.spacing[2],
     marginRight: "auto",
+    // The control has no 44dp segment tier: `md` caps the container at 44dp and leaves its segments
+    // at 40. Stretching them to the container height gets the 44dp segment the card asks for
+    // without touching the upstream control's font size or padding.
+    height: THOR_BOTTOM.tabSegmentHeight,
+    alignItems: "stretch",
   },
 }));

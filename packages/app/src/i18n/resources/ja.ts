@@ -146,6 +146,7 @@ export const ja: TranslationResources = {
       sent: "送信済み ✓",
       failed: "失敗しました。タップして再試行",
       draftPlaceholder: "新しいエージェントへの最初の指示…",
+      noTarget: "返信先がありません",
       start: "開始",
     },
     placeholders: {

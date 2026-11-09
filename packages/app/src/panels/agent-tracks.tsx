@@ -43,6 +43,7 @@ export const AgentTracks = memo(function AgentTracks({
   isBottomSurface = false,
   compactLayout,
   overlayCompactLayout,
+  onTrackContentLayout,
 }: {
   serverId: string;
   workspaceId: string;
@@ -62,6 +63,11 @@ export const AgentTracks = memo(function AgentTracks({
    * on this rail takes it; omitted (the upper screen) keeps the window breakpoint.
    */
   overlayCompactLayout?: boolean;
+  /**
+   * THOR(ux-v2): forwarded to `ComposerTrackBar` so the lower screen's rail can reserve space for
+   * the pills actually rendered and no space when there are none.
+   */
+  onTrackContentLayout?: (height: number) => void;
 }): ReactElement {
   const subagentRows = useSubagentsForParent({ serverId, parentAgentId: agentId });
   const tasks = useSessionStore((state): TodoEntry[] | undefined =>
@@ -152,7 +158,7 @@ export const AgentTracks = memo(function AgentTracks({
   // THOR(bottom-composer): Keep the pill while deferring lower sheet pages to P2-07.
   const TrackComponent = isBottomSurface ? BottomSubagentsTrack : SubagentsTrack;
   return (
-    <ComposerTrackBar>
+    <ComposerTrackBar onContentLayout={onTrackContentLayout}>
       <BackgroundWorkTrack
         model={backgroundModel}
         count={backgroundWorkCount}

@@ -3,7 +3,6 @@ import { ScrollView, Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import {
-  ArrowLeft,
   CalendarClock,
   FolderTree,
   GitBranch,
@@ -29,6 +28,7 @@ import { openWorkspaceTargetAtLocation } from "@/workspace-tabs/open-beside";
 import { useVisibleWorkspace } from "../../shared/visible-workspace";
 import { useConsoleTabStore, type ConsoleMoreSubpage } from "../console-tab-store";
 import { ConsoleGitTab } from "../console-git-tab";
+import { ConsolePageHeader } from "../console-page-header";
 import { FilesServices } from "./files-services";
 
 /**
@@ -157,20 +157,11 @@ function MorePage({ id, onBack }: { id: LowerMorePage; onBack: () => void }) {
   const entry = entryFor(id);
   return (
     <View style={styles.page} testID={`console-more-page-${id}`}>
-      <View style={styles.pageHeader}>
-        <PressHighlight
-          accessibilityRole="button"
-          accessibilityLabel={t("common.actions.back")}
-          onPress={onBack}
-          testID={`console-more-back-${id}`}
-          style={styles.backButton}
-        >
-          <DensityIcon icon={ArrowLeft} size="md" color="foregroundMuted" />
-        </PressHighlight>
-        <Text style={styles.pageTitle} numberOfLines={1}>
-          {t(entry.labelKey)}
-        </Text>
-      </View>
+      <ConsolePageHeader
+        title={t(entry.labelKey)}
+        onBack={onBack}
+        backTestID={`console-more-back-${id}`}
+      />
       <View style={styles.pageBody}>{renderPageBody(id)}</View>
     </View>
   );
@@ -308,27 +299,6 @@ const styles = StyleSheet.create((theme) => ({
   page: {
     flex: 1,
     minHeight: 0,
-  },
-  pageHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: theme.spacing[2],
-    paddingHorizontal: theme.spacing[3],
-    paddingVertical: theme.spacing[1.5],
-    flexShrink: 0,
-  },
-  backButton: {
-    width: density.iconButton,
-    height: density.iconButton,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: theme.borderRadius.lg,
-  },
-  pageTitle: {
-    flexShrink: 1,
-    fontSize: theme.fontSize.base,
-    color: theme.colors.foreground,
-    fontWeight: theme.fontWeight.semibold,
   },
   pageBody: {
     flex: 1,

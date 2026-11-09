@@ -2,7 +2,7 @@ import type {
   TerminalSurfaceKeyInput,
   TerminalSurfaceTarget,
 } from "@/terminal/runtime/terminal-surface-input";
-import type { ThorKeyIntent } from "./key-table";
+import type { ThorKeyIntent, ThorFocusDirection } from "./key-table";
 
 /**
  * THOR(gamepad-keys): what each intent does, expressed as the side effects it asks for.
@@ -29,6 +29,10 @@ export interface ThorKeyHandlers {
   closeMoreSubpage(): void;
   approvalAllow(): void;
   approvalDeny(): void;
+  /** The lower screen's focus cursor, one step in a direction (UX-v2 card T-04). */
+  focusMove(direction: ThorFocusDirection): void;
+  /** A on a focused element: run that element's own action. */
+  focusActivate(): void;
   /** A key the upper terminal owns, at that terminal. */
   terminalKey(target: TerminalSurfaceTarget, input: TerminalSurfaceKeyInput): void;
   /** L3: hand the pad to the terminal, or take it back. */
@@ -74,6 +78,12 @@ export function applyThorKeyIntent(intent: ThorKeyIntent, handlers: ThorKeyHandl
       return;
     case "approval-deny":
       handlers.approvalDeny();
+      return;
+    case "focus-move":
+      handlers.focusMove(intent.direction);
+      return;
+    case "focus-activate":
+      handlers.focusActivate();
       return;
     case "terminal-key":
       handlers.terminalKey(intent.target, intent.input);
