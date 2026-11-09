@@ -3,9 +3,11 @@ import { View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { queryClient } from "@/data/query-client";
 import { GIT_ACTION_ICONS } from "@/git/action-icons";
 import { ControlledChangesSurface } from "@/git/diff-pane";
 import type { GitAction } from "@/git/policy";
+import { invalidateCheckoutGitQueriesForClient } from "@/git/query-keys";
 import { useCheckoutDiffQuery } from "@/git/use-diff-query";
 import { useCheckoutStatusQuery } from "@/git/use-status-query";
 import { useGitActionRunner, useGitActionsController } from "@/git/use-actions";
@@ -78,8 +80,38 @@ function GitConsole({ selection, cwd }: { selection: ActiveWorkspaceSelection; c
     enabled: isGit,
   });
   const [changesState, setChangesState] = useState<ChangesState>(defaultChangesState);
-
   const fileCount = isDiffLoading ? null : files.length;
+
+  // THOR(console-git-refresh): the checkout status is push-driven (`staleTime: Infinity`, and
+  // `refetchOnMount` only refetches after an explicit invalidation), while the changed-file list is
+  // subscription-fed. A repository changed by another client therefore shows fresh files next to an
+  // action row built from a stale status: a stale "clean" status leaves the policy without a commit
+  // action, `findGitAction` returns null, the console renders a disabled button with no handler, and
+  // the tap silently does nothing (gate A, fix3). Refresh on mount — every time the tab opens — so
+  // the three buttons act on what the tab shows.
+  useEffect(() => {
+    void invalidateCheckoutGitQueriesForClient(queryClient, { serverId, cwd });
+  }, [cwd, serverId]);
+
+  // The same mismatch can appear while the tab stays open: the change list is subscription-fed, so a
+  // change made elsewhere shows up at once while the action row keeps the old status. When the tab
+  // lists changes that its status calls clean, ask for the status once more. One request per change
+  // list size, so a status that keeps answering "clean" cannot loop.
+  const dirtyMismatchAsked = useRef<number | null>(null);
+  useEffect(() => {
+    if (fileCount === null || fileCount === 0) {
+      dirtyMismatchAsked.current = null;
+      return;
+    }
+    if (!status?.isGit || status.isDirty !== false) {
+      if (status?.isDirty) dirtyMismatchAsked.current = null;
+      return;
+    }
+    if (dirtyMismatchAsked.current === fileCount) return;
+    dirtyMismatchAsked.current = fileCount;
+    void invalidateCheckoutGitQueriesForClient(queryClient, { serverId, cwd });
+  }, [cwd, fileCount, serverId, status]);
+
   const latest = useRef({ gitActions, status, branchLabel, fileCount });
   useEffect(() => {
     latest.current = { gitActions, status, branchLabel, fileCount };
