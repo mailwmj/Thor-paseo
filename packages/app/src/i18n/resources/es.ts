@@ -49,6 +49,12 @@ export const es: TranslationResources = {
     },
   },
   common: {
+    relativeTime: {
+      justNow: "ahora mismo",
+      minutesAgo: "hace {{value}} min",
+      hoursAgo: "hace {{value}} h",
+      daysAgo: "hace {{value}} d",
+    },
     bottomSheetBackdrop: "Fondo del panel inferior",
     back: "Atrás",
     loading: "Cargando...",

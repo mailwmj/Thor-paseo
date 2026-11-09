@@ -48,6 +48,12 @@ export const ko: TranslationResources = {
     },
   },
   common: {
+    relativeTime: {
+      justNow: "방금",
+      minutesAgo: "{{value}}분 전",
+      hoursAgo: "{{value}}시간 전",
+      daysAgo: "{{value}}일 전",
+    },
     bottomSheetBackdrop: "하단 시트 배경",
     back: "뒤로",
     loading: "불러오는 중...",

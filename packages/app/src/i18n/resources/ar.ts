@@ -48,6 +48,12 @@ export const ar: TranslationResources = {
     },
   },
   common: {
+    relativeTime: {
+      justNow: "الآن",
+      minutesAgo: "قبل {{value}} دقيقة",
+      hoursAgo: "قبل {{value}} ساعة",
+      daysAgo: "قبل {{value}} يوم",
+    },
     bottomSheetBackdrop: "خلفية اللوحة السفلية",
     back: "خلف",
     loading: "تحميل...",
