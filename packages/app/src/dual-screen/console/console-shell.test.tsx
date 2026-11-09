@@ -10,23 +10,39 @@ vi.mock("@/utils/navigate-to-agent", () => ({
   navigateToAgent: (args: unknown) => navigateToAgentMock(args),
 }));
 
-vi.mock("react-i18next", () => ({
-  initReactI18next: { type: "3rdParty", init: () => {} },
-  useTranslation: () => ({
-    t: (key: string) =>
-      ({
-        "console.tabs.home": "首页",
-        "console.tabs.workspaces": "工作区",
-        "console.tabs.files": "文件",
-        "console.tabs.newAgent": "新建 agent",
-        "console.tabs.git": "Git",
-        "agentList.fallbackTitle": "新会话",
-        "sidebar.statusBucket.needsInput": "需要输入",
-        "sidebar.statusBucket.failed": "失败",
-        "sidebar.statusBucket.readyToReview": "待查看",
-      })[key] ?? key,
-  }),
+
+// The package resolves to its untranspiled `src` entry in this test environment; the console
+// workspaces tab only needs the nestable container to render its rows.
+vi.mock("react-native-draggable-flatlist", () => ({
+  NestableScrollContainer: ({ children }: { children?: React.ReactNode }) => children,
+  NestableDraggableFlatList: () => null,
+  ScaleDecorator: ({ children }: { children?: React.ReactNode }) => children,
+  OpacityDecorator: ({ children }: { children?: React.ReactNode }) => children,
+  ShadowDecorator: ({ children }: { children?: React.ReactNode }) => children,
+  useDraggableFlatListContext: () => ({ activeKey: null }),
+
 }));
+
+vi.mock("react-i18next", async (importOriginal) => {
+  const actual = (await importOriginal()) as Record<string, unknown>;
+  return {
+    ...actual,
+    useTranslation: () => ({
+      t: (key: string) =>
+        ({
+          "console.tabs.home": "首页",
+          "console.tabs.workspaces": "工作区",
+          "console.tabs.files": "文件",
+          "console.tabs.newAgent": "新建 agent",
+          "console.tabs.git": "Git",
+          "agentList.fallbackTitle": "新会话",
+          "sidebar.statusBucket.needsInput": "需要输入",
+          "sidebar.statusBucket.failed": "失败",
+          "sidebar.statusBucket.readyToReview": "待查看",
+        })[key] ?? key,
+    }),
+  };
+});
 
 vi.stubGlobal("React", React);
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

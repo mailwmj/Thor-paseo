@@ -419,6 +419,35 @@ describe("pickAndPersistImages", () => {
 });
 
 describe("dispatchComposerAgentMessage", () => {
+  it("keeps an in-flight send addressed to the original agent when selection changes", async () => {
+    const client = createFakeSendClient();
+    const stream = createFakeStream();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let selectedAgent = "a";
+    const pending = dispatchComposerAgentMessage({
+      client,
+      agentId: selectedAgent,
+      text: "hello",
+      attachments: [],
+      encodeImages: async () => {
+        await gate;
+        return [];
+      },
+      submission: stream,
+    });
+    selectedAgent = "b";
+    expect(selectedAgent).toBe("b");
+    release();
+    await pending;
+    expect(client.calls).toHaveLength(1);
+    expect(client.calls[0]?.agentId).toBe("a");
+    expect(stream.tail.get("a")).toHaveLength(1);
+    expect(stream.tail.get("b")).toBeUndefined();
+  });
+
   it("forwards the configured active-turn intent without provider capability checks", async () => {
     const client = createFakeSendClient();
     const stream = createFakeStream();

@@ -14,14 +14,18 @@ interface ComposerDockProps {
   centered?: boolean;
   /** See the native dock: the same mounted composer fills the visible surface. */
   fullscreen?: boolean;
+  // THOR(bottom-composer): Use the lower window width for composer capacity.
+  compactLayout?: boolean;
 }
 
 export function ComposerDock({
   children: [content, composer, overlay],
   centered = false,
   fullscreen = false,
+  compactLayout,
 }: ComposerDockProps) {
-  const compact = useIsCompactFormFactor();
+  const windowCompact = useIsCompactFormFactor();
+  const compact = compactLayout ?? windowCompact;
   const [surfaceSize, setSurfaceSize] = useState<{ width: number; height: number }>();
   const surfaceRef = useRef<View>(null);
   const fullscreenFrame = useFullscreenSlotFrame(fullscreen, surfaceRef, surfaceSize);

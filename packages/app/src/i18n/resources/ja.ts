@@ -126,6 +126,14 @@ export const ja: TranslationResources = {
     },
   },
   composer: {
+    bottom: {
+      reply: "{{agent}} に返信",
+      sending: "送信中",
+      sent: "送信済み ✓",
+      failed: "失敗しました。タップして再試行",
+      draftPlaceholder: "新しいエージェントへの最初の指示…",
+      start: "開始",
+    },
     placeholders: {
       desktop: "エージェントにメッセージ、@ファイル、/コマンドや/スキルを入力",
       mobile: "メッセージ、@ファイル、/コマンド",

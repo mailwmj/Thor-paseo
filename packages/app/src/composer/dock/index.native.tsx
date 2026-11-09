@@ -80,9 +80,11 @@ function ComposerViewport({
 function ComposerViewportContent({
   style,
   fullscreen = false,
+  compactLayout,
   ...props
-}: ViewProps & { fullscreen?: boolean }) {
-  const compact = useIsCompactFormFactor();
+}: ViewProps & { fullscreen?: boolean; compactLayout?: boolean }) {
+  const windowCompact = useIsCompactFormFactor();
+  const compact = compactLayout ?? windowCompact;
   const sizing = useContext(ViewportSizing);
   if (!sizing) throw new Error("ComposerViewportContent requires ComposerViewport");
   const constraint = useAnimatedStyle(() => ({
@@ -123,6 +125,8 @@ interface ComposerDockProps {
    * surface stops translating. The screen that owns the chrome hides it.
    */
   fullscreen?: boolean;
+  // THOR(bottom-composer): Dock capacity follows the window containing the editor.
+  compactLayout?: boolean;
 }
 
 /** The stationary viewport, translated surface, and bounded composer are one owner. */
@@ -130,6 +134,7 @@ export function ComposerDock({
   children: [content, composer, overlay],
   centered = false,
   fullscreen = false,
+  compactLayout,
 }: ComposerDockProps) {
   const insets = useSafeAreaInsets();
   const contentMaxWidth = resolveContentMaxWidth(useAppSettings().settings);
@@ -174,6 +179,7 @@ export function ComposerDock({
           <ComposerViewportContent
             style={fullscreen ? dockStyles.surface : dockStyles.composer}
             fullscreen={fullscreen}
+            compactLayout={compactLayout}
           >
             <ScrollView
               style={fullscreen ? dockStyles.hiddenSetup : dockStyles.setup}
@@ -184,6 +190,7 @@ export function ComposerDock({
             <ComposerViewportContent
               style={fullscreen ? dockStyles.surface : dockStyles.centeredComposer}
               fullscreen={fullscreen}
+              compactLayout={compactLayout}
             >
               <View style={fullscreen ? fullscreenSurface : dockStyles.centeredComposerSurface}>
                 {composer}
@@ -218,6 +225,7 @@ export function ComposerDock({
         <ComposerViewportContent
           style={fullscreen ? dockStyles.fullscreenSlot : dockStyles.composer}
           fullscreen={fullscreen}
+          compactLayout={compactLayout}
         >
           <View
             style={

@@ -121,6 +121,14 @@ export const en = {
     },
   },
   composer: {
+    bottom: {
+      reply: "Reply to {{agent}}",
+      sending: "Sending",
+      sent: "Delivered ✓",
+      failed: "Failed, tap to retry",
+      draftPlaceholder: "First instruction for the new agent…",
+      start: "Start",
+    },
     placeholders: {
       desktop: "Message the agent, tag @files, or use /commands and /skills",
       mobile: "Message, @files, /commands",

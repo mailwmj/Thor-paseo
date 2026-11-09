@@ -377,15 +377,31 @@
 
     if (agent.pendingApproval) {
       const appr = agent.pendingApproval;
-      const isPending = appr.status === "pending";
       const isApproved = appr.status === "approved";
       const isRejected = appr.status === "rejected";
 
-      const borderClass = isApproved
-        ? 'style="border-color: var(--status-success); background: rgba(53,194,100,0.08);"'
-        : isRejected
-          ? 'style="border-color: var(--status-danger); background: rgba(247,121,109,0.08);"'
-          : "";
+      let borderClass = "";
+      if (isApproved) {
+        borderClass =
+          'style="border-color: var(--status-success); background: rgba(53,194,100,0.08);"';
+      } else if (isRejected) {
+        borderClass =
+          'style="border-color: var(--status-danger); background: rgba(247,121,109,0.08);"';
+      }
+
+      let badgeColor = "var(--status-warning)";
+      if (isApproved) {
+        badgeColor = "var(--status-success)";
+      } else if (isRejected) {
+        badgeColor = "var(--status-danger)";
+      }
+
+      let badgeText = "等待审批";
+      if (isApproved) {
+        badgeText = "已允许";
+      } else if (isRejected) {
+        badgeText = "已拒绝";
+      }
 
       html += `
         <div class="approval-card-stage ${state.consoleMode === "approval" ? "highlight-pulse" : ""}" id="stage-approval-card" ${borderClass}>
@@ -393,8 +409,8 @@
             <div class="approval-stage-title">
               <span>权限请求 (${appr.tool})</span>
             </div>
-            <span class="badge-tag" style="color: ${isApproved ? "var(--status-success)" : isRejected ? "var(--status-danger)" : "var(--status-warning)"}">
-              ${isPending ? "等待审批" : isApproved ? "已允许" : "已拒绝"}
+            <span class="badge-tag" style="color: ${badgeColor}">
+              ${badgeText}
             </span>
           </div>
           <div style="font-size:18px; color:var(--foreground-muted); margin-bottom:12px;">${escapeHtml(appr.reason)}</div>
@@ -864,7 +880,7 @@
   }
 
   // 控制台模式 6: Git 提交推送模式
-  function renderConsoleGit(agent) {
+  function renderConsoleGit(_agent) {
     let html = `
       <div class="git-console-view">
         <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -1072,6 +1088,94 @@
   // =========================================================================
   // 8. 实体键键盘映射与事件监听
   // =========================================================================
+  function handleNavKey(e) {
+    switch (e.key) {
+      case "ArrowUp":
+        e.preventDefault();
+        moveFocus("up");
+        return true;
+      case "ArrowDown":
+        e.preventDefault();
+        moveFocus("down");
+        return true;
+      case "ArrowLeft":
+        e.preventDefault();
+        moveFocus("left");
+        return true;
+      case "ArrowRight":
+        e.preventDefault();
+        moveFocus("right");
+        return true;
+      case "PageUp":
+        e.preventDefault();
+        scrollStage(-160);
+        return true;
+      case "PageDown":
+        e.preventDefault();
+        scrollStage(160);
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  function handleGamepadKey(e) {
+    if (handleNavKey(e)) return;
+
+    switch (e.key) {
+      case "Enter": // A 键 (确认 / 允许)
+        e.preventDefault();
+        triggerActiveFocus();
+        break;
+      case "Backspace": // B 键 (二段式返回)
+        e.preventDefault();
+        window.protoApp.handleBack();
+        break;
+      case "x":
+      case "X": // X 键 (聚焦输入框 / 弹键盘)
+        e.preventDefault();
+        window.protoApp.handleXKey();
+        break;
+      case "y":
+      case "Y": // Y 键 (快捷操作 / Git)
+        e.preventDefault();
+        window.protoApp.handleYKey();
+        break;
+      case "q":
+      case "Q": // L1 (同项目切换上一个 agent)
+        e.preventDefault();
+        window.protoApp.cycleAgent(-1);
+        break;
+      case "e":
+      case "E": // R1 (同项目切换下一个 agent)
+        e.preventDefault();
+        window.protoApp.cycleAgent(1);
+        break;
+      case "1": // L2 (切换上一个项目)
+        e.preventDefault();
+        window.protoApp.cycleProject(-1);
+        break;
+      case "3": // R2 (切换下一个项目)
+        e.preventDefault();
+        window.protoApp.cycleProject(1);
+        break;
+      case "Tab": // Select 键 (互换：对话 ↔ 产物/终端)
+        e.preventDefault();
+        window.protoApp.handleSelectSwap();
+        break;
+      case "s":
+      case "S": // Start 键 (新建 agent)
+        e.preventDefault();
+        window.protoApp.openNewAgent();
+        break;
+      case "p":
+      case "P": // 模拟触发审批抢占
+        e.preventDefault();
+        window.protoApp.simulateApprovalPreemption();
+        break;
+    }
+  }
+
   function initKeyboardListeners() {
     window.addEventListener("keydown", function (e) {
       const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : "";
@@ -1096,96 +1200,7 @@
         return;
       }
 
-      // 全局手柄模拟按键
-      switch (e.key) {
-        case "ArrowUp":
-          e.preventDefault();
-          moveFocus("up");
-          break;
-        case "ArrowDown":
-          e.preventDefault();
-          moveFocus("down");
-          break;
-        case "ArrowLeft":
-          e.preventDefault();
-          moveFocus("left");
-          break;
-        case "ArrowRight":
-          e.preventDefault();
-          moveFocus("right");
-          break;
-
-        case "Enter": // A 键 (确认 / 允许)
-          e.preventDefault();
-          triggerActiveFocus();
-          break;
-
-        case "Backspace": // B 键 (二段式返回)
-          e.preventDefault();
-          window.protoApp.handleBack();
-          break;
-
-        case "x":
-        case "X": // X 键 (聚焦输入框 / 弹键盘)
-          e.preventDefault();
-          window.protoApp.handleXKey();
-          break;
-
-        case "y":
-        case "Y": // Y 键 (快捷操作 / Git)
-          e.preventDefault();
-          window.protoApp.handleYKey();
-          break;
-
-        case "q":
-        case "Q": // L1 (同项目切换上一个 agent)
-          e.preventDefault();
-          window.protoApp.cycleAgent(-1);
-          break;
-
-        case "e":
-        case "E": // R1 (同项目切换下一个 agent)
-          e.preventDefault();
-          window.protoApp.cycleAgent(1);
-          break;
-
-        case "1": // L2 (切换上一个项目)
-          e.preventDefault();
-          window.protoApp.cycleProject(-1);
-          break;
-
-        case "3": // R2 (切换下一个项目)
-          e.preventDefault();
-          window.protoApp.cycleProject(1);
-          break;
-
-        case "Tab": // Select 键 (互换：对话 ↔ 产物/终端)
-          e.preventDefault();
-          window.protoApp.handleSelectSwap();
-          break;
-
-        case "s":
-        case "S": // Start 键 (新建 agent)
-          e.preventDefault();
-          window.protoApp.openNewAgent();
-          break;
-
-        case "PageUp": // 右摇杆向上滚舞台
-          e.preventDefault();
-          scrollStage(-160);
-          break;
-
-        case "PageDown": // 右摇杆向下滚舞台
-          e.preventDefault();
-          scrollStage(160);
-          break;
-
-        case "p":
-        case "P": // 模拟触发审批抢占
-          e.preventDefault();
-          window.protoApp.simulateApprovalPreemption();
-          break;
-      }
+      handleGamepadKey(e);
     });
   }
 

@@ -151,6 +151,9 @@ export interface ComposerKeyPressEvent {
 
 export interface MessageInputProps {
   editingSession?: ComposerEditingSession;
+  // THOR(bottom-composer): Input sizing follows the Presentation window.
+  compactLayout?: boolean;
+  surfaceHeight?: number;
   submissionError?: React.ReactNode;
   value: string;
   onChangeText: (text: string) => void;
@@ -1282,6 +1285,18 @@ function shouldShowFullscreenControl(
   return compact && !readOnly && !overlayVisible && renderedLines > 2;
 }
 
+// THOR(bottom-composer): Geometry may come from the lower window instead of Dimensions.
+function resolveInputSurface(
+  props: MessageInputProps,
+  windowCompact: boolean,
+  windowHeight: number,
+) {
+  return {
+    compact: props.compactLayout ?? windowCompact,
+    height: props.surfaceHeight ?? windowHeight,
+  };
+}
+
 export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
   function MessageInput(props, ref) {
     const {
@@ -1333,12 +1348,14 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
     const { isPaneFocused } = useComposerKeyboardScope();
     const mode = resolveComposerInputMode(inputMode);
     const { t } = useTranslation();
-    const isCompact = useIsCompactFormFactor();
+    const windowCompact = useIsCompactFormFactor();
     const { height: windowHeight } = useWindowDimensions();
+    const surface = resolveInputSurface(props, windowCompact, windowHeight);
+    const isCompact = surface.compact;
     const editingSession = useComposerEditingSession(inputMode, props.editingSession);
     const isFullscreen = useComposerFullscreen(editingSession);
     const [renderedLines, setRenderedLines] = useState(1);
-    const maxInputHeight = resolveMaxInputHeight(windowHeight, isCompact);
+    const maxInputHeight = resolveMaxInputHeight(surface.height, isCompact);
     const controlSizing = controlSizingForLayout(isCompact);
     const toolbarGlyph = toolbarGlyphsFor(controlSizing).icon;
     const discGlyphSize = TOOLBAR_DISC_GLYPH_SIZES[controlSizing];

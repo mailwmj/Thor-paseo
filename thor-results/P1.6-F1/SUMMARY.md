@@ -6,28 +6,28 @@
 
 ## 0. 产物与前提
 
-| 项 | 值 |
-|---|---|
-| 分支 / 代码提交 | `p1-f1` @ **`4bdc744a4`**（`feat(thor): F1 input and key hardening`），基于 `p1-focus-a`，已 `merge origin/main` |
-| APK | `artifacts/paseo-dogfood-arm64.apk`，sha256 **`246914dc2ed2e7a7ee3310a5cec48760a03d84c1880f9226abda9e5d447a4b77`**（见 `apk-sha256.txt`），由上述提交、清空 Metro 缓存后编译 |
-| 安装 | `adb install -r` → Success。包名 `sh.paseo.debug`；**没有卸载任何包**，`sh.paseo` 未动 |
-| 屏幕 | 上屏物理 id `4630946441858561667`（逻辑 0）、下屏物理 id `4630946482288158084`（逻辑 4）；截图一律用物理 id |
-| 坐标（下屏 1240×1080） | 输入框 `(400,928)`（键盘打开后上移到 `(400,428)`）、发送 `(1088,440)`（键盘打开时）、下屏空白 `(200,800)`、上屏空白 `(150,400)` |
-| Gboard 输入语言 | 验收前半段设备处于**拼音**布局；A3/F1-3/F1-4/F1-5 的最终数据在**英文 QWERTY** 下采集（与 P1.5 验收同一状态）。拼音下的现象见第 5 节遗留问题 |
-| 设备设置 | 见 `cleanup-device.txt`：`stay_on_while_plugged_in` 0 → true → 恢复 0；`log.tag.InputMethodManager` 未设置 → V → 恢复空串；Gboard 语言已切回拼音 |
+| 项                     | 值                                                                                                                                                                           |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 分支 / 代码提交        | `p1-f1` @ **`4bdc744a4`**（`feat(thor): F1 input and key hardening`），基于 `p1-focus-a`，已 `merge origin/main`                                                             |
+| APK                    | `artifacts/paseo-dogfood-arm64.apk`，sha256 **`246914dc2ed2e7a7ee3310a5cec48760a03d84c1880f9226abda9e5d447a4b77`**（见 `apk-sha256.txt`），由上述提交、清空 Metro 缓存后编译 |
+| 安装                   | `adb install -r` → Success。包名 `sh.paseo.debug`；**没有卸载任何包**，`sh.paseo` 未动                                                                                       |
+| 屏幕                   | 上屏物理 id `4630946441858561667`（逻辑 0）、下屏物理 id `4630946482288158084`（逻辑 4）；截图一律用物理 id                                                                  |
+| 坐标（下屏 1240×1080） | 输入框 `(400,928)`（键盘打开后上移到 `(400,428)`）、发送 `(1088,440)`（键盘打开时）、下屏空白 `(200,800)`、上屏空白 `(150,400)`                                              |
+| Gboard 输入语言        | 验收前半段设备处于**拼音**布局；A3/F1-3/F1-4/F1-5 的最终数据在**英文 QWERTY** 下采集（与 P1.5 验收同一状态）。拼音下的现象见第 5 节遗留问题                                  |
+| 设备设置               | 见 `cleanup-device.txt`：`stay_on_while_plugged_in` 0 → true → 恢复 0；`log.tag.InputMethodManager` 未设置 → V → 恢复空串；Gboard 语言已切回拼音                             |
 
 ## 1. 结论汇总
 
-| # | 结论 | 一句话 | 证据 |
-|---|---|---|---|
-| F1-1 | **PASS** | A1–A10 一轮全通过：A2 键盘在 display 4（`mCurTokenDisplayId=4`、`mShowRequested=true`）；A3 上屏浮标 `sent: hello`；A4/A6/A7/A9 按键窗口正确且 down+up 齐；A5 收到 down+up（down 是补发的，`synthetic=true`）；A8 两种焦点都回桌面、下屏窗口仍在、进程存活；全程 0 ANR、crash 缓冲区空 | `A-round1.txt`、`A{1..9}-r1-*`、`A10-r1-{anr-events,crash}.txt` |
-| F1-2 | **PASS** | 对照（只留 NO_EXTRACT、去掉恢复逻辑）**1/5** 弹出；本卡采用的做法 **5/5** 弹出 | `attempts/control-a2-summary.txt`、`attempts/control-a2-r{1..5}-ime.txt`（对照 APK sha256 `4b29bc48…`）；`F1-2-recovery.txt` + `F1-2-recovery-r{1..5}-ime.txt`（本提交 APK） |
-| F1-3 | **PASS** | 键盘已开时再点：键盘保持、文字仍在、**0 次重新认领**；快速连点 5 次 ×2：键盘最终打开、**1 次**认领、surface 0 次重挂载、0 ANR；下屏→上屏→下屏 ×1：键盘每次都在 display 4 弹出 | `F1-3.txt`、`F1-3-e1-*`、`F1-3-e2-{1,2}-*`、`F1-3-e3-*` |
-| F1-4 | **PASS** | 2/2 轮：HOME 再回来，草稿 `hello` 完整保留在框内，**没有任何画在框外的文字**，下屏 PRESENTATION 窗口仍在（1），pid 不变 | `F1-4.txt`、`F1-4-r{1,2}-{before-home,home,return}-bottom.png` |
-| F1-5 | **PASS** | 3/3 轮：发送后不触摸注入 `DPAD_DOWN`、`BUTTON_A`，每个键都收到 down 和 up；每轮 1 条 `synthetic=true`（补发的 DOWN）；0 ANR | `F1-5.txt`、`F1-5-r{1,2,3}-logcat.txt` |
-| F1-6 | **PASS** | `input keyevent --longpress KEYCODE_BACK`（带 repeat）：`back forwarded from bottom` **只有 1 条**，只返回一次（上屏回桌面），下屏窗口仍在，pid 不变 | `F1-6.txt`、`F1-6-r1-logcat.txt` |
-| F1-7 | **PASS** | `:paseo-dual-display:testDebugUnitTest` BUILD SUCCESSFUL，27 个用例 0 失败（DisplayTopology 5 + GamepadKeys 15 + GamepadKeyRouter 7），含 P2/P4/P5 新增用例 | `unit-tests/*.xml`、`unit-tests/gradle-testDebugUnitTest.log` |
-| F1-8 | **PASS（format 有前提）** | typecheck 0 错误；lint 0 warning/0 error；format：**仓库级 `format:check` 在本机上不可用**（见下），本次改动的 2 个 TS 文件按 LF 副本检查为 "All matched files use the correct format" | `f1-typecheck.log`、`f1-lint.log`、`f1-format.log`、`f1-format-pristine.log`、`f1-format-two-files.log`、`f1-format-lf.log` |
+| #    | 结论                      | 一句话                                                                                                                                                                                                                                                                                 | 证据                                                                                                                                                                         |
+| ---- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F1-1 | **PASS**                  | A1–A10 一轮全通过：A2 键盘在 display 4（`mCurTokenDisplayId=4`、`mShowRequested=true`）；A3 上屏浮标 `sent: hello`；A4/A6/A7/A9 按键窗口正确且 down+up 齐；A5 收到 down+up（down 是补发的，`synthetic=true`）；A8 两种焦点都回桌面、下屏窗口仍在、进程存活；全程 0 ANR、crash 缓冲区空 | `A-round1.txt`、`A{1..9}-r1-*`、`A10-r1-{anr-events,crash}.txt`                                                                                                              |
+| F1-2 | **PASS**                  | 对照（只留 NO_EXTRACT、去掉恢复逻辑）**1/5** 弹出；本卡采用的做法 **5/5** 弹出                                                                                                                                                                                                         | `attempts/control-a2-summary.txt`、`attempts/control-a2-r{1..5}-ime.txt`（对照 APK sha256 `4b29bc48…`）；`F1-2-recovery.txt` + `F1-2-recovery-r{1..5}-ime.txt`（本提交 APK） |
+| F1-3 | **PASS**                  | 键盘已开时再点：键盘保持、文字仍在、**0 次重新认领**；快速连点 5 次 ×2：键盘最终打开、**1 次**认领、surface 0 次重挂载、0 ANR；下屏→上屏→下屏 ×1：键盘每次都在 display 4 弹出                                                                                                          | `F1-3.txt`、`F1-3-e1-*`、`F1-3-e2-{1,2}-*`、`F1-3-e3-*`                                                                                                                      |
+| F1-4 | **PASS**                  | 2/2 轮：HOME 再回来，草稿 `hello` 完整保留在框内，**没有任何画在框外的文字**，下屏 PRESENTATION 窗口仍在（1），pid 不变                                                                                                                                                                | `F1-4.txt`、`F1-4-r{1,2}-{before-home,home,return}-bottom.png`                                                                                                               |
+| F1-5 | **PASS**                  | 3/3 轮：发送后不触摸注入 `DPAD_DOWN`、`BUTTON_A`，每个键都收到 down 和 up；每轮 1 条 `synthetic=true`（补发的 DOWN）；0 ANR                                                                                                                                                            | `F1-5.txt`、`F1-5-r{1,2,3}-logcat.txt`                                                                                                                                       |
+| F1-6 | **PASS**                  | `input keyevent --longpress KEYCODE_BACK`（带 repeat）：`back forwarded from bottom` **只有 1 条**，只返回一次（上屏回桌面），下屏窗口仍在，pid 不变                                                                                                                                   | `F1-6.txt`、`F1-6-r1-logcat.txt`                                                                                                                                             |
+| F1-7 | **PASS**                  | `:paseo-dual-display:testDebugUnitTest` BUILD SUCCESSFUL，27 个用例 0 失败（DisplayTopology 5 + GamepadKeys 15 + GamepadKeyRouter 7），含 P2/P4/P5 新增用例                                                                                                                            | `unit-tests/*.xml`、`unit-tests/gradle-testDebugUnitTest.log`                                                                                                                |
+| F1-8 | **PASS（format 有前提）** | typecheck 0 错误；lint 0 warning/0 error；format：**仓库级 `format:check` 在本机上不可用**（见下），本次改动的 2 个 TS 文件按 LF 副本检查为 "All matched files use the correct format"                                                                                                 | `f1-typecheck.log`、`f1-lint.log`、`f1-format.log`、`f1-format-pristine.log`、`f1-format-two-files.log`、`f1-format-lf.log`                                                  |
 
 **format 的前提**：本机 `core.autocrlf=true`，工作树里所有文件都是 CRLF，`oxfmt`（默认 LF）于是把 5841 个文件中的 5828 个判为未格式化，**包括本次完全没有碰过的文件**（`f1-format-pristine.log` 里 `packages/app/src/components/diff-stat.tsx` 同样报 issues）。因此 pre-commit 的 format 步骤必然失败，本次提交用了 `LEFTHOOK=0`；lint 与 typecheck 都在钩子里跑过并通过，format 用 LF 副本单独验证（`f1-format-lf.log`）。这不是本次改动引入的问题，但需要有人决定是否加 `.gitattributes`/`eol` 配置。
 
@@ -43,10 +43,10 @@
 
 **对照实验（F1-2）**：`attempts/control-build.patch` 只保留 NO_EXTRACT、去掉全部恢复逻辑，编译出的 APK（sha256 `4b29bc489872d7bb34cc08896a98fecd46627d4e2e72c37b3d952aff251a8324`）实测：
 
-| 做法 | 点一次输入框后键盘弹出 |
-|---|---|
-| 只留 NO_EXTRACT（对照） | **1 / 5**（只有第 1 轮弹，2–5 轮 `mShowRequested=false`、IME client 仍在 display 0；截图 `attempts/control-a2-r1..r5-bottom.png`） |
-| 本次提交（绑定到点击的单次恢复） | **5 / 5**（`F1-2-recovery.txt`） |
+| 做法                             | 点一次输入框后键盘弹出                                                                                                             |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| 只留 NO_EXTRACT（对照）          | **1 / 5**（只有第 1 轮弹，2–5 轮 `mShowRequested=false`、IME client 仍在 display 0；截图 `attempts/control-a2-r1..r5-bottom.png`） |
+| 本次提交（绑定到点击的单次恢复） | **5 / 5**（`F1-2-recovery.txt`）                                                                                                   |
 
 结论：恢复逻辑必须保留。
 
@@ -93,18 +93,18 @@ Sol 的改动（去全树扫描、去 `setOnTouchListener`、发送先清空、B
 
 **F1-1（A1–A10 一轮）**
 
-| 项 | 结果 |
-|---|---|
-| A1 | 下屏 PRESENTATION 的 `fl=` 中**不含** `NOT_FOCUSABLE`（`A1-r1-window-flags.txt`） |
-| A2 | `mCurClient … displayId=4`、`mCurTokenDisplayId=4`、`mShowRequested=true`；IME 窗口 `mDisplayId=4`、`touchable region=(0,477,1240,1080)`；键盘在下屏且非全屏输入（`A2-r1-ime.txt`、`A2-r1-ime-window.txt`、`A2-r1-bottom.png`） |
-| A3 | 输入 hello 后框内 `hello`；点发送后上屏浮标 `sent: hello`、下屏输入框回到占位符、键盘收起（`A3-r1-{typed,sent}-*.png`） |
-| A4 | `key BUTTON_A down/up window=bottom`、`key DPAD_DOWN down/up window=bottom`；之后 `input text x` 仍能进输入框（`A4-r1-logcat.txt`、`A4-r1-typed-x-bottom.png`） |
-| A5 | `key DPAD_DOWN action=down … synthetic=true`、`action=up`；`BUTTON_A` down+up；无 ANR（`A5-r1-logcat.txt`） |
-| A6 | 点上屏空白后 `BUTTON_A window=top`、`mTopFocusedDisplayId=0` |
-| A7 | 点下屏空白后 `BUTTON_A window=bottom`、`mTopFocusedDisplayId=4` |
-| A8 | `back forwarded from bottom topWindowFocused=true` 1 条；上屏回桌面（`mCurrentFocus=…QuickstepLauncher`）；下屏窗口数 1；pid 不变。焦点在上屏按 BACK 的表现相同（`A8top-r1-logcat.txt`） |
-| A9 | `BUTTON_B down/up window=bottom`；下屏窗口数 1；pid 不变 |
-| A10 | `am_anr` 0 条、`logcat -b crash` 0 字节（`A10-r1-*.txt`） |
+| 项  | 结果                                                                                                                                                                                                                            |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A1  | 下屏 PRESENTATION 的 `fl=` 中**不含** `NOT_FOCUSABLE`（`A1-r1-window-flags.txt`）                                                                                                                                               |
+| A2  | `mCurClient … displayId=4`、`mCurTokenDisplayId=4`、`mShowRequested=true`；IME 窗口 `mDisplayId=4`、`touchable region=(0,477,1240,1080)`；键盘在下屏且非全屏输入（`A2-r1-ime.txt`、`A2-r1-ime-window.txt`、`A2-r1-bottom.png`） |
+| A3  | 输入 hello 后框内 `hello`；点发送后上屏浮标 `sent: hello`、下屏输入框回到占位符、键盘收起（`A3-r1-{typed,sent}-*.png`）                                                                                                         |
+| A4  | `key BUTTON_A down/up window=bottom`、`key DPAD_DOWN down/up window=bottom`；之后 `input text x` 仍能进输入框（`A4-r1-logcat.txt`、`A4-r1-typed-x-bottom.png`）                                                                 |
+| A5  | `key DPAD_DOWN action=down … synthetic=true`、`action=up`；`BUTTON_A` down+up；无 ANR（`A5-r1-logcat.txt`）                                                                                                                     |
+| A6  | 点上屏空白后 `BUTTON_A window=top`、`mTopFocusedDisplayId=0`                                                                                                                                                                    |
+| A7  | 点下屏空白后 `BUTTON_A window=bottom`、`mTopFocusedDisplayId=4`                                                                                                                                                                 |
+| A8  | `back forwarded from bottom topWindowFocused=true` 1 条；上屏回桌面（`mCurrentFocus=…QuickstepLauncher`）；下屏窗口数 1；pid 不变。焦点在上屏按 BACK 的表现相同（`A8top-r1-logcat.txt`）                                        |
+| A9  | `BUTTON_B down/up window=bottom`；下屏窗口数 1；pid 不变                                                                                                                                                                        |
+| A10 | `am_anr` 0 条、`logcat -b crash` 0 字节（`A10-r1-*.txt`）                                                                                                                                                                       |
 
 **F1-5（3 轮）**：每轮 `DPAD_DOWN down/up 1/1`、`BUTTON_A down/up 1/1`、`synthetic 1`、`am_anr 0`。
 
@@ -130,21 +130,21 @@ Sol 的改动（去全树扫描、去 `setOnTouchListener`、发送先清空、B
 
 ## 9. 证据文件清单
 
-| 路径 | 内容 |
-|---|---|
-| `A-round1.txt`、`A{1,2,3,4,5,6,7,8,8top,9}-r1-*`、`A10-r1-{anr-events,crash}.txt` | F1-1 一轮 A1–A10 的命令、日志、IME/窗口 dump、截图、ANR/crash |
-| `F1-2-recovery.txt`、`F1-2-recovery-r{1..5}-{ime.txt,logcat.txt,top.png,bottom.png}` | F1-2 本提交下的 A2 五轮 |
-| `F1-3.txt`、`F1-3-e1-*`、`F1-3-e2-{1,2}-*`、`F1-3-e3-*` | F1-3 三项 |
-| `F1-4.txt`、`F1-4-r{1,2}-{before-home,home,return}-{top,bottom}.png`、`F1-4-r{1,2}-{home,return}-logcat.txt` | F1-4 两轮 |
-| `F1-5.txt`、`F1-5-r{1,2,3}-logcat.txt`、`F1-5-r*-{after-send,after-keys}-*.png` | F1-5 三轮 |
-| `F1-6.txt`、`F1-6-r1-logcat.txt`、`F1-6-r1-after-*.png` | F1-6 |
-| `unit-tests/`、`f1-typecheck.log`、`f1-lint.log`、`f1-format*.log` | F1-7/F1-8 |
-| `cleanup-device.txt`、`attempts/ime-language-restored-*.png` | 设备设置原值与恢复 |
-| `tools/{d,shot,round,f12,f13,f14,f15,f16,diag}.sh` | 本轮使用的脚本（只调 adb，不改项目代码） |
-| `attempts/control-build.patch`、`attempts/control-a2*`、`attempts/control-a2-summary.txt` | P1 对照实验的代码补丁与 5 轮数据（APK sha256 `4b29bc48…`） |
-| `attempts/pre-fix-F1-2-recovery*` | 我第一版（沿用 Sol 的"按焦点变化记一次认领"）的失败数据：A2 1/5，APK sha256 `fd2ee7f3…`（提交 `87366f9b9` 的代码，已在 reflog） |
-| `attempts/p2-before-send.txt`、`attempts/p2-r{1,2,3}-*` | P2 根因取证（对照构建带 raw 事件日志；发送前后焦点/IME dump） |
-| `attempts/diag-touch-logging.patch`、`attempts/diag-touch-*.txt`、`attempts/diag-ime-*.txt` | 触摸/焦点/IME 状态的诊断日志与结论依据（诊断用 APK 未提交，日志已在补丁中复原） |
-| `attempts/p3-before-home.txt`、`attempts/p3-r{1,2,3}-*` | P3 对照构建的 HOME/回来取证（草稿完整、无框外文字） |
-| `attempts/pinyin-mode/` | 拼音布局下采集的第一批 A1–A10/F1-3/F1-4/F1-5 数据（A3 因组词未上屏而失败），按 IME 状态归档，不当作最终结论 |
-| `attempts/type-*.png`、`attempts/layout-*.png` | 定位"框外文字"来自拼音组词浮层的三组对照（不点击直接打字 / 再次点击后打字 / 切 QWERTY 后打字） |
+| 路径                                                                                                         | 内容                                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `A-round1.txt`、`A{1,2,3,4,5,6,7,8,8top,9}-r1-*`、`A10-r1-{anr-events,crash}.txt`                            | F1-1 一轮 A1–A10 的命令、日志、IME/窗口 dump、截图、ANR/crash                                                                   |
+| `F1-2-recovery.txt`、`F1-2-recovery-r{1..5}-{ime.txt,logcat.txt,top.png,bottom.png}`                         | F1-2 本提交下的 A2 五轮                                                                                                         |
+| `F1-3.txt`、`F1-3-e1-*`、`F1-3-e2-{1,2}-*`、`F1-3-e3-*`                                                      | F1-3 三项                                                                                                                       |
+| `F1-4.txt`、`F1-4-r{1,2}-{before-home,home,return}-{top,bottom}.png`、`F1-4-r{1,2}-{home,return}-logcat.txt` | F1-4 两轮                                                                                                                       |
+| `F1-5.txt`、`F1-5-r{1,2,3}-logcat.txt`、`F1-5-r*-{after-send,after-keys}-*.png`                              | F1-5 三轮                                                                                                                       |
+| `F1-6.txt`、`F1-6-r1-logcat.txt`、`F1-6-r1-after-*.png`                                                      | F1-6                                                                                                                            |
+| `unit-tests/`、`f1-typecheck.log`、`f1-lint.log`、`f1-format*.log`                                           | F1-7/F1-8                                                                                                                       |
+| `cleanup-device.txt`、`attempts/ime-language-restored-*.png`                                                 | 设备设置原值与恢复                                                                                                              |
+| `tools/{d,shot,round,f12,f13,f14,f15,f16,diag}.sh`                                                           | 本轮使用的脚本（只调 adb，不改项目代码）                                                                                        |
+| `attempts/control-build.patch`、`attempts/control-a2*`、`attempts/control-a2-summary.txt`                    | P1 对照实验的代码补丁与 5 轮数据（APK sha256 `4b29bc48…`）                                                                      |
+| `attempts/pre-fix-F1-2-recovery*`                                                                            | 我第一版（沿用 Sol 的"按焦点变化记一次认领"）的失败数据：A2 1/5，APK sha256 `fd2ee7f3…`（提交 `87366f9b9` 的代码，已在 reflog） |
+| `attempts/p2-before-send.txt`、`attempts/p2-r{1,2,3}-*`                                                      | P2 根因取证（对照构建带 raw 事件日志；发送前后焦点/IME dump）                                                                   |
+| `attempts/diag-touch-logging.patch`、`attempts/diag-touch-*.txt`、`attempts/diag-ime-*.txt`                  | 触摸/焦点/IME 状态的诊断日志与结论依据（诊断用 APK 未提交，日志已在补丁中复原）                                                 |
+| `attempts/p3-before-home.txt`、`attempts/p3-r{1,2,3}-*`                                                      | P3 对照构建的 HOME/回来取证（草稿完整、无框外文字）                                                                             |
+| `attempts/pinyin-mode/`                                                                                      | 拼音布局下采集的第一批 A1–A10/F1-3/F1-4/F1-5 数据（A3 因组词未上屏而失败），按 IME 状态归档，不当作最终结论                     |
+| `attempts/type-*.png`、`attempts/layout-*.png`                                                               | 定位"框外文字"来自拼音组词浮层的三组对照（不点击直接打字 / 再次点击后打字 / 切 QWERTY 后打字）                                  |

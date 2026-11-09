@@ -90,6 +90,7 @@ import {
   resolveThorCleanShowScreenHeader,
   shouldPreventSidebarToggle,
   useIsThorDualActive,
+  resolveTopComposerFullscreen,
 } from "@/dual-top-clean";
 import {
   openPreferredWorkspacePreview,
@@ -3707,7 +3708,11 @@ function WorkspaceScreenContent({
   const compactHeaderLayout = resolveCompactHeaderLayout({
     header: compactWorkspaceHeader,
     activeTab: activeTabDescriptor,
-    composerFullscreen: useComposerTabFullscreen(workspacePanelKey, activeTabId),
+    // THOR(bottom-composer): Lower fullscreen must not hide upper workspace chrome.
+    composerFullscreen: resolveTopComposerFullscreen(
+      useComposerTabFullscreen(workspacePanelKey, activeTabId),
+      isThorDualActive,
+    ),
   });
 
   // Compact sheets escape to the app overlay host, above both sidebars.

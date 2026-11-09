@@ -1,6 +1,6 @@
-# 总设计师交接文档（2026-11-08）
+# 总设计师交接文档（2026-11-09 更新）
 
-> 写给接任的总设计师（Opus 5.5）。用户 = 项目负责人（mailwmj），**用中文回复**。
+> 写给接任的总设计师（Opus 5.5）。用户 = 项目负责人（mailwmj），**用中文回复**。上一任总设计师是 agent `c9ea808c-5ed3-42b1-8dcf-a50c341ec8f1`（本机）；它创建的子 agent 的通知仍会发给它，它会转发给你。
 
 ## 1. 你的角色
 
@@ -30,51 +30,56 @@
 - 远程 agent 的提问和权限请求，`respond_to_permission` 处理不了，要用 `send_agent_prompt` 回答；`update_agent` 也只对本机有效，远程要换模型就新建。
 - Home-PC 断线后，连接可能一直卡在 connecting：用 `paseo host disable/enable hst_06158809-8a9d-4f38-8709-5653ee57ce66` 强制重连；断线期间的完成通知会丢失，改用 heartbeat 检查。
 
-## 4. 模型分工（见 DISPATCH.md）
+## 4. 模型分工（用户 11-08 晚改定，详见 DISPATCH.md 第 3 节开头）
 
-- 前端和原型：**agy**（`antigravity/gemini-3.8-flash-high`）。调研会编造，必须由 Haiku 核查；它的截图你要亲自看。
-- 后端和原生：**Sol 6.1 xhigh**（`codex/gpt-6.1-sol`）。家里的 Codex 常被 429 限流：长任务交给 DeepSeek，Sol 只写短代码并边做边提交。
-- 编译、真机、长时间执行：**DeepSeek Flash**（家里 `pi/tk-DEEPSEEK/deepseek-flash`；执行用 high，诊断用 max）。
-- 代码审查：公司的 **Terra**（`codex/gpt-6.1-terra`，只读）。
-- 所有 Codex agent 一律用 **full-access** 模式。同时最多 10 个子 agent。
-- 验收按风险分级：只有架构决策、阶段关口、交给用户用的版本，才做"独立验收（新会话）+ 审查"；普通修复卡由实现者按严格证据规则自验。
+- **前端**：agy（`antigravity/gemini-3.8-flash-high`）。**agy 额度用完了，约 11-14 重置**；在此之前前端用**公司 DeepSeek Flash**（`pi/tb-ds/deepseek-flash`，thinking high）。agy 两次把"复用"做成了"重写"、报告引用编造；前端卡要写到函数级（点名必须调用的函数和组件）。
+- **后端和复杂逻辑**：**Terra 6.1**（`codex/gpt-6.1-terra`，full-access，xhigh）实现。
+- **核对**（对照任务卡、设计规范、审查条目）：**Terra**，用户明确要求**不用 DeepSeek 核对**。Terra 实现的卡由 **Sol**（`codex/gpt-6.1-sol`）核对。**Codex 额度目前用完了，等用户充值**。
+- **家里 DeepSeek**（`pi/tk-DEEPSEEK/deepseek-flash`，serverId `srv_6ldXy4lma29O`）：只做必须在家里做的事（原生、编译、真机、长时间执行）。家里同时只能一个写入者。
+- 公司的纯 JS 卡各开一个 worktree（`create_workspace` + `isolation: worktree`）并行；每张卡开新会话。
+- Terra 有"做一半就交"的习惯：任务卡写明"做完整张卡再回复"，审查卡写清优先顺序。
+- 所有 Codex agent 一律 **full-access**。同时最多 10 个子 agent。
+- **提速规则二**（DISPATCH.md）：后面的卡不等前面合并，基于它的分支开工；审查一张卡只做一轮，修复由总设计师对照核对；物理操作做成一次性清单；中间回归用 `build-fast.ps1`。
 
 ## 5. 分支
 
-- `main`：只放文档（docs/thor）和原型（prototypes/）。上游 Paseo 的 lefthook 会在提交时跑全仓 typecheck，**只改文档的提交用 `LEFTHOOK=0`**。
+- `main`：只放文档（docs/thor）和原型（prototypes/）。上游 Paseo 的 lefthook 会在提交时跑全仓 typecheck，**只改文档的提交用 `LEFTHOOK=0`，但提交前先 `npm run format:files -- <文件>`（有的 Markdown 要跑两遍）**，否则全仓 `format:check` 会失败。合进 `thor` 用快进：`git push origin origin/<分支>:refs/heads/thor`（先确认分支包含 `origin/thor`、没有 CRLF）。
 - `thor`：**代码集成分支**（起点 p1-tools：双屏 PoC + F1 输入修复 + 快速迭代工具）。第 2 阶段的每张卡从 `origin/thor` 切出 `p2-xx-*`，先 `git merge origin/main`，通过后合回 `thor`。
 - `upstream` = getpaseo/paseo（push 已禁用）；`origin` = 私有仓库 mailwmj/Thor-paseo。
 
 ## 6. 已经确定的技术结论（有真机证据）
 
-- 下屏 = 同一个 ReactHost 上 `createSurface` 出的第二个 RN Surface，放在 `ty=PRESENTATION` 窗口里，两屏共享 zustand store 和 DaemonClient。
-- **下屏 Presentation 从创建起就可以获得焦点**（方案 A，P1.5 验证）：键盘在下屏弹出；两个窗口的手柄键都汇总到同一个路由；按 B 不会退出。不要回到"NOT_FOCUSABLE + 输入时重建窗口"的旧方案（ANR）。
-- 已知遗留：拼音组词浮层出现在下屏最左边（放在 P2-01 的 O8 查）；发送后首键 DOWN 丢失已用补发 synthetic DOWN 兜底；Terra 对 F1 的审查（`docs/thor/reviews/P1.6-F1-code-review.md`）中的 6 条重要问题分散并入了 P2 的各张卡。
+- 下屏 = 同一个 ReactHost 上 `createSurface` 出的第二个 RN Surface，放在 `ty=PRESENTATION` 窗口里，两屏共享 zustand store 和 DaemonClient。下屏从创建起就可获得焦点（方案 A），不要回到"NOT_FOCUSABLE + 重建窗口"（ANR）。
+- P2-01（`thor-results/P2-01/MATRIX.md`）：Portal 下屏用独立 host 名；sheet **每窗口一个栈**（已裁决）；RN Modal 和 Alert 会弹到上屏，下屏禁用；系统选择器只能在上屏；keyboard-controller 测不到下屏 IME，用下屏窗口自己的 inset；下屏 `Dimensions` 报的是上屏尺寸，用下屏 surface 尺寸；拼音浮层位置是 Gboard 行为。
+- P2-02：开关 `EXPO_PUBLIC_THOR_DUAL=1`；唯一的 `isDualActive` = 下屏可见 && display ON && 前台；原生只发一种**完整快照**事件（带递增序号）；下屏跟随 Activity 进出后台（用户同意）；**关下屏后 `Display.State` 仍是 ON**，唯一信号是厂商设置 `Settings.System.dual_screen_display_mode`（关=1），用命令 `settings put system dual_screen_display_mode 1|0` 可以开关下屏（必须恢复原值）；单屏时不拦截手柄键。
+- 上游薄接入的辅助文件放 `src/` 根（如 `src/dual-build-flag.ts`、`src/dual-top-clean.ts`），开关关闭时不求值 `src/dual-screen/`。
 
-## 7. 设计（P2-UX）
+## 7. 设计（已定稿）
 
-- 设计稿：`docs/thor/design/P2-UX.md`（v1，加上第 3a 节"走查后的修订"）。
-- 上屏 = 桌面版风格的工作区标签栏（agent 会话 / 终端 / MD、HTML 预览 / 浏览器 / +），L1/R1 切标签，Select 回到上一个标签。
-- 下屏 = 一排紧凑的常驻标签：**首页**（默认：只有提醒条）、工作区、文件、新建 agent、Git；底部常驻输入区（收件人胶囊"→ 项目/agent"、输入框、按住说话、发送或停止；第二行是附件、模型和思考档位、权限模式、改动统计）。审批会抢占下屏。终端标签下，第二行换成 Paseo 的 2×6 特殊键栏；L3 切换直通模式（十字键 = 方向键、A = Enter、B = Esc、X = Tab、Y = Ctrl+C），直通时特殊键栏保持可用。
-- 走查（`docs/thor/design/walkthrough-v5.md`）的核心结论：**每一次输入、每个预览、每个操作都必须绑定明确可见的对象**（草稿跟着 agent、预览标签绑定 agent、项目身份可见、新建 agent = 草稿标签）。
-- 原型：`prototypes/thor-p2/thor-p2.html`（**单文件**，Paseo 的 HTML 预览不加载相对路径的资源）。v5 已提交；**v6 正在由 agy 做**（实现第 3a 节加修复原型 bug）。
-- 复用地图：`docs/thor/design/P2-reuse-map.md`，第 7 节列出了 19 张 P2 卡（P2-01…P2-19）及其依赖顺序。
+- 设计稿 `docs/thor/design/P2-UX.md`（定稿，第 3a 节优先）；原型 v6.3 `prototypes/thor-p2/thor-p2.html`（**只定布局和交互；外观一律符合 Paseo Android 设计规范**，复用现有组件、token、Lucide 图标）。
+- 上屏 = 工作区标签栏 + 当前标签内容（没有侧边栏和 Explorer）。下屏 = 5 个标签（首页提醒、工作区、文件、新建 agent、Git）+ 底部**原版 Paseo composer**。
+- 输入**跟随上屏当前标签**（和 PC 一样，没有收件人胶囊）；预览和浏览器标签发给打开它的 agent，占位文字"回复 <agent>"。审批抢占下屏。
+- 卡片清单和状态：`docs/thor/PLAN.md` 的"第 2 阶段卡片"（复用依据仍在 `P2-reuse-map.md` 第 7 节）。
 
-## 8. 正在进行的任务（2026-11-08 晚更新）
+## 8. 正在进行的任务（2026-11-09 更新）
 
-| agent                                                 | 机器                                    | 任务                 | 下一步                                |
-| ----------------------------------------------------- | --------------------------------------- | -------------------- | ------------------------------------- |
-| `8256886d-4f9d-4dca-a352-fe3a1f5d2330`（Terra xhigh） | 公司 worktree `p2-06-bottom-composer`   | P2-06 下屏输入区     | 完成后由 Sol 核对；真机验证并入下一批 |
-| `b6e480a1-4993-4c42-830c-50a2cf4d0a42`（agy）         | 公司 worktree `p2-05-bottom-workspaces` | P2-05 下屏工作区标签 | Terra 核对后合并                      |
+现任总设计师：agent `2f437306-a407-424b-a5ae-87ae52aaf058`（本机）。Codex 11-09 早上又用完了（Terra 修 P2-06/P2-12 途中中断，已提交的部分已 push）；agy 额度约 11-14 重置，此前前端用公司 DeepSeek（`pi/tb-ds/deepseek-flash`）。核对报告在 `docs/thor/reviews/`（P2-05-recheck、P2-06-check、P2-07-check、P2-12-check），四张都"必须修改"，修复已派出：
 
-已完成：P2-01、P2-02、P2-03、P2-04、P2-20（都已在 `thor`，`925f42cbe`；P2-04 的已知缺口移交 P2-09；命令行开关下屏见 BUILD.md）；设计定稿（原型 v6.3）；卡片清单在 PLAN.md 的"第 2 阶段卡片"。
+| agent                  | 机器                                                                | 任务                                                                                                                                         | 下一步                                |
+| ---------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| `eed943b3` DeepSeek    | 公司 worktree `p2-07-bottom-overlays`（已合并 `thor`，`8c3a65823`） | 修上游静态 import `src/dual-screen/`（`composer/index.tsx` 两处、`panels/agent-tracks.tsx` 一处），改走 `src/` 根下条件 require 的薄接入文件 | 总设计师检查 import 为零后快进 `thor` |
+| `5df66985` Terra xhigh | 公司 worktree `p2-12-approval-takeover`（`b6bef5529`）              | 第二轮：owner 失效和在途锁（阻断）、导航中间状态误判（重要），删死代码，合并 `thor`（`reviews/P2-12-blocker-recheck.md`）                    | Sol 只复查这两条；通过后快进 `thor`   |
+
+已完成并合进 `thor`（`b1f2ede99`）：P2-01、P2-02、P2-03、P2-04、P2-20、P2-05、P2-06（11-09 修复后合并）。P2-04 的已知缺口移交 P2-09。
+
+**需要用户做的**：给 Codex 充值；把 Thor 上的 `sh.paseo.debug` 和一个 daemon 配对一次（之后家里的 agent 才能做带真实工作区的真机验证，包括 P2-02 遗留的 V8）。
 
 ## 9. 接下来的路线
 
-1. 处理完 v6 → 请用户体验并定稿设计（可能还要小改）。
-2. P2-01 完成 → 审查 → 按结论写 P2-02（正式的双屏状态加单屏回退，并入 F2：PoC 开关隔离 B1、生命周期 I2–I6）、P2-03（跨 root 的 dispatcher 和编辑身份）。这三张是地基，可以在用户定稿 UI 之前推进。
-3. 设计定稿后，再按复用地图推进 P2-04…P2-18，最后由 P2-19 做阶段关口验收。
-4. 第 3 阶段：网页流量走 Paseo 连接（扩展用户自己写的 `github.com/mailwmj/paseo-ssh-browser` 插件）。
+1. **用户充值 Codex 后**：Sol 核对 P2-06；Terra 核对 P2-05（对照 `docs/thor/reviews/P2-05-check.md`）、P2-07、P2-12。有问题退回修（P2-06 退给 Terra；P2-05/07/12 退给公司 DeepSeek），修好由你对照核对，合进 `thor`。合并顺序：P2-06 → P2-07；P2-05 和 P2-06 都改了 `subagents/track.tsx`，后合并的解决冲突。
+2. **用户把 Thor 上的 `sh.paseo.debug` 和一个 daemon 配对后**：执行关口 A（`docs/thor/specs/GATE-A-daily-use.md`）：家里新会话 DeepSeek 独立验收 + Terra 整体审查 → 交 APK 给用户日常使用。
+3. 之后按 PLAN 的卡片清单：P2-08、P2-09（含 P2-04 移交的缺口）、P2-10、P2-11、P2-15–P2-18、手柄 P2-13/14、发布 P2-21/22，最后 P2-19 阶段关口。
+4. 第 3 阶段：网页流量走 Paseo 连接（扩展用户的 `github.com/mailwmj/paseo-ssh-browser` 插件）。
 
 ## 10. 关键文档索引
 

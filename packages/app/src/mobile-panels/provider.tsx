@@ -279,6 +279,11 @@ export function MobilePanelsProvider({ children }: { children: ReactNode }) {
   );
 }
 
+// THOR(bottom-composer): The lower root has no mobile drawer or second motion owner.
+export function useMobilePanelsRuntimeOptional(): MobilePanelsRuntime | null {
+  return useContext(MobilePanelsContext);
+}
+
 /** Internal to the mobile-panels module. Callers use gesture and presentation adapters. */
 export function useMobilePanelsRuntime(): MobilePanelsRuntime {
   const context = useContext(MobilePanelsContext);

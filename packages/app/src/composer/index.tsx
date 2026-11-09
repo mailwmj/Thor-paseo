@@ -1,3 +1,4 @@
+import type { ComposerSendFeedback } from "@/composer/submit";
 import {
   useComposerEditingSession,
   useComposerFullscreen,
@@ -932,6 +933,9 @@ interface ComposerProps {
   serverId: string;
   workspaceId?: string | null;
   isPaneFocused: boolean;
+  // THOR(bottom-composer): The lower surface is independent of the upper mobile drawer.
+  isBottomSurface?: boolean;
+  surfaceHeight?: number;
   onSubmitMessage?: (payload: MessagePayload) => Promise<void>;
   onClientSlashCommand?: (command: ClientSlashCommand) => Promise<void>;
   /** When true, the submit button is enabled even without text or images (e.g. external attachment selected). */
@@ -971,6 +975,8 @@ interface ComposerProps {
   commandDraft?: DraftCommandTarget;
   /** Called when a message is about to be sent (any path: keyboard, dictation, queued). */
   onMessageSent?: () => void;
+  // THOR(bottom-composer): Observe the existing submit path for lower-screen feedback.
+  onSendStart?: ComposerSendFeedback;
   onComposerHeightChange?: (height: number) => void;
   onAttentionInputFocus?: () => void;
   onAttentionPromptSend?: () => void;
@@ -1225,7 +1231,7 @@ export function Composer({ isPaneFocused, ...props }: ComposerProps) {
   // user's own pane: closing the panel does not bring focus back.
   const isCompact = useIsCompactFormFactor();
   const overlayPanelRequested = usePanelStore((state) => state.mobilePanel.target !== "agent");
-  const coveredByOverlayPanel = isCompact && overlayPanelRequested;
+  const coveredByOverlayPanel = !props.isBottomSurface && isCompact && overlayPanelRequested;
   return (
     <ComposerKeyboardScopeProvider
       isPaneFocused={isPaneFocused}
@@ -1247,6 +1253,8 @@ function ComposerContentImpl({
   agentId,
   serverId,
   workspaceId,
+  isBottomSurface = false,
+  surfaceHeight,
   onSubmitMessage,
   onClientSlashCommand,
   hasExternalContent = false,
@@ -1274,6 +1282,7 @@ function ComposerContentImpl({
   onFocusInput,
   commandDraft,
   onMessageSent,
+  onSendStart,
   onComposerHeightChange,
   onAttentionInputFocus,
   onAttentionPromptSend,
@@ -1316,7 +1325,10 @@ function ComposerContentImpl({
 
   const isCompactFormFactor = useIsCompactFormFactor();
   const isCompactLayout = resolveCompactLayout(isCompactLayoutOverride, isCompactFormFactor);
-  const controlSizing = controlSizingForLayout(isCompactFormFactor);
+  // THOR(bottom-composer): Size controls from the lower surface, not the upper window.
+  const controlSizing = controlSizingForLayout(
+    isBottomSurface ? isCompactLayout : isCompactFormFactor,
+  );
   const toolbarGlyph = toolbarGlyphsFor(controlSizing).icon;
   const discGlyphSize = TOOLBAR_DISC_GLYPH_SIZES[controlSizing];
   const isDesktopWebBreakpoint = resolveIsDesktopWebBreakpoint(isCompactFormFactor);
@@ -1667,7 +1679,8 @@ function ComposerContentImpl({
       outgoingMessage: string,
       outgoingAttachments: ComposerAttachment[],
       forceSend?: boolean,
-    ) => {
+    ): Promise<void> => {
+      let report: ReturnType<NonNullable<typeof onSendStart>> | undefined;
       const result = await submitAgentInput({
         message: outgoingMessage,
         attachments: outgoingAttachments,
@@ -1683,6 +1696,7 @@ function ComposerContentImpl({
           queueMessage(queuedText, queuedAttachments);
         },
         submitMessage: async ({ message: submitText, attachments: submitAttachments }) => {
+          report = onSendStart?.();
           if (submitBehavior !== "preserve-and-lock") {
             beginSubmit(submitAttachments);
           }
@@ -1704,6 +1718,9 @@ function ComposerContentImpl({
         result,
         outgoingAttachments,
       });
+      if (report && (result === "submitted" || result === "failed")) {
+        report(result, { text: outgoingMessage, attachments: outgoingAttachments });
+      }
     },
     [
       allowEmptySubmit,
@@ -1713,12 +1730,22 @@ function ComposerContentImpl({
       hasExternalContent,
       isAgentRunning,
       queueMessage,
+      onSendStart,
       setSelectedAttachments,
       replaceUserInput,
       submitBehavior,
       submitMessage,
       t,
     ],
+  );
+
+  // THOR(bottom-composer): Retry through the currently mounted editor and submit path.
+  useEffect(
+    () =>
+      onSendStart?.register(({ text, attachments: retryAttachments }) => {
+        void sendMessageWithContent(text, retryAttachments, true);
+      }),
+    [onSendStart, sendMessageWithContent],
   );
 
   const handleSubmit = useCallback(
@@ -2474,6 +2501,8 @@ function ComposerContentImpl({
                 <StableMessageInput
                   ref={messageInputRef}
                   editingSession={editingSession}
+                  compactLayout={isBottomSurface ? isCompactLayout : undefined}
+                  surfaceHeight={surfaceHeight}
                   submissionError={sendErrorNode}
                   value={textSource.getSnapshot()}
                   onChangeText={setUserInput}

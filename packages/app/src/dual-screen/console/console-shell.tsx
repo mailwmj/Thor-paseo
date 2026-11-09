@@ -10,13 +10,18 @@ import { useConsoleTabStore } from "./console-tab-store";
 import { ApprovalTakeoverHost } from "./approval/approval-takeover-host";
 import { HomeReminderRow } from "./home-reminder-row";
 import { useConsoleReminders } from "./reminders-model";
+import { ConsoleWorkspacesTab } from "./console-workspaces-tab";
 
 /**
  * Reserved height for the persistent composer dock introduced in P2-06.
  */
 const RESERVED_INPUT_AREA_MIN_HEIGHT = 110;
 
-export function ConsoleShell() {
+export function ConsoleShell({
+  showReservedInputArea = true,
+}: {
+  showReservedInputArea?: boolean;
+}) {
   const surface = useBottomSurfaceMetrics();
   const imeDp = useBottomImeInset();
   const dualActive = useDualActive();
@@ -36,42 +41,52 @@ export function ConsoleShell() {
     dualLog(`bottom ime hook ${imeDp.toFixed(1)}dp`);
   }, [imeDp]);
 
+  const renderTabContent = () => {
+    if (activeTab === "home") {
+      return (
+        <ScrollView
+          contentContainerStyle={styles.homeScrollContent}
+          style={styles.homeScrollView}
+          testID="console-home-content"
+        >
+          {remindersResult.totalCount > 0 ? (
+            <View style={styles.remindersList} testID="home-reminders-list">
+              {remindersResult.displayReminders.map((reminder) => (
+                <HomeReminderRow key={reminder.id} reminder={reminder} />
+              ))}
+              {remindersResult.remainingCount > 0 ? (
+                <View style={styles.moreRemindersRow} testID="more-reminders-badge">
+                  <StatusBadge
+                    label={`+${remindersResult.remainingCount}`}
+                    variant="muted"
+                    size="sm"
+                  />
+                </View>
+              ) : null}
+            </View>
+          ) : (
+            <View style={styles.emptyContainer} testID="home-empty-container" />
+          )}
+        </ScrollView>
+      );
+    }
+    if (activeTab === "workspaces") {
+      return <ConsoleWorkspacesTab />;
+    }
+    return <View style={styles.tabContentEmpty} testID={`console-tab-content-${activeTab}`} />;
+  };
+
   return (
     <SafeAreaView style={styles.shell} edges={["top", "bottom", "left", "right"]}>
       <ConsoleTabBar alertCount={remindersResult.totalCount} activeTab={activeTab} />
       <View style={styles.contentArea}>
-        {activeTab === "home" ? (
-          <ScrollView
-            contentContainerStyle={styles.homeScrollContent}
-            style={styles.homeScrollView}
-            testID="console-home-content"
-          >
-            {remindersResult.totalCount > 0 ? (
-              <View style={styles.remindersList} testID="home-reminders-list">
-                {remindersResult.displayReminders.map((reminder) => (
-                  <HomeReminderRow key={reminder.id} reminder={reminder} />
-                ))}
-                {remindersResult.remainingCount > 0 ? (
-                  <View style={styles.moreRemindersRow} testID="more-reminders-badge">
-                    <StatusBadge
-                      label={`+${remindersResult.remainingCount}`}
-                      variant="muted"
-                      size="sm"
-                    />
-                  </View>
-                ) : null}
-              </View>
-            ) : (
-              <View style={styles.emptyContainer} testID="home-empty-container" />
-            )}
-          </ScrollView>
-        ) : (
-          <View style={styles.tabContentEmpty} testID={`console-tab-content-${activeTab}`} />
-        )}
+        {renderTabContent()}
         {/* THOR(approval-takeover): covers the tab content while a permission request is pending. */}
         <ApprovalTakeoverHost active={dualActive} />
       </View>
-      <View style={styles.reservedInputArea} testID="console-reserved-input-area" />
+      {showReservedInputArea ? (
+        <View style={styles.reservedInputArea} testID="console-reserved-input-area" />
+      ) : null}
     </SafeAreaView>
   );
 }

@@ -1,3 +1,4 @@
+import type { ComposerSendFeedback } from "@/composer/submit";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { Keyboard, StyleSheet as RNStyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -256,6 +257,11 @@ interface WorkspaceDraftComposerProps {
   editingSession: ComposerEditingSession;
   onCreated: (snapshot: AgentSnapshotPayload) => void;
   onOpenImportSheet?: () => void;
+  // THOR(bottom-composer): The draft lives in the bottom window while dual mode is active.
+  isBottomSurface?: boolean;
+  compactLayout?: boolean;
+  surfaceHeight?: number;
+  onSendStart?: ComposerSendFeedback;
 }
 
 function resolveImportPillPress(
@@ -282,6 +288,10 @@ export function WorkspaceDraftComposer({
   editingSession,
   onCreated,
   onOpenImportSheet,
+  isBottomSurface = false,
+  compactLayout,
+  surfaceHeight,
+  onSendStart,
 }: WorkspaceDraftComposerProps) {
   const { t } = useTranslation();
   const client = useHostRuntimeClient(serverId);
@@ -568,6 +578,18 @@ export function WorkspaceDraftComposer({
     }),
     [composerState.agentControls, handleDropdownCloseFocus, isSubmitting],
   );
+  // THOR(bottom-composer): The lower surface names the draft's first instruction; the upper one
+  // keeps the composer's own placeholder and submit label.
+  const bottomDraftLabels = useMemo(
+    () =>
+      isBottomSurface
+        ? {
+            placeholder: t("composer.bottom.draftPlaceholder"),
+            submitLabel: t("composer.bottom.start"),
+          }
+        : {},
+    [isBottomSurface, t],
+  );
   return (
     <View style={animatedStaticStyles.inputAreaWrapper} onLayout={onInputAreaLayout}>
       {formErrorMessage ? (
@@ -589,7 +611,12 @@ export function WorkspaceDraftComposer({
         serverId={serverId}
         workspaceId={workspaceId}
         isPaneFocused={isPaneFocused}
+        isBottomSurface={isBottomSurface}
+        surfaceHeight={surfaceHeight}
+        // THOR(bottom-composer): The lower surface names the draft's first instruction.
+        {...bottomDraftLabels}
         onSubmitMessage={handleCreateFromInput}
+        onSendStart={onSendStart}
         isSubmitLoading={isSubmitting}
         blurOnSubmit={true}
         textSource={draftInput.textSource}
@@ -607,7 +634,7 @@ export function WorkspaceDraftComposer({
         onFocusInput={handleFocusInputCallback}
         commandDraft={composerState.commandDraft}
         agentControls={composerAgentControls}
-        isCompactLayout={isCompactComposerLayout}
+        isCompactLayout={compactLayout ?? isCompactComposerLayout}
       />
     </View>
   );
