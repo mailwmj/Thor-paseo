@@ -330,22 +330,12 @@ function AgentComposer({
           serverId={serverId}
           workspaceId={workspaceId}
           agentId={agentId}
-          // THOR(bottom-recipient): the rail names the recipient, not its parent.
-          parentAgentId={null}
+          parentAgentId={parentAgentId}
           isBottomSurface
           // THOR(bottom-overlays): layout follows this surface's measured width, panels are sheets.
           compactLayout={compact}
           overlayCompactLayout={OVERLAY_COMPACT_LAYOUT}
-          trailingContent={
-            parentAgentId && feedbackContent ? (
-              <>
-                <Text style={styles.feedback}>{recipientName}</Text>
-                {feedbackContent}
-              </>
-            ) : (
-              feedbackContent
-            )
-          }
+          trailingContent={feedbackContent}
         />
       </View>
       <ActiveAgentComposer

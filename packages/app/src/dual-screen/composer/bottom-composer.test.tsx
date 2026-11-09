@@ -233,15 +233,8 @@ describe("bottom composer screen", () => {
     expect(node.querySelector('[data-testid="editor"]')?.getAttribute("data-placeholder")).toBe(
       i18n.t("composer.bottom.reply", { agent: "B" }),
     );
-    await act(async () => {
-      node.querySelector<HTMLElement>('[data-testid="editor"]')!.click();
-    });
-    await act(async () => {
-      state.finish!("submitted", { text: "hello", attachments: [] });
-    });
-    // Under a subagent the rail names the recipient beside the tick and never the parent.
-    expect(node.textContent).toContain(`B${i18n.t("composer.bottom.sent")}`);
-    expect(node.querySelector('[data-testid="tracks"]')?.getAttribute("data-parent")).toBe("");
+    // Upstream's back-to-parent pill stays; it is navigation, not the recipient's name.
+    expect(node.querySelector('[data-testid="tracks"]')?.getAttribute("data-parent")).toBe("a");
     state.layout = layout("agent", "missing");
     await render();
     expect(node.querySelector('[data-testid="disabled"]')).not.toBeNull();

@@ -42,17 +42,13 @@
 - 无模式的 agent（pi 的情形）：不渲染权限模式控件。
 - `Combobox` 在该测试文件里被 mock 成"打开即渲染一个选项按钮"，真实 Gorhom sheet 在 jsdom 里不会呈现，所以"sheet 实际画在下屏"仍需真机确认。
 
-## 3. 子 agent 标签下输入框的名字写成父 agent
+## 3. 子 agent 标签下输入框的名字写成父 agent（误读，不改产品代码）
 
-**根因：** 名字来自上游的父 agent 药丸，不是占位文字。`AgentComposer` 把 `parentAgentId` 传给 `AgentTracks`（`bottom-composer.tsx` 原 `parentAgentId={parentAgentId}`），`AgentTracks`（`src/panels/agent-tracks.tsx:161-167`）渲染 `ParentAgentPill`，显示 "‹ ● GA5 parent"，紧挨着"已送达 ✓"。占位文字 `composer.bottom.reply` 用的是 `agent.title`，也就是收件 agent 自己，证据里它已经是"回复 reply-hi"（`round2/.../A3-subagent-tap-bottom.png`、`A4-sent-bottom.png`），文案不对的只有药丸。
+总设计师裁决：这是误读。"‹ GA5 parent" 是上游 Paseo 的"返回父 agent"导航药丸（`src/panels/agent-tracks.tsx:161-167` 的 `ParentAgentPill`），不是收件人名字标签，设计要求下屏 composer 与原版一致。占位文字 `composer.bottom.reply` 用的是收件 agent 自己的 `agent.title`，证据里已经是"回复 reply-hi"（`round2/.../A3-subagent-tap-bottom.png`、`A4-sent-bottom.png`），本来就正确。
 
-**改法**（`src/dual-screen/composer/bottom-composer.tsx:334-346`，`THOR(bottom-recipient)`）
-
-- 下屏不再把 `parentAgentId` 交给 `AgentTracks`（不画父 agent 药丸）。
-- 子 agent 且有送达反馈时，在反馈前显示收件 agent 的名字（"reply-hi 已送达 ✓"）；占位文字与它共用同一个 `recipientName`。
-- 取舍：下屏不再有"返回父 agent"药丸，只能靠标签栏回到父 agent（上屏在双屏模式下是否还画这颗药丸，我没有核实）。若要保留这个入口，需要另给它一个不会被当成收件人的位置，请总设计师定。
-
-**测试**（`src/dual-screen/composer/bottom-composer.test.tsx`，2 个用例通过）：子 agent `b`（父为 `a`）下，编辑器占位文字是"回复 B"；`AgentTracks` 收到的 `parentAgentId` 为空；发送成功后轨道里是"B已送达"。
+- 产品代码：药丸保留（`parentAgentId` 仍传给 `AgentTracks`），反馈内容不加名字；只留下 `recipientName` 局部变量供占位文字使用，行为不变。
+- 测试（`src/dual-screen/composer/bottom-composer.test.tsx`）：子 agent `b`（父为 `a`）下，占位文字是"回复 B"（收件人），且 `AgentTracks` 仍收到 `parentAgentId = "a"`（药丸照常渲染）。
+- 此前"去药丸、加名字"的改动与对应断言已撤销。
 
 ## 测试结果
 
@@ -74,8 +70,7 @@
 3. 键盘弹出时，打开模型 sheet、"+" 附件菜单，确认弹层仍在下屏且位置正常。
 4. 权限模式（A6）：用 **Claude 或 Codex 的 agent**（有权限模式的，不是 pi）。下屏点模型 sheet，应有第三行权限模式；点它，下屏弹出模式列表，选一项，`paseo agent inspect` 或上屏的状态确认模式已变。同一个 sheet 里再点 Thinking 也正常。pi agent 的 sheet 里没有这一行是预期。
 5. 若第 4 步在有模式的 agent 上仍点不动：记录 logcat（`ReactNativeJS`）和截图，那就是我没能在代码里复现的真缺陷。
-6. 子 agent 名字（缺陷 4）：让一个 agent 起子 agent，下屏切到子 agent 标签。占位文字是"回复 <子 agent 名>"；发一条消息，"已送达 ✓" 前面是子 agent 名，轨道里没有父 agent 的药丸。
-7. 回到顶层 agent 标签：占位文字、"已送达 ✓" 与改动前一致（只有"已送达 ✓"，没有名字）。
+6. 子 agent（缺陷 4，已裁定为误读）：下屏切到子 agent 标签，占位文字是"回复 <子 agent 名>"，"‹ 父 agent" 药丸仍在且点它回到父 agent，与原版一致。
 
 ## 对前两个会话改动的取舍
 
@@ -86,5 +81,5 @@
 | `surface.test.ts` 的位移用例                                                                    | 重写：原来只是复算 `height − lift`，没有断言输入框可见/在键盘之上    |
 | `agent-controls/index.tsx`、`mode-control.tsx` 的 `overlayCompactLayout` / `nestedPresentation` | 丢弃：死代码和空操作，且在上游文件里加了无依据的 THOR 接入           |
 | `assembly.test.tsx` 权限模式用例                                                                | 重写为走真实 `useLiveAgentModeControl` 链，并补"无模式 agent 不渲染" |
-| `bottom-composer.tsx` 去父药丸 + 显示名字                                                       | 保留思路；名字改成只在有送达反馈时出现，避免和占位文字重复           |
-| `bottom-composer.test.tsx`                                                                      | 保留并加固（断言 `AgentTracks` 不再收到父 agent）                    |
+| `bottom-composer.tsx` 去父药丸 + 显示名字                                                       | 撤销（总设计师裁决）；只保留 `recipientName` 供占位文字              |
+| `bottom-composer.test.tsx`                                                                      | 改为断言占位文字是收件人、父药丸仍渲染                               |
