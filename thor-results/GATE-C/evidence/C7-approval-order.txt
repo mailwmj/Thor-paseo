@@ -1,0 +1,6 @@
+# C7 排队顺序（来自 paseo permit ls 与设备截图）
+1. GATEC-HOTEL（343a60b）先到 -> 卡上序号 1/2（C7-2 裁剪图）
+2. GATEC-DELTA（ba77fea）后到 -> 仍在 HOTEL 页，不抢当前卡
+3. 处理完第 1 条后下屏自动切到 DELTA 的对话页（C7-3）
+4. 全部处理完后下屏回到进入前的「输入」标签（C7-4）
+注：两条都由 `paseo permit deny` 结清 —— 下屏卡片的「关闭/提交」按钮点不动，见 SUMMARY 的 C9。

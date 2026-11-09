@@ -1,0 +1,11 @@
+# C3 首屏空白时长（下屏 screenrecord，physical display 4630946482288158084，8s，30/60fps 自适应）
+# 帧号/时间来自 ffprobe pts_time；统计区域为消息正文处（x 50..220, y 570..620）的深色像素数
+frame 070 t=3.01s  content=0      <- 对话页已打开（页头在），消息列表全空
+frame 071 t=3.03s  content=0
+frame 072 t=4.07s  content=0
+frame 074 t=4.61s  content=0
+frame 090 t=4.87s  content=0
+frame 093 t=5.14s  content=0
+frame 094 t=5.16s  content=843    <- 首条消息出现
+空白窗口 ≈ 5.16 - 3.01 = 2.15 秒
+（打开的是上屏从没打开过的 agent：GATEC-CHARLIE）

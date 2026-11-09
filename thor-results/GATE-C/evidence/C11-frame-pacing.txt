@@ -1,0 +1,5 @@
+# C11 双屏流式：两屏同时 screenrecord（14s，physical display id 分别对应上屏/下屏）
+# 帧间隔来自 ffprobe 抽出的 pts_time；只统计流式窗口 4.0s–13.0s
+top 窗口内帧数=411 mean_gap=19.6ms max_gap=338ms 间隔>33ms 占 6.6%
+bot 窗口内帧数=252 mean_gap=34.1ms max_gap=220ms 间隔>33ms 占 21.9%
+说明：screenrecord 只在画面变化时出帧，间隔不等于丢帧；绝对值仅作横向对比（上屏 vs 下屏）。

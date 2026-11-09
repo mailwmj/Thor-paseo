@@ -1,0 +1,5 @@
+# 设备：开始前 logcat -b crash -c，全程跑完（含 force-stop 冷启动两次）后采集
+logcat -b crash -d | wc -l   -> 0
+logcat -b events -d | grep -c am_anr -> 0
+dumpsys activity processes | grep -c ANR -> 0
+pidof sh.paseo.debug -> 单一 pid，冷启动后为 1016

@@ -1,0 +1,10 @@
+# C4：回复落到了哪个 agent
+
+## 上屏当时标签的 agent（P2-25 check，1052aab）的日志里搜 GATE C / REPLY
+0
+（0 = 上屏那个 agent 完全没有收到这条消息）
+
+## 消息与回复出现在下屏对话页（ALPHA）
+见 C4-3-typed-in-conversation.png（输入中）、C4-4-sent.png（发送后）、
+C4-5-reply-in-conversation-agent.png（ALPHA 的回复：「你的消息似乎被截断了：GATE C－REPLY－ 后面没有内容…」）
+注：发送时 adb input text 把连字符写成了全角破折号，所以 agent 说消息被截断，不影响判定。

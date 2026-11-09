@@ -1,0 +1,11 @@
+# C1 上屏是否变化（截图比较，忽略顶部 110px 状态栏）
+
+## C1a  (c1a-top-before.png vs c1a-top-after.png)
+IDENTICAL below y=110 (1920x1080)
+
+## C1b  (c1b-top-before.png vs c1b-top-after.png)
+IDENTICAL below y=110 (1920x1080)
+
+## C1c  (c1c-top-before.png vs c1c-top-after.png)
+IDENTICAL below y=110 (1920x1080)
+
