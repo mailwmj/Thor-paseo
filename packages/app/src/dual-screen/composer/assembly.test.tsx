@@ -622,6 +622,136 @@ describe("bottom composer assembly", () => {
       __setThorDualActiveForTest(null);
     }
   }, 30000);
+  it("leaves no attachment button on the lower composer", async () => {
+    const serverId = "attach-host";
+    const workspaceId = "attach-workspace";
+    const agent = {
+      id: "attach-agent",
+      serverId,
+      title: "Attach",
+      cwd: "/repo",
+      status: "idle",
+      provider: "codex",
+      pendingPermissions: [],
+      turn: { phase: "idle", cancellationRequestId: null },
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      lastUserMessageAt: null,
+      lastActivityAt: new Date(),
+      capabilities: {
+        supportsStreaming: true,
+        supportsSessionPersistence: true,
+        supportsDynamicModes: false,
+        supportsMcpServers: false,
+        supportsReasoningStream: false,
+        supportsToolInvocations: false,
+      },
+      currentModeId: null,
+      availableModes: [],
+      persistence: null,
+      model: null,
+      labels: {},
+      parentAgentId: null,
+    } satisfies Agent;
+    const empty = () => new Map();
+    useSessionStore.setState({
+      sessions: {
+        [serverId]: {
+          serverId,
+          agents: new Map([[agent.id, agent]]),
+          agentDetails: new Map(),
+          workspaces: new Map([
+            [
+              workspaceId,
+              {
+                id: workspaceId,
+                projectId: "project",
+                projectDisplayName: "Project",
+                projectRootPath: "/repo",
+                workspaceDirectory: "/repo",
+                projectKind: "git",
+                workspaceKind: "local_checkout",
+                name: "main",
+                status: "done",
+                createdAt: null,
+                lastUserMessageAt: null,
+                statusEnteredAt: null,
+                archivingAt: null,
+                diffStat: null,
+                scripts: [],
+              },
+            ],
+          ]),
+          projects: new Map(),
+          agentTasks: empty(),
+          pendingPermissions: empty(),
+          queuedMessages: empty(),
+          messageSubmissions: empty(),
+          agentStreamTail: new Map(),
+          agentStreamHead: empty(),
+          agentTimelineCursor: empty(),
+          agentTimelineHasOlder: empty(),
+          agentTimelineHasNewer: empty(),
+          agentTimelineOlderFetchInFlight: empty(),
+          agentHistorySyncGeneration: empty(),
+          agentAuthoritativeHistoryApplied: empty(),
+          initializingAgents: empty(),
+          workspaceAgentActivity: empty(),
+          restoringWorkspaces: empty(),
+          fileExplorer: empty(),
+        } as unknown as SessionState,
+      },
+      agentLastActivity: new Map(),
+    });
+    const release = visibleWorkspaceStore.publish({
+      selection: { serverId, workspaceId },
+      ready: true,
+    });
+    useWorkspaceLayoutStore.getState().openTab({
+      workspaceKey: `${serverId}:${workspaceId}`,
+      target: { kind: "agent", agentId: agent.id },
+      intent: "reveal",
+    });
+    useDualScreenStore.getState().applySnapshot({
+      sequence: 1,
+      reason: "test",
+      dual: {
+        surfaceMounted: true,
+        surfaceVisible: true,
+        displayOn: true,
+        foreground: true,
+        displayId: 2,
+        generation: 1,
+        reason: "test",
+      },
+      metrics: { generation: 1, widthPx: 1240, heightPx: 1800, densityDpi: 369 },
+      ime: { generation: 1, bottomPx: 0, densityDpi: 369 },
+    });
+    const node = document.createElement("div");
+    const root = createRoot(node);
+    try {
+      await act(async () => {
+        root.render(
+          <BottomScreenProviders>
+            <BottomComposerScreen />
+          </BottomScreenProviders>,
+        );
+      });
+      // The real agent composer, not the read-only stand-in: it has the recipient's placeholder.
+      expect(node.querySelector("textarea, input, [contenteditable='true']")).not.toBeNull();
+      expect(
+        node.querySelector(
+          `[placeholder="${i18n.t("composer.bottom.reply", { agent: agent.title })}"]`,
+        ),
+      ).not.toBeNull();
+      // F-05: the attach menu never draws in this window, so the "+" is not there to press at all.
+      expect(node.querySelector('[data-testid="message-input-attach-button"]')).toBeNull();
+    } finally {
+      await act(async () => root.unmount());
+      release();
+      useDualScreenStore.getState().reset();
+    }
+  }, 30000);
   it("gives a terminal target its own key bar and line editor", async () => {
     const serverId = "terminal-host";
     const workspaceId = "terminal-workspace";

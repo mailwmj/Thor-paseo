@@ -2542,6 +2542,7 @@ function ComposerContentImpl({
                   editingSession={editingSession}
                   compactLayout={isBottomSurface ? isCompactLayout : undefined}
                   overlayCompactLayout={overlayCompactLayout}
+                  isBottomSurface={isBottomSurface}
                   surfaceHeight={surfaceHeight}
                   submissionError={sendErrorNode}
                   value={textSource.getSnapshot()}
