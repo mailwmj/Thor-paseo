@@ -175,6 +175,6 @@ launches: 1`，整个会话 `Proc sh.paseo.debug: CPU: 18s 600ms usr + 6s 460ms 
 - `artifacts/paseo-dogfood-arm64.apk`，sha256
   `855c1a8a694e95dc7fa80e1486457090c9e956d052c163c29f68207c6703cb1b`，
   设备上 `base.apk` 的 sha256 与之一致（`evidence/final-apk-10min.txt` 安装记录）。
-- 提交号：见 `git log -1 --format=%h` 的 P2-17 提交（本文件与代码同一次提交）。
+- 代码提交：`6dcb72816`（APK 由这个提交的树编出；本文件是紧随其后的一个 docs 提交，不含代码改动）。
 - 收尾状态：`stay_on_while_plugged_in` 恢复为 0，`dual_screen_display_mode` 恢复为 0，
   `adb reverse --list` 为空。
