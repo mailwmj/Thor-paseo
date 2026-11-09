@@ -83,6 +83,11 @@ install 是别的会话的环境）。证据：报错行全部在 `packages/cli/
   （`isBottomSurface` 时），卸载时清理。
 - 挂载：`panels/agent-panel.tsx` 的 `ChatAgentReadyContent`，条件由 `resolveMirroredDraft(...)` 决定
   （双屏 + 有草稿 + 没有待创建时间线），此时用镜像替换内容区。
+- 上游文件不直接 import `src/dual-screen/`：`workspace-tab.tsx` 的发布/清理/解析和 `agent-panel.tsx`
+  的镜像组件都经 `src/dual-overlays.ts` 的条件 `require` 桥接（照 U-03 的写法）。开关关闭时发布是空操作、
+  解析返回空选择、镜像组件渲染 `null`，`src/dual-screen/` 下没有任何模块被求值；
+  `dual-overlays.test.ts` 新增断言（关闭时上述四条 + 在"毒化 dual-screen 模块"下加载
+  `composer/draft/workspace-tab` 与 `panels/agent-panel` 仍成功；打开时新桥接拿到桩实现）。
 - 测试：新增 `dual-screen/top/draft-mirror.test.tsx` 11 passed（命名、文字镜像、只显示最后 8 行、
   空草稿、导入入口可用、没有发布时不显示旧值、`resolveDraftMirrorSelection` 的标签映射与回退、
   `formatDraftMirrorSelection` 的分隔）。回归：`src/dual-screen` + `src/composer/draft` 68 文件
@@ -102,10 +107,13 @@ install 是别的会话的环境）。证据：报错行全部在 `packages/cli/
    `ChatSurface` 的 `hideComposer` 分支根本不渲染 composer 子节点，`WorkspaceDraftComposer` 在上屏
    **不会被挂载**，写在那里不会显示。所以：发布逻辑留在 workspace-tab（卡片点名的 `THOR(bottom-composer)`
    分支），实际渲染放在 `panels/agent-panel.tsx` 里草稿标签的内容区。
-6. **U-04 的 provider/模型/思考档位要经过一个模块 store。** 两个 React root 有各自的 `QueryClient`
+6. **U-04 的两处上游改动走 `dual-overlays.ts` 桥接，而不是直接 import `@/dual-screen`。** 首版直接静态
+   import 违反了卡片第 0 节"不新增上游对 `@/dual-screen` 的静态 import"；已按 U-03 的条件 `require`
+   改造，见上文 U-04 最后一条。
+7. **U-04 的 provider/模型/思考档位要经过一个模块 store。** 两个 React root 有各自的 `QueryClient`
    （`dual-screen/bottom-screen-providers.tsx`），上屏重新读偏好只会读到旧值；由持有状态的 composer
    发布标签才是"下屏改了这里跟着变"。
-7. **U-04 草稿正在创建时不显示镜像。** 有 `draftTimeline`（首条 prompt 已提交、agent 正在建）时仍显示
+8. **U-04 草稿正在创建时不显示镜像。** 有 `draftTimeline`（首条 prompt 已提交、agent 正在建）时仍显示
    原时间线，避免刚发出去的那条 prompt 从上屏消失。
 
 ## 3. 要靠真机截图确认的验收项

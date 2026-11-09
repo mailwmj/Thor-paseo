@@ -1,5 +1,6 @@
 import type { ComposerSendFeedback } from "@/composer/submit";
 import { resolveTopComposerFullscreen, useIsThorDualActive } from "@/dual-top-clean";
+import { ThorTopDraftMirror } from "@/dual-overlays";
 import { topComposerActions } from "@/composer/top-surface-actions";
 import { getHostRuntimeStore } from "@/runtime/host-runtime";
 import { Button } from "@/components/ui/button";
@@ -85,7 +86,7 @@ import {
   deriveRouteBottomAnchorRequest,
 } from "@/screens/agent/agent-ready-screen-bottom-anchor";
 import { WorkspaceDraftComposer } from "@/composer/draft/workspace-tab";
-import { ThorTopDraftMirror } from "@/dual-screen/top/draft-mirror";
+
 import { type DraftConversation, useDraftTimeline } from "@/composer/draft/timeline";
 import { AgentTracks } from "@/panels/agent-tracks";
 import { ParentAgentCallout, useParentAgentId } from "@/subagents/parent";

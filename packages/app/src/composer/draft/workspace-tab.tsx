@@ -4,7 +4,7 @@ import {
   clearDraftMirrorSelection,
   publishDraftMirrorSelection,
   resolveDraftMirrorSelection,
-} from "@/dual-screen/top/draft-mirror-store";
+} from "@/dual-overlays";
 import { Keyboard, StyleSheet as RNStyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { StyleSheet } from "react-native-unistyles";

@@ -90,6 +90,32 @@ describe("upstream overlay imports", () => {
       expect(overlays.confirmBottomDialog).toBeUndefined();
       // THOR(ux-v2) U-03: no workspace identity slot on a single screen.
       expect(overlays.ThorTopWorkspaceIdentity).toBeNull();
+      // THOR(ux-v2) U-04: nothing to mirror on a single screen — the publish is a no-op and the
+      // mirror draws nothing, without evaluating the draft-mirror modules.
+      overlays.publishDraftMirrorSelection("draft:host:draft_1", {
+        providerLabel: "DeepSeek",
+        modelLabel: null,
+        thinkingLabel: null,
+      });
+      overlays.clearDraftMirrorSelection("draft:host:draft_1");
+      expect(
+        overlays.resolveDraftMirrorSelection({
+          selectedProvider: "deepseek",
+          selectedModel: "deepseek-chat",
+          effectiveModelId: "",
+          selectedThinkingOptionId: "high",
+          providerDefinitions: [{ id: "deepseek", label: "DeepSeek" }],
+          availableModels: [],
+          availableThinkingOptions: [],
+        }),
+      ).toEqual({ providerLabel: null, modelLabel: null, thinkingLabel: null });
+      expect(
+        overlays.ThorTopDraftMirror({
+          serverId: "host",
+          workspaceId: "ws",
+          draft: { tabId: "tab", workspaceId: "ws", draftId: "draft_1" },
+        }),
+      ).toBeNull();
       const { useApprovalTakeoverSelection } =
         await import("@/agent-stream/approval-takeover-selection");
       expect(useApprovalTakeoverSelection.getState().identity).toBeNull();
@@ -100,6 +126,18 @@ describe("upstream overlay imports", () => {
     });
     vi.resetModules();
   }, 30000);
+
+  it("loads the draft composer without evaluating dual-screen modules", async () => {
+    vi.resetModules();
+    vi.stubEnv("EXPO_PUBLIC_THOR_DUAL", "0");
+    await withDualModulesPoisoned(async () => {
+      const workspaceTab = await import("@/composer/draft/workspace-tab");
+      expect(workspaceTab.WorkspaceDraftComposer).toBeDefined();
+      const agentPanel = await import("@/panels/agent-panel");
+      expect(agentPanel.AgentConversationPanel).toBeDefined();
+    });
+    vi.resetModules();
+  }, 60000);
 
   it("loads the composer and the track rail without evaluating dual-screen modules", async () => {
     vi.resetModules();
@@ -130,6 +168,8 @@ describe("upstream overlay imports", () => {
       if (specifier.includes("console-tab-store")) return "mock-console-tab-store";
       if (specifier.includes("conversation/flash")) return "mock-conversation-flash";
       if (specifier.includes("top/workspace-identity")) return "mock-top-workspace-identity";
+      if (specifier.includes("top/draft-mirror-store")) return "mock-draft-mirror-store";
+      if (specifier.includes("top/draft-mirror")) return "mock-draft-mirror";
       return origResolve(...args);
     };
 
@@ -189,6 +229,30 @@ describe("upstream overlay imports", () => {
       loaded: true,
     };
 
+    const publishDraftMirrorSelection = vi.fn();
+    const clearDraftMirrorSelection = vi.fn();
+    const resolveDraftMirrorSelection = vi.fn(() => ({
+      providerLabel: "DeepSeek",
+      modelLabel: "DeepSeek Chat",
+      thinkingLabel: "High",
+    }));
+    cache["mock-draft-mirror-store"] = {
+      id: "mock-draft-mirror-store",
+      exports: {
+        publishDraftMirrorSelection,
+        clearDraftMirrorSelection,
+        resolveDraftMirrorSelection,
+      },
+      loaded: true,
+    };
+
+    const ThorTopDraftMirrorStub = () => null;
+    cache["mock-draft-mirror"] = {
+      id: "mock-draft-mirror",
+      exports: { ThorTopDraftMirror: ThorTopDraftMirrorStub },
+      loaded: true,
+    };
+
     try {
       const overlays = await import("@/dual-overlays");
       expect(overlays.resolveOverlayCompactLayout(true)).toBe(true);
@@ -197,6 +261,24 @@ describe("upstream overlay imports", () => {
       expect(moreSubpage).toBe("git");
       expect(overlays.useTopTabFlash("srv-1", "ag-1")).toBe(false);
       expect(overlays.ThorTopWorkspaceIdentity).toBe(TopWorkspaceIdentityStub);
+      // THOR(ux-v2) U-04: the draft mirror reaches the same modules, through the same bridge.
+      expect(overlays.ThorTopDraftMirror).toBe(ThorTopDraftMirrorStub);
+      const selection = { providerLabel: "p", modelLabel: null, thinkingLabel: null };
+      overlays.publishDraftMirrorSelection("draft:host:draft_1", selection);
+      expect(publishDraftMirrorSelection).toHaveBeenCalledWith("draft:host:draft_1", selection);
+      overlays.clearDraftMirrorSelection("draft:host:draft_1");
+      expect(clearDraftMirrorSelection).toHaveBeenCalledWith("draft:host:draft_1");
+      expect(
+        overlays.resolveDraftMirrorSelection({
+          selectedProvider: "deepseek",
+          selectedModel: "deepseek-chat",
+          effectiveModelId: "",
+          selectedThinkingOptionId: "high",
+          providerDefinitions: [],
+          availableModels: [],
+          availableThinkingOptions: [],
+        }),
+      ).toEqual({ providerLabel: "DeepSeek", modelLabel: "DeepSeek Chat", thinkingLabel: "High" });
     } finally {
       moduleInstance._resolveFilename = origResolve;
       delete cache["mock-surface-compact"];
@@ -205,6 +287,8 @@ describe("upstream overlay imports", () => {
       delete cache["mock-console-tab-store"];
       delete cache["mock-conversation-flash"];
       delete cache["mock-top-workspace-identity"];
+      delete cache["mock-draft-mirror-store"];
+      delete cache["mock-draft-mirror"];
       vi.resetModules();
     }
   });
