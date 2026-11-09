@@ -8,4 +8,3 @@ IDENTICAL below y=110 (1920x1080)
 
 ## C1c  (c1c-top-before.png vs c1c-top-after.png)
 IDENTICAL below y=110 (1920x1080)
-
