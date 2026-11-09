@@ -47,6 +47,19 @@ export const ptBR: TranslationResources = {
     conversation: {
       openOnTop: "Abrir na tela superior",
     },
+    reminder: {
+      needsAnswer: "Aguardando sua resposta",
+      needsApproval: "Aguardando sua aprovação",
+      failed: "Falhou",
+      readyToReview: "Pronto para revisar",
+      more: "mais {{count}}",
+    },
+    time: {
+      now: "agora mesmo",
+      minutesAgo: "há {{count}} min",
+      hoursAgo: "há {{count}} h",
+      daysAgo: "há {{count}} d",
+    },
   },
   common: {
     bottomSheetBackdrop: "Fundo do painel inferior",

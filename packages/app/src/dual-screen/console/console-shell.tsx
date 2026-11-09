@@ -1,11 +1,13 @@
 import { useCallback, useEffect } from "react";
-import { ScrollView, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StyleSheet } from "react-native-unistyles";
-import { StatusBadge } from "@/components/ui/status-badge";
+import { useTranslation } from "react-i18next";
+import { PressHighlight } from "@/components/ui/press-highlight";
 import { dualLog } from "../dual-screen-connection";
 import { useBottomImeInset, useBottomSurfaceMetrics, useDualActive } from "../dual-screen-store";
 import { ThorFocusScope } from "../focus/thor-focus-scope";
+import { THOR_BOTTOM, thorBottomType } from "../shared/thor-ui";
 import { ConsoleTabBar } from "./console-tabbar";
 import { useConsoleTabStore } from "./console-tab-store";
 import { ApprovalTakeoverHost } from "./approval/approval-takeover-host";
@@ -67,6 +69,12 @@ export function ConsoleShell({
     });
   }, []);
 
+  // UX-v2 card S-01: the rows past the third are only counted here, so the row that counts them
+  // hands the full list over to the status tab instead of opening one agent.
+  const openStatusTab = useCallback(() => {
+    useConsoleTabStore.getState().setActiveTab("status");
+  }, []);
+
   /**
    * UX-v2 card T-04: the page's first stop. Only the input page has one wired by this card; every
    * other page falls back to the first element it registers (S-12 declares the rest).
@@ -91,9 +99,7 @@ export function ConsoleShell({
             <HomeReminderRow key={reminder.id} reminder={reminder} onPress={handleReminderPress} />
           ))}
           {remindersResult.remainingCount > 0 ? (
-            <View style={styles.moreRemindersRow} testID="more-reminders-badge">
-              <StatusBadge label={`+${remindersResult.remainingCount}`} variant="muted" size="sm" />
-            </View>
+            <MoreRemindersRow count={remindersResult.remainingCount} onPress={openStatusTab} />
           ) : null}
         </View>
       </ScrollView>
@@ -151,6 +157,33 @@ export function ConsoleShell({
   );
 }
 
+/**
+ * "There are N more" on the input page (UX-v2 card S-01).
+ *
+ * It replaces the old "+2" pill: the count keeps its place under the rows, aligned with their
+ * titles, and pressing it is the one gesture that reaches the rest of them — the status tab lists
+ * every reminder instead of the first three.
+ */
+function MoreRemindersRow({ count, onPress }: { count: number; onPress: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <PressHighlight
+      accessibilityRole="button"
+      onPress={onPress}
+      testID="more-reminders-row"
+      style={styles.moreRemindersRow}
+      highlightStyle={styles.moreRemindersHighlight}
+    >
+      <Text style={styles.moreRemindersText} numberOfLines={1}>
+        {t("console.reminder.more", { count })}
+      </Text>
+    </PressHighlight>
+  );
+}
+
+/** Rows start their title after the status disc; the count line lines up with that column. */
+const MORE_ROW_TEXT_INSET = THOR_BOTTOM.gutter + THOR_BOTTOM.statusDiscSize + THOR_BOTTOM.gutter;
+
 const styles = StyleSheet.create((theme) => ({
   shell: {
     flex: 1,
@@ -170,20 +203,29 @@ const styles = StyleSheet.create((theme) => ({
   },
   reminderScrollContent: {
     flexGrow: 1,
-    padding: theme.spacing[4],
+    paddingHorizontal: THOR_BOTTOM.gutter,
+    paddingTop: theme.spacing[2],
+    paddingBottom: theme.spacing[4],
   },
   emptyContainer: {
     flex: 1,
   },
   remindersList: {
     flexDirection: "column",
-    gap: theme.spacing[2],
+    gap: theme.spacing[1],
   },
   moreRemindersRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "flex-start",
-    paddingTop: theme.spacing[1],
+    height: THOR_BOTTOM.minTarget,
+    justifyContent: "center",
+    paddingLeft: MORE_ROW_TEXT_INSET,
+    borderRadius: theme.borderRadius.lg,
+  },
+  moreRemindersHighlight: {
+    backgroundColor: theme.colors.interactionHighlight,
+  },
+  moreRemindersText: {
+    fontSize: theme.fontSize[thorBottomType.secondary],
+    color: theme.colors.foregroundMuted,
   },
   reservedInputArea: {
     minHeight: RESERVED_INPUT_AREA_MIN_HEIGHT,

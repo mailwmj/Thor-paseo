@@ -46,6 +46,19 @@ export const ko: TranslationResources = {
     conversation: {
       openOnTop: "위 화면에서 열기",
     },
+    reminder: {
+      needsAnswer: "답변 대기",
+      needsApproval: "승인 대기",
+      failed: "실패",
+      readyToReview: "확인 대기",
+      more: "{{count}}개 더",
+    },
+    time: {
+      now: "방금",
+      minutesAgo: "{{count}}분 전",
+      hoursAgo: "{{count}}시간 전",
+      daysAgo: "{{count}}일 전",
+    },
   },
   common: {
     bottomSheetBackdrop: "하단 시트 배경",

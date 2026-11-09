@@ -46,6 +46,19 @@ export const zhCN: TranslationResources = {
     conversation: {
       openOnTop: "上屏打开",
     },
+    reminder: {
+      needsAnswer: "等你回答",
+      needsApproval: "等你审批",
+      failed: "失败",
+      readyToReview: "待查看",
+      more: "还有 {{count}} 条",
+    },
+    time: {
+      now: "刚刚",
+      minutesAgo: "{{count}} 分钟前",
+      hoursAgo: "{{count}} 小时前",
+      daysAgo: "{{count}} 天前",
+    },
   },
   common: {
     bottomSheetBackdrop: "底部面板背景",

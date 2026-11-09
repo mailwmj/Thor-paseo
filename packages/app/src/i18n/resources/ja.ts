@@ -47,6 +47,19 @@ export const ja: TranslationResources = {
     conversation: {
       openOnTop: "上画面で開く",
     },
+    reminder: {
+      needsAnswer: "回答待ち",
+      needsApproval: "承認待ち",
+      failed: "失敗",
+      readyToReview: "確認待ち",
+      more: "他 {{count}} 件",
+    },
+    time: {
+      now: "たった今",
+      minutesAgo: "{{count}} 分前",
+      hoursAgo: "{{count}} 時間前",
+      daysAgo: "{{count}} 日前",
+    },
   },
   common: {
     bottomSheetBackdrop: "ボトムシートの背景",

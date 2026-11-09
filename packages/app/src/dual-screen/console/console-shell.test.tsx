@@ -68,8 +68,8 @@ vi.mock("react-i18next", async (importOriginal) => {
   return {
     ...actual,
     useTranslation: () => ({
-      t: (key: string) =>
-        ({
+      t: (key: string, options?: { count?: number }) => {
+        const table: Record<string, string> = {
           "console.tabs.input": "输入",
           "console.tabs.projects": "项目",
           "console.tabs.status": "状态",
@@ -80,7 +80,24 @@ vi.mock("react-i18next", async (importOriginal) => {
           "sidebar.statusBucket.needsInput": "需要输入",
           "sidebar.statusBucket.failed": "失败",
           "sidebar.statusBucket.readyToReview": "待查看",
-        })[key] ?? key,
+          "sidebar.statusBucket.working": "运行中",
+          "sidebar.statusBucket.done": "已完成",
+          "console.reminder.needsAnswer": "等你回答",
+          "console.reminder.needsApproval": "等你审批",
+          "console.reminder.failed": "失败",
+          "console.reminder.readyToReview": "待查看",
+          "console.reminder.more": "还有 {{count}} 条",
+          "console.time.now": "刚刚",
+          "console.time.minutesAgo": "{{count}} 分钟前",
+          "console.time.hoursAgo": "{{count}} 小时前",
+          "console.time.daysAgo": "{{count}} 天前",
+        };
+        const text = table[key] ?? key;
+        return options?.count === undefined
+          ? text
+          : text.replace("{{count}}", String(options.count));
+      },
+      i18n: { language: "zh-CN" },
     }),
   };
 });
@@ -110,8 +127,7 @@ const TEST_REMINDER_INPUT: ConsoleReminder = {
   bucket: "needs_input",
   projectName: "PaseoCore",
   agentName: "Fixer",
-  title: "PaseoCore · Fixer",
-  summary: "Waiting for npm install approval",
+  needsInputKind: "approval",
   timestamp: new Date("2026-11-08T10:00:00Z"),
 };
 
@@ -123,9 +139,13 @@ const TEST_REMINDER_FAILED: ConsoleReminder = {
   bucket: "failed",
   projectName: "PaseoCore",
   agentName: "Fixer",
-  title: "PaseoCore · Fixer",
-  summary: "Build failed",
+  needsInputKind: null,
   timestamp: new Date("2026-11-08T10:00:00Z"),
+};
+
+const TEST_REMINDER_QUESTION: ConsoleReminder = {
+  ...TEST_REMINDER_INPUT,
+  needsInputKind: "question",
 };
 
 function createMockAgent(overrides: Partial<Agent>): Agent {
@@ -469,14 +489,36 @@ describe("HomeReminderRow", () => {
     container = null;
   });
 
-  it("renders status dot, title, and summary", () => {
+  it("renders the status disc, the agent title, and the project · status · time line", () => {
     act(() => {
       root?.render(<HomeReminderRow reminder={TEST_REMINDER_INPUT} />);
     });
 
-    expect(container?.textContent).toContain("PaseoCore · Fixer");
-    expect(container?.textContent).toContain("Waiting for npm install approval");
-    expect(container?.querySelector('[data-testid="reminder-dot-needs_input"]')).not.toBeNull();
+    expect(container?.querySelector('[data-testid="reminder-title-srv-1:ag-1"]')?.textContent).toBe(
+      "Fixer",
+    );
+    const meta = container?.querySelector('[data-testid="reminder-meta-srv-1:ag-1"]')?.textContent;
+    expect(meta).toContain("PaseoCore");
+    expect(meta).toContain("等你审批");
+    expect(meta).toContain("·");
+    expect(container?.querySelector('[data-testid="reminder-disc-needs_input"]')).not.toBeNull();
+  });
+
+  it("reads a question and a failed run differently", () => {
+    act(() => {
+      root?.render(<HomeReminderRow reminder={TEST_REMINDER_QUESTION} />);
+    });
+    expect(
+      container?.querySelector('[data-testid="reminder-meta-srv-1:ag-1"]')?.textContent,
+    ).toContain("等你回答");
+
+    act(() => {
+      root?.render(<HomeReminderRow reminder={TEST_REMINDER_FAILED} />);
+    });
+    expect(
+      container?.querySelector('[data-testid="reminder-meta-srv-1:ag-1"]')?.textContent,
+    ).toContain("失败");
+    expect(container?.querySelector('[data-testid="reminder-disc-failed"]')).not.toBeNull();
   });
 
   it("invokes navigateToAgent on press", () => {
@@ -534,7 +576,7 @@ describe("ConsoleShell", () => {
     container = null;
   });
 
-  it("defaults to the input tab and renders reminders up to 3 with +N badge", () => {
+  it("defaults to the input tab and renders reminders up to 3 with a 'N more' row", () => {
     const ws = createMockWorkspace({ id: "ws-1", projectDisplayName: "PaseoCore" });
     const agents: Agent[] = [];
     for (let i = 1; i <= 4; i++) {
@@ -557,15 +599,43 @@ describe("ConsoleShell", () => {
     });
 
     expect(container?.querySelector('[data-testid="console-input-content"]')).not.toBeNull();
-    expect(container?.textContent).toContain("PaseoCore · Agent 1");
-    expect(container?.textContent).toContain("PaseoCore · Agent 2");
-    expect(container?.textContent).toContain("PaseoCore · Agent 3");
-    // 4th agent is beyond max 3, so remainingCount is 1 -> badge shows "+1"
-    expect(container?.textContent).not.toContain("PaseoCore · Agent 4");
-    expect(container?.querySelector('[data-testid="more-reminders-badge"]')).not.toBeNull();
-    expect(container?.querySelector('[data-testid="more-reminders-badge"]')?.textContent).toContain(
-      "+1",
-    );
+    expect(container?.textContent).toContain("Agent 1");
+    expect(container?.textContent).toContain("Agent 2");
+    expect(container?.textContent).toContain("Agent 3");
+    // 4th agent is beyond max 3, so remainingCount is 1 -> the row counts it
+    expect(container?.textContent).not.toContain("Agent 4");
+    const moreRow = container?.querySelector('[data-testid="more-reminders-row"]');
+    expect(moreRow).not.toBeNull();
+    expect(moreRow?.textContent).toContain("还有 1 条");
+  });
+
+  it("sends the 'N more' row to the status tab", () => {
+    const ws = createMockWorkspace({ id: "ws-1", projectDisplayName: "PaseoCore" });
+    const agents: Agent[] = [];
+    for (let i = 1; i <= 4; i++) {
+      agents.push(
+        createMockAgent({
+          id: `ag-${i}`,
+          title: `Agent ${i}`,
+          workspaceId: "ws-1",
+          status: "idle",
+          requiresAttention: true,
+          attentionReason: "finished",
+        }),
+      );
+    }
+    setSessionStoreState(agents, [ws]);
+
+    act(() => {
+      root?.render(<ConsoleShell />);
+    });
+
+    const moreRow = container?.querySelector('[data-testid="more-reminders-row"]');
+    act(() => {
+      moreRow?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+
+    expect(useConsoleTabStore.getState().activeTab).toBe("status");
   });
 
   it("renders an empty input tab with no placeholder text when no reminders exist", () => {
