@@ -6,6 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
+import { useSessionStore } from "@/stores/session-store";
 import type { PendingPermission } from "@/types/shared";
 import {
   usePermissionRequestController,
@@ -92,12 +93,16 @@ describe("usePermissionRequestController", () => {
     root = createRoot(container);
     queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
     clearQuestionFormDraftMock.mockReset();
+    useSessionStore.setState({
+      sessions: { "": { pendingPermissions: new Map([[PERMISSION.key, PERMISSION]]) } as never },
+    });
   });
 
   afterEach(() => {
     act(() => root.unmount());
     container.remove();
     queryClient.clear();
+    useSessionStore.setState({ sessions: {} });
     clearPermissionResponse("", PERMISSION.key);
   });
 
@@ -110,6 +115,51 @@ describe("usePermissionRequestController", () => {
       ),
     );
   }
+
+  it("invalidates old callbacks and retains the in-flight lock when a request reappears", async () => {
+    let rejectResponse!: (error: Error) => void;
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const client = createClient(
+      () =>
+        new Promise((_, reject) => {
+          rejectResponse = reject;
+        }),
+    );
+    const first = createHarness(client);
+    mount(first.Probe);
+    const stale = first.controller.respond;
+    act(() => useSessionStore.getState().setPendingPermissions("", new Map()));
+    await act(async () => {
+      stale({ behavior: "allow" });
+      await Promise.resolve();
+    });
+    expect(client.respondToPermissionAndWait).toHaveBeenCalledTimes(0);
+    act(() =>
+      useSessionStore.getState().setPendingPermissions("", new Map([[PERMISSION.key, PERMISSION]])),
+    );
+    const second = createHarness(client);
+    mount(second.Probe);
+    await act(async () => {
+      second.controller.respond({ behavior: "allow" });
+      await Promise.resolve();
+    });
+    act(() => useSessionStore.getState().setPendingPermissions("", new Map()));
+    act(() =>
+      useSessionStore.getState().setPendingPermissions("", new Map([[PERMISSION.key, PERMISSION]])),
+    );
+    const third = createHarness(client);
+    mount(third.Probe);
+    await act(async () => {
+      third.controller.respond({ behavior: "allow" });
+      await Promise.resolve();
+    });
+    expect(client.respondToPermissionAndWait).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      rejectResponse(new Error("offline"));
+      await flushAsyncWork();
+    });
+    errorSpy.mockRestore();
+  });
 
   it("submits once when the same request is clicked twice before React Query commits", async () => {
     let resolveResponse: (value: unknown) => void = () => {};
@@ -168,6 +218,10 @@ describe("usePermissionRequestController", () => {
       await Promise.resolve();
     });
     expect(client.respondToPermissionAndWait).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      rejectResponse(new Error("offline again"));
+      await flushAsyncWork();
+    });
     errorSpy.mockRestore();
   });
 
@@ -199,7 +253,13 @@ describe("usePermissionRequestController", () => {
   });
 
   it("submits the provider's own action id instead of hardcoding allow or deny", async () => {
-    const client = createClient(() => new Promise(() => {}));
+    let finish!: (value: unknown) => void;
+    const client = createClient(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
     const harness = createHarness(client);
     mount(harness.Probe);
 
@@ -220,6 +280,10 @@ describe("usePermissionRequestController", () => {
       15000,
     );
     expect(harness.controller.respondingActionId).toBe("allow-once");
+    await act(async () => {
+      finish({ status: "ok" });
+      await flushAsyncWork();
+    });
   });
 
   it("reports a localized question error when the response fails", async () => {

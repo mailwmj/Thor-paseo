@@ -7,6 +7,8 @@ import type {
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import type { PendingPermission } from "@/types/shared";
 import { useSessionStore } from "@/stores/session-store";
+import { getIsThorDualActive } from "@/dual-top-clean";
+import { useApprovalTakeoverSelection } from "./approval-takeover-selection";
 import { clearQuestionFormDraft } from "@/components/question-form-card-draft-cache";
 
 export interface PermissionRequestController {
@@ -27,6 +29,9 @@ interface ResponseState {
 interface ResponseOwner {
   state: ResponseState;
   listeners: Set<() => void>;
+  valid: boolean;
+  generation: number;
+  inFlight: boolean;
 }
 const owners = new Map<string, ResponseOwner>();
 const INITIAL: ResponseState = {
@@ -40,14 +45,21 @@ export function permissionIdentity(serverId: string, key: string): string {
   return JSON.stringify([serverId, key]);
 }
 export function clearPermissionResponse(serverId: string, key: string): void {
-  owners.delete(permissionIdentity(serverId, key));
+  const identity = permissionIdentity(serverId, key);
+  const owner = owners.get(identity);
+  if (!owner) return;
+  owner.valid = false;
+  owner.generation++;
+  update(owner, { ...owner.state });
+  if (!owner.inFlight) owners.delete(identity);
 }
 function getOwner(identity: string): ResponseOwner {
   let owner = owners.get(identity);
   if (!owner) {
-    owner = { state: INITIAL, listeners: new Set() };
+    owner = { state: INITIAL, listeners: new Set(), valid: true, generation: 0, inFlight: false };
     owners.set(identity, owner);
   }
+  owner.valid = true;
   return owner;
 }
 function update(owner: ResponseOwner, state: ResponseState) {
@@ -59,15 +71,18 @@ interface PermissionRequestControllerInput {
   permission: PendingPermission;
   client: DaemonClient | null;
   serverId?: string;
+  surface?: "top" | "bottom";
 }
 export function usePermissionRequestController({
   permission,
   client,
   serverId = "",
+  surface = "top",
 }: PermissionRequestControllerInput): PermissionRequestController {
   const { t } = useTranslation();
   const identity = permissionIdentity(serverId, permission.key);
   const owner = getOwner(identity);
+  const generation = owner.generation;
   const subscribe = useCallback(
     (listener: () => void) => {
       owner.listeners.add(listener);
@@ -81,10 +96,29 @@ export function usePermissionRequestController({
   const state = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   const submit = useCallback(
     (response: AgentPermissionResponse, actionId: string | null) => {
-      if (owner.state.isResponding) return;
+      const eligible = () => {
+        const pending = useSessionStore
+          .getState()
+          .sessions[serverId]?.pendingPermissions.get(permission.key);
+        const selected = useApprovalTakeoverSelection.getState().identity === identity;
+        const bottomOwns = getIsThorDualActive() && selected;
+        return (
+          owner.valid &&
+          owner.generation === generation &&
+          owners.get(identity) === owner &&
+          pending?.agentId === permission.agentId &&
+          pending.request.id === permission.request.id &&
+          (surface === "bottom" ? bottomOwns : !bottomOwns)
+        );
+      };
+      if (!eligible() || owner.state.isResponding) return;
+      owner.inFlight = true;
+      let sent = false;
       update(owner, { isResponding: true, errorMessage: null, respondingActionId: actionId });
       Promise.resolve()
         .then(() => {
+          if (!eligible()) return;
+          sent = true;
           if (!client) throw new Error(t("common.errors.daemonClientUnavailable"));
           return client.respondToPermissionAndWait(
             permission.agentId,
@@ -94,20 +128,37 @@ export function usePermissionRequestController({
           );
         })
         .then(() => {
-          clearQuestionFormDraft(identity);
+          if (sent) clearQuestionFormDraft(identity);
           // Stay locked until the pending request disappears from the session store.
           return undefined;
         })
         .catch((error: unknown) => {
-          update(owner, {
-            isResponding: false,
-            respondingActionId: null,
-            errorMessage: error instanceof Error ? error.message : String(error),
-          });
+          if (owner.valid && owner.generation === generation)
+            update(owner, {
+              isResponding: false,
+              respondingActionId: null,
+              errorMessage: error instanceof Error ? error.message : String(error),
+            });
           console.error("[permission-request-controller] Failed to respond:", error);
+        })
+        .finally(() => {
+          owner.inFlight = false;
+          if (!owner.valid && owners.get(identity) === owner) owners.delete(identity);
+          else if (owner.generation !== generation || !sent) update(owner, INITIAL);
         });
     },
-    [client, identity, owner, permission.agentId, permission.request.id, t],
+    [
+      client,
+      identity,
+      owner,
+      generation,
+      permission.agentId,
+      permission.key,
+      permission.request.id,
+      serverId,
+      surface,
+      t,
+    ],
   );
   const respond = useCallback(
     (response: AgentPermissionResponse) => submit(response, null),

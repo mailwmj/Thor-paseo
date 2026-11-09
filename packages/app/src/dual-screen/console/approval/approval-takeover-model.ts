@@ -1,9 +1,6 @@
-import type { Agent, WorkspaceDescriptor } from "@/stores/session-store";
 import type { ActiveWorkspaceSelection } from "@/stores/last-workspace-selection";
 import type { WorkspaceTabTarget } from "@/workspace-tabs/model";
 import type { PendingPermission } from "@/types/shared";
-import { projectNameForWorkspace } from "@/hooks/sidebar-workspaces-view-model";
-import { permissionIdentity } from "@/agent-stream/permission-request-controller";
 import type { ConsoleTabId } from "../console-tab-store";
 
 export interface ApprovalQueueItem {
@@ -17,72 +14,10 @@ export interface ApprovalQueueItem {
   title: string;
 }
 
-export interface ApprovalQueueSources {
-  pendingPermissionsByServer: Record<string, Map<string, PendingPermission> | undefined>;
-  agentsByServer: Record<string, Map<string, Agent> | undefined>;
-  agentDetailsByServer?: Record<string, Map<string, Agent> | undefined>;
-  workspacesByServer: Record<string, Map<string, WorkspaceDescriptor> | undefined>;
-  fallbackAgentTitle: string;
-}
-
-/**
- * Reads only the pending-permission maps and the labels the takeover card needs. A permission for
- * an archived or background agent never preempts the bottom screen.
- */
-export function collectApprovalQueueItems(
-  sources: ApprovalQueueSources,
-): Map<string, ApprovalQueueItem> {
-  const items = new Map<string, ApprovalQueueItem>();
-  for (const serverId of Object.keys(sources.pendingPermissionsByServer).sort()) {
-    const permissions = sources.pendingPermissionsByServer[serverId];
-    if (!permissions) continue;
-    const agents = sources.agentsByServer[serverId];
-    const agentDetails = sources.agentDetailsByServer?.[serverId];
-    const workspaces = sources.workspacesByServer[serverId];
-    for (const permission of permissions.values()) {
-      const agent = agents?.get(permission.agentId) ?? agentDetails?.get(permission.agentId);
-      if (agent?.archivedAt || agent?.background) continue;
-      items.set(
-        permissionIdentity(serverId, permission.key),
-        createApprovalQueueItem({
-          serverId,
-          permission,
-          agent,
-          workspaces,
-          fallbackAgentTitle: sources.fallbackAgentTitle,
-        }),
-      );
-    }
-  }
-  return items;
-}
-
-function createApprovalQueueItem(input: {
-  serverId: string;
-  permission: PendingPermission;
-  agent: Agent | undefined;
-  workspaces: Map<string, WorkspaceDescriptor> | undefined;
-  fallbackAgentTitle: string;
-}): ApprovalQueueItem {
-  const workspaceId = input.agent?.workspaceId;
-  const workspace = workspaceId ? input.workspaces?.get(workspaceId) : undefined;
-  const projectName = workspace ? projectNameForWorkspace(workspace) : "";
-  const agentName = input.agent?.title?.trim() || input.fallbackAgentTitle;
-  return {
-    key: permissionIdentity(input.serverId, input.permission.key),
-    serverId: input.serverId,
-    agentId: input.permission.agentId,
-    workspaceId,
-    permission: input.permission,
-    projectName,
-    agentName,
-    title: projectName ? `${projectName} · ${agentName}` : agentName,
-  };
-}
-
 export interface ApprovalTakeoverBaseline {
   bottomTab: ConsoleTabId;
   topSelection: ActiveWorkspaceSelection | null;
+  topReady?: boolean;
   topTarget: WorkspaceTabTarget | null;
   topTabId: string | null;
   topPaneId: string | null;
@@ -115,6 +50,7 @@ export interface ApprovalTakeoverSyncInput {
   userNavigationRevision?: number;
   bottomTab: ConsoleTabId;
   topSelection: ActiveWorkspaceSelection | null;
+  topReady?: boolean;
   topTarget: WorkspaceTabTarget | null;
   topTabId: string | null;
   topPaneId?: string | null;
@@ -226,9 +162,8 @@ function observeNavigation(
   if ((input.userNavigationRevision ?? 0) !== baseline.userNavigationRevision)
     baseline.userMovedTop = true;
   if (input.bottomTab !== baseline.bottomTab) baseline.userChangedBottomTab = true;
-  if (isOnExpectedTop(input, baseline)) baseline.sawExpectedTop = true;
-  else if (baseline.sawExpectedTop || !isOnBaselineTop(input, baseline))
-    baseline.userMovedTop = true;
+  if (input.topReady !== false && isOnExpectedTop(input, baseline)) baseline.sawExpectedTop = true;
+  else if (baseline.sawExpectedTop && input.topReady !== false) baseline.userMovedTop = true;
 }
 
 function mergeArrivalQueue(
@@ -267,18 +202,6 @@ function createBaseline(
 
 function navigateTargetFor(item: ApprovalQueueItem): ApprovalTakeoverNavigateTarget {
   return { serverId: item.serverId, agentId: item.agentId, workspaceId: item.workspaceId };
-}
-
-function isOnBaselineTop(
-  input: ApprovalTakeoverSyncInput,
-  baseline: ApprovalTakeoverBaseline,
-): boolean {
-  return (
-    input.topSelection?.serverId === baseline.navigationStartSelection?.serverId &&
-    input.topSelection?.workspaceId === baseline.navigationStartSelection?.workspaceId &&
-    input.topTabId === baseline.navigationStartTabId &&
-    (input.topPaneId ?? null) === baseline.navigationStartPaneId
-  );
 }
 
 function isOnExpectedTop(

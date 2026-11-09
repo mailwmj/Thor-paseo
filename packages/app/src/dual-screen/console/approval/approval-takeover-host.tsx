@@ -70,6 +70,7 @@ export function ApprovalTakeoverHost({ active }: { active: boolean }) {
       userNavigationRevision,
       bottomTab,
       topSelection: visibleWorkspace.selection,
+      topReady: visibleWorkspace.ready,
       topTarget: topFocusedTab.target,
       topTabId: topFocusedTab.tabId,
       topPaneId: topFocusedTab.paneId,
@@ -79,6 +80,7 @@ export function ApprovalTakeoverHost({ active }: { active: boolean }) {
       userNavigationRevision,
       bottomTab,
       visibleWorkspace.selection,
+      visibleWorkspace.ready,
       topFocusedTab.target,
       topFocusedTab.tabId,
       topFocusedTab.paneId,
@@ -154,6 +156,7 @@ function CurrentApproval({
     permission: item.permission,
     client,
     serverId: item.serverId,
+    surface: "bottom",
   });
   return (
     <ApprovalTakeoverCard item={item} controller={controller} position={position} total={total} />

@@ -9,7 +9,6 @@ import type { PendingPermission } from "@/types/shared";
 import { permissionIdentity } from "@/agent-stream/permission-request-controller";
 import { createApprovalArrivalOrder } from "./approval-arrival-order";
 import {
-  collectApprovalQueueItems,
   createApprovalTakeoverState,
   syncApprovalTakeover,
   type ApprovalQueueItem,
@@ -148,61 +147,6 @@ function onAgent(agentId: string, workspaceId = "ws-1") {
   };
 }
 
-describe("collectApprovalQueueItems", () => {
-  it("reads only pending permissions and skips archived or background agents", () => {
-    const permissions = new Map<string, PendingPermission>([
-      ["perm-a", createPermission("perm-a", "agent-a")],
-      ["perm-b", createPermission("perm-b", "agent-b")],
-      ["perm-c", createPermission("perm-c", "agent-c")],
-    ]);
-    const agents = new Map<string, Agent>([
-      ["agent-a", createAgent({ id: "agent-a", title: "Fixer", workspaceId: "ws-1" })],
-      ["agent-b", createAgent({ id: "agent-b", title: "Archived", archivedAt: new Date() })],
-    ]);
-    const workspaces = new Map<string, WorkspaceDescriptor>([
-      ["ws-1", createWorkspace({ id: "ws-1", projectDisplayName: "ThorProject" })],
-    ]);
-
-    const items = collectApprovalQueueItems({
-      pendingPermissionsByServer: { "srv-1": permissions },
-      agentsByServer: { "srv-1": agents },
-      agentDetailsByServer: {
-        "srv-1": new Map([["agent-c", createAgent({ id: "agent-c", background: true })]]),
-      },
-      workspacesByServer: { "srv-1": workspaces },
-      fallbackAgentTitle: "New session",
-    });
-
-    expect([...items.keys()]).toEqual([permissionIdentity("srv-1", "perm-a")]);
-    expect(items.get(permissionIdentity("srv-1", "perm-a"))).toMatchObject({
-      serverId: "srv-1",
-      agentId: "agent-a",
-      workspaceId: "ws-1",
-      projectName: "ThorProject",
-      agentName: "Fixer",
-      title: "ThorProject · Fixer",
-    });
-  });
-
-  it("keeps the arrival order of the pending-permission map", () => {
-    const permissions = new Map<string, PendingPermission>([
-      ["perm-b", createPermission("perm-b", "agent-b")],
-      ["perm-a", createPermission("perm-a", "agent-a")],
-    ]);
-    const items = collectApprovalQueueItems({
-      pendingPermissionsByServer: { "srv-1": permissions },
-      agentsByServer: { "srv-1": new Map() },
-      workspacesByServer: { "srv-1": new Map() },
-      fallbackAgentTitle: "New session",
-    });
-    expect([...items.keys()]).toEqual([
-      permissionIdentity("srv-1", "perm-b"),
-      permissionIdentity("srv-1", "perm-a"),
-    ]);
-    expect(items.get(permissionIdentity("srv-1", "perm-b"))?.title).toBe("New session");
-  });
-});
-
 describe("cross-host arrival order", () => {
   it("keeps equal request keys distinct and preserves observed interleaving", () => {
     const tracker = createApprovalArrivalOrder();
@@ -228,13 +172,6 @@ describe("cross-host arrival order", () => {
       tracker.get(permissionIdentity("a", "same")),
       tracker.get(permissionIdentity("z", "later")),
     ]).toEqual([0, 1, 2]);
-    const items = collectApprovalQueueItems({
-      pendingPermissionsByServer: { z: new Map([[a.key, a]]), a: new Map([[b.key, b]]) },
-      agentsByServer: {},
-      workspacesByServer: {},
-      fallbackAgentTitle: "Agent",
-    });
-    expect(items.size).toBe(2);
   });
 
   it("breaks ties inside one snapshot by serverId, then by map order", () => {
@@ -422,9 +359,38 @@ describe("syncApprovalTakeover", () => {
   it("does not restore when the user changes tabs before navigation lands", () => {
     const item = createItem("perm-1", "agent-target");
     const entered = sync(createApprovalTakeoverState(), new Map([["perm-1", item]]));
-    const moved = sync(entered.state, new Map([["perm-1", item]]), onAgent("agent-other"));
-    const finished = sync(moved.state, new Map(), onAgent("agent-other"));
+    const moved = sync(entered.state, new Map([["perm-1", item]]), {
+      ...onAgent("agent-other"),
+      userNavigationRevision: 1,
+    });
+    const finished = sync(moved.state, new Map(), {
+      ...onAgent("agent-other"),
+      userNavigationRevision: 1,
+    });
     expect(finished.effects.restoreTop).toBeUndefined();
+  });
+
+  it.each([
+    { topSelection: null, topReady: false, topTarget: null, topTabId: null },
+    {
+      topSelection: { serverId: "srv-1", workspaceId: "ws-1" },
+      topReady: false,
+      topTarget: null,
+      topTabId: "old",
+    },
+    {
+      topSelection: { serverId: "srv-1", workspaceId: "ws-1" },
+      topReady: true,
+      topTarget: null,
+      topTabId: "old",
+    },
+  ])("restores after a programmatic navigation gap %#", (gap) => {
+    const item = createItem("perm-1", "agent-target");
+    const items = new Map([["perm-1", item]]);
+    const entered = sync(createApprovalTakeoverState(), items);
+    const waiting = sync(entered.state, items, gap);
+    const landed = sync(waiting.state, items, onAgent("agent-target"));
+    expect(sync(landed.state, new Map(), onAgent("agent-target")).effects.restoreTop).toBeDefined();
   });
 
   it("does not restore the upper tab after the user moves it during preemption", () => {
