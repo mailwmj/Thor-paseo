@@ -140,12 +140,14 @@ export const AgentTracks = memo(function AgentTracks({
     if (!workspaceKey) {
       return;
     }
+    // THOR(approval-takeover): a user opening Changes overrides the captured target.
+    if (isBottomSurface) recordBottomUserNavigation();
     openComposerChanges({
       isCompact,
       workspaceKey,
       preferences: openInSidePane,
     });
-  }, [isCompact, openInSidePane, workspaceKey]);
+  }, [isBottomSurface, isCompact, openInSidePane, workspaceKey]);
 
   // THOR(bottom-composer): Keep the pill while deferring lower sheet pages to P2-07.
   const TrackComponent = isBottomSurface ? BottomSubagentsTrack : SubagentsTrack;
@@ -156,7 +158,13 @@ export const AgentTracks = memo(function AgentTracks({
         count={backgroundWorkCount}
         overlayCompactLayout={overlayCompactLayout}
       />
-      {parentAgentId ? <ParentAgentPill serverId={serverId} parentAgentId={parentAgentId} /> : null}
+      {parentAgentId ? (
+        <ParentAgentPill
+          serverId={serverId}
+          parentAgentId={parentAgentId}
+          onNavigate={isBottomSurface ? recordBottomUserNavigation : undefined}
+        />
+      ) : null}
       <AgentTaskList tasks={tasks} overlayCompactLayout={overlayCompactLayout} />
       <TrackComponent
         serverId={serverId}
