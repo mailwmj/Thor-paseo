@@ -5,7 +5,7 @@ import {
   type DisplayInfo,
   type DualSnapshot,
   type GamepadKeyEvent,
-} from "./native";
+} from "./native-contract";
 
 interface PaseoDualDisplayNativeModule {
   enable(): void;
