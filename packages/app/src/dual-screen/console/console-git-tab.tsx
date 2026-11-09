@@ -12,8 +12,10 @@ import { useGitActionRunner, useGitActionsController } from "@/git/use-actions";
 import { defaultChangesState, type ChangesState } from "@/panels/changes/state";
 import type { ActiveWorkspaceSelection } from "@/stores/last-workspace-selection";
 import { useWorkspaceDirectory } from "@/stores/session-store-hooks";
+import { useSessionStore } from "@/stores/session-store";
+import { selectWorkspaceDirectory } from "@/stores/session-store-hooks/selectors";
 import { confirmBottomDialog } from "../overlays/bottom-confirm-dialog";
-import { useVisibleWorkspace } from "../shared/visible-workspace";
+import { useVisibleWorkspace, visibleWorkspaceStore } from "../shared/visible-workspace";
 import {
   CONSOLE_GIT_ACTION_IDS,
   buildGitConfirmInput,
@@ -22,6 +24,7 @@ import {
   resolveRepoName,
   runConfirmedGitAction,
   type ConsoleGitActionId,
+  type GitActionScope,
 } from "./console-git-model";
 
 /**
@@ -35,11 +38,26 @@ export function ConsoleGitTab() {
   if (!selection || !cwd) {
     return <View style={styles.container} testID="console-tab-content-git" />;
   }
-  return <GitConsole selection={selection} cwd={cwd} />;
+  return (
+    <GitConsole
+      key={`${selection.serverId}:${selection.workspaceId}:${cwd}`}
+      selection={selection}
+      cwd={cwd}
+    />
+  );
 }
 
 // Folder and file taps stay inert: this tab lists names and counts, it does not open a diff.
 const noopSelectFile = () => {};
+
+/** Reads what the upper screen shows now, for the post-confirmation drift check. */
+function currentScope(): GitActionScope | null {
+  const snapshot = visibleWorkspaceStore.getSnapshot();
+  if (!snapshot.ready || !snapshot.selection) return null;
+  const { serverId, workspaceId } = snapshot.selection;
+  const cwd = selectWorkspaceDirectory(useSessionStore.getState(), serverId, workspaceId);
+  return cwd ? { serverId, workspaceId, cwd } : null;
+}
 
 function GitConsole({ selection, cwd }: { selection: ActiveWorkspaceSelection; cwd: string }) {
   const { t } = useTranslation();
@@ -69,33 +87,38 @@ function GitConsole({ selection, cwd }: { selection: ActiveWorkspaceSelection; c
   const guard = useRef(false);
 
   const handleRun = useCallback(
-    (id: ConsoleGitActionId) =>
-      runConfirmedGitAction({
+    (id: ConsoleGitActionId) => {
+      const scope: GitActionScope = { serverId, workspaceId, cwd };
+      const current = latest.current;
+      const action = findGitAction(current.gitActions, id);
+      const target = {
+        repoName: resolveRepoName(current.status?.repoRoot, cwd),
+        branch: current.branchLabel,
+        remote: resolveRemoteLabel(current.status?.upstreamRef),
+        fileCount: current.fileCount,
+      };
+      return runConfirmedGitAction({
+        scope,
+        action,
+        getCurrentScope: currentScope,
         getAction: () => findGitAction(latest.current.gitActions, id),
         guard,
         run: runAction,
-        confirm: () => {
-          const current = latest.current;
-          const action = findGitAction(current.gitActions, id);
-          return confirmBottomDialog(
+        confirm: () =>
+          confirmBottomDialog(
             buildGitConfirmInput({
               actionId: id,
               actionLabel: action?.label ?? id,
-              target: {
-                repoName: resolveRepoName(current.status?.repoRoot, cwd),
-                branch: current.branchLabel,
-                remote: resolveRemoteLabel(current.status?.upstreamRef),
-                fileCount: current.fileCount,
-              },
+              target,
               labels: {
                 filesChanged: (count) => t("console.git.filesChanged", { count }),
                 commitMessageAuto: t("console.git.commitMessageAuto"),
               },
             }),
-          );
-        },
-      }),
-    [cwd, runAction, t],
+          ),
+      });
+    },
+    [cwd, runAction, serverId, t, workspaceId],
   );
 
   return (
@@ -121,6 +144,9 @@ function GitConsole({ selection, cwd }: { selection: ActiveWorkspaceSelection; c
           onStateChange={setChangesState}
           activeWorkspaceSelection={selection}
           hideGitActions
+          allowOpenDiff={false}
+          showCommits={false}
+          allowOpenPullRequest={false}
         />
       </View>
     </View>

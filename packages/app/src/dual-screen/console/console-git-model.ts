@@ -54,7 +54,19 @@ export function resolveRemoteLabel(upstreamRef: string | null | undefined): stri
   return upstreamRef.slice("refs/remotes/".length);
 }
 
-interface ConfirmedGitActionDeps {
+export interface GitActionScope {
+  serverId: string;
+  workspaceId: string | null;
+  cwd: string;
+}
+
+export interface ConfirmedGitActionDeps {
+  /** Workspace scope captured at click time. */
+  scope?: GitActionScope;
+  /** Action captured at click time. */
+  action?: GitAction | null;
+  /** Re-reads the upper screen's scope, so a switch while the question is open cancels. */
+  getCurrentScope?: () => GitActionScope | null;
   /** Reads the action as it is now, so a status that changed while asking is honoured. */
   getAction: () => GitAction | null;
   confirm: () => Promise<boolean>;
@@ -69,12 +81,15 @@ interface ConfirmedGitActionDeps {
  * disabled (pending included) never asks.
  */
 export async function runConfirmedGitAction({
+  scope,
+  action: initialAction,
+  getCurrentScope,
   getAction,
   confirm,
   run,
   guard,
 }: ConfirmedGitActionDeps): Promise<void> {
-  const action = getAction();
+  const action = initialAction ?? getAction();
   if (!action || action.disabled || guard.current) return;
   if (action.unavailableMessage) {
     run(action);
@@ -83,6 +98,17 @@ export async function runConfirmedGitAction({
   guard.current = true;
   try {
     if (!(await confirm())) return;
+    if (scope && getCurrentScope) {
+      const current = getCurrentScope();
+      if (
+        !current ||
+        current.serverId !== scope.serverId ||
+        current.workspaceId !== scope.workspaceId ||
+        current.cwd !== scope.cwd
+      ) {
+        return;
+      }
+    }
     const latest = getAction();
     if (latest && !latest.disabled) run(latest);
   } finally {

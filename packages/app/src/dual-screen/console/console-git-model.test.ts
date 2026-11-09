@@ -193,4 +193,69 @@ describe("runConfirmedGitAction", () => {
     expect(confirm).not.toHaveBeenCalled();
     expect(run).toHaveBeenCalledTimes(1);
   });
+
+  it("cancels execution if the upper-screen workspace drifts during confirmation", async () => {
+    const current = action("commit");
+    let scope = { serverId: "server-1", workspaceId: "ws-1", cwd: "/repo" };
+    const confirm = vi.fn(async () => {
+      scope = { serverId: "server-2", workspaceId: "ws-2", cwd: "/other" };
+      return true;
+    });
+    const run = vi.fn();
+    const guard = { current: false };
+    const clickedScope = { serverId: "server-1", workspaceId: "ws-1", cwd: "/repo" };
+
+    await runConfirmedGitAction({
+      scope: clickedScope,
+      action: current,
+      getCurrentScope: () => scope,
+      getAction: () => current,
+      confirm,
+      run,
+      guard,
+    });
+
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(run).not.toHaveBeenCalled();
+    expect(guard.current).toBe(false);
+  });
+
+  it("cancels execution if the workspace directory changed during confirmation", async () => {
+    const current = action("push");
+    const confirm = vi.fn(async () => true);
+    const run = vi.fn();
+
+    await runConfirmedGitAction({
+      scope: { serverId: "server-1", workspaceId: "ws-1", cwd: "/repo" },
+      action: current,
+      getCurrentScope: () => ({ serverId: "server-1", workspaceId: "ws-1", cwd: "/elsewhere" }),
+      getAction: () => current,
+      confirm,
+      run,
+      guard: { current: false },
+    });
+
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("executes when the upper-screen scope remains consistent after confirmation", async () => {
+    const current = action("commit");
+    const confirm = vi.fn(async () => true);
+    const run = vi.fn();
+    const guard = { current: false };
+    const scope = { serverId: "server-1", workspaceId: "ws-1", cwd: "/repo" };
+
+    await runConfirmedGitAction({
+      scope,
+      action: current,
+      getCurrentScope: () => scope,
+      getAction: () => current,
+      confirm,
+      run,
+      guard,
+    });
+
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(run).toHaveBeenCalledTimes(1);
+  });
 });

@@ -6,11 +6,23 @@ import type { GitAction, GitActionId, GitActions } from "@/git/policy";
 
 const state = vi.hoisted(() => ({
   gitActions: null as unknown as GitActions,
-  surfaceProps: null as Record<string, unknown> | null,
   controllerInput: null as Record<string, unknown> | null,
   files: [] as unknown[],
   diffLoading: false,
   directory: "/work/thor" as string | null,
+  updatePreferences: vi.fn(),
+}));
+
+vi.mock("@floating-ui/react-native", () => ({
+  flip: () => ({}),
+  offset: () => ({}),
+  shift: () => ({}),
+  size: () => ({}),
+  useFloating: () => ({
+    refs: { setFloating: () => {}, setOffsetParent: () => {} },
+    floatingStyles: {},
+    update: () => {},
+  }),
 }));
 
 vi.mock("@/git/use-actions", () => ({
@@ -24,16 +36,14 @@ vi.mock("@/git/use-actions", () => ({
   },
 }));
 
-vi.mock("@/git/diff-pane", () => ({
-  ControlledChangesSurface: (props: Record<string, unknown>) => {
-    state.surfaceProps = props;
-    return <div data-testid="changes-surface" />;
-  },
-}));
-
 vi.mock("@/git/use-status-query", () => ({
   useCheckoutStatusQuery: () => ({
-    status: { repoRoot: "/work/thor", upstreamRef: "refs/remotes/origin/main" },
+    status: {
+      repoRoot: "/work/thor",
+      upstreamRef: "refs/remotes/origin/main",
+      currentBranch: "main",
+      isGit: true,
+    },
   }),
 }));
 
@@ -47,7 +57,101 @@ vi.mock("@/stores/session-store-hooks", () => ({
   useWorkspaceDirectory: () => state.directory,
 }));
 
-vi.mock("react-i18next", () => ({
+vi.mock("@/stores/session-store-hooks/selectors", () => ({
+  selectWorkspaceDirectory: () => state.directory,
+}));
+
+// The surface's own dependencies, so the real `ControlledChangesSurface` can render in jsdom.
+vi.mock("@/git/use-working-diff", () => ({
+  useWorkingDiff: () => ({
+    status: { isGit: true, repoRoot: "/work/thor", currentBranch: "main" },
+    isStatusLoading: false,
+    isGit: true,
+    notGit: false,
+    statusErrorMessage: null,
+    baseRef: undefined,
+    currentBranchName: "main",
+    diffMode: "uncommitted",
+    selectUncommitted: () => {},
+    selectBase: () => {},
+    selectAll: () => {},
+    files: state.files,
+    diffPayloadError: null,
+    diffTooLarge: false,
+    isDiffLoading: state.diffLoading,
+    reviewActions: {},
+    reviewAttachment: null,
+    reviewFeedback: { clearance: 0, model: null, state: {} },
+  }),
+  usePublishWorkingDiffAttachment: () => {},
+}));
+
+vi.mock("@/git/use-pr-status-query", () => ({
+  selectPrHintFromStatus: () => null,
+  useCheckoutPrStatusQuery: () => ({
+    status: null,
+    githubFeaturesEnabled: false,
+    forge: null,
+    authState: null,
+    payloadError: null,
+  }),
+}));
+
+vi.mock("@/git/commits-section/commits-section", () => ({
+  CommitsSection: () => <div data-testid="commits-section" />,
+}));
+
+vi.mock("@/components/file-change-icon", () => ({ FileChangeIcon: () => null }));
+
+vi.mock("@/review", () => ({
+  ReviewCommentSheet: () => null,
+  ReviewFeedbackAction: () => null,
+}));
+
+vi.mock("@/components/branch-switcher", () => ({ BranchSwitcher: () => null }));
+vi.mock("@/git/actions-split-button", () => ({ GitActionsSplitButton: () => null }));
+
+vi.mock("@/hooks/use-settings", () => ({
+  useAppSettings: () => ({
+    settings: {
+      codeFontSize: 13,
+      monoFontFamily: "mono",
+      pullRequestOpenLocation: "tab",
+    },
+  }),
+}));
+
+vi.mock("@/hooks/use-changes-preferences", () => ({
+  useChangesPreferences: () => ({
+    preferences: {
+      layout: "unified",
+      wrapLines: false,
+      hideWhitespace: false,
+      inlineDiff: false,
+    },
+    updatePreferences: state.updatePreferences,
+  }),
+}));
+
+vi.mock("@/constants/layout", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useIsCompactFormFactor: () => true,
+}));
+vi.mock("@/contexts/toast-context", () => ({
+  useToast: () => ({ error: vi.fn(), success: vi.fn() }),
+}));
+vi.mock("@/hooks/use-is-local-daemon", () => ({ useIsLocalDaemon: () => true }));
+vi.mock("@/workspace/desktop-open-targets", () => ({
+  useDesktopOpenTargets: () => ({ targets: [] }),
+  openDesktopTarget: vi.fn(),
+}));
+vi.mock("@/hooks/use-file-download", () => ({ useFileDownload: () => vi.fn() }));
+vi.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+
+vi.mock("react-i18next", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   useTranslation: () => ({
     t: (key: string, values?: { count?: number }) =>
       values?.count === undefined ? key : `${key}:${values.count}`,
@@ -61,6 +165,10 @@ import {
 } from "../overlays/bottom-confirm-dialog";
 import { visibleWorkspaceStore } from "../shared/visible-workspace";
 import { ConsoleGitTab } from "./console-git-tab";
+import { ControlledChangesSurface } from "@/git/diff-pane";
+import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
+
+const SELECTION = { serverId: "host", workspaceId: "ws" };
 
 function action(id: GitActionId, overrides: Partial<GitAction> = {}): GitAction {
   return {
@@ -85,14 +193,19 @@ function setActions(overrides: Partial<Record<GitActionId, Partial<GitAction>>> 
 }
 
 let unpublish: (() => void) | null = null;
+let openTab: ReturnType<typeof vi.spyOn> | null = null;
 
 beforeEach(() => {
   vi.stubGlobal("React", React);
-  state.surfaceProps = null;
   state.controllerInput = null;
-  state.files = [{ path: "a.ts" }, { path: "b.ts" }, { path: "c.ts" }];
+  state.files = [
+    { path: "src/a.ts", isNew: false, isDeleted: false, additions: 1, deletions: 0, hunks: [] },
+    { path: "src/b.ts", isNew: true, isDeleted: false, additions: 0, deletions: 2, hunks: [] },
+    { path: "src/c.ts", isNew: false, isDeleted: false, additions: 3, deletions: 1, hunks: [] },
+  ];
   state.diffLoading = false;
   state.directory = "/work/thor";
+  openTab = vi.spyOn(useWorkspaceLayoutStore.getState(), "openTab");
   unpublish = visibleWorkspaceStore.publish({
     selection: { serverId: "host", workspaceId: "ws" },
     ready: true,
@@ -101,6 +214,8 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  openTab?.mockRestore();
+  openTab = null;
   unpublish?.();
   unpublish = null;
   resetBottomConfirmDialogs();
@@ -123,18 +238,35 @@ describe("ConsoleGitTab", () => {
     });
   });
 
-  it("renders the reused changes surface as a tree that opens no diff", () => {
+  it("renders the real changes surface as a read-only tree", () => {
     setActions();
     render(<ConsoleGitTab />);
-    expect(state.surfaceProps).toMatchObject({
-      serverId: "host",
-      workspaceId: "ws",
-      cwd: "/work/thor",
-      presentation: "tree",
-      hideGitActions: true,
-    });
-    const onSelect = state.surfaceProps?.onSelectDiffFile as (path: string) => void;
-    expect(() => onSelect("a.ts")).not.toThrow();
+    expect(screen.getByTestId("diff-tree-file-0")).toBeTruthy();
+    expect(screen.getByTestId("diff-tree-file-1")).toBeTruthy();
+    expect(screen.queryByTestId("commits-section")).toBeNull();
+    expect(screen.queryByTestId("changes-options-menu")).toBeNull();
+  });
+
+  it("offers the diff options and the commits section when the capabilities allow it", () => {
+    setActions();
+    render(
+      <ControlledChangesSurface
+        serverId="host"
+        workspaceId="ws"
+        cwd="/work/thor"
+        presentation="tree"
+        activeWorkspaceSelection={SELECTION}
+      />,
+    );
+    expect(screen.getByTestId("commits-section")).toBeTruthy();
+    expect(screen.getByTestId("changes-options-menu")).toBeTruthy();
+  });
+
+  it("never opens a working diff or commit diff tab from the tree", () => {
+    setActions();
+    render(<ConsoleGitTab />);
+    fireEvent.click(screen.getByTestId("diff-tree-file-0"));
+    expect(openTab).not.toHaveBeenCalled();
   });
 
   it("renders nothing to act on while the upper screen has no ready workspace", () => {
@@ -144,7 +276,7 @@ describe("ConsoleGitTab", () => {
     render(<ConsoleGitTab />);
     expect(screen.getByTestId("console-tab-content-git")).toBeTruthy();
     expect(screen.queryByTestId("console-git-commit")).toBeNull();
-    expect(state.surfaceProps).toBeNull();
+    expect(screen.queryByTestId("diff-tree-file-0")).toBeNull();
   });
 
   it("asks before committing, with repository, branch, remote, file count and the auto message", async () => {
@@ -195,6 +327,26 @@ describe("ConsoleGitTab", () => {
       }
     },
   );
+
+  it("does not run the action once the upper screen switched workspace while asking", async () => {
+    const { commit } = setActions();
+    render(<ConsoleGitTab />);
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("console-git-commit"));
+    });
+    expect(activeConfirm().input.title).toBe("label-commit");
+    await act(async () => {
+      visibleWorkspaceStore.publish({
+        selection: { serverId: "host", workspaceId: "ws-2" },
+        ready: true,
+      });
+    });
+    await act(async () => {
+      settleBottomConfirm(activeConfirm().id, true);
+    });
+    expect(commit.handler).not.toHaveBeenCalled();
+    expect(openTab).not.toHaveBeenCalled();
+  });
 
   it("opens one confirmation however often a button is tapped while it is open", async () => {
     setActions();
