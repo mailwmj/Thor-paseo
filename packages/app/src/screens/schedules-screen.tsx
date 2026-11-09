@@ -59,10 +59,18 @@ export function SchedulesScreen(): ReactElement {
     return <View style={styles.container} />;
   }
 
-  return <SchedulesScreenContent />;
+  return (
+    // THOR(more-tab): the route header moved out of the content, so the lower screen can reuse this
+    // screen without a Router; that page draws its own back header.
+    <View style={styles.container}>
+      <MenuHeader title="Schedules" />
+      <SchedulesScreenContent />
+    </View>
+  );
 }
 
-function SchedulesScreenContent(): ReactElement {
+// THOR(more-tab): exported for the lower screen's "More → Schedules" page, which has no Router.
+export function SchedulesScreenContent(): ReactElement {
   const { loadState, hostErrors, isError, refetch } = useSchedules();
   const schedules = loadState.status === "loaded" ? loadState.data : EMPTY_SCHEDULES;
   const { agents } = useAggregatedAgents({ includeArchived: true });
@@ -165,7 +173,6 @@ function SchedulesScreenContent(): ReactElement {
 
   return (
     <View style={styles.container}>
-      <MenuHeader title="Schedules" />
       <SchedulesScreenBody
         rows={visibleRows}
         loadState={loadState}
