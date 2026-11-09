@@ -1,4 +1,5 @@
 import { THOR_DUAL_ENABLED } from "./dual-build-flag";
+import { useApprovalTakeoverSelection } from "./agent-stream/approval-takeover-selection";
 
 /**
  * The lower screen's overlay helpers, for upstream files.
@@ -54,3 +55,9 @@ export const confirmBottomDialog:
       require("./dual-screen/overlays/bottom-confirm-dialog") as typeof import("./dual-screen/overlays/bottom-confirm-dialog")
     ).confirmBottomDialog
   : undefined;
+
+// THOR(approval-takeover): callers use this only for user navigation on the lower surface.
+export function recordBottomUserNavigation(): void {
+  if (!THOR_DUAL_ENABLED) return;
+  useApprovalTakeoverSelection.getState().recordUserNavigation();
+}

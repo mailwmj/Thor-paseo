@@ -64,6 +64,7 @@ vi.mock("@gorhom/bottom-sheet", async (importOriginal) => {
     BottomSheetModalProvider,
     BottomSheetModalInternalProvider: InternalContext.Provider,
     useBottomSheetModalInternal: () => useContext(InternalContext),
+    useBottomSheetModal: () => ({ dismissAll: () => {} }),
   };
 });
 

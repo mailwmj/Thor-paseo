@@ -493,4 +493,61 @@ describe("syncApprovalTakeover", () => {
       paneId: null,
     });
   });
+  it("waits for readiness, then restores only if the last approval target is still focused", () => {
+    const item = createItem("p", "agent-target", "ws-2");
+    const entered = sync(createApprovalTakeoverState(), new Map([[item.key, item]]));
+    const waiting = sync(entered.state, new Map(), {
+      topReady: false,
+      topSelection: null,
+      topTarget: null,
+      topTabId: null,
+    });
+    expect(waiting.effects.restoreTop).toBeUndefined();
+    expect(waiting.state.baseline).not.toBeNull();
+    const landed = sync(waiting.state, new Map(), {
+      ...onAgent("agent-target", "ws-2"),
+      topReady: true,
+    });
+    expect(landed.effects.restoreTop?.selection).toEqual(TOP_SELECTION);
+    const other = sync(waiting.state, new Map(), {
+      ...onAgent("agent-other", "ws-2"),
+      topReady: true,
+    });
+    expect(other.effects.restoreTop).toBeUndefined();
+    expect(other.state.baseline).toBeNull();
+    const timeout = sync(waiting.state, new Map(), { topReady: false, restoreTimedOut: true });
+    expect(timeout.effects.restoreTop).toBeUndefined();
+    expect(timeout.state.baseline).toBeNull();
+  });
+  it("preserves the original baseline when a new approval arrives while restore waits for readiness", () => {
+    const first = createItem("first", "agent-first", "ws-2");
+    const second = createItem("second", "agent-second", "ws-3");
+    const initial = sync(createApprovalTakeoverState(), new Map([[first.key, first]]));
+    const gap = { topReady: false, topSelection: TOP_SELECTION_B, topTarget: null, topTabId: null };
+    const waiting = sync(initial.state, new Map(), gap);
+    const resumed = sync(waiting.state, new Map([[second.key, second]]), {
+      ...gap,
+      bottomTab: "files",
+    });
+    expect(resumed.state.baseline?.topSelection).toEqual(TOP_SELECTION);
+    expect(resumed.state.baseline?.userChangedBottomTab).toBe(true);
+    expect(resumed.state.baseline?.expectedAgentId).toBe("agent-second");
+    expect(resumed.effects.navigateToAgent?.agentId).toBe("agent-second");
+    const waitingAgain = sync(resumed.state, new Map(), { ...gap, bottomTab: "files" });
+    const done = sync(waitingAgain.state, new Map(), {
+      ...onAgent("agent-second", "ws-3"),
+      topReady: true,
+      bottomTab: "files",
+    });
+    expect(done.effects.restoreTop?.selection).toEqual(TOP_SELECTION);
+    expect(done.effects.restoreBottomTab).toBeUndefined();
+    const userMoved = sync(waiting.state, new Map([[second.key, second]]), {
+      ...gap,
+      bottomTab: "files",
+      userNavigationRevision: 1,
+    });
+    expect(userMoved.state.baseline?.userMovedTop).toBe(true);
+    expect(userMoved.state.baseline?.userChangedBottomTab).toBe(true);
+    expect(userMoved.effects.navigateToAgent).toBeUndefined();
+  });
 });

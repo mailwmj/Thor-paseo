@@ -1,3 +1,4 @@
+// THOR(subagents): shared list row for the upper and lower surfaces.
 import type { AgentAddress } from "@getpaseo/protocol/addresses";
 import { useHosts } from "@/runtime/host-runtime";
 import { useCallback, useMemo, type ReactElement, type ReactNode } from "react";

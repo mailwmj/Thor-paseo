@@ -16,6 +16,7 @@ import { KeyboardActionDispatcherProvider } from "@/keyboard/keyboard-action-dis
 import { CommandCenterProvider } from "@/command-center/provider";
 import { ComposerEditingSessionsProvider } from "@/composer/editing-session";
 import { SheetHostScope } from "@/components/ui/isolated-bottom-sheet-modal";
+import { ApprovalPreemptionProvider } from "./overlays/approval-preemption";
 import { BottomConfirmDialogHost } from "./overlays/bottom-confirm-dialog-host";
 import { sharedRootInstances } from "./shared/instances";
 
@@ -77,8 +78,10 @@ function OverlayProviders({ children }: { children: ReactNode }) {
                 stack, never the upper screen's. The host spans the whole lower surface so a sheet
                 sizes to this window; content reads the providers above this scope. */}
             <SheetHostScope>
-              <BottomPortalHost>{children}</BottomPortalHost>
-              <BottomConfirmDialogHost />
+              <ApprovalPreemptionProvider>
+                <BottomPortalHost>{children}</BottomPortalHost>
+                <BottomConfirmDialogHost />
+              </ApprovalPreemptionProvider>
             </SheetHostScope>
           </FloatingPanelPortalHostNameProvider>
         </BottomSheetModalProvider>

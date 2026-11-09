@@ -88,6 +88,11 @@ describe("upstream overlay imports", () => {
       const overlays = await import("@/dual-overlays");
       expect(overlays.resolveOverlayCompactLayout(true)).toBeUndefined();
       expect(overlays.confirmBottomDialog).toBeUndefined();
+      const { useApprovalTakeoverSelection } =
+        await import("@/agent-stream/approval-takeover-selection");
+      const revision = useApprovalTakeoverSelection.getState().userNavigationRevision;
+      overlays.recordBottomUserNavigation();
+      expect(useApprovalTakeoverSelection.getState().userNavigationRevision).toBe(revision);
       const target = { isBottomSurface: true, messageInputRef: { current: null } };
       await expect(overlays.runWithPickerFocus(target, pickedFile)).resolves.toBe("picked");
     });

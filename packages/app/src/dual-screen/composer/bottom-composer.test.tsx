@@ -20,6 +20,8 @@ import {
 
 const state = vi.hoisted(() => ({
   active: true,
+  shellMounts: 0,
+  shellUnmounts: 0,
   layout: undefined as unknown,
   text: "",
   finish: undefined as
@@ -39,7 +41,17 @@ vi.mock("@/dual-screen/dual-screen-store", () => ({
 vi.mock("@/dual-screen/shared/visible-workspace", () => ({
   useVisibleWorkspace: () => ({ ready: true, selection: { serverId: "host", workspaceId: "ws" } }),
 }));
-vi.mock("@/dual-screen/console", () => ({ ConsoleShell: () => <div>console</div> }));
+vi.mock("@/dual-screen/console", () => ({
+  ConsoleShell: () => {
+    useEffect(() => {
+      state.shellMounts++;
+      return () => {
+        state.shellUnmounts++;
+      };
+    }, []);
+    return <div>console</div>;
+  },
+}));
 vi.mock("./keyboard-shift", () => ({
   BottomKeyboardShiftProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -169,6 +181,8 @@ describe("bottom composer screen", () => {
         );
       });
     state.active = true;
+    state.shellMounts = 0;
+    state.shellUnmounts = 0;
     state.text = "";
     state.layout = layout("agent", "a");
     await render();
@@ -211,6 +225,8 @@ describe("bottom composer screen", () => {
     await render();
     expect(node.querySelector('[data-testid="editor"]')).toBeNull();
     expect(node.querySelector('[data-testid="disabled"]')).not.toBeNull();
+    expect(state.shellMounts).toBe(1);
+    expect(state.shellUnmounts).toBe(0);
     state.active = false;
     await render();
     expect(node.innerHTML).toBe("");

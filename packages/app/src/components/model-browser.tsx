@@ -1191,7 +1191,7 @@ function ModelRowList({
     return <IndependentModelList rows={rows} renderItem={renderItem} header={header} />;
   }
 
-  // `scrolling` is "sheet" only when the picker is compact on native, so it already carries the
+  // THOR(bottom-overlays): `scrolling` is "sheet" only for compact native pickers, so it carries the
   // surface's form factor. Reading the window breakpoint here would ignore a lower-surface
   // override and render the desktop list inside the sheet (P2-07).
   if (scrolling === "sheet") {

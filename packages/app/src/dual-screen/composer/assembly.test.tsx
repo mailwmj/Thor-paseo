@@ -77,6 +77,10 @@ vi.mock("lucide-react-native", async (importOriginal) => {
     },
   );
 });
+vi.mock("@gorhom/bottom-sheet", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useBottomSheetModal: () => ({ dismissAll: () => {} }),
+}));
 vi.mock("@gorhom/portal", () => ({
   PortalProvider: ({ children }: { children: React.ReactNode }) => children,
   PortalHost: () => null,

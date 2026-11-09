@@ -21,9 +21,12 @@ const foregroundColorMapping = (theme: Theme) => ({ color: theme.colors.foregrou
 export function ParentAgentPill({
   serverId,
   parentAgentId,
+  onNavigate,
 }: {
   serverId: string;
   parentAgentId: string;
+  // THOR(approval-takeover): the lower surface records user navigation before opening.
+  onNavigate?: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const parent = useParentAgent(serverId, parentAgentId);
@@ -38,6 +41,11 @@ export function ParentAgentPill({
     () => [composerPillStyles.label, styles.label, isHovered && composerPillStyles.labelActive],
     [isHovered],
   );
+  const openParent = parent.open;
+  const open = useCallback(() => {
+    onNavigate?.();
+    openParent();
+  }, [onNavigate, openParent]);
   const label = parent.label ?? t("subagents.parent.backToParent");
 
   return (
@@ -45,7 +53,7 @@ export function ParentAgentPill({
       testID="composer-parent-agent-pill"
       accessibilityRole="button"
       accessibilityLabel={t("subagents.parent.backTo", { label })}
-      onPress={parent.open}
+      onPress={open}
       onHoverIn={handleHoverIn}
       onHoverOut={handleHoverOut}
       style={bodyStyle}
