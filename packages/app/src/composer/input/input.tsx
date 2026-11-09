@@ -162,6 +162,8 @@ export interface MessageInputProps {
    * surface measures (`surface-compact.ts`), while `compactLayout` above keeps sizing by width.
    */
   overlayCompactLayout?: boolean;
+  // THOR(ux-v2 R1-06): the lower screen's read-only composer must not offer a pressable Send.
+  isBottomSurface?: boolean;
   surfaceHeight?: number;
   submissionError?: React.ReactNode;
   value: string;
@@ -2042,7 +2044,9 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
       attachments,
       hasExternalContent,
       allowEmpty: allowEmptySubmit,
-      readOnly,
+      // The empty dock is the lower screen's; other read-only composers (the new-workspace
+      // terminal launch) keep their upstream presentation.
+      readOnly: readOnly && props.isBottomSurface === true,
     });
     const sendButtonCombinedStyle = useCallback(
       ({ pressed }: { pressed?: boolean }) => [

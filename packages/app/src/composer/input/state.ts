@@ -54,7 +54,8 @@ export function resolvePresentationSendDisabled(input: {
   readOnly: boolean;
 }): boolean {
   // THOR(ux-v2) R1-06: a read-only composer has no recipient, so its disc must never look
-  // pressable. The lower screen's empty dock is the only caller that passes `readOnly`.
+  // pressable. The caller gates this to the lower screen (the empty dock); the upper window's
+  // own read-only composer is unaffected.
   if (input.readOnly) return true;
   return (
     input.disabled || (input.standsIn && !input.allowEmpty && !hasSendableComposerContent(input))

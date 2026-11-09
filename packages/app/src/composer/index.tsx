@@ -2593,6 +2593,9 @@ function ComposerContentImpl({
                   inputLeading={inputLeading}
                   inputMode={inputMode}
                   readOnly={readOnly}
+                  // THOR(ux-v2 R1-06): tells the input which surface it belongs to, so the
+                  // read-only rule above it stops at the lower screen.
+                  isBottomSurface={isBottomSurface}
                   textReplacement={textReplacement}
                   submitLabel={submitLabel}
                 />
