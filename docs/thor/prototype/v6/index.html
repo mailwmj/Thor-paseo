@@ -23,7 +23,7 @@ Q / E 切换下屏五个标签。方向键在当前列表里移动。Enter 打�
 打字时这些字母直接进输入框。
 
 交互约定：
-- 点「项目 / 状态」里的 agent 打开下屏对话。若这个 agent 就是上屏当前标签，不打开对话，只把上屏标签闪一下。
+- 点「输入」里的提醒，或「项目 / 状态」里的 agent，都打开同一个下屏对话。‹ 返回回到进来之前的标签（从输入进来就回到输入）。若这个 agent 就是上屏当前标签，不打开对话，只把上屏标签闪一下。
 - 审批到达仍会打开下屏对话，即使它正是上屏当前标签。这时上屏那张审批卡只读，并标明「在下屏处理」。下屏没开着这个对话时，上屏卡片可以操作，避免没有提交入口。
 - 点「↑ 上屏打开」才切换上屏，下屏回到进入对话前的标签。
 - 「+」只弹出新建 sheet（选工作区、提供方、模型、思考）。第一条指令只用底部那一个输入框。发送后上屏新开并切到标签「新 agent @ 项目/工作区」。
@@ -1056,16 +1056,7 @@ function openSheet() {
 }
 function openReminder(id) {
   if (state.takeover) return;
-  state.tab = "status";
-  state.chat = null;
-  state.sub = null;
-  state.sheet = false;
-  state.highlight = id;
-  state.reveal = true;
-  state.keyboard = false;
-  state.pop = null;
-  const index = flatStatus().findIndex((a) => a.id === id);
-  if (index >= 0) state.cursor = index;
+  openChat(id);
 }
 function onAgent(id) {
   if (state.takeover) return;
