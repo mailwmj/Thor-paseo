@@ -276,6 +276,7 @@ describe("ConsoleWorkspacesTab", () => {
         {
           id: "proj-1",
           displayName: "PaseoCore",
+          agentCount: 1,
           bucket: "needs_input",
           workspaces: [
             {
@@ -310,17 +311,15 @@ describe("ConsoleWorkspacesTab", () => {
     expect(projectHeader).not.toBeNull();
     expect(projectHeader?.textContent).toContain("PaseoCore");
 
-    // Check workspace row (SidebarWorkspaceRow rendered)
-    const workspaceRow = container?.querySelector(
-      '[data-testid="sidebar-workspace-row-srv-1:ws-1"]',
-    );
-    expect(workspaceRow).not.toBeNull();
-    expect(workspaceRow?.textContent).toContain("main");
+    // A workspace with a single agent prints no row of its own: the branch rides on the agent row,
+    // so the title appears once and the page fits more projects.
+    expect(container?.querySelector('[data-testid="console-workspace-row-srv-1:ws-1"]')).toBeNull();
 
     // Check agent row
     const agentRow = container?.querySelector('[data-testid="console-agent-row-ag-1"]');
     expect(agentRow).not.toBeNull();
     expect(agentRow?.textContent).toContain("Feature Agent");
+    expect(agentRow?.textContent).toContain("main");
     expect(agentRow?.textContent).toContain("需要输入");
 
     // Check Paseo subagent item
@@ -332,6 +331,73 @@ describe("ConsoleWorkspacesTab", () => {
     const provSubItem = container?.querySelector('[data-testid="subagent-item-prov-1"]');
     expect(provSubItem).not.toBeNull();
     expect(provSubItem?.textContent).toContain("Searching");
+  });
+
+  it("gives a workspace with several agents its own row and counts the project's agents", () => {
+    const rawWs = mockWorkspaceDescriptor("ws-1", "main");
+    const wsEntry = createSidebarWorkspaceEntry({ serverId: "srv-1", workspace: rawWs });
+
+    mockModelData.current = {
+      totalProjects: 1,
+      totalWorkspaces: 1,
+      totalAgents: 2,
+      focusedTarget: null,
+      projects: [
+        {
+          id: "proj-1",
+          displayName: "PaseoCore",
+          agentCount: 2,
+          bucket: "running",
+          workspaces: [
+            {
+              serverId: "srv-1",
+              workspaceKey: "srv-1:ws-1",
+              workspaceId: "ws-1",
+              workspace: wsEntry,
+              bucket: "running",
+              isSelected: false,
+              agents: [
+                {
+                  serverId: "srv-1",
+                  workspaceId: "ws-1",
+                  bucket: "running",
+                  isActive: false,
+                  agent: mockAgent("ag-1", "First Agent"),
+                  subagents: [],
+                },
+                {
+                  serverId: "srv-1",
+                  workspaceId: "ws-1",
+                  bucket: "done",
+                  isActive: false,
+                  agent: mockAgent("ag-2", "Second Agent"),
+                  subagents: [],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+
+    act(() => {
+      root?.render(<ConsoleWorkspacesTab />);
+    });
+
+    expect(
+      container?.querySelector('[data-testid="console-project-count-proj-1"]')?.textContent,
+    ).toBe("2");
+
+    const workspaceRow = container?.querySelector(
+      '[data-testid="console-workspace-row-srv-1:ws-1"]',
+    );
+    expect(workspaceRow).not.toBeNull();
+    expect(workspaceRow?.textContent).toBe("main");
+
+    // Two agents under one branch: neither agent row repeats the branch on a second line.
+    const firstAgentRow = container?.querySelector('[data-testid="console-agent-row-ag-1"]');
+    expect(firstAgentRow?.textContent).toContain("First Agent");
+    expect(firstAgentRow?.textContent).not.toContain("main");
   });
 
   it("clicking workspace calls navigateToWorkspace with serverId and workspaceId", () => {
@@ -347,6 +413,7 @@ describe("ConsoleWorkspacesTab", () => {
         {
           id: "proj-1",
           displayName: "PaseoCore",
+          agentCount: 1,
           bucket: "done",
           workspaces: [
             {
@@ -368,7 +435,7 @@ describe("ConsoleWorkspacesTab", () => {
     });
 
     const workspaceRow = container?.querySelector(
-      '[data-testid="sidebar-workspace-row-srv-1:ws-1"]',
+      '[data-testid="console-workspace-row-srv-1:ws-1"]',
     );
     expect(workspaceRow).not.toBeNull();
 
@@ -396,6 +463,7 @@ describe("ConsoleWorkspacesTab", () => {
         {
           id: "proj-1",
           displayName: "PaseoCore",
+          agentCount: 1,
           bucket: "done",
           workspaces: [
             {
@@ -468,6 +536,7 @@ describe("ConsoleWorkspacesTab", () => {
         {
           id: "proj-1",
           displayName: "PaseoCore",
+          agentCount: 1,
           bucket: "done",
           workspaces: [
             {
@@ -538,6 +607,7 @@ describe("ConsoleWorkspacesTab", () => {
         {
           id: "proj-1",
           displayName: "PaseoCore",
+          agentCount: 1,
           bucket: "done",
           workspaces: [
             {
@@ -622,6 +692,7 @@ describe("ConsoleWorkspacesTab", () => {
         {
           id: "proj-1",
           displayName: "PaseoCore",
+          agentCount: 1,
           bucket: "running",
           workspaces: [
             {
@@ -688,6 +759,7 @@ describe("ConsoleWorkspacesTab", () => {
         {
           id: "proj-1",
           displayName: "PaseoCore",
+          agentCount: 1,
           bucket: "running",
           workspaces: [
             {

@@ -46,8 +46,8 @@ describe("describeThorAge", () => {
 
 describe("formatThorTimeAgo", () => {
   it("words the age in the interface language instead of English", () => {
-    expect(formatThorTimeAgo(new Date("2026-11-10T11:45:00Z"), t, "zh-CN", NOW)).toBe("15 分钟前");
-    expect(formatThorTimeAgo(new Date("2026-11-10T11:59:30Z"), t, "zh-CN", NOW)).toBe("刚刚");
-    expect(formatThorTimeAgo(new Date("2026-11-08T12:00:00Z"), t, "zh-CN", NOW)).toBe("2 天前");
+    expect(formatThorTimeAgo(new Date("2026-11-10T11:45:00Z"), t, NOW)).toBe("15 分钟前");
+    expect(formatThorTimeAgo(new Date("2026-11-10T11:59:30Z"), t, NOW)).toBe("刚刚");
+    expect(formatThorTimeAgo(new Date("2026-11-08T12:00:00Z"), t, NOW)).toBe("2 天前");
   });
 });

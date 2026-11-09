@@ -113,6 +113,7 @@ function project(
     id,
     displayName,
     bucket: "done",
+    agentCount: 0,
     workspaces: workspaces.map(([workspaceId, name]) => {
       const entry = createSidebarWorkspaceEntry({
         serverId: "srv-1",

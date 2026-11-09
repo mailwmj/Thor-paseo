@@ -56,13 +56,13 @@ export function describeThorAge(
 export function formatThorTimeAgo(
   date: Date,
   t: (key: string, options?: Record<string, unknown>) => string,
-  locale: string,
   now: Date = new Date(),
 ): string {
   const { age } = describeThorAge(date, now);
   if (age.kind === "now") return t("console.time.now");
   if (age.kind === "absolute") {
-    return age.date.toLocaleDateString(locale, { month: "short", day: "numeric" });
+    // A date past a week is read as a date, in the device's own formatting.
+    return age.date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
   }
   const keys = {
     minute: "console.time.minutesAgo",
@@ -80,7 +80,7 @@ export function formatThorTimeAgo(
  * slower rate can never leave the text stale by more than the unit it is counting.
  */
 export function useThorTimeAgo(date: Date | null): string {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [now, setNow] = useState(() => Date.now());
   const time = date === null ? null : date.getTime();
 
@@ -92,5 +92,5 @@ export function useThorTimeAgo(date: Date | null): string {
   }, [time]);
 
   if (!date) return "";
-  return formatThorTimeAgo(date, t, i18n.language, new Date(now));
+  return formatThorTimeAgo(date, t, new Date(now));
 }
