@@ -88,6 +88,8 @@ describe("upstream overlay imports", () => {
       const overlays = await import("@/dual-overlays");
       expect(overlays.resolveOverlayCompactLayout(true)).toBeUndefined();
       expect(overlays.confirmBottomDialog).toBeUndefined();
+      // THOR(ux-v2) U-03: no workspace identity slot on a single screen.
+      expect(overlays.ThorTopWorkspaceIdentity).toBeNull();
       const { useApprovalTakeoverSelection } =
         await import("@/agent-stream/approval-takeover-selection");
       expect(useApprovalTakeoverSelection.getState().identity).toBeNull();
@@ -127,6 +129,7 @@ describe("upstream overlay imports", () => {
       if (specifier.includes("bottom-confirm-dialog")) return "mock-bottom-confirm-dialog";
       if (specifier.includes("console-tab-store")) return "mock-console-tab-store";
       if (specifier.includes("conversation/flash")) return "mock-conversation-flash";
+      if (specifier.includes("top/workspace-identity")) return "mock-top-workspace-identity";
       return origResolve(...args);
     };
 
@@ -179,6 +182,13 @@ describe("upstream overlay imports", () => {
       loaded: true,
     };
 
+    const TopWorkspaceIdentityStub = () => null;
+    cache["mock-top-workspace-identity"] = {
+      id: "mock-top-workspace-identity",
+      exports: { ThorTopWorkspaceIdentity: TopWorkspaceIdentityStub },
+      loaded: true,
+    };
+
     try {
       const overlays = await import("@/dual-overlays");
       expect(overlays.resolveOverlayCompactLayout(true)).toBe(true);
@@ -186,6 +196,7 @@ describe("upstream overlay imports", () => {
       expect(activeTab).toBe("more");
       expect(moreSubpage).toBe("git");
       expect(overlays.useTopTabFlash("srv-1", "ag-1")).toBe(false);
+      expect(overlays.ThorTopWorkspaceIdentity).toBe(TopWorkspaceIdentityStub);
     } finally {
       moduleInstance._resolveFilename = origResolve;
       delete cache["mock-surface-compact"];
@@ -193,6 +204,7 @@ describe("upstream overlay imports", () => {
       delete cache["mock-bottom-confirm-dialog"];
       delete cache["mock-console-tab-store"];
       delete cache["mock-conversation-flash"];
+      delete cache["mock-top-workspace-identity"];
       vi.resetModules();
     }
   });

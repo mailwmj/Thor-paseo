@@ -76,3 +76,16 @@ export const useTopTabFlash: typeof import("./dual-screen/console/conversation/f
         require("./dual-screen/console/conversation/flash") as typeof import("./dual-screen/console/conversation/flash")
       ).useTopTabFlash
     : () => false;
+
+/**
+ * THOR(ux-v2) U-03: the top tab rail's right end names the focused workspace. `null` with the
+ * switch off, where the tab strip is one of several ways to orient and the rail has room to spare.
+ */
+export const ThorTopWorkspaceIdentity:
+  | typeof import("./dual-screen/top/workspace-identity").ThorTopWorkspaceIdentity
+  | null = THOR_DUAL_ENABLED
+  ? // oxlint-disable-next-line import/no-commonjs -- Conditional require keeps dual-screen out of ordinary builds.
+    (
+      require("./dual-screen/top/workspace-identity") as typeof import("./dual-screen/top/workspace-identity")
+    ).ThorTopWorkspaceIdentity
+  : null;

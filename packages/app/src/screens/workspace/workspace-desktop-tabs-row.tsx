@@ -83,7 +83,7 @@ import { formatCompactTimeAgoAsProse } from "@/utils/time";
 import { buildWorkspaceKeyboardHandlerId } from "@/keyboard/handler-id";
 import type { KeyboardActionDefinition } from "@/keyboard/keyboard-action-dispatcher";
 import { WorkspaceNewTabMenuContent } from "@/screens/workspace/workspace-new-tab-menu";
-import { useTopTabFlash } from "@/dual-overlays";
+import { ThorTopWorkspaceIdentity, useTopTabFlash } from "@/dual-overlays";
 import {
   paneContentToolbarIconSize,
   paneContentToolbarTrailingPadding,
@@ -471,6 +471,16 @@ function TabContextMenuItem({
 
 function tabKeyExtractor(tab: WorkspaceDesktopTabRowItem) {
   return `${tab.tab.key}:${tab.tab.kind}`;
+}
+
+/**
+ * THOR(ux-v2) U-03: with the lower screen on, the rail's right end names the focused workspace.
+ * Off otherwise — a dual build running single-screen looks exactly like the upstream rail, and the
+ * Explorer rail has no workspace route of its own to name.
+ */
+function resolveTopWorkspaceIdentitySlot(input: { isDualActive: boolean; host: PaneHost }) {
+  if (!input.isDualActive || input.host === "explorer") return null;
+  return ThorTopWorkspaceIdentity;
 }
 
 export interface WorkspaceDesktopTabRowItem {
@@ -1125,10 +1135,16 @@ function ResolvedWorkspaceDesktopTabsRow({
   const isCompact = useIsCompactFormFactor();
   // THOR(ux-v2) U-02
   const isThorDualActive = useIsThorDualActive();
+  // THOR(ux-v2) U-03
+  const WorkspaceIdentity = resolveTopWorkspaceIdentitySlot({
+    isDualActive: isThorDualActive,
+    host,
+  });
   const newTabKeys = useShortcutKeys("workspace-tab-new");
   const [tabsContainerWidth, setTabsContainerWidth] = useState<number>(0);
   const tabsScrollRef = useRef<ScrollView>(null);
   const [exitFocusModeWidth, setExitFocusModeWidth] = useState<number>(0);
+  const [workspaceIdentityWidth, setWorkspaceIdentityWidth] = useState<number>(0);
   const tabScrollBoundary = useHorizontalScrollBoundary();
   const measurementCache = useContext(TabMeasurementCache);
   const [labelMeasurements, setLabelMeasurements] = useState(() => new Map(measurementCache ?? []));
@@ -1147,6 +1163,10 @@ function ResolvedWorkspaceDesktopTabsRow({
     updateMeasuredWidth(setExitFocusModeWidth, event);
   }, []);
 
+  const handleWorkspaceIdentityLayout = useCallback((event: LayoutChangeEvent) => {
+    updateMeasuredWidth(setWorkspaceIdentityWidth, event);
+  }, []);
+
   // THOR(ux-v2) U-02: -1 when nothing is selected, or in single-screen mode.
   const activeTabIndex = useMemo(
     () => (isThorDualActive ? tabs.findIndex((tab) => tab.isActive) : -1),
@@ -1161,7 +1181,8 @@ function ResolvedWorkspaceDesktopTabsRow({
         DEFAULT_INLINE_ADD_BUTTON_RESERVED_WIDTH +
           (focusModeEnabled ? exitFocusModeWidth : 0) +
           (showPaneSplitActions ? PANE_SPLIT_ACTIONS_RESERVED_WIDTH : 0) +
-          (showPaneMaximizeAction ? PANE_MAXIMIZE_ACTION_RESERVED_WIDTH : 0),
+          (showPaneMaximizeAction ? PANE_MAXIMIZE_ACTION_RESERVED_WIDTH : 0) +
+          (WorkspaceIdentity ? workspaceIdentityWidth : 0),
       ),
       rowPaddingHorizontal: TAB_ROW_PADDING_HORIZONTAL,
       tabGap: TAB_CHIP_GAP,
@@ -1176,12 +1197,14 @@ function ResolvedWorkspaceDesktopTabsRow({
       closeButtonWidth: TAB_CLOSE_BUTTON_RESERVED_WIDTH,
     }),
     [
+      WorkspaceIdentity,
       activeTabIndex,
       exitFocusModeWidth,
       focusModeEnabled,
       isThorDualActive,
       showPaneMaximizeAction,
       showPaneSplitActions,
+      workspaceIdentityWidth,
     ],
   );
 
@@ -1523,6 +1546,11 @@ function ResolvedWorkspaceDesktopTabsRow({
         onSplitDown={onSplitDown}
         onTogglePaneMaximized={onTogglePaneMaximized}
       />
+      {WorkspaceIdentity ? (
+        <View style={styles.workspaceIdentitySlot} onLayout={handleWorkspaceIdentityLayout}>
+          <WorkspaceIdentity serverId={normalizedServerId} workspaceId={normalizedWorkspaceId} />
+        </View>
+      ) : null}
     </View>
   );
 
@@ -1712,6 +1740,12 @@ const styles = StyleSheet.create((theme) => ({
     paddingHorizontal: theme.spacing[0.5],
     borderRightWidth: 1,
     borderRightColor: theme.colors.border,
+  },
+  workspaceIdentitySlot: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "stretch",
+    paddingRight: theme.spacing[4],
   },
   inlineAddButton: {
     flexDirection: "row",
