@@ -54,3 +54,15 @@ export const confirmBottomDialog:
       require("./dual-screen/overlays/bottom-confirm-dialog") as typeof import("./dual-screen/overlays/bottom-confirm-dialog")
     ).confirmBottomDialog
   : undefined;
+
+// THOR(approval-takeover): record only user-initiated lower-screen navigation.
+export const recordBottomUserNavigation: () => void = THOR_DUAL_ENABLED
+  ? () => {
+      // oxlint-disable-next-line import/no-commonjs -- Keep ordinary builds independent of Thor.
+      (
+        require("./agent-stream/approval-takeover-selection") as typeof import("./agent-stream/approval-takeover-selection")
+      ).useApprovalTakeoverSelection
+        .getState()
+        .recordUserNavigation();
+    }
+  : () => {};

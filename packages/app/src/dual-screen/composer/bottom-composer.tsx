@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Text, View } from "react-native";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { useTranslation } from "react-i18next";
@@ -60,6 +60,7 @@ const emptyReplacement: TextReplacement = { kind: "initial", key: "disabled", te
 const emptyAttachments: UserComposerAttachment[] = [];
 
 export function BottomComposerScreen() {
+  const [fullscreen, setFullscreen] = useState(false);
   const visible = useVisibleWorkspace();
   const active = useDualActive();
   const surface = useBottomSurfaceMetrics();
@@ -81,6 +82,7 @@ export function BottomComposerScreen() {
         <ComposerEditingScope tabId={tab.tabId} targetKey={JSON.stringify(tab.target)}>
           <FocusedDock
             key={`${workspaceKey}:${tab.tabId}:${JSON.stringify(tab.target)}`}
+            onFullscreenChange={setFullscreen}
             selection={selection}
             workspaceKey={workspaceKey}
             tab={tab}
@@ -102,7 +104,14 @@ export function BottomComposerScreen() {
         compact={surface ? surface.widthDp < 600 : true}
       />
     );
-  return <BottomKeyboardShiftProvider>{content}</BottomKeyboardShiftProvider>;
+  return (
+    <BottomKeyboardShiftProvider>
+      <ComposerDock fullscreen={fullscreen} compactLayout={surface ? surface.widthDp < 600 : true}>
+        <ConsoleShell showReservedInputArea={false} />
+        {content}
+      </ComposerDock>
+    </BottomKeyboardShiftProvider>
+  );
 }
 
 function DisabledComposer({
@@ -145,12 +154,7 @@ function EmptyDock({
   workspaceId?: string;
   compact: boolean;
 }) {
-  return (
-    <ComposerDock compactLayout={compact}>
-      <ConsoleShell showReservedInputArea={false} />
-      <DisabledComposer serverId={serverId} workspaceId={workspaceId} compact={compact} />
-    </ComposerDock>
-  );
+  return <DisabledComposer serverId={serverId} workspaceId={workspaceId} compact={compact} />;
 }
 
 function FocusedDock({
@@ -161,7 +165,9 @@ function FocusedDock({
   target,
   compact,
   surfaceHeight,
+  onFullscreenChange,
 }: {
+  onFullscreenChange: (fullscreen: boolean) => void;
   selection: { serverId: string; workspaceId: string };
   workspaceKey: string;
   tab: WorkspaceTab;
@@ -172,6 +178,10 @@ function FocusedDock({
 }) {
   const session = useComposerEditingSession("chat");
   const fullscreen = useComposerFullscreen(session);
+  useEffect(() => {
+    onFullscreenChange(fullscreen);
+    return () => onFullscreenChange(false);
+  }, [fullscreen, onFullscreenChange]);
   const pane = useMemo<PaneContextValue>(() => {
     const store = useWorkspaceLayoutStore.getState();
     const open = (next: WorkspaceTab["target"]) => {
@@ -198,29 +208,26 @@ function FocusedDock({
   }, [selection, tab, commandTab, workspaceKey]);
   return (
     <PaneProvider value={pane}>
-      <ComposerDock fullscreen={fullscreen} compactLayout={compact}>
-        <ConsoleShell showReservedInputArea={false} />
-        {target.kind === "draft" ? (
-          <DraftForDock
-            target={target}
-            selection={selection}
-            session={session}
-            compact={compact}
-            surfaceHeight={surfaceHeight}
-          />
-        ) : (
-          <AgentComposer
-            key={`${selection.serverId}:${target.agentId}`}
-            serverId={selection.serverId}
-            workspaceId={selection.workspaceId}
-            agentId={target.agentId}
-            tabId={tab.tabId}
-            session={session}
-            compact={compact}
-            surfaceHeight={surfaceHeight}
-          />
-        )}
-      </ComposerDock>
+      {target.kind === "draft" ? (
+        <DraftForDock
+          target={target}
+          selection={selection}
+          session={session}
+          compact={compact}
+          surfaceHeight={surfaceHeight}
+        />
+      ) : (
+        <AgentComposer
+          key={`${selection.serverId}:${target.agentId}`}
+          serverId={selection.serverId}
+          workspaceId={selection.workspaceId}
+          agentId={target.agentId}
+          tabId={tab.tabId}
+          session={session}
+          compact={compact}
+          surfaceHeight={surfaceHeight}
+        />
+      )}
     </PaneProvider>
   );
 }

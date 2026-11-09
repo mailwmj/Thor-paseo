@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useReducer, useRef } from "react";
+import { useApprovalPreemption } from "../../overlays/approval-preemption";
 import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/shallow";
 import { useSessionStore } from "@/stores/session-store";
@@ -48,6 +49,7 @@ const NO_TOP_FOCUSED_TAB: TopFocusedTab = { tabId: null, target: null, paneId: n
  */
 export function ApprovalTakeoverHost({ active }: { active: boolean }) {
   const { t } = useTranslation();
+  const preempt = useApprovalPreemption();
   const fields = useSessionStore(useShallow(selectApprovalFields));
   const fallbackAgentTitle = t("agentList.fallbackTitle");
   const items = useMemo(
@@ -96,6 +98,9 @@ export function ApprovalTakeoverHost({ active }: { active: boolean }) {
       return;
     }
     const { state, effects } = syncApprovalTakeover(stateRef.current, input);
+    if (!stateRef.current.currentKey && state.currentKey) {
+      preempt();
+    }
     if (state !== stateRef.current) {
       stateRef.current = state;
       invalidate();
@@ -112,7 +117,7 @@ export function ApprovalTakeoverHost({ active }: { active: boolean }) {
       setBottomTab,
       restoreTab: restoreApprovalTab,
     });
-  }, [active, input, setBottomTab]);
+  }, [active, input, setBottomTab, preempt]);
 
   useEffect(
     () => () => {

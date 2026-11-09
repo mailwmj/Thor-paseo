@@ -188,6 +188,7 @@ export function selectProviderSubagentsForParent(
  * Returns the managed rows untouched when there are no provider rows, so callers can keep the
  * previous array identity.
  */
+// THOR(subagents): shared row selection for both surfaces.
 export function mergeSubagentRows(
   paseoRows: SubagentRow[],
   providerRows: SubagentRow[],
