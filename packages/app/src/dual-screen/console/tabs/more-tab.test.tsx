@@ -97,6 +97,7 @@ vi.mock("react-i18next", async (importOriginal) => {
 import { useKeyboardShortcutsStore } from "@/stores/keyboard-shortcuts-store";
 import { useConsoleTabStore } from "../console-tab-store";
 import { visibleWorkspaceStore } from "../../shared/visible-workspace";
+import { THOR_BOTTOM } from "../../shared/thor-ui";
 import { ConsoleMoreTab } from "./more-tab";
 
 let unpublish: (() => void) | null = null;
@@ -130,18 +131,37 @@ function expectEntryList() {
 }
 
 describe("ConsoleMoreTab entry list", () => {
-  it("lists files, git, hosts, history, search, schedules and settings in that order", () => {
+  it("lists the seven entries row-first: Git, 文件 / 历史, 搜索 / 定时任务, 主机 / 设置", () => {
     render(<ConsoleMoreTab />);
     const rows = screen.getAllByRole("button");
     expect(rows.map((row) => row.textContent)).toEqual([
-      "文件",
       "Git",
-      "主机",
+      "文件",
       "历史",
       "搜索",
       "定时任务",
+      "主机",
       "设置",
     ]);
+  });
+
+  it("draws every entry as a 64dp tile with no outline", () => {
+    render(<ConsoleMoreTab />);
+    for (const id of ["git", "files", "history", "search", "schedules", "hosts", "settings"]) {
+      const tile = screen.getByTestId(`console-more-entry-${id}`);
+      expect(parseFloat(tile.style.height)).toBe(THOR_BOTTOM.tileHeight);
+      expect(tile.style.borderWidth).toBe("");
+    }
+  });
+
+  it("marks only the entries that leave this screen with the corner arrow", () => {
+    render(<ConsoleMoreTab />);
+    for (const id of ["search", "settings"]) {
+      expect(screen.getByTestId(`console-more-entry-${id}-upper`)).toBeTruthy();
+    }
+    for (const id of ["git", "files", "history", "schedules", "hosts"]) {
+      expect(screen.queryByTestId(`console-more-entry-${id}-upper`)).toBeNull();
+    }
   });
 
   it("opens search on the upper screen and stays on the entry list", () => {
