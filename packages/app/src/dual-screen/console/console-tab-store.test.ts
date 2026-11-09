@@ -10,6 +10,10 @@ describe("useConsoleTabStore", () => {
     expect(useConsoleTabStore.getState().activeTab).toBe("home");
   });
 
+  it("defaults to no requested More subpage", () => {
+    expect(useConsoleTabStore.getState().moreSubpage).toBeNull();
+  });
+
   it("switches active tab", () => {
     useConsoleTabStore.getState().setActiveTab("workspaces");
     expect(useConsoleTabStore.getState().activeTab).toBe("workspaces");
@@ -22,6 +26,9 @@ describe("useConsoleTabStore", () => {
 
     useConsoleTabStore.getState().setActiveTab("git");
     expect(useConsoleTabStore.getState().activeTab).toBe("git");
+
+    useConsoleTabStore.getState().setActiveTab("more");
+    expect(useConsoleTabStore.getState().activeTab).toBe("more");
 
     useConsoleTabStore.getState().setActiveTab("home");
     expect(useConsoleTabStore.getState().activeTab).toBe("home");
@@ -45,6 +52,22 @@ describe("useConsoleTabStore", () => {
     expect(useConsoleTabStore.getState().activeTab).toBe("files");
 
     useConsoleTabStore.getState().reset();
+    expect(useConsoleTabStore.getState().activeTab).toBe("home");
+  });
+
+  it("records and clears the requested More subpage", () => {
+    useConsoleTabStore.getState().setMoreSubpage("git");
+    expect(useConsoleTabStore.getState().moreSubpage).toBe("git");
+
+    useConsoleTabStore.getState().setMoreSubpage(null);
+    expect(useConsoleTabStore.getState().moreSubpage).toBeNull();
+  });
+
+  it("drops the requested More subpage on reset()", () => {
+    useConsoleTabStore.getState().setMoreSubpage("git");
+
+    useConsoleTabStore.getState().reset();
+    expect(useConsoleTabStore.getState().moreSubpage).toBeNull();
     expect(useConsoleTabStore.getState().activeTab).toBe("home");
   });
 });
