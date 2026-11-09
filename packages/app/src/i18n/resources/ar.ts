@@ -40,6 +40,9 @@ export const ar: TranslationResources = {
       filesChanged: "{{count}} ملفات معدّلة",
       commitMessageAuto: "تُنشأ رسالة الـ commit تلقائيًا",
     },
+    newAgent: {
+      chooseWorkspace: "اختيار مساحة العمل",
+    },
     conversation: {
       openOnTop: "فتح في الشاشة العلوية",
     },

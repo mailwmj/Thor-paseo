@@ -132,15 +132,17 @@ vi.mock("@/panels/agent-panel", () => ({
     );
   },
   DraftComposerSection: ({
+    draft,
     onSendStart,
   }: {
+    draft: { draftId: string };
     onSendStart: import("@/composer/submit").ComposerSendFeedback;
   }) => {
     const send = useCallback(() => {
       state.finish = onSendStart();
     }, [onSendStart]);
     return (
-      <button type="button" data-testid="draft-editor" onClick={send}>
+      <button type="button" data-testid="draft-editor" data-draft={draft.draftId} onClick={send}>
         draft
       </button>
     );
@@ -276,6 +278,39 @@ describe("bottom composer screen", () => {
       state.finish!("submitted", { text: "hello", attachments: [] });
     });
     expect(node.textContent).toContain(i18n.t("composer.bottom.sent"));
+    await act(async () => root.unmount());
+  });
+
+  it("aims the single editor at the upper draft, then at the agent it created", async () => {
+    const sessions = new ComposerEditingSessions();
+    const node = document.createElement("div");
+    const root = createRoot(node);
+    const render = async () =>
+      act(async () => {
+        root.render(
+          <ComposerEditingSessionsProvider sessions={sessions}>
+            <BottomComposerScreen />
+          </ComposerEditingSessionsProvider>,
+        );
+      });
+    state.active = true;
+    useConsoleTabStore.getState().reset();
+    state.layout = draftLayout();
+    await render();
+
+    // P2-UX D5: while the upper tab is a draft, the draft's own composer is the one editor — its
+    // provider/model/thinking pills come with it, and no agent editor competes with it.
+    const draftEditor = node.querySelector<HTMLElement>('[data-testid="draft-editor"]');
+    expect(draftEditor?.getAttribute("data-draft")).toBe("d");
+    expect(node.querySelector('[data-testid="editor"]')).toBeNull();
+    expect(node.querySelector('[data-testid="disabled"]')).toBeNull();
+
+    // The first instruction creates the agent: upstream retargets the tab, and the same editor
+    // follows it to the new agent.
+    state.layout = layout("agent", "a");
+    await render();
+    expect(node.querySelector('[data-testid="draft-editor"]')).toBeNull();
+    expect(node.querySelector('[data-testid="editor"]')?.textContent).toBe("a");
     await act(async () => root.unmount());
   });
 

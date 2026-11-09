@@ -68,7 +68,10 @@ import { useAgentFactsLine } from "@/panels/agent-facts-line";
 import { PaneSubtitle } from "@/panels/pane-subtitle";
 import { definePanel } from "@/panels/panel-registry";
 import { RenderProfile } from "@/utils/render-profiler";
-import { buildDraftPanelDescriptor } from "@/panels/draft-panel-descriptor";
+import {
+  buildDraftPanelDescriptor,
+  formatDraftWorkspaceIdentity,
+} from "@/panels/draft-panel-descriptor";
 import {
   type HostRuntimeConnectionStatus,
   useHostRuntimeClient,
@@ -94,6 +97,7 @@ import {
   useSessionStore,
 } from "@/stores/session-store";
 import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
+import { useWorkspaceFields } from "@/stores/session-store-hooks";
 import { buildWorkspaceTabPersistenceKey, type WorkspaceTabTarget } from "@/workspace-tabs/model";
 import { openWorkspaceChanges } from "@/workspace-tabs/open-supporting-view";
 import { useSettings } from "@/hooks/use-settings";
@@ -368,7 +372,7 @@ export const agentPanelRegistration = definePanel("agent", {
 
 export function useDraftPanelDescriptor(
   target: { kind: "draft"; draftId: string },
-  context: { serverId: string },
+  context: { serverId: string; workspaceId: string },
 ) {
   const createDescriptorState = useCreateFlowStore(
     useShallow((state) => {
@@ -385,10 +389,19 @@ export function useDraftPanelDescriptor(
       };
     }),
   );
+  // THOR(new-agent-draft): P2-UX D3 names the draft's workspace, and in dual-screen mode the upper
+  // screen has no header left to say it. Single-screen keeps the upstream label.
+  const dualActive = useIsThorDualActive();
+  const workspaceIdentity = useWorkspaceFields(
+    context.serverId,
+    context.workspaceId,
+    formatDraftWorkspaceIdentity,
+  );
 
   return buildDraftPanelDescriptor({
     ...createDescriptorState,
     icon: SquarePen,
+    workspaceIdentity: dualActive ? workspaceIdentity : null,
   });
 }
 

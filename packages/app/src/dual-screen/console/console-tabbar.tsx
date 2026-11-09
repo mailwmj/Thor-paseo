@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/icon-button-chrome";
 import { useVisibleWorkspace } from "../shared/visible-workspace";
 import { useConsoleTabStore, type ConsoleTabId } from "./console-tab-store";
-import { openNewAgentDraft } from "./open-new-agent-draft";
+import { startNewAgentDraft } from "./open-new-agent-draft";
 
 interface TabDescriptor {
   id: ConsoleTabId;
@@ -112,27 +112,29 @@ export function ConsoleTabBar({
 
 /**
  * The "+" at the end of the tab bar. A new agent is an upper-screen draft tab (P2-UX D5), so this
- * reuses the upstream "new agent" path and parks the lower screen on its input surface.
+ * reuses the upstream "new agent" path and parks the lower screen on its input surface. With no
+ * workspace on the upper screen there is nowhere to put the draft, so the lower screen asks which
+ * one first (card step 1); the draft then opens from the picker's own answer.
  */
 function AddAgentButton() {
   const { t } = useTranslation();
   const selection = useVisibleWorkspace().selection;
-  const setActiveTab = useConsoleTabStore((state) => state.setActiveTab);
+  const closeConversation = useConsoleTabStore((state) => state.closeConversation);
+  const openNewAgentPicker = useConsoleTabStore((state) => state.openNewAgentPicker);
   const label = t("console.tabs.newAgent");
 
   const handlePress = useCallback(() => {
-    if (!selection) return;
-    openNewAgentDraft(selection);
-    setActiveTab("input");
-  }, [selection, setActiveTab]);
+    // P2-UX §3c: the lower conversation page steps aside before anything else happens here.
+    closeConversation();
+    if (!selection) {
+      openNewAgentPicker();
+      return;
+    }
+    startNewAgentDraft(selection);
+  }, [closeConversation, openNewAgentPicker, selection]);
 
   return (
-    <ToolbarButton
-      label={label}
-      onPress={handlePress}
-      disabled={!selection}
-      testID="console-tab-new-agent"
-    >
+    <ToolbarButton label={label} onPress={handlePress} testID="console-tab-new-agent">
       <ThemedPlus
         size={iconButtonChromeGlyphSize("small")}
         strokeWidth={1.5}

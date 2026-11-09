@@ -44,12 +44,19 @@ export interface ConsoleTabState {
    * going back, or picking another tab, leaves the same tab as before (P2-UX §3c).
    */
   conversation: ConsoleConversation | null;
+  /**
+   * The workspace picker the "+" opens when the upper screen shows no workspace (P2-UX D5). Like
+   * the conversation page it replaces the active tab's content and leaves the tab itself alone.
+   */
+  newAgentPicker: boolean;
   setActiveTab: (tab: ConsoleTabIdInput) => void;
   /** Switches to "more" and remembers the subpage so P2-26 can open it directly. */
   openMoreSubpage: (subpage: ConsoleMoreSubpage) => void;
   setMoreSubpage: (subpage: ConsoleMoreSubpage | null) => void;
   openConversation: (conversation: ConsoleConversation) => void;
   closeConversation: () => void;
+  openNewAgentPicker: () => void;
+  closeNewAgentPicker: () => void;
   reset: () => void;
 }
 
@@ -73,14 +80,24 @@ export const useConsoleTabStore = create<ConsoleTabState>((set) => ({
   activeTab: DEFAULT_TAB,
   moreSubpage: null,
   conversation: null,
-  // A tab is always entered from the tab bar, which means its own surface: the subpage and the
-  // conversation are cleared here, and `openMoreSubpage`/`openConversation` are the only ways in.
+  newAgentPicker: false,
+  // A tab is always entered from the tab bar, which means its own surface: the subpage, the
+  // conversation and the picker are cleared here, and `openMoreSubpage`/`openConversation`/
+  // `openNewAgentPicker` are the only ways in.
   setActiveTab: (tab) =>
-    set({ activeTab: migrateConsoleTabId(tab), moreSubpage: null, conversation: null }),
+    set({
+      activeTab: migrateConsoleTabId(tab),
+      moreSubpage: null,
+      conversation: null,
+      newAgentPicker: false,
+    }),
   openMoreSubpage: (subpage) =>
-    set({ activeTab: "more", moreSubpage: subpage, conversation: null }),
+    set({ activeTab: "more", moreSubpage: subpage, conversation: null, newAgentPicker: false }),
   setMoreSubpage: (subpage) => set({ moreSubpage: subpage }),
-  openConversation: (conversation) => set({ conversation }),
+  openConversation: (conversation) => set({ conversation, newAgentPicker: false }),
   closeConversation: () => set({ conversation: null }),
-  reset: () => set({ activeTab: DEFAULT_TAB, moreSubpage: null, conversation: null }),
+  openNewAgentPicker: () => set({ newAgentPicker: true, conversation: null }),
+  closeNewAgentPicker: () => set({ newAgentPicker: false }),
+  reset: () =>
+    set({ activeTab: DEFAULT_TAB, moreSubpage: null, conversation: null, newAgentPicker: false }),
 }));

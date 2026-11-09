@@ -41,6 +41,9 @@ export const ru: TranslationResources = {
       filesChanged: "Изменено файлов: {{count}}",
       commitMessageAuto: "Сообщение коммита создаётся автоматически",
     },
+    newAgent: {
+      chooseWorkspace: "Выбрать рабочее пространство",
+    },
     conversation: {
       openOnTop: "Открыть сверху",
     },

@@ -118,4 +118,34 @@ describe("useConsoleTabStore", () => {
     useConsoleTabStore.getState().reset();
     expect(useConsoleTabStore.getState().conversation).toBeNull();
   });
+
+  it("opens the workspace picker without changing the tab it was entered from", () => {
+    useConsoleTabStore.getState().setActiveTab("projects");
+    useConsoleTabStore.getState().openNewAgentPicker();
+
+    expect(useConsoleTabStore.getState().newAgentPicker).toBe(true);
+    expect(useConsoleTabStore.getState().activeTab).toBe("projects");
+
+    useConsoleTabStore.getState().closeNewAgentPicker();
+    expect(useConsoleTabStore.getState().newAgentPicker).toBe(false);
+    expect(useConsoleTabStore.getState().activeTab).toBe("projects");
+  });
+
+  it("drops the workspace picker whenever a tab is selected, a page opens or it resets", () => {
+    useConsoleTabStore.getState().openNewAgentPicker();
+    useConsoleTabStore.getState().setActiveTab("input");
+    expect(useConsoleTabStore.getState().newAgentPicker).toBe(false);
+
+    useConsoleTabStore.getState().openNewAgentPicker();
+    useConsoleTabStore.getState().openMoreSubpage("git");
+    expect(useConsoleTabStore.getState().newAgentPicker).toBe(false);
+
+    useConsoleTabStore.getState().openNewAgentPicker();
+    useConsoleTabStore.getState().openConversation(CONVERSATION);
+    expect(useConsoleTabStore.getState().newAgentPicker).toBe(false);
+
+    useConsoleTabStore.getState().openNewAgentPicker();
+    useConsoleTabStore.getState().reset();
+    expect(useConsoleTabStore.getState().newAgentPicker).toBe(false);
+  });
 });

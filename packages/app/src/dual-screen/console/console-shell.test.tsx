@@ -30,6 +30,28 @@ vi.mock("@/dual-screen/console/conversation/bottom-conversation", () => ({
   ),
 }));
 
+// The picker's rows are the sidebar's own workspace rows and its own suite; the shell only decides
+// when it stands in for the tab content and where the answer goes. The probe hands its callbacks
+// back so a test can answer for the user.
+const pickerMock = vi.hoisted(() => ({
+  onSelect: null as null | ((selection: { serverId: string; workspaceId: string }) => void),
+  onClose: null as null | (() => void),
+}));
+
+vi.mock("@/dual-screen/console/new-agent-picker", () => ({
+  ConsoleNewAgentPicker: ({
+    onSelect,
+    onClose,
+  }: {
+    onSelect: (selection: { serverId: string; workspaceId: string }) => void;
+    onClose: () => void;
+  }) => {
+    pickerMock.onSelect = onSelect;
+    pickerMock.onClose = onClose;
+    return <div data-testid="console-new-agent-picker" />;
+  },
+}));
+
 // The package resolves to its untranspiled `src` entry in this test environment; the console
 // workspaces tab only needs the nestable container to render its rows.
 vi.mock("react-native-draggable-flatlist", () => ({
@@ -342,19 +364,74 @@ describe("ConsoleTabBar", () => {
     expect(useConsoleTabStore.getState().activeTab).toBe("input");
   });
 
-  it("disables the '+' button while no workspace is visible", () => {
+  it("asks for a workspace when the upper screen shows none", () => {
+    useConsoleTabStore.getState().setActiveTab("projects");
+
     act(() => {
       root?.render(<ConsoleTabBar alertCount={0} />);
     });
 
     const addButton = container?.querySelector('[data-testid="console-tab-new-agent"]');
-    expect(addButton?.getAttribute("aria-disabled")).toBe("true");
+    expect(addButton).not.toBeNull();
 
     act(() => {
       addButton?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
 
+    // Nowhere to put the draft yet, so the lower screen asks which workspace first (card step 1).
+    expect(useConsoleTabStore.getState().newAgentPicker).toBe(true);
+    expect(useConsoleTabStore.getState().activeTab).toBe("projects");
     expect(navigateToWorkspaceMock).not.toHaveBeenCalled();
+  });
+
+  it("closes the conversation page before opening the draft", () => {
+    releaseVisibleWorkspace = visibleWorkspaceStore.publish({
+      selection: { serverId: "srv-1", workspaceId: "ws-1" },
+      ready: true,
+    });
+    useConsoleTabStore.getState().openConversation({
+      serverId: "srv-1",
+      workspaceId: "ws-1",
+      agentId: "ag-1",
+    });
+
+    act(() => {
+      root?.render(<ConsoleTabBar alertCount={0} />);
+    });
+
+    const addButton = container?.querySelector('[data-testid="console-tab-new-agent"]');
+    act(() => {
+      addButton?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+
+    // P2-UX §3c: the conversation page steps aside, and the editor stops talking to its agent.
+    expect(useConsoleTabStore.getState().conversation).toBeNull();
+    expect(navigateToWorkspaceMock).toHaveBeenCalledWith({
+      serverId: "srv-1",
+      workspaceId: "ws-1",
+      target: { kind: "draft", draftId: "new" },
+    });
+    expect(useConsoleTabStore.getState().activeTab).toBe("input");
+  });
+
+  it("closes the conversation page before asking for a workspace", () => {
+    useConsoleTabStore.getState().openConversation({
+      serverId: "srv-1",
+      workspaceId: "ws-1",
+      agentId: "ag-1",
+    });
+
+    act(() => {
+      root?.render(<ConsoleTabBar alertCount={0} />);
+    });
+
+    const addButton = container?.querySelector('[data-testid="console-tab-new-agent"]');
+    act(() => {
+      addButton?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+
+    expect(useConsoleTabStore.getState().conversation).toBeNull();
+    expect(useConsoleTabStore.getState().newAgentPicker).toBe(true);
   });
 });
 
@@ -624,5 +701,51 @@ describe("ConsoleShell", () => {
     const reservedArea = container?.querySelector('[data-testid="console-reserved-input-area"]');
     expect(reservedArea).not.toBeNull();
     expect(reservedArea?.textContent).toBe("");
+  });
+
+  it("stands the workspace picker in for the tab content while it is open", () => {
+    setSessionStoreState([], []);
+    act(() => {
+      root?.render(<ConsoleShell />);
+    });
+
+    act(() => {
+      useConsoleTabStore.getState().openNewAgentPicker();
+    });
+
+    expect(container?.querySelector('[data-testid="console-new-agent-picker"]')).not.toBeNull();
+    // The tab it was entered from is untouched; the picker only replaces the content.
+    expect(useConsoleTabStore.getState().activeTab).toBe("input");
+
+    // Back leaves the picker without starting anything.
+    act(() => {
+      pickerMock.onClose?.();
+    });
+    expect(useConsoleTabStore.getState().newAgentPicker).toBe(false);
+    expect(navigateToWorkspaceMock).not.toHaveBeenCalled();
+  });
+
+  it("opens the draft in the workspace the picker answers with and lands on 输入", () => {
+    setSessionStoreState([], []);
+    navigateToWorkspaceMock.mockClear();
+    act(() => {
+      root?.render(<ConsoleShell />);
+    });
+    act(() => {
+      useConsoleTabStore.getState().openNewAgentPicker();
+    });
+
+    act(() => {
+      pickerMock.onSelect?.({ serverId: "srv-1", workspaceId: "ws-2" });
+    });
+
+    expect(navigateToWorkspaceMock).toHaveBeenCalledWith({
+      serverId: "srv-1",
+      workspaceId: "ws-2",
+      target: { kind: "draft", draftId: "new" },
+    });
+    // The picker is gone and the editor is on the tab the first instruction is typed into.
+    expect(useConsoleTabStore.getState().newAgentPicker).toBe(false);
+    expect(useConsoleTabStore.getState().activeTab).toBe("input");
   });
 });

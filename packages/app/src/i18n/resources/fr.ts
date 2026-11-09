@@ -41,6 +41,9 @@ export const fr: TranslationResources = {
       filesChanged: "{{count}} fichiers modifiés",
       commitMessageAuto: "Le message de commit est généré automatiquement",
     },
+    newAgent: {
+      chooseWorkspace: "Choisir l'espace de travail",
+    },
     conversation: {
       openOnTop: "Ouvrir en haut",
     },

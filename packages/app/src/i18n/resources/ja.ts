@@ -41,6 +41,9 @@ export const ja: TranslationResources = {
       filesChanged: "{{count}} 件のファイルを変更",
       commitMessageAuto: "コミットメッセージは自動生成されます",
     },
+    newAgent: {
+      chooseWorkspace: "ワークスペースを選択",
+    },
     conversation: {
       openOnTop: "上画面で開く",
     },
