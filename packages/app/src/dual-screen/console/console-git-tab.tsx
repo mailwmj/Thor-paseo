@@ -1,0 +1,204 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { View } from "react-native";
+import { StyleSheet } from "react-native-unistyles";
+import { useTranslation } from "react-i18next";
+import { Button } from "@/components/ui/button";
+import { GIT_ACTION_ICONS } from "@/git/action-icons";
+import { ControlledChangesSurface } from "@/git/diff-pane";
+import type { GitAction } from "@/git/policy";
+import { useCheckoutDiffQuery } from "@/git/use-diff-query";
+import { useCheckoutStatusQuery } from "@/git/use-status-query";
+import { useGitActionRunner, useGitActionsController } from "@/git/use-actions";
+import { defaultChangesState, type ChangesState } from "@/panels/changes/state";
+import type { ActiveWorkspaceSelection } from "@/stores/last-workspace-selection";
+import { useWorkspaceDirectory } from "@/stores/session-store-hooks";
+import { useSessionStore } from "@/stores/session-store";
+import { selectWorkspaceDirectory } from "@/stores/session-store-hooks/selectors";
+import { confirmBottomDialog } from "../overlays/bottom-confirm-dialog";
+import { useVisibleWorkspace, visibleWorkspaceStore } from "../shared/visible-workspace";
+import {
+  CONSOLE_GIT_ACTION_IDS,
+  buildGitConfirmInput,
+  findGitAction,
+  resolveRemoteLabel,
+  resolveRepoName,
+  runConfirmedGitAction,
+  type ConsoleGitActionId,
+  type GitActionScope,
+} from "./console-git-model";
+
+/**
+ * The lower screen's Git tab. The workspace comes from the upper screen's published selection;
+ * the lower root has no Router, so nothing here reads a route.
+ */
+export function ConsoleGitTab() {
+  const visible = useVisibleWorkspace();
+  const selection = visible.ready ? visible.selection : null;
+  const cwd = useWorkspaceDirectory(selection?.serverId ?? null, selection?.workspaceId ?? null);
+  if (!selection || !cwd) {
+    return <View style={styles.container} testID="console-tab-content-git" />;
+  }
+  return (
+    <GitConsole
+      key={`${selection.serverId}:${selection.workspaceId}:${cwd}`}
+      selection={selection}
+      cwd={cwd}
+    />
+  );
+}
+
+// Folder and file taps stay inert: this tab lists names and counts, it does not open a diff.
+const noopSelectFile = () => {};
+
+/** Reads what the upper screen shows now, for the post-confirmation drift check. */
+function currentScope(): GitActionScope | null {
+  const snapshot = visibleWorkspaceStore.getSnapshot();
+  if (!snapshot.ready || !snapshot.selection) return null;
+  const { serverId, workspaceId } = snapshot.selection;
+  const cwd = selectWorkspaceDirectory(useSessionStore.getState(), serverId, workspaceId);
+  return cwd ? { serverId, workspaceId, cwd } : null;
+}
+
+function GitConsole({ selection, cwd }: { selection: ActiveWorkspaceSelection; cwd: string }) {
+  const { t } = useTranslation();
+  const { serverId, workspaceId } = selection;
+  const runAction = useGitActionRunner();
+  const { gitActions, branchLabel, isGit } = useGitActionsController({
+    serverId,
+    cwd,
+    icons: GIT_ACTION_ICONS,
+    activeWorkspaceSelection: selection,
+  });
+  const { status } = useCheckoutStatusQuery({ serverId, cwd });
+  const { files, isLoading: isDiffLoading } = useCheckoutDiffQuery({
+    serverId,
+    cwd,
+    mode: "uncommitted",
+    ignoreWhitespace: false,
+    enabled: isGit,
+  });
+  const [changesState, setChangesState] = useState<ChangesState>(defaultChangesState);
+
+  const fileCount = isDiffLoading ? null : files.length;
+  const latest = useRef({ gitActions, status, branchLabel, fileCount });
+  useEffect(() => {
+    latest.current = { gitActions, status, branchLabel, fileCount };
+  }, [gitActions, status, branchLabel, fileCount]);
+  const guard = useRef(false);
+
+  const handleRun = useCallback(
+    (id: ConsoleGitActionId) => {
+      const scope: GitActionScope = { serverId, workspaceId, cwd };
+      const current = latest.current;
+      const action = findGitAction(current.gitActions, id);
+      const target = {
+        repoName: resolveRepoName(current.status?.repoRoot, cwd),
+        branch: current.branchLabel,
+        remote: resolveRemoteLabel(current.status?.upstreamRef),
+        fileCount: current.fileCount,
+      };
+      return runConfirmedGitAction({
+        scope,
+        action,
+        getCurrentScope: currentScope,
+        getAction: () => findGitAction(latest.current.gitActions, id),
+        guard,
+        run: runAction,
+        confirm: () =>
+          confirmBottomDialog(
+            buildGitConfirmInput({
+              actionId: id,
+              actionLabel: action?.label ?? id,
+              target,
+              labels: {
+                filesChanged: (count) => t("console.git.filesChanged", { count }),
+                commitMessageAuto: t("console.git.commitMessageAuto"),
+              },
+            }),
+          ),
+      });
+    },
+    [cwd, runAction, serverId, t, workspaceId],
+  );
+
+  return (
+    <View style={styles.container} testID="console-tab-content-git">
+      <View style={styles.actionRow}>
+        {CONSOLE_GIT_ACTION_IDS.map((id) => (
+          <GitActionButton
+            key={id}
+            id={id}
+            action={findGitAction(gitActions, id)}
+            onRun={handleRun}
+          />
+        ))}
+      </View>
+      <View style={styles.surface}>
+        <ControlledChangesSurface
+          serverId={serverId}
+          workspaceId={workspaceId}
+          cwd={cwd}
+          presentation="tree"
+          onSelectDiffFile={noopSelectFile}
+          state={changesState}
+          onStateChange={setChangesState}
+          activeWorkspaceSelection={selection}
+          hideGitActions
+          allowOpenDiff={false}
+          showCommits={false}
+          allowOpenPullRequest={false}
+        />
+      </View>
+    </View>
+  );
+}
+
+function resolveActionLabel(action: GitAction): string {
+  if (action.status === "pending") return action.pendingLabel;
+  if (action.status === "success") return action.successLabel;
+  return action.label;
+}
+
+function GitActionButton({
+  id,
+  action,
+  onRun,
+}: {
+  id: ConsoleGitActionId;
+  action: GitAction | null;
+  onRun: (id: ConsoleGitActionId) => void;
+}) {
+  const { t } = useTranslation();
+  const handlePress = useCallback(() => onRun(id), [id, onRun]);
+  const label = action ? resolveActionLabel(action) : t(`workspace.git.actions.${id}.label`);
+  return (
+    <Button
+      testID={`console-git-${id}`}
+      variant={id === "commit" ? "default" : "secondary"}
+      size="sm"
+      leftIcon={action?.icon}
+      loading={action?.status === "pending"}
+      disabled={!action || action.disabled}
+      onPress={handlePress}
+    >
+      {label}
+    </Button>
+  );
+}
+
+const styles = StyleSheet.create((theme) => ({
+  container: {
+    flex: 1,
+    minHeight: 0,
+  },
+  actionRow: {
+    flexDirection: "row",
+    gap: theme.spacing[2],
+    paddingHorizontal: theme.spacing[3],
+    paddingTop: theme.spacing[2],
+  },
+  surface: {
+    flex: 1,
+    minHeight: 0,
+  },
+}));

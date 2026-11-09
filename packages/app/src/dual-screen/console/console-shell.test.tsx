@@ -10,6 +10,9 @@ vi.mock("@/utils/navigate-to-agent", () => ({
   navigateToAgent: (args: unknown) => navigateToAgentMock(args),
 }));
 
+// The Git tab has its own suite (`console-git-tab.test.tsx`); the shell only needs it to mount.
+vi.mock("@/git/diff-pane", () => ({ ControlledChangesSurface: () => null }));
+
 // The package resolves to its untranspiled `src` entry in this test environment; the console
 // workspaces tab only needs the nestable container to render its rows.
 vi.mock("react-native-draggable-flatlist", () => ({

@@ -34,6 +34,10 @@ export const es: TranslationResources = {
       newAgent: "Nuevo agente",
       git: "Git",
     },
+    git: {
+      filesChanged: "{{count}} archivos modificados",
+      commitMessageAuto: "El mensaje del commit se genera automáticamente",
+    },
   },
   common: {
     bottomSheetBackdrop: "Fondo del panel inferior",

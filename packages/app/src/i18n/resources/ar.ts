@@ -33,6 +33,10 @@ export const ar: TranslationResources = {
       newAgent: "وكيل جديد",
       git: "Git",
     },
+    git: {
+      filesChanged: "{{count}} ملفات معدّلة",
+      commitMessageAuto: "تُنشأ رسالة الـ commit تلقائيًا",
+    },
   },
   common: {
     bottomSheetBackdrop: "خلفية اللوحة السفلية",

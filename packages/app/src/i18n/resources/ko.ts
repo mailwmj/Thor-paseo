@@ -33,6 +33,10 @@ export const ko: TranslationResources = {
       newAgent: "새 에이전트",
       git: "Git",
     },
+    git: {
+      filesChanged: "변경된 파일 {{count}}개",
+      commitMessageAuto: "커밋 메시지는 자동으로 생성됩니다",
+    },
   },
   common: {
     bottomSheetBackdrop: "하단 시트 배경",

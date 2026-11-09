@@ -33,6 +33,10 @@ export const zhCN: TranslationResources = {
       newAgent: "新建 agent",
       git: "Git",
     },
+    git: {
+      filesChanged: "{{count}} 个文件有改动",
+      commitMessageAuto: "提交信息自动生成",
+    },
   },
   common: {
     bottomSheetBackdrop: "底部面板背景",

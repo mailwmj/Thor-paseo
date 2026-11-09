@@ -93,6 +93,8 @@ describe("upstream overlay imports", () => {
       const revision = useApprovalTakeoverSelection.getState().userNavigationRevision;
       overlays.recordBottomUserNavigation();
       expect(useApprovalTakeoverSelection.getState().userNavigationRevision).toBe(revision);
+      // THOR(git-console): the Git-tab switch is a no-op that never evaluates the console store.
+      overlays.showBottomGitTab();
       const target = { isBottomSurface: true, messageInputRef: { current: null } };
       await expect(overlays.runWithPickerFocus(target, pickedFile)).resolves.toBe("picked");
     });
@@ -110,4 +112,75 @@ describe("upstream overlay imports", () => {
     });
     vi.resetModules();
   }, 60000);
+
+  it("switches to the git tab via require when the switch is on", async () => {
+    vi.resetModules();
+    vi.stubEnv("EXPO_PUBLIC_THOR_DUAL", "1");
+    const { createRequire } = await import("node:module");
+    const moduleApi = (await import("node:module")) as unknown as {
+      default: { _resolveFilename: (...args: unknown[]) => string };
+    };
+    const moduleInstance = moduleApi.default;
+    const origResolve = moduleInstance._resolveFilename;
+    moduleInstance._resolveFilename = (...args) => {
+      const specifier = String(args[0] ?? "");
+      if (specifier.includes("surface-compact")) return "mock-surface-compact";
+      if (specifier.includes("picker-focus")) return "mock-picker-focus";
+      if (specifier.includes("bottom-confirm-dialog")) return "mock-bottom-confirm-dialog";
+      if (specifier.includes("console-tab-store")) return "mock-console-tab-store";
+      return origResolve(...args);
+    };
+
+    let activeTab = "home";
+    const req = createRequire(import.meta.url);
+    const cache = req.cache as unknown as Record<
+      string,
+      { id: string; exports: unknown; loaded: boolean }
+    >;
+    cache["mock-surface-compact"] = {
+      id: "mock-surface-compact",
+      exports: { resolveOverlayCompactLayout: () => true },
+      loaded: true,
+    };
+    cache["mock-picker-focus"] = {
+      id: "mock-picker-focus",
+      exports: { runWithPickerFocus: vi.fn() },
+      loaded: true,
+    };
+    cache["mock-bottom-confirm-dialog"] = {
+      id: "mock-bottom-confirm-dialog",
+      exports: { confirmBottomDialog: vi.fn() },
+      loaded: true,
+    };
+    cache["mock-console-tab-store"] = {
+      id: "mock-console-tab-store",
+      exports: {
+        useConsoleTabStore: {
+          getState: () => ({
+            get activeTab() {
+              return activeTab;
+            },
+            setActiveTab: (tab: string) => {
+              activeTab = tab;
+            },
+          }),
+        },
+      },
+      loaded: true,
+    };
+
+    try {
+      const overlays = await import("@/dual-overlays");
+      expect(overlays.resolveOverlayCompactLayout(true)).toBe(true);
+      overlays.showBottomGitTab();
+      expect(activeTab).toBe("git");
+    } finally {
+      moduleInstance._resolveFilename = origResolve;
+      delete cache["mock-surface-compact"];
+      delete cache["mock-picker-focus"];
+      delete cache["mock-bottom-confirm-dialog"];
+      delete cache["mock-console-tab-store"];
+      vi.resetModules();
+    }
+  });
 });
