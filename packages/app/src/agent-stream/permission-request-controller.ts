@@ -138,6 +138,7 @@ useSessionStore.subscribe((state, previous) => {
   for (const [serverId, session] of Object.entries(previous.sessions)) {
     if (!session) continue;
     const pending = state.sessions[serverId]?.pendingPermissions;
+    if (pending === session.pendingPermissions) continue;
     for (const key of session.pendingPermissions.keys()) {
       if (!pending?.has(key)) {
         clearPermissionResponse(serverId, key);

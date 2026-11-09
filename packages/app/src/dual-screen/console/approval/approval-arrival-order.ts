@@ -26,4 +26,15 @@ export function createApprovalArrivalOrder() {
 
 export const approvalArrivalOrder = createApprovalArrivalOrder();
 approvalArrivalOrder.observe(useSessionStore.getState().sessions);
-useSessionStore.subscribe((state) => approvalArrivalOrder.observe(state.sessions));
+useSessionStore.subscribe((state, previous) => {
+  const servers = new Set([...Object.keys(state.sessions), ...Object.keys(previous.sessions)]);
+  for (const serverId of servers) {
+    if (
+      state.sessions[serverId]?.pendingPermissions !==
+      previous.sessions[serverId]?.pendingPermissions
+    ) {
+      approvalArrivalOrder.observe(state.sessions);
+      return;
+    }
+  }
+});
