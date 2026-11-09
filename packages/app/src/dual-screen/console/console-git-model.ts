@@ -4,6 +4,16 @@ import type { ConfirmDialogInput } from "@/utils/confirm-dialog";
 export const CONSOLE_GIT_ACTION_IDS = ["commit", "push", "pull"] as const;
 export type ConsoleGitActionId = (typeof CONSOLE_GIT_ACTION_IDS)[number];
 
+/**
+ * UX-v2 card S-06: the lower screen's action bar reads left to right as the work flows — what comes
+ * in, what goes out, then the record of it — which puts the accent-filled commit on the right.
+ */
+export const CONSOLE_GIT_ACTION_BAR_ORDER: readonly ConsoleGitActionId[] = [
+  "pull",
+  "push",
+  "commit",
+];
+
 /** The policy lists an action once, as primary or secondary, depending on repository state. */
 export function findGitAction(gitActions: GitActions, id: ConsoleGitActionId): GitAction | null {
   const candidates = [gitActions.primary, ...gitActions.secondary, ...gitActions.menu];

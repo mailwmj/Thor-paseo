@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
+import { BranchSwitcher } from "@/components/branch-switcher";
 import { Button } from "@/components/ui/button";
 import { queryClient } from "@/data/query-client";
 import { GIT_ACTION_ICONS } from "@/git/action-icons";
@@ -18,8 +19,10 @@ import { useSessionStore } from "@/stores/session-store";
 import { selectWorkspaceDirectory } from "@/stores/session-store-hooks/selectors";
 import { confirmBottomDialog } from "../overlays/bottom-confirm-dialog";
 import { useVisibleWorkspace, visibleWorkspaceStore } from "../shared/visible-workspace";
+import { THOR_BOTTOM } from "../shared/thor-ui";
+import { ConsolePageHeader } from "./console-page-header";
 import {
-  CONSOLE_GIT_ACTION_IDS,
+  CONSOLE_GIT_ACTION_BAR_ORDER,
   buildGitConfirmInput,
   findGitAction,
   resolveRemoteLabel,
@@ -33,18 +36,28 @@ import {
  * The lower screen's Git tab. The workspace comes from the upper screen's published selection;
  * the lower root has no Router, so nothing here reads a route.
  */
-export function ConsoleGitTab() {
+export function ConsoleGitTab({ onBack }: { onBack: () => void }) {
+  const { t } = useTranslation();
   const visible = useVisibleWorkspace();
   const selection = visible.ready ? visible.selection : null;
   const cwd = useWorkspaceDirectory(selection?.serverId ?? null, selection?.workspaceId ?? null);
   if (!selection || !cwd) {
-    return <View style={styles.container} testID="console-tab-content-git" />;
+    return (
+      <View style={styles.container} testID="console-tab-content-git">
+        <ConsolePageHeader
+          title={t("console.tabs.git")}
+          onBack={onBack}
+          backTestID="console-more-back-git"
+        />
+      </View>
+    );
   }
   return (
     <GitConsole
       key={`${selection.serverId}:${selection.workspaceId}:${cwd}`}
       selection={selection}
       cwd={cwd}
+      onBack={onBack}
     />
   );
 }
@@ -61,7 +74,15 @@ function currentScope(): GitActionScope | null {
   return cwd ? { serverId, workspaceId, cwd } : null;
 }
 
-function GitConsole({ selection, cwd }: { selection: ActiveWorkspaceSelection; cwd: string }) {
+function GitConsole({
+  selection,
+  cwd,
+  onBack,
+}: {
+  selection: ActiveWorkspaceSelection;
+  cwd: string;
+  onBack: () => void;
+}) {
   const { t } = useTranslation();
   const { serverId, workspaceId } = selection;
   const runAction = useGitActionRunner();
@@ -153,18 +174,32 @@ function GitConsole({ selection, cwd }: { selection: ActiveWorkspaceSelection; c
     [cwd, runAction, serverId, t, workspaceId],
   );
 
+  // The branch row the surface used to draw on its own header, now the page header's trailing pill
+  // (card S-06). Same switcher, so the branch list, its loading state and its errors are unchanged.
+  const branchPill = useMemo(
+    () => (
+      <View style={styles.branchPill}>
+        <BranchSwitcher
+          currentBranchName={branchLabel}
+          serverId={serverId}
+          workspaceId={workspaceId ?? cwd}
+          workspaceDirectory={cwd}
+          isGitCheckout={isGit}
+          testID="console-git-branch"
+        />
+      </View>
+    ),
+    [branchLabel, cwd, isGit, serverId, workspaceId],
+  );
+
   return (
     <View style={styles.container} testID="console-tab-content-git">
-      <View style={styles.actionRow}>
-        {CONSOLE_GIT_ACTION_IDS.map((id) => (
-          <GitActionButton
-            key={id}
-            id={id}
-            action={findGitAction(gitActions, id)}
-            onRun={handleRun}
-          />
-        ))}
-      </View>
+      <ConsolePageHeader
+        title={t("console.tabs.git")}
+        onBack={onBack}
+        backTestID="console-more-back-git"
+        trailing={branchPill}
+      />
       <View style={styles.surface}>
         <ControlledChangesSurface
           serverId={serverId}
@@ -176,10 +211,21 @@ function GitConsole({ selection, cwd }: { selection: ActiveWorkspaceSelection; c
           onStateChange={setChangesState}
           activeWorkspaceSelection={selection}
           hideGitActions
+          hideRepositoryRow
           allowOpenDiff={false}
           showCommits={false}
           allowOpenPullRequest={false}
         />
+      </View>
+      <View style={styles.actionBar} testID="console-git-action-bar">
+        {CONSOLE_GIT_ACTION_BAR_ORDER.map((id) => (
+          <GitActionButton
+            key={id}
+            id={id}
+            action={findGitAction(gitActions, id)}
+            onRun={handleRun}
+          />
+        ))}
       </View>
     </View>
   );
@@ -207,7 +253,7 @@ function GitActionButton({
     <Button
       testID={`console-git-${id}`}
       variant={id === "commit" ? "default" : "secondary"}
-      size="sm"
+      style={styles.actionButton}
       leftIcon={action?.icon}
       loading={action?.status === "pending"}
       disabled={!action || action.disabled}
@@ -223,11 +269,30 @@ const styles = StyleSheet.create((theme) => ({
     flex: 1,
     minHeight: 0,
   },
-  actionRow: {
+  // UX-v2 card S-06: the actions sit under the change list, not above it, so the list keeps the
+  // height and the buttons land under the player's thumb.
+  actionBar: {
+    height: THOR_BOTTOM.actionBarHeight,
+    flexShrink: 0,
     flexDirection: "row",
+    alignItems: "center",
     gap: theme.spacing[2],
-    paddingHorizontal: theme.spacing[3],
-    paddingTop: theme.spacing[2],
+    paddingHorizontal: THOR_BOTTOM.gutter,
+    borderTopWidth: theme.borderWidth[1],
+    borderTopColor: theme.colors.border,
+  },
+  actionButton: {
+    flex: 1,
+    height: THOR_BOTTOM.actionButtonHeight,
+  },
+  // The pill around the upstream branch trigger: 32dp tall, the page header's one trailing control.
+  branchPill: {
+    height: 32,
+    maxWidth: 180,
+    justifyContent: "center",
+    paddingHorizontal: theme.spacing[1],
+    borderRadius: theme.borderRadius.full,
+    backgroundColor: theme.colors.surface2,
   },
   surface: {
     flex: 1,

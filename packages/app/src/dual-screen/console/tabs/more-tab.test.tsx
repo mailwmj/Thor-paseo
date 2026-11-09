@@ -65,8 +65,13 @@ vi.mock("./files-services", () => ({
   FilesServices: () => <div data-testid="files-services" />,
 }));
 
+// The Git page draws its own header (branch pill, card S-06), so this stand-in carries its back key.
 vi.mock("../console-git-tab", () => ({
-  ConsoleGitTab: () => <div data-testid="console-git-tab" />,
+  ConsoleGitTab: ({ onBack }: { onBack: () => void }) => (
+    <div data-testid="console-git-tab">
+      <button type="button" data-testid="console-more-back-git" onClick={onBack} />
+    </div>
+  ),
 }));
 
 vi.mock("@/screens/sessions-screen", () => ({

@@ -175,10 +175,10 @@ function MoreEntryTile({
 
 /**
  * Pages whose body draws the header itself, because the header carries something only the body
- * knows: "文件" puts the explorer's commands there as one menu (S-05).
+ * knows: "文件" puts the explorer's commands there as one menu (S-05), "Git" the branch pill (S-06).
  */
 function pageOwnsHeader(id: LowerMorePage): boolean {
-  return id === "files";
+  return id === "files" || id === "git";
 }
 
 function MorePage({ id, onBack }: { id: LowerMorePage; onBack: () => void }) {
@@ -203,7 +203,7 @@ function renderPageBody(id: LowerMorePage, onBack: () => void) {
     case "files":
       return <MoreFilesPage onBack={onBack} />;
     case "git":
-      return <ConsoleGitTab />;
+      return <ConsoleGitTab onBack={onBack} />;
     case "hosts":
       return <MoreHostsPage />;
     case "history":

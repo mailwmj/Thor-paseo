@@ -502,6 +502,8 @@ interface ChangesHeaderProps {
   repository: ChangesRepositoryToolbarModel;
   comparison: ChangesComparisonToolbarModel;
   sidebarSurface: boolean;
+  /** False when the caller draws the branch itself (THOR(ux-v2) card S-06). Defaults to true. */
+  showRepositoryRow?: boolean;
 }
 
 interface BuildChangesHeaderModelInput {
@@ -555,7 +557,13 @@ function buildChangesHeaderModel(input: BuildChangesHeaderModelInput): {
 
 // Presentation resolves into these two capability models before rendering. The rows
 // never infer which host or Changes presentation produced them.
-function ChangesHeader({ compact, repository, comparison, sidebarSurface }: ChangesHeaderProps) {
+function ChangesHeader({
+  compact,
+  repository,
+  comparison,
+  sidebarSurface,
+  showRepositoryRow = true,
+}: ChangesHeaderProps) {
   if (comparison.mode.kind === "diff") {
     return (
       <ChangesDiffOnlyToolbar
@@ -567,11 +575,13 @@ function ChangesHeader({ compact, repository, comparison, sidebarSurface }: Chan
   }
   return (
     <View>
-      <ChangesRepositoryToolbar
-        compact={compact}
-        model={repository}
-        sidebarSurface={sidebarSurface}
-      />
+      {showRepositoryRow ? (
+        <ChangesRepositoryToolbar
+          compact={compact}
+          model={repository}
+          sidebarSurface={sidebarSurface}
+        />
+      ) : null}
       <ChangesComparisonToolbar
         compact={compact}
         model={comparison}
@@ -1505,6 +1515,11 @@ interface ControlledChangesSurfaceProps extends ChangesSurfaceProps {
   showCommits?: boolean;
   /** Whether opening a PR tab from the toolbar is allowed. Defaults to true. */
   allowOpenPullRequest?: boolean;
+  /**
+   * THOR(ux-v2) card S-06: the lower console shows the branch as a pill in its own page header, so
+   * the surface's branch row (43dp) is dropped. The comparison row stays. Defaults to false.
+   */
+  hideRepositoryRow?: boolean;
 }
 
 // THOR(git-console): capability resolution stays outside the surface so its own branches stay flat.
@@ -1568,6 +1583,7 @@ export function ControlledChangesSurface({
   allowOpenDiff,
   showCommits,
   allowOpenPullRequest,
+  hideRepositoryRow,
 }: ControlledChangesSurfaceProps) {
   const { settings: appSettings } = useAppSettings();
   const { preferences, updatePreferences } = useChangesPreferences();
@@ -2065,6 +2081,7 @@ export function ControlledChangesSurface({
           repository={changesHeaderModel.repository}
           comparison={changesHeaderModel.comparison}
           sidebarSurface={presentation === "tree"}
+          showRepositoryRow={!hideRepositoryRow}
         />
       ) : null}
 

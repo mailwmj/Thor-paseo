@@ -117,7 +117,14 @@ vi.mock("@/review", () => ({
   ReviewFeedbackAction: () => null,
 }));
 
-vi.mock("@/components/branch-switcher", () => ({ BranchSwitcher: () => null }));
+const branchSwitcher = vi.hoisted(() => ({ props: null as Record<string, unknown> | null }));
+
+vi.mock("@/components/branch-switcher", () => ({
+  BranchSwitcher: (props: Record<string, unknown>) => {
+    branchSwitcher.props = props;
+    return <div data-testid={String(props.testID)}>{String(props.currentBranchName)}</div>;
+  },
+}));
 vi.mock("@/git/actions-split-button", () => ({ GitActionsSplitButton: () => null }));
 
 vi.mock("@/hooks/use-settings", () => ({
@@ -173,10 +180,12 @@ import {
   settleBottomConfirm,
 } from "../overlays/bottom-confirm-dialog";
 import { visibleWorkspaceStore } from "../shared/visible-workspace";
+import { THOR_BOTTOM } from "../shared/thor-ui";
 import { ConsoleGitTab } from "./console-git-tab";
 import { ControlledChangesSurface } from "@/git/diff-pane";
 import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
 
+const noop = () => {};
 const SELECTION = { serverId: "host", workspaceId: "ws" };
 
 function action(id: GitActionId, overrides: Partial<GitAction> = {}): GitAction {
@@ -241,7 +250,7 @@ function activeConfirm() {
 describe("ConsoleGitTab", () => {
   it("builds its controller from the selection the upper screen published, with no route", () => {
     setActions();
-    render(<ConsoleGitTab />);
+    render(<ConsoleGitTab onBack={noop} />);
     expect(state.controllerInput).toMatchObject({
       serverId: "host",
       cwd: "/work/thor",
@@ -249,9 +258,55 @@ describe("ConsoleGitTab", () => {
     });
   });
 
+  it("draws the page header with the branch pill and no branch row of its own", () => {
+    setActions();
+    render(<ConsoleGitTab onBack={noop} />);
+
+    // Card S-06: the branch lives in the header, so the surface's own branch row is gone while the
+    // comparison row ("全部更改 / 刷新 / ⋯") stays.
+    expect(screen.queryByTestId("changes-repository-header")).toBeNull();
+    expect(screen.getByTestId("changes-header")).toBeTruthy();
+    expect(screen.getByTestId("console-more-back-git")).toBeTruthy();
+    // The same switcher the surface drew, now in the header: same scope, same branch label.
+    expect(screen.getByTestId("console-git-branch").textContent).toBe("main");
+    expect(branchSwitcher.props).toMatchObject({
+      currentBranchName: "main",
+      serverId: "host",
+      workspaceId: "ws",
+      workspaceDirectory: "/work/thor",
+      isGitCheckout: true,
+    });
+  });
+
+  it("puts the actions in a bar under the change list, as pull, push, commit", () => {
+    setActions();
+    render(<ConsoleGitTab onBack={noop} />);
+
+    const bar = screen.getByTestId("console-git-action-bar");
+    const labels = Array.from(bar.querySelectorAll("[data-testid^='console-git-']")).map((node) =>
+      node.getAttribute("data-testid"),
+    );
+    expect(labels).toEqual(["console-git-pull", "console-git-push", "console-git-commit"]);
+    expect(parseFloat(bar.style.height)).toBe(THOR_BOTTOM.actionBarHeight);
+    // The bar follows the tree in the document, so the list keeps the height above it.
+    const tree = screen.getByTestId("diff-tree-file-0");
+    expect(tree.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId("console-git-commit").style.height).toBe(
+      `${THOR_BOTTOM.actionButtonHeight}px`,
+    );
+  });
+
+  it("reports the back press from its own header", () => {
+    setActions();
+    const onBack = vi.fn();
+    render(<ConsoleGitTab onBack={onBack} />);
+    fireEvent.click(screen.getByTestId("console-more-back-git"));
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
   it("renders the real changes surface as a read-only tree", () => {
     setActions();
-    render(<ConsoleGitTab />);
+    render(<ConsoleGitTab onBack={noop} />);
     expect(screen.getByTestId("diff-tree-file-0")).toBeTruthy();
     expect(screen.getByTestId("diff-tree-file-1")).toBeTruthy();
     expect(screen.queryByTestId("commits-section")).toBeNull();
@@ -275,7 +330,7 @@ describe("ConsoleGitTab", () => {
 
   it("never opens a working diff or commit diff tab from the tree", () => {
     setActions();
-    render(<ConsoleGitTab />);
+    render(<ConsoleGitTab onBack={noop} />);
     fireEvent.click(screen.getByTestId("diff-tree-file-0"));
     expect(openTab).not.toHaveBeenCalled();
   });
@@ -284,7 +339,7 @@ describe("ConsoleGitTab", () => {
     setActions();
     unpublish?.();
     unpublish = null;
-    render(<ConsoleGitTab />);
+    render(<ConsoleGitTab onBack={noop} />);
     expect(screen.getByTestId("console-tab-content-git")).toBeTruthy();
     expect(screen.queryByTestId("console-git-commit")).toBeNull();
     expect(screen.queryByTestId("diff-tree-file-0")).toBeNull();
@@ -292,7 +347,7 @@ describe("ConsoleGitTab", () => {
 
   it("asks before committing, with repository, branch, remote, file count and the auto message", async () => {
     const { commit } = setActions();
-    render(<ConsoleGitTab />);
+    render(<ConsoleGitTab onBack={noop} />);
     await act(async () => {
       fireEvent.click(screen.getByTestId("console-git-commit"));
     });
@@ -308,7 +363,7 @@ describe("ConsoleGitTab", () => {
     "calls no handler when the %s confirmation is cancelled",
     async (id) => {
       const actions = setActions();
-      render(<ConsoleGitTab />);
+      render(<ConsoleGitTab onBack={noop} />);
       await act(async () => {
         fireEvent.click(screen.getByTestId(`console-git-${id}`));
       });
@@ -326,7 +381,7 @@ describe("ConsoleGitTab", () => {
     "calls the %s handler once after the confirmation is accepted",
     async (id) => {
       const actions = setActions();
-      render(<ConsoleGitTab />);
+      render(<ConsoleGitTab onBack={noop} />);
       await act(async () => {
         fireEvent.click(screen.getByTestId(`console-git-${id}`));
       });
@@ -341,7 +396,7 @@ describe("ConsoleGitTab", () => {
 
   it("does not run the action once the upper screen switched workspace while asking", async () => {
     const { commit } = setActions();
-    render(<ConsoleGitTab />);
+    render(<ConsoleGitTab onBack={noop} />);
     await act(async () => {
       fireEvent.click(screen.getByTestId("console-git-commit"));
     });
@@ -361,7 +416,7 @@ describe("ConsoleGitTab", () => {
 
   it("opens one confirmation however often a button is tapped while it is open", async () => {
     setActions();
-    render(<ConsoleGitTab />);
+    render(<ConsoleGitTab onBack={noop} />);
     const push = screen.getByTestId("console-git-push");
     await act(async () => {
       fireEvent.click(push);
@@ -374,7 +429,7 @@ describe("ConsoleGitTab", () => {
 
   it("disables a button while its action is pending and never asks", async () => {
     const { push } = setActions({ push: { disabled: true, status: "pending" } });
-    render(<ConsoleGitTab />);
+    render(<ConsoleGitTab onBack={noop} />);
     const button = screen.getByTestId("console-git-push") as HTMLButtonElement;
     expect(button.getAttribute("aria-disabled")).toBe("true");
     expect(button.textContent).toContain("pending-push");
@@ -387,7 +442,7 @@ describe("ConsoleGitTab", () => {
 
   it("disables the commit button when the policy offers no commit", () => {
     state.gitActions = { primary: null, secondary: [action("pull"), action("push")], menu: [] };
-    render(<ConsoleGitTab />);
+    render(<ConsoleGitTab onBack={noop} />);
     expect(screen.getByTestId("console-git-commit").getAttribute("aria-disabled")).toBe("true");
   });
 
@@ -397,7 +452,7 @@ describe("ConsoleGitTab", () => {
   // disabled without a handler, and the tap silently did nothing at all.
   it("refreshes the checkout status when the tab opens", () => {
     setActions();
-    render(<ConsoleGitTab />);
+    render(<ConsoleGitTab onBack={noop} />);
     expect(invalidateCheckoutGitQueries).toHaveBeenCalledWith(expect.anything(), {
       serverId: "host",
       cwd: "/work/thor",
@@ -408,12 +463,12 @@ describe("ConsoleGitTab", () => {
   it("asks for the status again when the list shows changes that the status calls clean", () => {
     setActions();
     state.statusDirty = false;
-    const { rerender } = render(<ConsoleGitTab />);
+    const { rerender } = render(<ConsoleGitTab onBack={noop} />);
     expect(invalidateCheckoutGitQueries).toHaveBeenCalledTimes(2);
     // The status answers again and still says clean: the tab must not keep asking, or the effect
     // would loop on every refetch.
     state.files = [...state.files];
-    rerender(<ConsoleGitTab />);
+    rerender(<ConsoleGitTab onBack={noop} />);
     expect(invalidateCheckoutGitQueries).toHaveBeenCalledTimes(2);
   });
 });
