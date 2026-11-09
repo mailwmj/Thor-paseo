@@ -101,7 +101,7 @@ export function syncApprovalTakeover(
     return finishTakeover(baseline, currentKey, input);
   }
 
-  if (currentKey === null) {
+  if (currentKey === null && !baseline) {
     const nextKey = queue[0]!;
     const item = input.items.get(nextKey)!;
     currentKey = nextKey;
@@ -110,11 +110,11 @@ export function syncApprovalTakeover(
     return { state: { queue, currentKey, baseline }, effects };
   }
 
-  if (input.items.has(currentKey)) {
+  if (currentKey !== null && input.items.has(currentKey)) {
     return { state: { queue, currentKey, baseline }, effects };
   }
 
-  // The current request was handled elsewhere or resolved; show the next request in arrival order.
+  // Advance the queue or resume a takeover whose restore is waiting for the route to be ready.
   const nextKey = queue[0]!;
   const item = input.items.get(nextKey)!;
   if (baseline) {

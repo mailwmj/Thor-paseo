@@ -655,4 +655,70 @@ describe("approval takeover in bottom screen", () => {
       useSessionStore.setState({ sessions: {} });
     }
   }, 30000);
+  it("keeps the original workspace when another approval arrives during the ready gap", async () => {
+    const { store, a, root, release } = setup();
+    const session = useSessionStore.getState().sessions.host;
+    useSessionStore.setState({
+      sessions: {
+        host: { ...session, agents: new Map([...session.agents, ["c", agent("c", "three")]]) },
+      },
+    });
+    const c = store.openTab({
+      workspaceKey: "host:three",
+      target: { kind: "agent", agentId: "c" },
+      intent: "reveal",
+    })!;
+    const second: PendingPermission = {
+      ...permission,
+      key: "c:req",
+      agentId: "c",
+      request: { ...permission.request, id: "c-request" },
+    };
+    navigation.agent.mockReset();
+    navigation.workspace.mockReset();
+    navigation.dismissAll.mockReset();
+    navigation.agent.mockImplementation(({ agentId }: { agentId: string }) => {
+      visibleWorkspaceStore.publish({
+        selection: { serverId: "host", workspaceId: agentId === "b" ? "two" : "three" },
+        ready: false,
+      });
+    });
+    try {
+      await act(async () =>
+        root.render(
+          <BottomScreenProviders>
+            <BottomComposerScreen />
+          </BottomScreenProviders>,
+        ),
+      );
+      await act(async () =>
+        useSessionStore
+          .getState()
+          .setPendingPermissions("host", new Map([[permission.key, permission]])),
+      );
+      await act(async () => useSessionStore.getState().setPendingPermissions("host", new Map()));
+      expect(navigation.workspace).not.toHaveBeenCalled();
+      await act(async () =>
+        useSessionStore.getState().setPendingPermissions("host", new Map([[second.key, second]])),
+      );
+      expect(navigation.agent).toHaveBeenCalledTimes(2);
+      await act(async () => useSessionStore.getState().setPendingPermissions("host", new Map()));
+      expect(navigation.workspace).not.toHaveBeenCalled();
+      await act(async () => {
+        store.focusTab("host:three", c);
+        visibleWorkspaceStore.publish({
+          selection: { serverId: "host", workspaceId: "three" },
+          ready: true,
+        });
+      });
+      expect(navigation.workspace).toHaveBeenCalledWith({ serverId: "host", workspaceId: "one" });
+      expect(focused("one")).toBe(a);
+      expect(navigation.dismissAll).toHaveBeenCalledTimes(2);
+    } finally {
+      await act(async () => root.unmount());
+      release();
+      useDualScreenStore.getState().reset();
+      useSessionStore.setState({ sessions: {} });
+    }
+  }, 30000);
 });
