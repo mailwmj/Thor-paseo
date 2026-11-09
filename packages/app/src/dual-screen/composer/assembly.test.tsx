@@ -334,7 +334,11 @@ describe("bottom composer assembly", () => {
       });
       expect(node.textContent).toContain("console");
       expect(node.querySelector('textarea, input, [contenteditable="true"]')).not.toBeNull();
-      expect(node.querySelector('[placeholder="回复 Assembly"]')).not.toBeNull();
+      expect(
+        node.querySelector(
+          `[placeholder="${i18n.t("composer.bottom.reply", { agent: "Assembly" })}"]`,
+        ),
+      ).not.toBeNull();
       const sendLabel = i18n.t("composer.input.sendMessage");
       const send = node.querySelector<HTMLButtonElement>(`[aria-label="${sendLabel}"]`);
       expect(send).not.toBeNull();
@@ -342,7 +346,7 @@ describe("bottom composer assembly", () => {
         send!.click();
       });
       expect(request.send).toHaveBeenCalledTimes(1);
-      expect(node.textContent).toContain("失败，点击重试");
+      expect(node.textContent).toContain(i18n.t("composer.bottom.failed"));
       await act(async () => {
         useWorkspaceLayoutStore.getState().openTab({
           workspaceKey: `${serverId}:${workspaceId}`,
@@ -358,7 +362,7 @@ describe("bottom composer assembly", () => {
         });
       });
       const retry = Array.from(node.querySelectorAll<HTMLElement>('[role="button"]')).find(
-        (button) => button.textContent?.includes("失败，点击重试"),
+        (button) => button.textContent?.includes(i18n.t("composer.bottom.failed")),
       );
       expect(retry).toBeDefined();
       await act(async () => {

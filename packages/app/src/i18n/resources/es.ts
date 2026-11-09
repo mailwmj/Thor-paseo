@@ -126,6 +126,14 @@ export const es: TranslationResources = {
     },
   },
   composer: {
+    bottom: {
+      reply: "Responder a {{agent}}",
+      sending: "Enviando",
+      sent: "Entregado ✓",
+      failed: "Error, toca para reintentar",
+      draftPlaceholder: "Primera instrucción para el nuevo agente…",
+      start: "Iniciar",
+    },
     placeholders: {
       desktop: "Envíe un mensaje al agente, etiquete@fileso use/commandsy/skills",
       mobile: "Mensaje,@files,/commands",

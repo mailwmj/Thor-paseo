@@ -126,6 +126,14 @@ export const ptBR: TranslationResources = {
     },
   },
   composer: {
+    bottom: {
+      reply: "Responder a {{agent}}",
+      sending: "Enviando",
+      sent: "Entregue ✓",
+      failed: "Falhou, toque para tentar novamente",
+      draftPlaceholder: "Primeira instrução para o novo agente…",
+      start: "Iniciar",
+    },
     placeholders: {
       desktop: "Envie uma mensagem ao agente, marque @files ou use /commands e /skills",
       mobile: "Mensagem, @files, /commands",

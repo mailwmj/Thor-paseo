@@ -126,6 +126,14 @@ export const ru: TranslationResources = {
     },
   },
   composer: {
+    bottom: {
+      reply: "Ответить {{agent}}",
+      sending: "Отправка",
+      sent: "Доставлено ✓",
+      failed: "Ошибка, нажмите для повтора",
+      draftPlaceholder: "Первое задание для нового агента…",
+      start: "Запустить",
+    },
     placeholders: {
       desktop: "Напишите агенту сообщение, отметьте @files или используйте /commands и /skills.",
       mobile: "Сообщение,@files,/commands",

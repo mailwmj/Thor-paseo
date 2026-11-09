@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 import React, { act, useCallback, useEffect } from "react";
+import { i18n } from "@/i18n/i18next";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -175,16 +176,16 @@ describe("bottom composer screen", () => {
     await act(async () => {
       node.querySelector<HTMLElement>('[data-testid="editor"]')!.click();
     });
-    expect(node.textContent).toContain("发送中");
+    expect(node.textContent).toContain(i18n.t("composer.bottom.sending"));
     state.layout = layout("agent", "b");
     await render();
     await act(async () => {
       state.finish!("failed", { text: "hello", attachments: [] });
     });
-    expect(node.textContent).not.toContain("失败，点击重试");
+    expect(node.textContent).not.toContain(i18n.t("composer.bottom.failed"));
     state.layout = layout("agent", "a");
     await render();
-    expect(node.textContent).toContain("失败，点击重试");
+    expect(node.textContent).toContain(i18n.t("composer.bottom.failed"));
     state.layout = layout("agent", "b");
     await render();
     expect(node.querySelectorAll('[data-testid="editor"]')).toHaveLength(1);
@@ -219,13 +220,13 @@ describe("bottom composer screen", () => {
     await act(async () => {
       node.querySelector<HTMLButtonElement>('[data-testid="draft-editor"]')!.click();
     });
-    expect(node.textContent).toContain("发送中");
+    expect(node.textContent).toContain(i18n.t("composer.bottom.sending"));
     state.layout = layout("agent", "a");
     await render();
     await act(async () => {
       state.finish!("submitted", { text: "hello", attachments: [] });
     });
-    expect(node.textContent).toContain("已送达 ✓");
+    expect(node.textContent).toContain(i18n.t("composer.bottom.sent"));
     await act(async () => root.unmount());
   });
 });

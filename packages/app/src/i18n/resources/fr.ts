@@ -127,6 +127,14 @@ export const fr: TranslationResources = {
     },
   },
   composer: {
+    bottom: {
+      reply: "Répondre à {{agent}}",
+      sending: "Envoi en cours",
+      sent: "Envoyé ✓",
+      failed: "Échec, toucher pour réessayer",
+      draftPlaceholder: "Première instruction pour le nouvel agent…",
+      start: "Démarrer",
+    },
     placeholders: {
       desktop: "Écrivez à l’agent, mentionnez des @fichiers ou utilisez les /commandes et /skills",
       mobile: "Message, @fichiers, /commandes",

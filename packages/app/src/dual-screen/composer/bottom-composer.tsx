@@ -330,13 +330,16 @@ function AgentComposer({
         isBottomSurface
         compactLayout={compact}
         surfaceHeight={surfaceHeight}
-        placeholder={`回复 ${agent.title || t("agentList.fallbackTitle")}`}
+        placeholder={t("composer.bottom.reply", {
+          agent: agent.title || t("agentList.fallbackTitle"),
+        })}
       />
     </View>
   );
 }
 
 function useFeedback(serverId: string, tabId: string, target: string) {
+  const { t } = useTranslation();
   const feedbackKey = JSON.stringify([serverId, tabId]);
   const feedback = useSendFeedback(feedbackKey);
   const onSendStart = useMemo<ComposerSendFeedback>(
@@ -366,7 +369,11 @@ function useFeedback(serverId: string, tabId: string, target: string) {
   const retry = useCallback(() => sendFeedback.retry(feedbackKey), [feedbackKey]);
   const feedbackContent = useMemo(() => {
     if (!feedback) return null;
-    const labels = { sending: "发送中", sent: "已送达 ✓", failed: "失败，点击重试" };
+    const labels = {
+      sending: t("composer.bottom.sending"),
+      sent: t("composer.bottom.sent"),
+      failed: t("composer.bottom.failed"),
+    };
     return (
       <PressHighlight
         accessibilityRole="button"
@@ -376,7 +383,7 @@ function useFeedback(serverId: string, tabId: string, target: string) {
         <Text style={styles.feedback}>{labels[feedback.status]}</Text>
       </PressHighlight>
     );
-  }, [feedback, retry]);
+  }, [feedback, retry, t]);
   return { onSendStart, feedbackContent };
 }
 

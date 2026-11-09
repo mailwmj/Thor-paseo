@@ -125,6 +125,14 @@ export const ar: TranslationResources = {
     },
   },
   composer: {
+    bottom: {
+      reply: "الرد على {{agent}}",
+      sending: "جارٍ الإرسال",
+      sent: "تم التسليم ✓",
+      failed: "فشل، اضغط لإعادة المحاولة",
+      draftPlaceholder: "التعليمة الأولى للوكيل الجديد…",
+      start: "بدء",
+    },
     placeholders: {
       desktop: "أرسل رسالة إلى الوكيل أو ضع علامة على @files أو استخدم /commands و /skills",
       mobile: "الرسالة، @files ، /commands",
