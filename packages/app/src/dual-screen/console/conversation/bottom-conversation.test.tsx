@@ -43,6 +43,12 @@ vi.mock("react-i18next", async (importOriginal) => {
     "console.conversation.openOnTop": "Open on top",
     "common.actions.back": "Back",
     "agentList.fallbackTitle": "New session",
+    "sidebar.statusBucket.working": "运行中",
+    "sidebar.statusBucket.done": "已完成",
+    "console.reminder.needsAnswer": "等你回答",
+    "console.reminder.needsApproval": "等你审批",
+    "console.reminder.failed": "失败",
+    "console.reminder.readyToReview": "待查看",
   };
   return {
     ...actual,
@@ -125,6 +131,57 @@ describe("BottomConversationPage", () => {
     seedSession(3);
     render();
     expect(streamView.props.some((props) => (props as { scrolled?: boolean }).scrolled)).toBe(true);
+  });
+
+  it("prints the project and the status word under the title", () => {
+    useSessionStore.setState({
+      sessions: {
+        "srv-1": createSessionFixture({
+          agents: [
+            createAgentFixture({
+              title: "Fixer",
+              status: "idle",
+              requiresAttention: true,
+              attentionReason: "finished",
+            }),
+          ],
+        }),
+      },
+    });
+    render();
+
+    expect(container?.querySelector('[data-testid="console-conversation-meta"]')?.textContent).toBe(
+      "ThorProject · 待查看",
+    );
+  });
+
+  it("tells a question apart from a tool approval under the title", () => {
+    useSessionStore.setState({
+      sessions: {
+        "srv-1": createSessionFixture({
+          agents: [
+            createAgentFixture({
+              title: "Fixer",
+              status: "running",
+              pendingPermissions: [
+                {
+                  id: "p1",
+                  name: "ask_user_question",
+                  kind: "question",
+                  title: "Which rounding?",
+                  provider: "claude",
+                },
+              ],
+            }),
+          ],
+        }),
+      },
+    });
+    render();
+
+    expect(container?.querySelector('[data-testid="console-conversation-meta"]')?.textContent).toBe(
+      "ThorProject · 等你回答",
+    );
   });
 
   it("goes back to the tab it was entered from", () => {

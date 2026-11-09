@@ -4,14 +4,15 @@ import { StyleSheet } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, ArrowUp } from "lucide-react-native";
 import { useShallow } from "zustand/shallow";
-import { DensityIcon } from "@/components/ui/density-icon";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { AgentStreamView, type AgentStreamViewHandle } from "@/agent-stream/view";
 import { useAgentStreamTail } from "@/agent-stream/use-agent-stream-tail";
 import { useSessionStore } from "@/stores/session-store";
+import { projectNameForWorkspace } from "@/hooks/sidebar-workspaces-view-model";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
-import { density } from "@/styles/density";
 import type { PendingPermission } from "@/types/shared";
+import { THOR_BOTTOM, thorBottomType } from "../../shared/thor-ui";
+import { consoleAgentBucket, consoleNeedsInputKind, consoleStatusWord } from "../agent-status-word";
 import { useConsoleTabStore, type ConsoleConversation } from "../console-tab-store";
 // THOR(approval-takeover): the pending request's card lives in this page (P2-28).
 import { BottomApprovalCard } from "../approval/bottom-approval-card";
@@ -47,6 +48,23 @@ export function BottomConversationPage({ conversation }: { conversation: Console
     ),
   );
   const title = agent?.title?.trim() || t("agentList.fallbackTitle");
+  // UX-v2 card S-08: the header's second line says where the agent lives and what it is doing.
+  const projectName = useSessionStore((state) => {
+    const workspaceId = agent?.workspaceId;
+    if (!workspaceId) return "";
+    const workspace = state.sessions[serverId]?.workspaces.get(workspaceId);
+    return workspace ? projectNameForWorkspace(workspace) : "";
+  });
+  const statusWord = agent
+    ? consoleStatusWord(
+        consoleAgentBucket(agent),
+        consoleAgentBucket(agent) === "needs_input"
+          ? consoleNeedsInputKind(agent.pendingPermissions)
+          : null,
+        t,
+      )
+    : null;
+  const meta = [projectName, statusWord?.label].filter(Boolean).join(" · ");
   const streamAgent = useMemo(
     () => (agent ? toConversationStreamAgent(agent, serverId) : null),
     [agent, serverId],
@@ -85,6 +103,7 @@ export function BottomConversationPage({ conversation }: { conversation: Console
 
   return (
     <View style={styles.page} testID="console-conversation" onLayout={measurePage}>
+      {/* The 1px bottom border is the message list's top edge: scrolled content is cut by it. */}
       <View style={styles.header}>
         <PressHighlight
           accessibilityRole="button"
@@ -93,11 +112,25 @@ export function BottomConversationPage({ conversation }: { conversation: Console
           testID="console-conversation-back"
           style={styles.backButton}
         >
-          <DensityIcon icon={ArrowLeft} size="md" color="foregroundMuted" />
+          <ArrowLeft
+            size={styles.backIcon.width}
+            color={styles.backIcon.color}
+            strokeWidth={styles.backIcon.strokeWidth}
+          />
         </PressHighlight>
-        <Text style={styles.title} numberOfLines={1} testID="console-conversation-title">
-          {title}
-        </Text>
+        <View style={styles.titleColumn}>
+          <Text style={styles.title} numberOfLines={1} testID="console-conversation-title">
+            {title}
+          </Text>
+          {meta ? (
+            <Text style={styles.meta} numberOfLines={1} testID="console-conversation-meta">
+              {projectName ? <>{projectName} · </> : null}
+              {statusWord ? (
+                <Text style={styles[statusWord.colorKey]}>{statusWord.label}</Text>
+              ) : null}
+            </Text>
+          ) : null}
+        </View>
         <PressHighlight
           accessibilityRole="button"
           accessibilityLabel={t("console.conversation.openOnTop")}
@@ -105,7 +138,11 @@ export function BottomConversationPage({ conversation }: { conversation: Console
           testID="console-conversation-open-on-top"
           style={styles.openOnTopButton}
         >
-          <DensityIcon icon={ArrowUp} size="sm" color="foregroundMuted" />
+          <ArrowUp
+            size={styles.openOnTopIcon.width}
+            color={styles.openOnTopIcon.color}
+            strokeWidth={styles.openOnTopIcon.strokeWidth}
+          />
           <Text style={styles.openOnTopLabel} numberOfLines={1}>
             {t("console.conversation.openOnTop")}
           </Text>
@@ -135,40 +172,73 @@ const styles = StyleSheet.create((theme) => ({
     minHeight: 0,
   },
   header: {
+    height: THOR_BOTTOM.pageHeaderHeight,
     flexDirection: "row",
     alignItems: "center",
     gap: theme.spacing[2],
-    paddingHorizontal: theme.spacing[3],
-    paddingVertical: theme.spacing[1.5],
+    paddingHorizontal: THOR_BOTTOM.gutter,
+    borderBottomWidth: theme.borderWidth[1],
+    borderColor: theme.colors.border,
     flexShrink: 0,
+    overflow: "hidden",
   },
   backButton: {
-    width: density.iconButton,
-    height: density.iconButton,
+    width: THOR_BOTTOM.minTarget,
+    height: THOR_BOTTOM.minTarget,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: theme.borderRadius.lg,
   },
-  title: {
+  backIcon: {
+    width: theme.iconSize.lg,
+    color: theme.colors.foregroundMuted,
+    strokeWidth: 1.5,
+  },
+  titleColumn: {
     flexGrow: 1,
     flexShrink: 1,
-    flexBasis: "auto",
     minWidth: 0,
-    textAlign: "center",
-    fontSize: theme.fontSize.base,
-    color: theme.colors.foreground,
+    justifyContent: "center",
+  },
+  title: {
+    fontSize: theme.fontSize[thorBottomType.secondary],
     fontWeight: theme.fontWeight.medium,
+    color: theme.colors.foreground,
+  },
+  meta: {
+    fontSize: theme.fontSize[thorBottomType.label],
+    color: theme.colors.foregroundMuted,
+  },
+  statusWarning: {
+    color: theme.colors.statusWarning,
+  },
+  statusDanger: {
+    color: theme.colors.statusDanger,
+  },
+  statusSuccess: {
+    color: theme.colors.statusSuccess,
+  },
+  statusDotRunning: {
+    color: theme.colors.statusDotRunning,
+  },
+  foregroundMuted: {
+    color: theme.colors.foregroundMuted,
   },
   openOnTopButton: {
-    minHeight: density.rowHeight,
+    minHeight: THOR_BOTTOM.minTarget,
     flexDirection: "row",
     alignItems: "center",
     gap: theme.spacing[1],
     paddingHorizontal: theme.spacing[2],
     borderRadius: theme.borderRadius.md,
   },
+  openOnTopIcon: {
+    width: theme.iconSize.md,
+    color: theme.colors.foregroundMuted,
+    strokeWidth: 1.5,
+  },
   openOnTopLabel: {
-    fontSize: theme.fontSize.sm,
+    fontSize: theme.fontSize[thorBottomType.secondary],
     color: theme.colors.foregroundMuted,
   },
   stream: {
