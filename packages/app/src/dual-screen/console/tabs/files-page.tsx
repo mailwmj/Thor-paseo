@@ -22,11 +22,12 @@ import { ICON_SIZE, type Theme } from "@/styles/theme";
 import { buildWorkspaceTabPersistenceKey } from "@/workspace-tabs/model";
 import { openWorkspaceTargetAtLocation } from "@/workspace-tabs/open-beside";
 import { useVisibleWorkspace } from "../../shared/visible-workspace";
-import { THOR_BOTTOM } from "../../shared/thor-ui";
 import { ConsolePageHeader } from "../console-page-header";
 import { FilesServices } from "./files-services";
 
 const SORT_PAGE_ID = "sort";
+/** Card S-05 asks for a 44dp button in the header's trailing slot; `minTarget` is the hit-area floor. */
+const HEADER_BUTTON_SIZE = 44;
 const SORT_OPTIONS: readonly SortOption[] = ["name", "modified", "size"];
 
 const mutedIconMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
@@ -256,8 +257,8 @@ const styles = StyleSheet.create((theme) => ({
     minHeight: 0,
   },
   menuButton: {
-    width: THOR_BOTTOM.minTarget,
-    height: THOR_BOTTOM.minTarget,
+    width: HEADER_BUTTON_SIZE,
+    height: HEADER_BUTTON_SIZE,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: theme.borderRadius.lg,
