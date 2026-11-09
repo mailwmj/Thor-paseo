@@ -111,6 +111,20 @@ export function resolveThorCleanShowScreenHeader(input: {
 }
 
 /**
+ * Resolves the top safe area inset for the top screen tab chrome container.
+ * In dual-screen mode, ScreenHeader is hidden, so topInset (status bar height)
+ * is preserved above the tab row so the tab bar is positioned below the system status bar.
+ * In single-screen mode (or when dual-screen is inactive), returns 0 because ScreenHeader
+ * handles the top inset itself.
+ */
+export function resolveThorCleanTopInset(input: {
+  isDualActive: boolean;
+  topInset: number;
+}): number {
+  return input.isDualActive ? Math.max(0, input.topInset) : 0;
+}
+
+/**
  * Resolves whether the Explorer dock/frame is open.
  * In dual-screen mode, ExplorerFrame is closed (`isOpen === false`), preserving underlying tabs.
  * In single-screen mode, standard open state is preserved.
