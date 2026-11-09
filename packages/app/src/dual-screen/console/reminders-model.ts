@@ -1,6 +1,8 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
+import type { AgentPermissionRequest } from "@getpaseo/protocol/agent-types";
+import type { PendingPermission } from "@/types/shared";
 import { useShallow } from "zustand/shallow";
 import { useSessionStore, type Agent, type WorkspaceDescriptor } from "@/stores/session-store";
 import {
@@ -36,11 +38,13 @@ export interface ConsoleRemindersResult {
 export interface ConsoleRemindersBySliceInput {
   agents: Record<string, Map<string, Agent> | undefined>;
   workspaces: Record<string, Map<string, WorkspaceDescriptor> | undefined>;
+  pendingPermissions?: Record<string, Map<string, PendingPermission> | undefined>;
 }
 
 export interface ConsoleRemindersServerEntry {
   agents?: Map<string, Agent>;
   workspaces?: Map<string, WorkspaceDescriptor>;
+  pendingPermissions?: Map<string, PendingPermission>;
 }
 
 export type ConsoleRemindersInput =
@@ -51,9 +55,14 @@ function isReminderBucket(bucket: SidebarStateBucket): bucket is ConsoleReminder
   return bucket === "needs_input" || bucket === "failed" || bucket === "attention";
 }
 
-function resolveAgentSummary(agent: Agent, bucket: ConsoleReminderBucket, t: TFunction): string {
+function resolveAgentSummary(
+  agent: Agent,
+  bucket: ConsoleReminderBucket,
+  t: TFunction,
+  requests: AgentPermissionRequest[],
+): string {
   if (bucket === "needs_input") {
-    const firstPerm = agent.pendingPermissions?.[0];
+    const firstPerm = requests[0];
     return (
       firstPerm?.title ||
       firstPerm?.description ||
@@ -72,14 +81,22 @@ function createConsoleReminder(
   workspaces: Map<string, WorkspaceDescriptor> | undefined,
   agent: Agent,
   t: TFunction,
+  pendingPermissions?: Map<string, PendingPermission>,
 ): ConsoleReminder | null {
   if (agent.archivedAt || agent.background) return null;
 
+  const requests = pendingPermissions
+    ? [...pendingPermissions.values()]
+        .filter((entry) => entry.agentId === agent.id)
+        .map((entry) => entry.request)
+    : agent.pendingPermissions;
+  const stalePermissionAttention =
+    pendingPermissions && requests.length === 0 && agent.attentionReason === "permission";
   const bucket = deriveSidebarStateBucket({
     status: agent.status,
-    pendingPermissionCount: agent.pendingPermissions?.length ?? 0,
-    requiresAttention: agent.requiresAttention,
-    attentionReason: agent.attentionReason,
+    pendingPermissionCount: requests.length,
+    requiresAttention: stalePermissionAttention ? false : agent.requiresAttention,
+    attentionReason: stalePermissionAttention ? null : agent.attentionReason,
     backgroundWork: agent.backgroundWork,
   });
 
@@ -89,7 +106,7 @@ function createConsoleReminder(
   const projectName = workspace ? projectNameForWorkspace(workspace) : "";
   const agentName = agent.title?.trim() || t("agentList.fallbackTitle");
   const title = projectName ? `${projectName} · ${agentName}` : agentName;
-  const summary = resolveAgentSummary(agent, bucket, t);
+  const summary = resolveAgentSummary(agent, bucket, t, requests);
   const timestamp = agent.attentionTimestamp ?? agent.lastActivityAt ?? agent.updatedAt ?? null;
 
   return {
@@ -132,6 +149,7 @@ function normalizeRemindersInput(input: ConsoleRemindersInput): {
   serverId: string;
   agents?: Map<string, Agent>;
   workspaces?: Map<string, WorkspaceDescriptor>;
+  pendingPermissions?: Map<string, PendingPermission>;
 }[] {
   if (isBySliceInput(input)) {
     const serverIds = new Set([...Object.keys(input.agents), ...Object.keys(input.workspaces)]);
@@ -139,6 +157,7 @@ function normalizeRemindersInput(input: ConsoleRemindersInput): {
       serverId,
       agents: input.agents[serverId],
       workspaces: input.workspaces[serverId],
+      pendingPermissions: input.pendingPermissions?.[serverId],
     }));
   }
 
@@ -147,6 +166,7 @@ function normalizeRemindersInput(input: ConsoleRemindersInput): {
     serverId,
     agents: entry?.agents,
     workspaces: entry?.workspaces,
+    pendingPermissions: entry?.pendingPermissions,
   }));
 }
 
@@ -161,7 +181,13 @@ export function selectConsoleReminders(
     if (!server.agents) continue;
 
     for (const agent of server.agents.values()) {
-      const reminder = createConsoleReminder(server.serverId, server.workspaces, agent, t);
+      const reminder = createConsoleReminder(
+        server.serverId,
+        server.workspaces,
+        agent,
+        t,
+        server.pendingPermissions,
+      );
       if (reminder) {
         reminders.push(reminder);
       }
@@ -204,8 +230,21 @@ export function useConsoleReminders(): ConsoleRemindersResult {
     }),
   );
 
+  // THOR(approval-takeover): the resolved-request event updates this map before agent snapshots.
+  const pendingPermissions = useSessionStore(
+    useShallow((state) => {
+      const result: Record<string, Map<string, PendingPermission>> = {};
+      for (const [serverId, session] of Object.entries(state.sessions))
+        result[serverId] = session.pendingPermissions;
+      return result;
+    }),
+  );
   return useMemo(
-    () => selectConsoleReminders({ agents: serverAgents, workspaces: serverWorkspaces }, t),
-    [serverAgents, serverWorkspaces, t],
+    () =>
+      selectConsoleReminders(
+        { agents: serverAgents, workspaces: serverWorkspaces, pendingPermissions },
+        t,
+      ),
+    [serverAgents, serverWorkspaces, pendingPermissions, t],
   );
 }

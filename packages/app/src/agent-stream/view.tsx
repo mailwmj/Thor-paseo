@@ -1,7 +1,5 @@
-import { useApprovalTakeoverSelection } from "@/agent-stream/approval-takeover-selection";
-import { permissionIdentity } from "@/agent-stream/permission-request-controller";
 import { ChatFind, ChatFindExpansion } from "@/agent-stream/chat-find";
-import { PermissionRequestCard } from "@/agent-stream/permission-request-card";
+import { PendingPermissionCards } from "@/agent-stream/pending-permission-cards";
 import React, {
   forwardRef,
   memo,
@@ -46,7 +44,6 @@ import { useLoadOlderAgentHistory } from "@/hooks/use-load-older-agent-history";
 import { resolveContentMaxWidth, useSettings } from "@/hooks/use-settings";
 import type { ToastApi } from "@/components/toast-host";
 import { returnToTimelineTail } from "./timeline-tail-navigation";
-import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import {
   ToolCallExpansionContext,
   useAgentToolCallExpansion,
@@ -97,7 +94,6 @@ import { isWeb } from "@/constants/platform";
 import { recordRenderProfileReasons } from "@/utils/render-profiler";
 import { useRetainedPanelActive } from "@/components/retained-panel";
 import { useStreamHistoryWindow } from "./use-stream-history-window";
-import { useIsThorDualActive } from "@/dual-top-clean";
 import { PluginTimelineItemView, useInstalledTimelineTransform } from "@/plugins/timeline";
 
 function renderLiveAuxiliaryNode(input: {
@@ -126,30 +122,6 @@ function renderLiveAuxiliaryNode(input: {
 function BottomOverlayInset({ height }: { height: number }) {
   const style = useMemo(() => ({ height }), [height]);
   return <View style={style} />;
-}
-
-function renderPendingPermissionsNode(input: {
-  pendingPermissions: PendingPermission[];
-  client: DaemonClient | null;
-  serverId: string;
-  takeoverIdentity: string | null;
-}): ReactNode {
-  if (input.pendingPermissions.length === 0) {
-    return null;
-  }
-  return (
-    <View style={stylesheet.permissionsContainer}>
-      {input.pendingPermissions.map((permission) => (
-        <PermissionRequestCard
-          key={permission.key}
-          permission={permission}
-          client={input.client}
-          serverId={input.serverId}
-          readOnly={input.takeoverIdentity === permissionIdentity(input.serverId, permission.key)}
-        />
-      ))}
-    </View>
-  );
 }
 
 /**
@@ -1001,20 +973,19 @@ const AgentStreamViewComponent = forwardRef<AgentStreamViewHandle, AgentStreamVi
       [pendingPermissions, agentId],
     );
 
-    // THOR(approval-takeover): When Thor dual screen is active, upper screen renders permissions read-only
-    const isThorDualActive = useIsThorDualActive();
-    // THOR(approval-takeover): only the request actually displayed below is read-only.
-    const takeoverIdentity = useApprovalTakeoverSelection((state) => state.identity);
-
+    // THOR(approval-takeover): the shared cards transfer display rights with the bottom host.
     const pendingPermissionsNode = useMemo(
       () =>
-        renderPendingPermissionsNode({
-          pendingPermissions: pendingPermissionItems,
-          client,
-          serverId: resolvedServerId,
-          takeoverIdentity: isThorDualActive ? takeoverIdentity : null,
-        }),
-      [client, resolvedServerId, isThorDualActive, takeoverIdentity, pendingPermissionItems],
+        pendingPermissionItems.length ? (
+          <View style={stylesheet.permissionsContainer}>
+            <PendingPermissionCards
+              permissions={pendingPermissionItems}
+              client={client}
+              serverId={resolvedServerId}
+            />
+          </View>
+        ) : null,
+      [client, resolvedServerId, pendingPermissionItems],
     );
     const turnFooterNode = useMemo(
       () =>

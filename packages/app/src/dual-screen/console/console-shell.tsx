@@ -69,7 +69,7 @@ export function ConsoleShell() {
           <View style={styles.tabContentEmpty} testID={`console-tab-content-${activeTab}`} />
         )}
         {/* THOR(approval-takeover): covers the tab content while a permission request is pending. */}
-        {dualActive ? <ApprovalTakeoverHost /> : null}
+        <ApprovalTakeoverHost active={dualActive} />
       </View>
       <View style={styles.reservedInputArea} testID="console-reserved-input-area" />
     </SafeAreaView>

@@ -306,6 +306,39 @@ describe("syncApprovalTakeover", () => {
     expect(state.queue).toEqual(["perm-B"]);
   });
 
+  it("restores the original selection after consecutive requests", () => {
+    const first = createItem("first", "agent-first");
+    const second = createItem("second", "agent-second");
+    const entered = sync(
+      createApprovalTakeoverState(),
+      new Map([
+        [first.key, first],
+        [second.key, second],
+      ]),
+    );
+    const landed = sync(
+      entered.state,
+      new Map([
+        [first.key, first],
+        [second.key, second],
+      ]),
+      onAgent("agent-first"),
+    );
+    const advanced = sync(landed.state, new Map([[second.key, second]]), onAgent("agent-first"));
+    const nextLanded = sync(
+      advanced.state,
+      new Map([[second.key, second]]),
+      onAgent("agent-second"),
+    );
+    const finished = sync(nextLanded.state, new Map(), onAgent("agent-second"));
+    expect(finished.effects.restoreTop).toEqual({
+      selection: TOP_SELECTION,
+      target: INITIAL_TARGET,
+      tabId: INITIAL_TAB_ID,
+      paneId: null,
+    });
+  });
+
   it("restores the previous bottom tab and upper tab after the last request", () => {
     const item = createItem("perm-1", "agent-target");
     let state = createApprovalTakeoverState();

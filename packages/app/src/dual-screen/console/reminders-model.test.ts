@@ -115,7 +115,14 @@ function createMockSession(
     workspaces: wsMap,
     projects: new Map(),
     restoringWorkspaces: new Map(),
-    pendingPermissions: new Map(),
+    pendingPermissions: new Map(
+      agents.flatMap((agent) =>
+        agent.pendingPermissions.map((request) => {
+          const key = `${agent.id}:${request.id}`;
+          return [key, { key, agentId: agent.id, request }] as const;
+        }),
+      ),
+    ),
     fileExplorer: new Map(),
     queuedMessages: new Map(),
   };

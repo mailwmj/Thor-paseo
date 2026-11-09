@@ -341,4 +341,46 @@ describe("approval takeover cards", () => {
     ).toBe("true");
     clearQuestionFormDraft(key);
   });
+  it("keeps drafts separate for the same request key on different hosts", () => {
+    const first = JSON.stringify(["host-a", QUESTION_PERMISSION.key]);
+    const second = JSON.stringify(["host-b", QUESTION_PERMISSION.key]);
+    clearQuestionFormDraft(first);
+    clearQuestionFormDraft(second);
+    render(
+      <>
+        <div data-testid="a">
+          <QuestionFormCard
+            serverId="host-a"
+            permission={QUESTION_PERMISSION}
+            onRespond={vi.fn()}
+            isResponding={false}
+            responseError={null}
+          />
+        </div>
+        <div data-testid="b">
+          <QuestionFormCard
+            serverId="host-b"
+            permission={QUESTION_PERMISSION}
+            onRespond={vi.fn()}
+            isResponding={false}
+            responseError={null}
+          />
+        </div>
+      </>,
+    );
+    act(() =>
+      within(container.querySelector('[data-testid="a"]') as HTMLElement)
+        .getByRole("radio", { name: "Explorer" })
+        .click(),
+    );
+    act(() =>
+      within(container.querySelector('[data-testid="b"]') as HTMLElement)
+        .getByRole("radio", { name: "Composer" })
+        .click(),
+    );
+    expect(getQuestionFormDraft(first).selections[0]?.has(1)).toBe(true);
+    expect(getQuestionFormDraft(second).selections[0]?.has(2)).toBe(true);
+    clearQuestionFormDraft(first);
+    clearQuestionFormDraft(second);
+  });
 });

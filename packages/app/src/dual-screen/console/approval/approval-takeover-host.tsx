@@ -21,6 +21,7 @@ import {
 import { useVisibleWorkspace } from "../../shared/visible-workspace";
 import { useConsoleTabStore } from "../console-tab-store";
 import { approvalItemsFromFields, selectApprovalFields } from "./approval-takeover-selector";
+import { restoreApprovalTab } from "./approval-takeover-navigation";
 import { ApprovalTakeoverCard } from "./approval-takeover-card";
 import {
   applyApprovalTakeoverEffects,
@@ -43,9 +44,9 @@ const NO_TOP_FOCUSED_TAB: TopFocusedTab = { tabId: null, target: null, paneId: n
  *
  * THOR(approval-takeover): subscribes to the same `pendingPermissions` maps the upper timeline
  * reads, shows the current request on the bottom screen, and navigates the upper screen to its
- * agent. The card's single submission controller lives here; the upper card is read-only.
+ * agent. Both cards observe the request-scoped submission owner.
  */
-export function ApprovalTakeoverHost() {
+export function ApprovalTakeoverHost({ active }: { active: boolean }) {
   const { t } = useTranslation();
   const fields = useSessionStore(useShallow(selectApprovalFields));
   const fallbackAgentTitle = t("agentList.fallbackTitle");
@@ -56,6 +57,7 @@ export function ApprovalTakeoverHost() {
 
   const visibleWorkspace = useVisibleWorkspace();
   const topFocusedTab = useTopFocusedTab(visibleWorkspace.selection);
+  const selectedIdentity = useApprovalTakeoverSelection((state) => state.identity);
   const userNavigationRevision = useApprovalTakeoverSelection(
     (state) => state.userNavigationRevision,
   );
@@ -87,6 +89,10 @@ export function ApprovalTakeoverHost() {
   const [, invalidate] = useReducer((version: number) => version + 1, 0);
 
   useEffect(() => {
+    if (!active) {
+      useApprovalTakeoverSelection.getState().setIdentity(null);
+      return;
+    }
     const { state, effects } = syncApprovalTakeover(stateRef.current, input);
     if (state !== stateRef.current) {
       stateRef.current = state;
@@ -102,18 +108,9 @@ export function ApprovalTakeoverHost() {
       navigateToAgent,
       navigateToWorkspace,
       setBottomTab,
-      restoreTab: (selection, tabId, paneId) => {
-        if (!tabId || !paneId) return;
-        const workspaceKey = buildWorkspaceTabPersistenceKey(selection);
-        if (!workspaceKey) return;
-        const store = useWorkspaceLayoutStore.getState();
-        const layout = store.layoutByWorkspace[workspaceKey];
-        const pane = layout ? findPaneById(layout.root, paneId) : null;
-        // Closed or moved tabs fall back to the workspace's current selection.
-        if (pane?.tabIds.includes(tabId)) store.focusTab(workspaceKey, tabId);
-      },
+      restoreTab: restoreApprovalTab,
     });
-  }, [input, setBottomTab]);
+  }, [active, input, setBottomTab]);
 
   useEffect(
     () => () => {
@@ -124,7 +121,11 @@ export function ApprovalTakeoverHost() {
 
   const state = stateRef.current;
   const currentItem = state.currentKey ? (items.get(state.currentKey) ?? null) : null;
-  if (!currentItem) {
+  if (
+    !active ||
+    !currentItem ||
+    selectedIdentity !== permissionIdentity(currentItem.serverId, currentItem.permission.key)
+  ) {
     return null;
   }
 

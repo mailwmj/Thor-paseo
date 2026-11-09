@@ -20,8 +20,7 @@ import {
 } from "./permission-request-controller";
 
 // THOR(approval-takeover): extracted from agent-stream/view.tsx so the bottom takeover and the
-// upper timeline render the same card. The takeover passes its single controller in; the upper
-// screen passes `readOnly`, so only one mutation instance can submit.
+// upper timeline render the same card. Both use the request-scoped response owner.
 const ThemedLoadingSpinner = withUnistyles(LoadingSpinner);
 const ThemedCheckIcon = withUnistyles(Check);
 const ThemedXIcon = withUnistyles(X);
@@ -102,9 +101,7 @@ export interface PermissionRequestCardProps {
   readOnly?: boolean;
   layout?: "takeover";
   /**
-   * THOR(approval-takeover): In dual-screen mode the bottom screen owns the one submission path and
-   * passes its controller in. The upper screen passes `readOnly` instead, so it never installs a
-   * second mutation.
+   * THOR(approval-takeover): the bottom host passes its view of the shared request owner.
    */
   controller?: PermissionRequestController;
 }
