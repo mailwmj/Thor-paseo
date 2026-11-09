@@ -71,7 +71,7 @@
 
 已完成并合进 `thor`（`def29b374`）：P2-01、P2-02、P2-03、P2-04、P2-20、P2-05、P2-06、P2-07（11-09 修复后合并）。P2-04 的已知缺口移交 P2-09。
 
-**需要用户做的**：给 Codex 充值；把 Thor 上的 `sh.paseo.debug` 和一个 daemon 配对一次（之后家里的 agent 才能做带真实工作区的真机验证，包括 P2-02 遗留的 V8）。
+**配对已完成（11-09）**：Thor 上的 `sh.paseo.debug` 已和 Home-PC 的 daemon（`srv_6ldXy4lma29O`）配对，截图在家里仓库 `thor-results/pairing/`（未提交）。用 adb 投递 `paseo://pair#offer=…` 时第一次会落到 expo-router 的 "Unmatched Route" 页，返回后才弹确认框（低优先级，仅影响 adb 深链接）。
 
 ## 9. 接下来的路线
 
