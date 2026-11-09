@@ -20,18 +20,19 @@ function useActiveServerId(): string | null {
   return active?.serverId ?? last?.serverId ?? null;
 }
 
-function useUsageHostChoice(): UsageHostChoice {
+function useUsageHostChoice(activeServerId: string | null): UsageHostChoice {
   const { settings } = useAppSettings();
   return {
     pickedServerId: settings.usage.serverId,
-    activeServerId: useActiveServerId(),
+    activeServerId,
     hosts: useUsageHosts(),
   };
 }
 
 /** The host the sidebar Usage row reads, or null when none reports usage. */
 export function useUsageHostId(): string | null {
-  return resolveUsageHostId(useUsageHostChoice());
+  const activeServerId = useActiveServerId();
+  return resolveUsageHostId(useUsageHostChoice(activeServerId));
 }
 
 /**
@@ -43,8 +44,19 @@ export function useUsageHostSelection(): {
   connectedHosts: UsageHost[];
   select: (serverId: string) => void;
 } {
+  const activeServerId = useActiveServerId();
+  return useUsageHostSelectionFor(activeServerId);
+}
+
+// THOR(usage-console): the body of `useUsageHostSelection` without the route read, so the lower
+// screen (no Router context) can pass the host of the workspace the upper screen shows.
+export function useUsageHostSelectionFor(activeServerId: string | null): {
+  serverId: string | null;
+  connectedHosts: UsageHost[];
+  select: (serverId: string) => void;
+} {
   const { updateSettings } = useAppSettings();
-  const choice = useUsageHostChoice();
+  const choice = useUsageHostChoice(activeServerId);
   const connectedHosts = useMemo(
     () => choice.hosts.filter((host) => host.isConnected),
     [choice.hosts],
