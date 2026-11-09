@@ -1,0 +1,42 @@
+11-09 15:48:32.738  7365  7396 I ReactNativeJS: PaseoDual: approval host render active=true items=0 currentKey=- currentItem=no queue=0
+11-09 15:48:32.762  7365  7396 I ReactNativeJS: PaseoDual: approval sync active=true items=0 kinds=- currentKey=- queue=0 baseline=no effects=- bottomTab=home topReady=false topSelection=none
+11-09 15:48:32.862  7365  7396 I ReactNativeJS: PaseoDual: approval shell contentArea x=0 y=56.80216598510742 w=537.6693725585938 h=291.3821105957031 tab=home dual=true
+11-09 15:48:32.874  7365  7396 I ReactNativeJS: PaseoDual: approval host render active=true items=0 currentKey=- currentItem=no queue=0
+11-09 15:48:32.936  7365  7396 I ReactNativeJS: PaseoDual: approval sync active=true items=0 kinds=- currentKey=- queue=0 baseline=no effects=- bottomTab=home topReady=false topSelection=srv_6ldXy4lma
+11-09 15:48:32.952  7365  7396 I ReactNativeJS: PaseoDual: approval host render active=true items=0 currentKey=- currentItem=no queue=0
+11-09 15:48:33.085  7365  7396 I ReactNativeJS: PaseoDual: approval sync active=true items=0 kinds=- currentKey=- queue=0 baseline=no effects=- bottomTab=home topReady=false topSelection=srv_6ldXy4lma
+11-09 15:48:33.108  7365  7396 I ReactNativeJS: PaseoDual: approval host render active=true items=0 currentKey=- currentItem=no queue=0
+11-09 15:48:33.150  7365  7396 I ReactNativeJS: PaseoDual: approval host render active=true items=1 currentKey=- currentItem=no queue=0
+11-09 15:48:33.155  7365  7396 I ReactNativeJS: PaseoDual: approval sync active=true items=1 kinds=question currentKey=["srv_6ldXy4lma29O","bce38a4d-d125-4723-b22b-f645391e696a:rpiv-question:call_00_E
+11-09 15:48:33.174  7365  7396 I ReactNativeJS: PaseoDual: approval host render active=true items=1 currentKey=["srv_6ldXy4lma29O","bce38a4d-d125-4723-b22b-f645391e696a:rpiv-question:call_00_ET_VPAdcD
+11-09 15:48:33.204  7365  7396 I ReactNativeJS: PaseoDual: approval card mounted key=bce38a4d-d125-4723-b22b-f645391e696a:rpiv-question:call_00_ET_VPAdcD6KDkRDpJMTC1Kd6673
+11-09 15:48:33.204  7365  7396 I ReactNativeJS: PaseoDual: approval sync active=true items=1 kinds=question currentKey=["srv_6ldXy4lma29O","bce38a4d-d125-4723-b22b-f645391e696a:rpiv-question:call_00_E
+11-09 15:48:33.241  7365  7396 I ReactNativeJS: PaseoDual: approval host render active=true items=1 currentKey=["srv_6ldXy4lma29O","bce38a4d-d125-4723-b22b-f645391e696a:rpiv-question:call_00_ET_VPAdcD
+11-09 15:48:33.337  7365  7396 I ReactNativeJS: PaseoDual: approval sync active=true items=1 kinds=question currentKey=["srv_6ldXy4lma29O","bce38a4d-d125-4723-b22b-f645391e696a:rpiv-question:call_00_E
+11-09 15:48:33.360  7365  7396 I ReactNativeJS: PaseoDual: approval host render active=true items=1 currentKey=["srv_6ldXy4lma29O","bce38a4d-d125-4723-b22b-f645391e696a:rpiv-question:call_00_ET_VPAdcD
+11-09 15:48:33.373  7365  7396 I ReactNativeJS: PaseoDual: approval overlay layout x=0 y=187.75067138671875 w=537.6693725585938 h=55.50135803222656 kind=question
+11-09 15:48:33.374  7365  7396 I ReactNativeJS: PaseoDual: approval shell contentArea x=0 y=56.80216598510742 w=537.6693725585938 h=243.6856231689453 tab=home dual=true
+11-09 15:48:33.633  7365  7396 I ReactNativeJS: PaseoDual: approval sync active=true items=1 kinds=question currentKey=["srv_6ldXy4lma29O","bce38a4d-d125-4723-b22b-f645391e696a:rpiv-question:call_00_E
+11-09 15:48:33.730  7365  7396 I ReactNativeJS: PaseoDual: approval host render active=true items=1 currentKey=["srv_6ldXy4lma29O","bce38a4d-d125-4723-b22b-f645391e696a:rpiv-question:call_00_ET_VPAdcD
+11-09 15:48:33.732  7365  7396 I ReactNativeJS: PaseoDual: approval sync active=true items=1 kinds=question currentKey=["srv_6ldXy4lma29O","bce38a4d-d125-4723-b22b-f645391e696a:rpiv-question:call_00_E
+11-09 15:48:33.748  7365  7396 I ReactNativeJS: PaseoDual: approval host render active=true items=1 currentKey=["srv_6ldXy4lma29O","bce38a4d-d125-4723-b22b-f645391e696a:rpiv-question:call_00_ET_VPAdcD
+11-09 15:49:26.597  7365  7396 I ReactNativeJS: PaseoDual: approval card unmounted key=bce38a4d-d125-4723-b22b-f645391e696a:rpiv-question:call_00_ET_VPAdcD6KDkRDpJMTC1Kd6673
+11-09 15:49:36.667  7365  7396 I ReactNativeJS: PaseoDual: approval host render active=true items=1 currentKey=- currentItem=no queue=0
+11-09 15:49:36.705  7365  7396 I ReactNativeJS: PaseoDual: approval sync active=true items=1 kinds=question currentKey=["srv_6ldXy4lma29O","bce38a4d-d125-4723-b22b-f645391e696a:rpiv-question:call_00_E
+11-09 15:49:36.779  7365  7396 I ReactNativeJS: PaseoDual: approval host render active=true items=1 currentKey=["srv_6ldXy4lma29O","bce38a4d-d125-4723-b22b-f645391e696a:rpiv-question:call_00_ET_VPAdcD
+11-09 15:49:36.800  7365  7396 I ReactNativeJS: PaseoDual: approval card mounted key=bce38a4d-d125-4723-b22b-f645391e696a:rpiv-question:call_00_ET_VPAdcD6KDkRDpJMTC1Kd6673
+11-09 15:49:36.800  7365  7396 I ReactNativeJS: PaseoDual: approval sync active=true items=1 kinds=question currentKey=["srv_6ldXy4lma29O","bce38a4d-d125-4723-b22b-f645391e696a:rpiv-question:call_00_E
+11-09 15:49:36.842  7365  7396 I ReactNativeJS: PaseoDual: approval host render active=true items=1 currentKey=["srv_6ldXy4lma29O","bce38a4d-d125-4723-b22b-f645391e696a:rpiv-question:call_00_ET_VPAdcD
+11-09 15:49:36.847  7365  7396 I ReactNativeJS: PaseoDual: approval shell contentArea x=0 y=56.80216598510742 w=537.6693725585938 h=243.6856231689453 tab=home dual=true
+11-09 15:49:36.848  7365  7396 I ReactNativeJS: PaseoDual: approval overlay layout x=0 y=187.75067138671875 w=537.6693725585938 h=55.50135803222656 kind=question
+11-09 15:50:36.632  7365  7396 I ReactNativeJS: PaseoDual: approval card unmounted key=bce38a4d-d125-4723-b22b-f645391e696a:rpiv-question:call_00_ET_VPAdcD6KDkRDpJMTC1Kd6673
+11-09 15:53:16.239  8001  8050 I ReactNativeJS: PaseoDual: approval host render active=true items=0 currentKey=- currentItem=no queue=0
+11-09 15:53:16.262  8001  8050 I ReactNativeJS: PaseoDual: approval sync active=true items=0 kinds=- currentKey=- queue=0 baseline=no effects=- bottomTab=home topReady=false topSelection=none
+11-09 15:53:16.351  8001  8050 I ReactNativeJS: PaseoDual: approval shell root x=0 y=0 w=537.6693725585938 h=348.18426513671875 dual=true
+11-09 15:53:16.351  8001  8050 I ReactNativeJS: PaseoDual: approval shell contentArea x=0 y=56.80216598510742 w=537.6693725585938 h=291.3821105957031 tab=home dual=true
+11-09 15:53:16.365  8001  8050 I ReactNativeJS: PaseoDual: approval host render active=true items=0 currentKey=- currentItem=no queue=0
+11-09 15:53:16.436  8001  8050 I ReactNativeJS: PaseoDual: approval sync active=true items=0 kinds=- currentKey=- queue=0 baseline=no effects=- bottomTab=home topReady=false topSelection=srv_6ldXy4lma
+11-09 15:53:16.454  8001  8050 I ReactNativeJS: PaseoDual: approval host render active=true items=0 currentKey=- currentItem=no queue=0
+11-09 15:53:16.581  8001  8050 I ReactNativeJS: PaseoDual: approval sync active=true items=0 kinds=- currentKey=- queue=0 baseline=no effects=- bottomTab=home topReady=false topSelection=srv_6ldXy4lma
+37678:11-09 15:59:59.645  8588  8650 I ReactNativeJS: PaseoDual: approval overlay style absoluteFillObject=undefined
+37702:11-09 15:59:59.740  8588  8650 I ReactNativeJS: PaseoDual: approval overlay style absoluteFillObject=undefined

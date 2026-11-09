@@ -83,7 +83,7 @@ export function ConsoleShell({
   return (
     <SafeAreaView style={styles.shell} edges={["top", "bottom", "left", "right"]}>
       <ConsoleTabBar alertCount={remindersResult.totalCount} activeTab={activeTab} />
-      <View style={styles.contentArea}>
+      <View style={styles.contentArea} testID="console-content-area">
         {renderTabContent()}
         {/* THOR(approval-takeover): covers the tab content while a permission request is pending. */}
         <ApprovalTakeoverHost active={dualActive} />

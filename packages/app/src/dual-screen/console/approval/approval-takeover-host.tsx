@@ -15,15 +15,14 @@ import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store"
 import { navigateToAgent } from "@/utils/navigate-to-agent";
 import { useHostRuntimeClient } from "@/runtime/host-runtime";
 import { useApprovalTakeoverSelection } from "@/agent-stream/approval-takeover-selection";
-import {
-  permissionIdentity,
-  usePermissionRequestController,
-} from "@/agent-stream/permission-request-controller";
+import { usePermissionRequestController } from "@/agent-stream/permission-request-controller";
 import { useVisibleWorkspace, visibleWorkspaceStore } from "../../shared/visible-workspace";
 import { useConsoleTabStore } from "../console-tab-store";
 import { approvalItemsFromFields, selectApprovalFields } from "./approval-takeover-selector";
 import { restoreApprovalTab } from "./approval-takeover-navigation";
 import { ApprovalTakeoverCard } from "./approval-takeover-card";
+import { ApprovalCardBoundary } from "./approval-card-boundary";
+import { useBottomOwnsRequest } from "./use-bottom-owns-request";
 import {
   applyApprovalTakeoverEffects,
   createApprovalTakeoverState,
@@ -61,7 +60,6 @@ export function ApprovalTakeoverHost({ active }: { active: boolean }) {
 
   const visibleWorkspace = useVisibleWorkspace();
   const topFocusedTab = useTopFocusedTab(visibleWorkspace.selection);
-  const selectedIdentity = useApprovalTakeoverSelection((state) => state.identity);
   const userNavigationRevision = useApprovalTakeoverSelection(
     (state) => state.userNavigationRevision,
   );
@@ -109,10 +107,7 @@ export function ApprovalTakeoverHost({ active }: { active: boolean }) {
   }, [waitingForReady]);
 
   useEffect(() => {
-    if (!active) {
-      useApprovalTakeoverSelection.getState().setIdentity(null);
-      return;
-    }
+    if (!active) return;
     // Re-read the stores in the same turn as restoration; the render snapshot can have been
     // superseded by a user navigation before this effect runs.
     const currentVisible = visibleWorkspaceStore.getSnapshot();
@@ -137,45 +132,23 @@ export function ApprovalTakeoverHost({ active }: { active: boolean }) {
       stateRef.current = state;
       invalidate();
     }
-    const selected = state.currentKey ? input.items.get(state.currentKey) : null;
-    useApprovalTakeoverSelection
-      .getState()
-      .setIdentity(
-        selected ? permissionIdentity(selected.serverId, selected.permission.key) : null,
-      );
     applyApprovalTakeoverEffects(effects, {
       navigateToAgent,
       navigateToWorkspace,
       setBottomTab,
       restoreTab: restoreApprovalTab,
     });
-  }, [active, input, setBottomTab, preempt]);
-
-  useEffect(
-    () => () => {
-      useApprovalTakeoverSelection.getState().setIdentity(null);
-    },
-    [],
-  );
+  }, [active, input, items, setBottomTab, preempt]);
 
   const state = stateRef.current;
   const currentItem = state.currentKey ? (items.get(state.currentKey) ?? null) : null;
-  if (
-    !active ||
-    !currentItem ||
-    selectedIdentity !== permissionIdentity(currentItem.serverId, currentItem.permission.key)
-  ) {
-    return null;
-  }
+  if (!active || !currentItem) return null;
 
   const position = state.queue.indexOf(currentItem.key) + 1;
   return (
-    <CurrentApproval
-      key={currentItem.key}
-      item={currentItem}
-      position={position}
-      total={state.queue.length}
-    />
+    <ApprovalCardBoundary key={currentItem.key}>
+      <CurrentApproval item={currentItem} position={position} total={state.queue.length} />
+    </ApprovalCardBoundary>
   );
 }
 
@@ -195,6 +168,8 @@ function CurrentApproval({
     serverId: item.serverId,
     surface: "bottom",
   });
+  // THOR(approval-takeover): the upper card turns read-only only after this card has committed.
+  useBottomOwnsRequest(item.serverId, item.permission.key);
   return (
     <ApprovalTakeoverCard item={item} controller={controller} position={position} total={total} />
   );

@@ -10,7 +10,15 @@ const state = vi.hoisted(() => ({
   files: [] as unknown[],
   diffLoading: false,
   directory: "/work/thor" as string | null,
+  statusDirty: true,
   updatePreferences: vi.fn(),
+}));
+
+const invalidateCheckoutGitQueries = vi.hoisted(() => vi.fn(async () => {}));
+
+vi.mock("@/git/query-keys", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  invalidateCheckoutGitQueriesForClient: invalidateCheckoutGitQueries,
 }));
 
 vi.mock("@floating-ui/react-native", () => ({
@@ -43,6 +51,7 @@ vi.mock("@/git/use-status-query", () => ({
       upstreamRef: "refs/remotes/origin/main",
       currentBranch: "main",
       isGit: true,
+      isDirty: state.statusDirty,
     },
   }),
 }));
@@ -198,6 +207,8 @@ let openTab: ReturnType<typeof vi.spyOn> | null = null;
 beforeEach(() => {
   vi.stubGlobal("React", React);
   state.controllerInput = null;
+  state.statusDirty = true;
+  invalidateCheckoutGitQueries.mockClear();
   state.files = [
     { path: "src/a.ts", isNew: false, isDeleted: false, additions: 1, deletions: 0, hunks: [] },
     { path: "src/b.ts", isNew: true, isDeleted: false, additions: 0, deletions: 2, hunks: [] },
@@ -378,5 +389,31 @@ describe("ConsoleGitTab", () => {
     state.gitActions = { primary: null, secondary: [action("pull"), action("push")], menu: [] };
     render(<ConsoleGitTab />);
     expect(screen.getByTestId("console-git-commit").getAttribute("aria-disabled")).toBe("true");
+  });
+
+  // Gate A, fix3: the action row is built from the checkout status, which only a daemon push
+  // refreshes, while the change list is subscription-fed. A repository changed by another client
+  // left a stale "clean" status behind: the policy then had no commit action, the button rendered
+  // disabled without a handler, and the tap silently did nothing at all.
+  it("refreshes the checkout status when the tab opens", () => {
+    setActions();
+    render(<ConsoleGitTab />);
+    expect(invalidateCheckoutGitQueries).toHaveBeenCalledWith(expect.anything(), {
+      serverId: "host",
+      cwd: "/work/thor",
+    });
+    expect(invalidateCheckoutGitQueries).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks for the status again when the list shows changes that the status calls clean", () => {
+    setActions();
+    state.statusDirty = false;
+    const { rerender } = render(<ConsoleGitTab />);
+    expect(invalidateCheckoutGitQueries).toHaveBeenCalledTimes(2);
+    // The status answers again and still says clean: the tab must not keep asking, or the effect
+    // would loop on every refetch.
+    state.files = [...state.files];
+    rerender(<ConsoleGitTab />);
+    expect(invalidateCheckoutGitQueries).toHaveBeenCalledTimes(2);
   });
 });
