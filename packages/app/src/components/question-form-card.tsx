@@ -932,7 +932,12 @@ function TakeoverQuestionCard({
           {paginated ? null : queueBadge}
           {wrapFocusSlot(
             focusSlot,
-            { id: QUESTION_DISMISS_FOCUS_ID, onActivate: view.onDismiss, stretch: true },
+            {
+              id: QUESTION_DISMISS_FOCUS_ID,
+              onActivate: view.onDismiss,
+              stretch: true,
+              shape: "pill",
+            },
             <Button
               variant="secondary"
               leftIcon={badges?.deny}
@@ -948,7 +953,12 @@ function TakeoverQuestionCard({
           )}
           {wrapFocusSlot(
             focusSlot,
-            { id: QUESTION_PRIMARY_FOCUS_ID, onActivate: view.onPrimaryAction, stretch: true },
+            {
+              id: QUESTION_PRIMARY_FOCUS_ID,
+              onActivate: view.onPrimaryAction,
+              stretch: true,
+              shape: "pill",
+            },
             <Button
               variant="default"
               leftIcon={badges?.primary}

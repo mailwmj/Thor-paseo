@@ -5,6 +5,7 @@ import { ArrowLeft } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { ThorFocusTarget } from "../focus/thor-focus-target";
+import type { ThorFocusShape } from "../focus/focus-store";
 import { THOR_BOTTOM, thorBottomType } from "../shared/thor-ui";
 
 /** The cursor id of a subpage's back button; the page's own stops sort below it. */
@@ -54,6 +55,8 @@ export function ConsolePageHeader({
     trailingInitial?: boolean;
     /** The trailing control's own corner radius; a pill passes its half-height. */
     trailingRadius?: number;
+    /** The trailing control's shape; a capsule passes `pill` so its ring is a pill too. */
+    trailingShape?: ThorFocusShape;
   };
 }) {
   const { t } = useTranslation();
@@ -92,6 +95,7 @@ export function ConsolePageHeader({
               onActivate={focus.trailingActivate}
               initial={focus.trailingInitial}
               radius={focus.trailingRadius ?? HEADER_FOCUS_RADIUS}
+              shape={focus.trailingShape}
             >
               {trailing}
             </ThorFocusTarget>

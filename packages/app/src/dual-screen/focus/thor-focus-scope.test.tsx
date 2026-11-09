@@ -12,6 +12,14 @@ vi.mock("react-native-reanimated", async () => ({
 
 const noop = () => {};
 
+/**
+ * The corner radius a ring layer drew. React Native Web writes the four corners separately, so
+ * reading one of them is what tells a pill from a rounded rectangle.
+ */
+function cornerRadius(element: HTMLElement): string {
+  return element.style.getPropertyValue("border-top-left-radius");
+}
+
 // Module scope: the lint rules for inline props are about re-renders, and these record calls.
 const selected: string[] = [];
 const recordSelection = (tab: string) => {
@@ -39,6 +47,15 @@ function FocusRow({
     setRect({ x: 12, y: top, width: 500, height: 64 });
   }, [setRect, top]);
   return <div data-testid={`row-${id}`} />;
+}
+
+/** A pill the cursor can land on — a `Button`, a tab segment — drawn with full corners. */
+function PillRow({ id }: { id: string }) {
+  const { setRect } = useThorFocusRegistration({ id, radius: 22, shape: "pill" });
+  useEffect(() => {
+    setRect({ x: 12, y: 4, width: 90, height: 44 });
+  }, [setRect]);
+  return <div data-testid={`pill-${id}`} />;
 }
 
 /**
@@ -79,8 +96,7 @@ function pageBody(page: string) {
   );
 }
 
-/** A tab bar segment: landing on it selects its tab, the way the real segments do. */
-function TabSegment({
+/** A tab bar segment: landing on it selects its tab, the way the real segments do. */ function TabSegment({
   id,
   left,
   tab,
@@ -227,6 +243,38 @@ describe("the focus cursor on the lower screen", () => {
 
     act(() => thorFocus.move("down"));
     expect(thorFocus.getSnapshot().focusedId).toBe("tile-git");
+  });
+
+  it("draws a pill's ring as a pill, not as a rounded rectangle (card R1-04)", () => {
+    render(
+      <ThorFocusScope root>
+        <ThorFocusScope group="content" initialFocusId="pill">
+          <PillRow id="pill" />
+        </ThorFocusScope>
+      </ThorFocusScope>,
+    );
+
+    act(() => thorFocus.move("down"));
+    expect(thorFocus.getSnapshot().ring?.shape).toBe("pill");
+    // Both layers take the element's own shape: the highlight must not show its corners either.
+    expect(cornerRadius(screen.getByTestId("thor-focus-ring"))).toBe("9999px");
+    expect(cornerRadius(screen.getByTestId("thor-focus-ring-highlight"))).toBe("9999px");
+  });
+
+  it("keeps the element's own corners for a rectangle", () => {
+    render(
+      <ThorFocusScope root>
+        <ThorFocusScope group="content" initialFocusId="row">
+          <FocusRow id="row" top={120} />
+        </ThorFocusScope>
+      </ThorFocusScope>,
+    );
+
+    act(() => thorFocus.move("down"));
+    expect(thorFocus.getSnapshot().ring?.shape).toBe("rect");
+    // The row's radius is 6; the ring sits 4 outside it.
+    expect(cornerRadius(screen.getByTestId("thor-focus-ring"))).toBe("10px");
+    expect(cornerRadius(screen.getByTestId("thor-focus-ring-highlight"))).toBe("6px");
   });
 
   it("shows the ring again after coming back from a subpage (screenshot 28b)", () => {

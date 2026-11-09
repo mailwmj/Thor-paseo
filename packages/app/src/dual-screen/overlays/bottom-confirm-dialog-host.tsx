@@ -290,6 +290,8 @@ function ConfirmFocus({
       onActivate={onActivate}
       initial={initial}
       radius={SHEET_ACTION_RADIUS}
+      // The button is drawn as a pill, so its ring is one too (card R1-04).
+      shape="pill"
       style={styles.actionSlot}
     >
       {children}

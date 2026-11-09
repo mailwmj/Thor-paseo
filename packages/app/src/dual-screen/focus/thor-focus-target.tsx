@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { View, type StyleProp, type ViewStyle } from "react-native";
 
 import { useThorFocusable } from "./thor-focus-scope";
+import type { ThorFocusShape } from "./focus-store";
 
 /**
  * THOR(ux-v2): one element the lower screen's cursor can stand on (card S-12).
@@ -16,6 +17,7 @@ export function ThorFocusTarget({
   onActivate,
   onFocus,
   radius,
+  shape,
   initial,
   scrollIntoView,
   style,
@@ -27,6 +29,8 @@ export function ThorFocusTarget({
   onFocus?: () => void;
   /** The wrapped element's own corner radius; the ring grows it by 4. */
   radius?: number;
+  /** `pill` for an element drawn as a pill: the ring takes the same full corners (card R1-04). */
+  shape?: ThorFocusShape;
   /** The band's first stop (see `useThorFocusable`). */
   initial?: boolean;
   scrollIntoView?: () => void;
@@ -39,6 +43,7 @@ export function ThorFocusTarget({
     onActivate,
     onFocus,
     radius,
+    shape,
     initial,
     scrollIntoView,
   });

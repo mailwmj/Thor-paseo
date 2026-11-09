@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
  * screen and the sidebar never pull that tree in. Without a slot the element is drawn as it is.
  *
  * `initial` marks the card's first stop: the cross lands there when the card takes the screen.
+ * `shape` says how the element is drawn, so its ring can take the same corners (card R1-04).
  */
 export interface FocusSlotSpec {
   id: string;
@@ -19,6 +20,8 @@ export interface FocusSlotSpec {
    * stop dividing the width between them.
    */
   stretch?: boolean;
+  /** `pill` for an element drawn as a pill; the lower screen's ring is a pill too. */
+  shape?: "rect" | "pill";
 }
 
 export type FocusSlot = (spec: FocusSlotSpec, node: ReactNode) => ReactNode;

@@ -38,13 +38,17 @@ export function gitActionFocusId(id: ConsoleGitActionId): string {
   return `console-git-action-focus-${id}`;
 }
 
-/** `theme.borderRadius.md`; a stylesheet value cannot be read outside one. */
+/** `theme.borderRadius.md`; a stylesheet value cannot be read outside one. For a non-pill. */
 const GIT_ACTION_RADIUS = 8;
 
 /** The header's cursor stops (card S-12); module-level so the header's props stay stable. */
 const GIT_HEADER_FOCUS = { page: "git" } as const;
 // The branch pill's own corners: half of its 32dp height.
-const GIT_HEADER_FOCUS_WITH_PILL = { page: "git", trailingRadius: 16 } as const;
+const GIT_HEADER_FOCUS_WITH_PILL = {
+  page: "git",
+  trailingRadius: 16,
+  trailingShape: "pill",
+} as const;
 
 /**
  * The lower screen's Git tab. The workspace comes from the upper screen's published selection;
@@ -285,6 +289,8 @@ function GitActionButton({
     id: gitActionFocusId(id),
     onActivate: runnable ? handlePress : undefined,
     radius: GIT_ACTION_RADIUS,
+    // The button itself is drawn as a pill, so the ring must be one too (card R1-04).
+    shape: "pill",
     initial,
   });
   return (

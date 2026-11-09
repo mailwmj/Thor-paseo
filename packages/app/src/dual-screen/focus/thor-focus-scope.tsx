@@ -13,7 +13,7 @@ import { View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "re
 import { StyleSheet } from "react-native-unistyles";
 
 import type { ThorFocusRect } from "./focus-geometry";
-import { thorFocus, type ThorFocusGroup } from "./focus-store";
+import { thorFocus, type ThorFocusGroup, type ThorFocusShape } from "./focus-store";
 import { ThorFocusRingLayer } from "./thor-focus-ring";
 
 /**
@@ -44,6 +44,8 @@ export interface ThorFocusableOptions {
   onFocus?: () => void;
   /** The element's own corner radius; the ring grows it by 4. */
   radius?: number;
+  /** `pill` for a control drawn as a pill: the ring takes the same full corners (card R1-04). */
+  shape?: ThorFocusShape;
   /**
    * The band's first stop (UX-v2 card S-12): where the cross lands when it enters the band or when
    * its page comes back. Only one element per band should set it.
@@ -73,6 +75,7 @@ export function useThorFocusRegistration(options: ThorFocusableOptions): {
   focused: boolean;
 } {
   const { id, radius = 0, initial = false } = options;
+  const shape = options.shape ?? "rect";
   const scope = useContext(ThorFocusScopeContext);
   const callbacksRef = useRef(options);
   callbacksRef.current = options;
@@ -88,12 +91,13 @@ export function useThorFocusRegistration(options: ThorFocusableOptions): {
       trapId,
       initial,
       radius,
+      shape,
       onActivate: () => callbacksRef.current.onActivate?.(),
       onFocus: () => callbacksRef.current.onFocus?.(),
       scrollIntoView: () => callbacksRef.current.scrollIntoView?.(),
     });
     return () => thorFocus.unregister(id);
-  }, [group, id, initial, radius, trapId]);
+  }, [group, id, initial, radius, shape, trapId]);
 
   const setRect = useCallback(
     (rect: ThorFocusRect | null) => {

@@ -28,6 +28,12 @@ import {
 /** The two bands the cursor moves between: the tab bar above, the page below. */
 export type ThorFocusGroup = "tabbar" | "content";
 
+/**
+ * What the ring takes its corners from (UX-v2 card R1-04): the element's own radius, or a full
+ * pill for the controls that are drawn as pills (a `Button`, a tab segment, the branch capsule).
+ */
+export type ThorFocusShape = "rect" | "pill";
+
 interface ThorFocusRegistration {
   id: string;
   group: ThorFocusGroup;
@@ -40,6 +46,7 @@ interface ThorFocusRegistration {
    */
   initial?: boolean;
   radius: number;
+  shape: ThorFocusShape;
   rect: ThorFocusRect | null;
   onActivate: (() => void) | undefined;
   /** Runs when the cursor lands here; a tab segment uses it to switch tabs. */
@@ -48,13 +55,18 @@ interface ThorFocusRegistration {
   scrollIntoView: (() => void) | undefined;
 }
 
+/** A registration without the fields the store owns; `shape` falls back to the element's rect. */
+type ThorFocusRegistrationInput = Omit<ThorFocusRegistration, "id" | "rect" | "shape"> & {
+  shape?: ThorFocusShape;
+};
+
 export interface ThorFocusSnapshot {
   /** The element holding the cursor, showing or hidden. */
   focusedId: string | null;
   /** Whether the ring is drawn. A touch hides it without forgetting where it was. */
   visible: boolean;
   /** Surface-relative geometry of the focused element, for the ring. */
-  ring: { rect: ThorFocusRect; radius: number } | null;
+  ring: { rect: ThorFocusRect; radius: number; shape: ThorFocusShape } | null;
 }
 
 const EMPTY: ThorFocusSnapshot = { focusedId: null, visible: false, ring: null };
@@ -98,7 +110,7 @@ export function createThorFocusStore() {
     if (!id) return null;
     const registration = registrations.get(id);
     if (!registration?.rect) return null;
-    return { rect: registration.rect, radius: registration.radius };
+    return { rect: registration.rect, radius: registration.radius, shape: registration.shape };
   }
 
   function publishFocus(id: string | null, visible: boolean) {
@@ -185,8 +197,13 @@ export function createThorFocusStore() {
     },
 
     /** An element joined a page. Registering never moves the cursor: only a press does. */
-    register(id: string, registration: Omit<ThorFocusRegistration, "id" | "rect">) {
-      registrations.set(id, { ...registration, id, rect: null });
+    register(id: string, registration: ThorFocusRegistrationInput) {
+      registrations.set(id, {
+        ...registration,
+        id,
+        shape: registration.shape ?? "rect",
+        rect: null,
+      });
     },
 
     /**
