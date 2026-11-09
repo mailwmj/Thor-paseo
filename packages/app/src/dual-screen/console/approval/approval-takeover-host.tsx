@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { View } from "react-native";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useApprovalPreemption } from "../../overlays/approval-preemption";
 import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/shallow";
@@ -18,7 +17,6 @@ import { useHostRuntimeClient } from "@/runtime/host-runtime";
 import { useApprovalTakeoverSelection } from "@/agent-stream/approval-takeover-selection";
 import { usePermissionRequestController } from "@/agent-stream/permission-request-controller";
 import { useVisibleWorkspace, visibleWorkspaceStore } from "../../shared/visible-workspace";
-import { dualLog } from "../../dual-screen-connection";
 import { useConsoleTabStore } from "../console-tab-store";
 import { approvalItemsFromFields, selectApprovalFields } from "./approval-takeover-selector";
 import { restoreApprovalTab } from "./approval-takeover-navigation";
@@ -42,9 +40,6 @@ interface TopFocusedTab {
 const RESTORE_READY_TIMEOUT_MS = 10_000;
 
 const NO_TOP_FOCUSED_TAB: TopFocusedTab = { tabId: null, target: null, paneId: null };
-
-// THOR(diag): A8 覆盖层诊断，合并前删除。
-const probeStyle = { position: "absolute" as const, left: 0, top: 0, width: 0, height: 0 };
 
 /**
  * Bottom-screen approval takeover.
@@ -72,12 +67,6 @@ export function ApprovalTakeoverHost({ active }: { active: boolean }) {
   const setBottomTab = useConsoleTabStore((state) => state.setActiveTab);
 
   const [restoreTimedOut, setRestoreTimedOut] = useState(false);
-  // THOR(diag): A8 覆盖层诊断，合并前删除。
-  const measureProbe = useCallback(() => {
-    probeRef.current?.measureInWindow((x, y, w, h) => {
-      dualLog(`approval host probe x=${x} y=${y} w=${w} h=${h}`);
-    });
-  }, []);
   const input = useMemo<ApprovalTakeoverSyncInput>(
     () => ({
       items,
@@ -104,9 +93,6 @@ export function ApprovalTakeoverHost({ active }: { active: boolean }) {
   );
 
   const stateRef = useRef(createApprovalTakeoverState());
-  // THOR(diag): A8 覆盖层诊断，合并前删除。
-  const diagLast = useRef<string>("");
-  const probeRef = useRef<View>(null);
   const [, invalidate] = useReducer((version: number) => version + 1, 0);
   const waitingForReady =
     stateRef.current.currentKey === null && stateRef.current.baseline !== null;
@@ -139,22 +125,6 @@ export function ApprovalTakeoverHost({ active }: { active: boolean }) {
       topPaneId: currentTab.paneId,
     };
     const { state, effects } = syncApprovalTakeover(stateRef.current, currentInput);
-    // THOR(diag): A8 覆盖层诊断，合并前删除。
-    {
-      const kinds = [...items.values()].map((entry) => entry.permission.request.kind).join("|");
-      const signature = `${active}|${items.size}|${kinds}|${state.currentKey ?? "-"}|${state.queue.length}|${Object.keys(effects).join(",")}|${currentInput.bottomTab}|${String(currentInput.topReady)}`;
-      if (diagLast.current !== signature) {
-        diagLast.current = signature;
-        dualLog(
-          `approval sync active=${active} items=${items.size} kinds=${kinds || "-"} ` +
-            `currentKey=${state.currentKey ?? "-"} queue=${state.queue.length} ` +
-            `baseline=${state.baseline ? "yes" : "no"} ` +
-            `effects=${Object.keys(effects).join(",") || "-"} ` +
-            `bottomTab=${currentInput.bottomTab} topReady=${String(currentInput.topReady)} ` +
-            `topSelection=${currentInput.topSelection ? `${currentInput.topSelection.serverId}/${currentInput.topSelection.workspaceId ?? "-"}` : "none"}`,
-        );
-      }
-    }
     if (!stateRef.current.currentKey && state.currentKey) {
       preempt();
     }
@@ -172,29 +142,13 @@ export function ApprovalTakeoverHost({ active }: { active: boolean }) {
 
   const state = stateRef.current;
   const currentItem = state.currentKey ? (items.get(state.currentKey) ?? null) : null;
-  // THOR(diag): A8 覆盖层诊断，合并前删除。
-  {
-    const signature = `render|${active}|${items.size}|${state.currentKey ?? "-"}|${currentItem ? "item" : "no-item"}`;
-    if (diagLast.current !== signature) {
-      diagLast.current = signature;
-      dualLog(
-        `approval host render active=${active} items=${items.size} ` +
-          `currentKey=${state.currentKey ?? "-"} currentItem=${currentItem ? "yes" : "no"} ` +
-          `queue=${state.queue.length}`,
-      );
-    }
-  }
   if (!active || !currentItem) return null;
 
   const position = state.queue.indexOf(currentItem.key) + 1;
   return (
-    <>
-      {/* THOR(diag): A8 覆盖层诊断，合并前删除。量出宿主所在容器的左上角。 */}
-      <View ref={probeRef} collapsable={false} style={probeStyle} onLayout={measureProbe} />
-      <ApprovalCardBoundary key={currentItem.key}>
-        <CurrentApproval item={currentItem} position={position} total={state.queue.length} />
-      </ApprovalCardBoundary>
-    </>
+    <ApprovalCardBoundary key={currentItem.key}>
+      <CurrentApproval item={currentItem} position={position} total={state.queue.length} />
+    </ApprovalCardBoundary>
   );
 }
 

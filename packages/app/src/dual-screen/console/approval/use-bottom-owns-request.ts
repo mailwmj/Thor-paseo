@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 import { useApprovalTakeoverSelection } from "@/agent-stream/approval-takeover-selection";
 import { permissionIdentity } from "@/agent-stream/permission-request-controller";
-import { dualLog } from "../../dual-screen-connection";
 
 /**
  * Publishes the request the lower card shows, which is what turns the upper card read-only and
@@ -17,11 +16,9 @@ export function useBottomOwnsRequest(serverId: string, key: string): void {
     const identity = permissionIdentity(serverId, key);
     const selection = useApprovalTakeoverSelection;
     selection.getState().setIdentity(identity);
-    dualLog(`approval card mounted key=${key}`);
     return () => {
       // A successor card publishes in the same commit; only clear what this card published.
       if (selection.getState().identity === identity) selection.getState().setIdentity(null);
-      dualLog(`approval card unmounted key=${key}`);
     };
   }, [serverId, key]);
 }

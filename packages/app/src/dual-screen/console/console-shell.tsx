@@ -1,5 +1,5 @@
-import { useCallback, useEffect } from "react";
-import { ScrollView, View, type LayoutChangeEvent } from "react-native";
+import { useEffect } from "react";
+import { ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StyleSheet } from "react-native-unistyles";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -42,25 +42,6 @@ export function ConsoleShell({
     dualLog(`bottom ime hook ${imeDp.toFixed(1)}dp`);
   }, [imeDp]);
 
-  // THOR(diag): A8 覆盖层诊断，合并前删除。
-  const logShellLayout = useCallback(
-    (event: LayoutChangeEvent) => {
-      const { x, y, width, height } = event.nativeEvent.layout;
-      dualLog(`approval shell root x=${x} y=${y} w=${width} h=${height} dual=${dualActive}`);
-    },
-    [dualActive],
-  );
-  const logContentAreaLayout = useCallback(
-    (event: LayoutChangeEvent) => {
-      const { x, y, width, height } = event.nativeEvent.layout;
-      dualLog(
-        `approval shell contentArea x=${x} y=${y} w=${width} h=${height} ` +
-          `tab=${activeTab} dual=${dualActive}`,
-      );
-    },
-    [activeTab, dualActive],
-  );
-
   const renderTabContent = () => {
     if (activeTab === "home") {
       return (
@@ -100,19 +81,9 @@ export function ConsoleShell({
   };
 
   return (
-    <SafeAreaView
-      style={styles.shell}
-      edges={["top", "bottom", "left", "right"]}
-      // THOR(diag): A8 覆盖层诊断，合并前删除。
-      onLayout={logShellLayout}
-    >
+    <SafeAreaView style={styles.shell} edges={["top", "bottom", "left", "right"]}>
       <ConsoleTabBar alertCount={remindersResult.totalCount} activeTab={activeTab} />
-      <View
-        style={styles.contentArea}
-        testID="console-content-area"
-        // THOR(diag): A8 覆盖层诊断，合并前删除。
-        onLayout={logContentAreaLayout}
-      >
+      <View style={styles.contentArea} testID="console-content-area">
         {renderTabContent()}
         {/* THOR(approval-takeover): covers the tab content while a permission request is pending. */}
         <ApprovalTakeoverHost active={dualActive} />
