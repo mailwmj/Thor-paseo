@@ -1,7 +1,10 @@
+import { useEffect } from "react";
 import { useHostRuntimeClient } from "@/runtime/host-runtime";
 import { usePermissionRequestController } from "@/agent-stream/permission-request-controller";
 import { ApprovalCardBoundary } from "./approval-card-boundary";
 import { ApprovalTakeoverCard } from "./approval-takeover-card";
+import { approvalKeyActions } from "./approval-key-actions";
+import { resolveApprovalKeyResponse } from "./approval-key-response";
 import { useBottomApprovalStore, type BottomApproval } from "./bottom-approval-store";
 import { useBottomOwnsRequest } from "./use-bottom-owns-request";
 
@@ -44,6 +47,17 @@ function CurrentApproval({ card, pageHeight }: { card: BottomApproval; pageHeigh
   });
   // THOR(approval-takeover): the upper card turns read-only only after this card has mounted.
   useBottomOwnsRequest(item.serverId, item.permission.key);
+  // THOR(gamepad-keys): A allows and B denies through this card's own controller (P2-UX §4).
+  useEffect(
+    () =>
+      approvalKeyActions.register((behavior) => {
+        const response = resolveApprovalKeyResponse(item.permission.request, behavior);
+        if (!response) return false;
+        controller.respond(response);
+        return true;
+      }),
+    [item.permission.request, controller],
+  );
   return (
     <ApprovalTakeoverCard
       item={item}

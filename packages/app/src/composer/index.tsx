@@ -136,6 +136,8 @@ import type { KeyboardActionDefinition } from "@/keyboard/keyboard-action-dispat
 import type { MessageInputKeyboardActionKind } from "@/keyboard/actions";
 import { submitAgentInput } from "@/composer/submit";
 import { ComposerRecall } from "@/composer/recall";
+// THOR(bottom-keys): the lower composer registers itself so gamepad X can focus it.
+import { bottomSurfaceFocus } from "@/composer/bottom-surface-focus";
 import { createMessageSubmissionWriter } from "@/composer/submission/writer";
 import { ComposerKeyboardScopeProvider, useComposerKeyboardScope } from "@/composer/keyboard-scope";
 import { useAppSettings } from "@/hooks/use-settings";
@@ -1571,6 +1573,13 @@ function ComposerContentImpl({
   useEffect(() => {
     onFocusInput?.(focusInput);
   }, [focusInput, onFocusInput]);
+
+  // THOR(bottom-keys): the one composer on the lower surface is what X focuses; the upper root's
+  // composers never register here.
+  useEffect(() => {
+    if (!isBottomSurface || readOnly) return;
+    return bottomSurfaceFocus.register(() => messageInputRef.current?.focus());
+  }, [isBottomSurface, readOnly]);
 
   const submitMessage = useCallback(
     async (text: string, submitAttachments: ComposerAttachment[]) => {
