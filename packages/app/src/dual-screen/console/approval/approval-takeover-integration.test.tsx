@@ -45,6 +45,12 @@ vi.mock("react-native-draggable-flatlist", () => ({
   ShadowDecorator: ({ children }: { children?: React.ReactNode }) => children,
   useDraggableFlatListContext: () => ({ activeKey: null }),
 }));
+// Each tab content has its own suite. Mounting them here would drag the upstream screens (and the
+// packages their comboboxes need) into this graph, which the unit environment cannot parse; the
+// takeover only needs the shell around the content.
+vi.mock("@/dual-screen/console/tabs/status-tab", () => ({ ConsoleStatusTab: () => null }));
+vi.mock("@/dual-screen/console/tabs/usage-tab", () => ({ ConsoleUsageTab: () => null }));
+vi.mock("@/dual-screen/console/tabs/more-tab", () => ({ ConsoleMoreTab: () => null }));
 vi.mock("@/runtime/host-runtime", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/runtime/host-runtime")>()),
   useHostRuntimeClient: (serverId: string) =>

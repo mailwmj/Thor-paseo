@@ -17,6 +17,13 @@ vi.mock("@/stores/navigation-active-workspace-store", () => ({
   navigateToWorkspace: (input: unknown) => navigateToWorkspaceMock(input),
 }));
 
+// The tab content the shell mounts is each tab's own suite. The real tabs pull the upstream
+// screens (and the packages their comboboxes need) into the shell's module graph, which this
+// environment cannot parse; these mocks stand in for them by name.
+vi.mock("@/dual-screen/console/tabs/status-tab", () => ({ ConsoleStatusTab: () => "status-tab" }));
+vi.mock("@/dual-screen/console/tabs/usage-tab", () => ({ ConsoleUsageTab: () => "usage-tab" }));
+vi.mock("@/dual-screen/console/tabs/more-tab", () => ({ ConsoleMoreTab: () => "more-tab" }));
+
 // The package resolves to its untranspiled `src` entry in this test environment; the console
 // workspaces tab only needs the nestable container to render its rows.
 vi.mock("react-native-draggable-flatlist", () => ({
@@ -466,7 +473,7 @@ describe("ConsoleShell", () => {
     });
 
     expect(useConsoleTabStore.getState().activeTab).toBe("status");
-    expect(container?.querySelector('[data-testid="console-status-tab"]')).not.toBeNull();
+    expect(container?.textContent).toContain("status-tab");
     // The reminder is a pointer at the session, not a jump to the upper screen.
     expect(navigateToAgentMock).not.toHaveBeenCalled();
   });
@@ -491,17 +498,17 @@ describe("ConsoleShell", () => {
     expect(projectsContent?.textContent).toBe("");
   });
 
-  it("renders empty status, usage and more tabs without '开发中' copy", () => {
+  it("mounts the status, usage and more tabs without '开发中' copy", () => {
     setSessionStoreState([], []);
 
     act(() => {
       root?.render(<ConsoleShell />);
     });
 
-    const expectedContainerIds = {
-      status: "console-status-tab",
-      usage: "console-usage-tab",
-      more: "console-more-tab",
+    const expectedMarkers = {
+      status: "status-tab",
+      usage: "usage-tab",
+      more: "more-tab",
     } as const;
     for (const tab of ["status", "usage", "more"] as const) {
       const tabButton = container?.querySelector(`[data-testid="console-tab-${tab}"]`);
@@ -510,10 +517,11 @@ describe("ConsoleShell", () => {
         tabButton?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
       });
 
-      const tabContent = container?.querySelector(`[data-testid="${expectedContainerIds[tab]}"]`);
+      const tabContent = container?.querySelector('[data-testid="console-content-area"]');
       expect(tabContent).not.toBeNull();
-      // Must be completely empty: textContent must be strictly empty string
-      expect(tabContent?.textContent).toBe("");
+      // The tab's own component is what fills the content area — and nothing else is in there.
+      expect(tabContent?.textContent).toBe(expectedMarkers[tab]);
+      expect(tabContent?.textContent).not.toContain("开发中");
     }
   });
 
@@ -530,7 +538,7 @@ describe("ConsoleShell", () => {
     act(() => {
       moreTab?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
-    expect(container?.querySelector('[data-testid="console-more-tab"]')).not.toBeNull();
+    expect(container?.textContent).toContain("more-tab");
 
     // Unmount
     act(() => {
@@ -548,7 +556,7 @@ describe("ConsoleShell", () => {
     });
 
     // Verify it remounts with the 'more' tab still active
-    expect(newContainer.querySelector('[data-testid="console-more-tab"]')).not.toBeNull();
+    expect(newContainer.textContent).toContain("more-tab");
     expect(newContainer.querySelector('[data-testid="console-input-empty"]')).toBeNull();
 
     act(() => {
