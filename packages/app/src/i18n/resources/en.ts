@@ -23,8 +23,11 @@ export const en = {
   },
   console: {
     tabs: {
-      home: "Home",
-      workspaces: "Workspaces",
+      input: "Input",
+      projects: "Projects",
+      status: "Status",
+      usage: "Usage",
+      more: "More",
       files: "Files",
       newAgent: "New agent",
       git: "Git",

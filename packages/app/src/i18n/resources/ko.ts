@@ -27,8 +27,11 @@ export const ko: TranslationResources = {
   },
   console: {
     tabs: {
-      home: "홈",
-      workspaces: "워크스페이스",
+      input: "입력",
+      projects: "프로젝트",
+      status: "상태",
+      usage: "사용량",
+      more: "더 보기",
       files: "파일",
       newAgent: "새 에이전트",
       git: "Git",

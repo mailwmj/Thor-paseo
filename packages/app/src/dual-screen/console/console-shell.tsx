@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import { ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StyleSheet } from "react-native-unistyles";
@@ -11,7 +11,9 @@ import { ApprovalTakeoverHost } from "./approval/approval-takeover-host";
 import { HomeReminderRow } from "./home-reminder-row";
 import { useConsoleReminders } from "./reminders-model";
 import { ConsoleWorkspacesTab } from "./console-workspaces-tab";
-import { ConsoleGitTab } from "./console-git-tab";
+import { ConsoleStatusTab } from "./tabs/status-tab";
+import { ConsoleUsageTab } from "./tabs/usage-tab";
+import { ConsoleMoreTab } from "./tabs/more-tab";
 
 /**
  * Reserved height for the persistent composer dock introduced in P2-06.
@@ -28,6 +30,7 @@ export function ConsoleShell({
   const dualActive = useDualActive();
 
   const activeTab = useConsoleTabStore((state) => state.activeTab);
+  const setActiveTab = useConsoleTabStore((state) => state.setActiveTab);
   const remindersResult = useConsoleReminders();
 
   useEffect(() => {
@@ -42,48 +45,55 @@ export function ConsoleShell({
     dualLog(`bottom ime hook ${imeDp.toFixed(1)}dp`);
   }, [imeDp]);
 
-  const renderTabContent = () => {
-    if (activeTab === "home") {
-      return (
-        <ScrollView
-          contentContainerStyle={styles.homeScrollContent}
-          style={styles.homeScrollView}
-          testID="console-home-content"
-        >
-          {remindersResult.totalCount > 0 ? (
-            <View style={styles.remindersList} testID="home-reminders-list">
-              {remindersResult.displayReminders.map((reminder) => (
-                <HomeReminderRow key={reminder.id} reminder={reminder} />
-              ))}
-              {remindersResult.remainingCount > 0 ? (
-                <View style={styles.moreRemindersRow} testID="more-reminders-badge">
-                  <StatusBadge
-                    label={`+${remindersResult.remainingCount}`}
-                    variant="muted"
-                    size="sm"
-                  />
-                </View>
-              ) : null}
-            </View>
-          ) : (
-            <View style={styles.emptyContainer} testID="home-empty-container" />
-          )}
-        </ScrollView>
-      );
+  // P2-UX §3b: a reminder is a pointer at the session, not a jump — the status tab does the jump.
+  const handleReminderPress = useCallback(() => {
+    setActiveTab("status");
+  }, [setActiveTab]);
+
+  const renderInputTab = () => {
+    if (remindersResult.totalCount === 0) {
+      return <View style={styles.emptyContainer} testID="console-input-empty" />;
     }
-    if (activeTab === "workspaces") {
+    return (
+      <ScrollView
+        contentContainerStyle={styles.reminderScrollContent}
+        style={styles.scrollView}
+        testID="console-input-content"
+      >
+        <View style={styles.remindersList} testID="input-reminders-list">
+          {remindersResult.displayReminders.map((reminder) => (
+            <HomeReminderRow key={reminder.id} reminder={reminder} onPress={handleReminderPress} />
+          ))}
+          {remindersResult.remainingCount > 0 ? (
+            <View style={styles.moreRemindersRow} testID="more-reminders-badge">
+              <StatusBadge label={`+${remindersResult.remainingCount}`} variant="muted" size="sm" />
+            </View>
+          ) : null}
+        </View>
+      </ScrollView>
+    );
+  };
+
+  const renderTabContent = () => {
+    if (activeTab === "input") {
+      return renderInputTab();
+    }
+    if (activeTab === "projects") {
       return <ConsoleWorkspacesTab />;
     }
-    if (activeTab === "git") {
-      return <ConsoleGitTab />;
+    if (activeTab === "status") {
+      return <ConsoleStatusTab />;
     }
-    return <View style={styles.tabContentEmpty} testID={`console-tab-content-${activeTab}`} />;
+    if (activeTab === "usage") {
+      return <ConsoleUsageTab />;
+    }
+    return <ConsoleMoreTab />;
   };
 
   return (
     <SafeAreaView style={styles.shell} edges={["top", "bottom", "left", "right"]}>
       <ConsoleTabBar alertCount={remindersResult.totalCount} activeTab={activeTab} />
-      <View style={styles.contentArea}>
+      <View style={styles.contentArea} testID="console-content-area">
         {renderTabContent()}
         {/* THOR(approval-takeover): covers the tab content while a permission request is pending. */}
         <ApprovalTakeoverHost active={dualActive} />
@@ -104,12 +114,15 @@ const styles = StyleSheet.create((theme) => ({
     flex: 1,
     minHeight: 0,
   },
-  homeScrollView: {
+  scrollView: {
     flex: 1,
   },
-  homeScrollContent: {
+  reminderScrollContent: {
     flexGrow: 1,
     padding: theme.spacing[4],
+  },
+  emptyContainer: {
+    flex: 1,
   },
   remindersList: {
     flexDirection: "column",
@@ -120,12 +133,6 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: "center",
     justifyContent: "flex-start",
     paddingTop: theme.spacing[1],
-  },
-  emptyContainer: {
-    flex: 1,
-  },
-  tabContentEmpty: {
-    flex: 1,
   },
   reservedInputArea: {
     minHeight: RESERVED_INPUT_AREA_MIN_HEIGHT,

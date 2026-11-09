@@ -28,8 +28,11 @@ export const ptBR: TranslationResources = {
   },
   console: {
     tabs: {
-      home: "Início",
-      workspaces: "Espaços de trabalho",
+      input: "Entrada",
+      projects: "Projetos",
+      status: "Status",
+      usage: "Uso",
+      more: "Mais",
       files: "Arquivos",
       newAgent: "Novo agente",
       git: "Git",

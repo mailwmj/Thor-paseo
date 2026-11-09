@@ -6,6 +6,8 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { within } from "@testing-library/dom";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import type { PendingPermission } from "@/types/shared";
@@ -78,6 +80,7 @@ const QUESTION_PERMISSION: PendingPermission = {
           header: "Component",
           options: [{ label: "Console" }, { label: "Explorer" }, { label: "Composer" }],
           multiSelect: false,
+          allowOther: true,
         },
       ],
     },
@@ -247,7 +250,59 @@ describe("approval takeover cards", () => {
     expect(actionRow.style.gap).toBe("8px");
   });
 
-  it("passes the provider's action to the single controller", () => {
+  it("covers the console content area instead of shrinking to its own content", () => {
+    // Gate A, A8: the overlay used to spread `StyleSheet.absoluteFillObject`. React Native 0.86
+    // dropped that property, so it is `undefined` at runtime (unistyles copies RN's value), and the
+    // card became an ordinary flex child, ~55dp tall at the bottom of the content area. Assert the
+    // positioning explicitly, and that the source does not depend on that property again — the
+    // test-time unistyles stub only provides `create`, so spreading the property is a silent no-op
+    // there and a style-only assertion would not catch a regression.
+    render(
+      <ApprovalTakeoverCard
+        item={createItem(QUESTION_PERMISSION)}
+        controller={createController()}
+        position={1}
+        total={1}
+      />,
+    );
+    const takeover = container.querySelector('[data-testid="approval-takeover"]') as HTMLElement;
+    expect(takeover.style.position).toBe("absolute");
+    expect(takeover.style.top).toBe("0px");
+    expect(takeover.style.right).toBe("0px");
+    expect(takeover.style.bottom).toBe("0px");
+    expect(takeover.style.left).toBe("0px");
+    const cardSourcePath = [
+      "src/dual-screen/console/approval/approval-takeover-card.tsx",
+      "packages/app/src/dual-screen/console/approval/approval-takeover-card.tsx",
+    ]
+      .map((relative) => join(process.cwd(), relative))
+      .find((absolute) => existsSync(absolute));
+    expect(cardSourcePath).toBeDefined();
+    expect(readFileSync(cardSourcePath!, "utf8")).not.toContain("...StyleSheet.absoluteFillObject");
+  });
+
+  it("pins question actions below a scrollable question body", () => {
+    render(
+      <ApprovalTakeoverCard
+        item={createItem(QUESTION_PERMISSION)}
+        controller={createController()}
+        position={1}
+        total={1}
+      />,
+    );
+
+    const takeover = container.querySelector('[data-testid="approval-takeover"]');
+    const questionScroll = container.querySelector('[data-testid="question-form-scroll"]');
+    const submit = container.querySelector('[data-testid="question-form-primary-action"]');
+    expect(takeover?.querySelector('[data-testid="approval-takeover-pinned"]')).not.toBeNull();
+    expect(questionScroll).not.toBeNull();
+    expect(
+      questionScroll?.querySelector('[data-testid="question-form-primary-action"]'),
+    ).toBeNull();
+    expect(submit).not.toBeNull();
+  });
+
+  it("passes both provider actions to the single controller", () => {
     const controller = createController();
     render(
       <ApprovalTakeoverCard
@@ -258,13 +313,44 @@ describe("approval takeover cards", () => {
       />,
     );
 
-    const allow = container.querySelector(
-      '[data-testid="permission-request-action-allow"]',
-    ) as HTMLElement;
-    act(() => allow.click());
-    expect(controller.respondToAction).toHaveBeenCalledWith(
+    act(() => within(container).getByRole("button", { name: "Allow" }).click());
+    act(() => within(container).getByRole("button", { name: "Deny" }).click());
+    expect(controller.respondToAction).toHaveBeenNthCalledWith(
+      1,
       expect.objectContaining({ id: "allow", behavior: "allow" }),
     );
+    expect(controller.respondToAction).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ id: "deny", behavior: "deny" }),
+    );
+  });
+
+  it("lets the takeover question select, type other, and submit", () => {
+    const controller = createController();
+    render(
+      <ApprovalTakeoverCard
+        item={createItem(QUESTION_PERMISSION)}
+        controller={controller}
+        position={1}
+        total={1}
+      />,
+    );
+
+    const view = within(container);
+    act(() => view.getByRole("radio", { name: "Explorer" }).click());
+    expect(view.getByRole("radio", { name: "Explorer" }).getAttribute("aria-checked")).toBe("true");
+    const input = view.getByRole<HTMLInputElement>("textbox", { name: "Which component?" });
+    const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    if (!valueSetter) throw new Error("HTML input value setter is unavailable");
+    act(() => {
+      valueSetter.call(input, "Custom");
+      input.dispatchEvent(new InputEvent("input", { bubbles: true, data: "Custom" }));
+    });
+    act(() => view.getByRole("button", { name: "Submit" }).click());
+    expect(controller.respond).toHaveBeenCalledWith({
+      behavior: "allow",
+      updatedInput: expect.objectContaining({ answers: { Component: "Custom" } }),
+    });
   });
 
   it("keeps single-screen behavior: the card owns its actions and submits them", async () => {

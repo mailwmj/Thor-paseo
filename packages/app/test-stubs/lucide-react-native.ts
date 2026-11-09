@@ -32,12 +32,15 @@ export const ChevronRight = StubIcon;
 export const CircleAlert = StubIcon;
 export const CircleCheck = StubIcon;
 export const CircleDot = StubIcon;
+// THOR(lower-tabs): the usage and "more" console tabs use the upstream sidebar icons.
+export const CircleGauge = StubIcon;
 export const CircleSlash = StubIcon;
 export const CircleX = StubIcon;
 export const ClipboardPaste = StubIcon;
 export const Copy = StubIcon;
 export const CornerDownLeft = StubIcon;
 export const Download = StubIcon;
+export const Ellipsis = StubIcon;
 export const ExternalLink = StubIcon;
 export const Eye = StubIcon;
 export const EyeOff = StubIcon;

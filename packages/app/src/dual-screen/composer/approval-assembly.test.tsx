@@ -9,12 +9,13 @@ const request = vi.hoisted(() => {
     configurable: true,
     value: () => null,
   });
-  return { send: vi.fn() };
+  return { send: vi.fn(), respond: vi.fn() };
 });
 vi.mock("@/runtime/host-runtime", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   useHostRuntimeClient: () => ({
     sendAgentMessage: request.send,
+    respondToPermissionAndWait: request.respond,
     subscribeRawMessages: () => () => {},
     subscribeConnectionStatus: () => () => {},
     on: () => () => {},
@@ -318,7 +319,7 @@ function focused(workspace: string) {
 describe("approval takeover in bottom screen", () => {
   it("keeps the host and restores the original tab through a ready gap and consecutive approvals", async () => {
     const { store, a, b, node, root, release } = setup();
-    useConsoleTabStore.getState().setActiveTab("files");
+    useConsoleTabStore.getState().setActiveTab("usage");
     navigation.agent.mockReset();
     navigation.workspace.mockReset();
     navigation.dismissAll.mockReset();
@@ -382,7 +383,67 @@ describe("approval takeover in bottom screen", () => {
       expect(navigation.dismissAll).toHaveBeenCalledTimes(1);
       expect(navigation.mounts).toBe(1);
       expect(navigation.unmounts).toBe(0);
-      expect(useConsoleTabStore.getState().activeTab).toBe("files");
+      expect(useConsoleTabStore.getState().activeTab).toBe("usage");
+    } finally {
+      await act(async () => root.unmount());
+      release();
+      useDualScreenStore.getState().reset();
+      useSessionStore.setState({ sessions: {} });
+    }
+  }, 30000);
+  it("mounts the question card in the real bottom composer assembly", async () => {
+    const { store, b, node, root, release } = setup();
+    const question: PendingPermission = {
+      key: "b:question",
+      agentId: "b",
+      request: {
+        id: "question",
+        provider: "pi",
+        kind: "question",
+        name: "Pi ask_user_question",
+        title: "Which path should I take?",
+        input: {
+          questions: [
+            {
+              question: "Which path should I take?",
+              header: "Path",
+              options: [{ label: "Fast" }, { label: "Careful" }],
+              multiSelect: false,
+              allowOther: true,
+            },
+          ],
+        },
+      },
+    };
+    try {
+      await act(async () =>
+        root.render(
+          <BottomScreenProviders>
+            <BottomComposerScreen />
+          </BottomScreenProviders>,
+        ),
+      );
+      await act(async () =>
+        useSessionStore
+          .getState()
+          .setPendingPermissions("host", new Map([[question.key, question]])),
+      );
+
+      expect(node.querySelector('[data-testid="approval-takeover"]')).not.toBeNull();
+      await act(async () => {
+        visibleWorkspaceStore.publish({
+          selection: { serverId: "host", workspaceId: "two" },
+          ready: true,
+        });
+        store.focusTab("host:two", b);
+      });
+      expect(node.querySelector('[data-testid="approval-takeover"]')).not.toBeNull();
+      expect(node.querySelector('[data-testid="question-form-card"]')).not.toBeNull();
+      const fast = node.querySelector('[aria-label="Fast"]') as HTMLElement;
+      expect(fast).not.toBeNull();
+      act(() => fast.click());
+      expect(fast.getAttribute("aria-checked")).toBe("true");
+      expect(node.querySelector('[data-testid="question-form-primary-action"]')).not.toBeNull();
     } finally {
       await act(async () => root.unmount());
       release();

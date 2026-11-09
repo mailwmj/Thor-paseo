@@ -1,11 +1,13 @@
 import { Alert } from "@/components/ui/alert";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
+import { ScrollView } from "@/components/ui/scroll-view";
 import {
   useState,
   useCallback,
   useMemo,
   useRef,
   useSyncExternalStore,
+  type ReactNode,
   type RefObject,
 } from "react";
 import {
@@ -14,6 +16,8 @@ import {
   Pressable,
   type GestureResponderEvent,
   type PressableStateCallbackType,
+  type StyleProp,
+  type ViewStyle,
 } from "react-native";
 import { StyleSheet, useUnistyles } from "react-native-unistyles";
 import { useIsCompactFormFactor } from "@/constants/layout";
@@ -322,6 +326,28 @@ interface QuestionOtherInputProps {
 
 function questionInputKey(readOnly: boolean, index: number, text: string): string {
   return readOnly ? `view:${index}:${text}` : `edit:${index}`;
+}
+
+function QuestionContentScroll({ layout, children }: { layout?: "takeover"; children: ReactNode }) {
+  if (layout !== "takeover") return children;
+  return (
+    <ScrollView
+      style={styles.pinnedScroll}
+      contentContainerStyle={styles.pinnedScrollContent}
+      keyboardShouldPersistTaps="handled"
+      testID="question-form-scroll"
+    >
+      {children}
+    </ScrollView>
+  );
+}
+
+function questionContainerStyle(
+  layout: "takeover" | undefined,
+  baseStyle: StyleProp<ViewStyle>,
+): StyleProp<ViewStyle> {
+  if (layout !== "takeover") return baseStyle;
+  return [baseStyle, styles.pinnedContainer];
 }
 
 function QuestionOtherInput({
@@ -675,8 +701,10 @@ export function QuestionFormCard({
   const otherText = otherTexts[resolvedActiveQuestionIndex] ?? "";
   const showTextInput = questionShowsTextInput(questions[resolvedActiveQuestionIndex]);
 
-  return (
-    <View style={containerStyle} testID="question-form-card">
+  // THOR(approval-takeover): on the lower screen the questions scroll and the actions stay pinned
+  // below them, so Submit is always inside the viewport.
+  const questionsContent = (
+    <>
       <QuestionNav
         questions={questions}
         activeIndex={resolvedActiveQuestionIndex}
@@ -727,6 +755,11 @@ export function QuestionFormCard({
           ) : null}
         </View>
       ) : null}
+    </>
+  );
+  return (
+    <View style={questionContainerStyle(layout, containerStyle)} testID="question-form-card">
+      <QuestionContentScroll layout={layout}>{questionsContent}</QuestionContentScroll>
 
       {responseError ? <Alert variant="error" description={responseError} size="sm" /> : null}
 
@@ -778,6 +811,17 @@ const styles = StyleSheet.create((theme) => ({
     padding: theme.spacing[3],
     borderRadius: theme.spacing[2],
     borderWidth: 1,
+    gap: theme.spacing[3],
+  },
+  pinnedContainer: {
+    flex: 1,
+    minHeight: 0,
+  },
+  pinnedScroll: {
+    flex: 1,
+    minHeight: 0,
+  },
+  pinnedScrollContent: {
     gap: theme.spacing[3],
   },
   questionBlock: {

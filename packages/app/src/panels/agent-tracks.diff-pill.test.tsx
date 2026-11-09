@@ -85,7 +85,7 @@ vi.mock("@/dual-overlays", async () => {
   return {
     confirmBottomDialog: undefined,
     recordBottomUserNavigation: calls.recordBottomUserNavigation,
-    showBottomGitTab: () => useConsoleTabStore.getState().setActiveTab("git"),
+    showBottomGitTab: () => useConsoleTabStore.getState().openMoreSubpage("git"),
   };
 });
 
@@ -113,10 +113,11 @@ beforeEach(() => {
 });
 
 describe("diff-stat pill", () => {
-  it("switches the lower console to the Git tab and opens nothing on the upper screen", () => {
-    useConsoleTabStore.getState().setActiveTab("workspaces");
+  it("switches the lower console to the Git page of 'more' and opens nothing on the upper screen", () => {
+    useConsoleTabStore.getState().setActiveTab("projects");
     renderTracks(true);
-    expect(useConsoleTabStore.getState().activeTab).toBe("git");
+    expect(useConsoleTabStore.getState().activeTab).toBe("more");
+    expect(useConsoleTabStore.getState().moreSubpage).toBe("git");
     expect(calls.openComposerChanges).not.toHaveBeenCalled();
     expect(calls.recordBottomUserNavigation).toHaveBeenCalledTimes(1);
   });
@@ -129,7 +130,7 @@ describe("diff-stat pill", () => {
       workspaceKey: "host:ws",
       preferences: false,
     });
-    expect(useConsoleTabStore.getState().activeTab).toBe("home");
+    expect(useConsoleTabStore.getState().activeTab).toBe("input");
     expect(calls.recordBottomUserNavigation).not.toHaveBeenCalled();
   });
 });
