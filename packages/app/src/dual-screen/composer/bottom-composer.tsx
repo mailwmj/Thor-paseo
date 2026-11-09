@@ -324,7 +324,8 @@ function AgentComposer({
           agentId={agentId}
           parentAgentId={parentAgentId}
           isBottomSurface
-          // THOR(bottom-overlays): every track panel opens on this screen, as a sheet.
+          // THOR(bottom-overlays): layout follows this surface's measured width, panels are sheets.
+          compactLayout={compact}
           overlayCompactLayout={OVERLAY_COMPACT_LAYOUT}
           trailingContent={feedbackContent}
         />

@@ -40,6 +40,7 @@ export const AgentTracks = memo(function AgentTracks({
   parentAgentId,
   trailingContent,
   isBottomSurface = false,
+  compactLayout,
   overlayCompactLayout,
 }: {
   serverId: string;
@@ -49,6 +50,12 @@ export const AgentTracks = memo(function AgentTracks({
   // THOR(bottom-composer): Send feedback shares the existing pill rail.
   trailingContent?: ReactNode;
   isBottomSurface?: boolean;
+  /**
+   * Layout form factor of this surface: the lower screen passes its composer's measured width, so
+   * the plugin pills are laid out for the window they are actually in. Omitted (the upper screen
+   * and single-screen mode) keeps the window breakpoint.
+   */
+  compactLayout?: boolean;
   /**
    * Overlay form factor for this surface's panels, from `resolveOverlayCompactLayout`. Every panel
    * on this rail takes it; omitted (the upper screen) keeps the window breakpoint.
@@ -74,7 +81,10 @@ export const AgentTracks = memo(function AgentTracks({
     () => createHostBackgroundWorkModel(serverId, agentId),
     [serverId, agentId],
   );
-  const isCompact = useIsCompactFormFactor();
+  const windowCompact = useIsCompactFormFactor();
+  // Which layout the pills and the changes view use. The lower screen's window is not the shared
+  // one, so its composer hands over the width it measured.
+  const isCompact = compactLayout ?? windowCompact;
   const openInSidePane = useSettings((settings) => settings.openInSidePane);
   const workspaceKey = buildWorkspaceTabPersistenceKey({ serverId, workspaceId });
   const canDetachSubagents = useSessionStore(

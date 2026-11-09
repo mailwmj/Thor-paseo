@@ -20,12 +20,19 @@ import {
 const state = vi.hoisted(() => ({
   widthDp: 538,
   tracksOverlayCompact: undefined as boolean | undefined,
+  tracksLayoutCompact: undefined as boolean | undefined,
   composerCompact: undefined as boolean | undefined,
   composerSurfaceHeight: undefined as number | undefined,
 }));
 
 vi.stubGlobal("React", React);
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+
+// The shared window breakpoint reports the upper display; these tests keep it wide on purpose.
+vi.mock("@/constants/layout", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useIsCompactFormFactor: () => false,
+}));
 
 vi.mock("@/dual-screen/dual-screen-store", () => ({
   useDualActive: () => true,
@@ -54,12 +61,15 @@ vi.mock("@/composer", () => ({
 vi.mock("@/composer/draft/input-draft", () => ({ useAgentInputDraft: () => ({}) }));
 vi.mock("@/panels/agent-tracks", () => ({
   AgentTracks: ({
+    compactLayout,
     overlayCompactLayout,
     isBottomSurface,
   }: {
+    compactLayout?: boolean;
     overlayCompactLayout?: boolean;
     isBottomSurface?: boolean;
   }) => {
+    state.tracksLayoutCompact = compactLayout;
     state.tracksOverlayCompact = overlayCompactLayout;
     return <div data-testid="agent-tracks" data-bottom={String(isBottomSurface)} />;
   },
@@ -143,11 +153,14 @@ afterEach(async () => {
 describe("lower surface measure", () => {
   it("gives a 538dp surface the compact layout and sheet panels", async () => {
     state.widthDp = 538;
+    state.tracksLayoutCompact = undefined;
     state.tracksOverlayCompact = undefined;
     state.composerCompact = undefined;
 
     await renderScreen();
 
+    // The window breakpoint says wide; the rail takes the 538dp surface's own measure instead.
+    expect(state.tracksLayoutCompact).toBe(true);
     expect(state.tracksOverlayCompact).toBe(true);
     expect(state.composerCompact).toBe(true);
     expect(state.composerSurfaceHeight).toBe(800);
@@ -157,11 +170,13 @@ describe("lower surface measure", () => {
     // The lower surface can measure past the 600dp breakpoint: its overlays still have to be
     // sheets (a Modal here lands on the upper display), while its layout is genuinely wide.
     state.widthDp = 620;
+    state.tracksLayoutCompact = undefined;
     state.tracksOverlayCompact = undefined;
     state.composerCompact = undefined;
 
     await renderScreen();
 
+    expect(state.tracksLayoutCompact).toBe(false);
     expect(state.tracksOverlayCompact).toBe(true);
     expect(state.composerCompact).toBe(false);
   });
