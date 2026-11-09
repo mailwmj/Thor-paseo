@@ -36,12 +36,13 @@ import {
 import { buildDraftStoreKey } from "@/stores/draft-keys";
 import { buildWorkspaceTabPersistenceKey, type WorkspaceTab } from "@/workspace-tabs/model";
 import { ConsoleShell } from "@/dual-screen/console";
+import { dualLog } from "@/dual-screen/dual-screen-connection";
 import { useConsoleTabStore } from "@/dual-screen/console/console-tab-store";
 import { buildConversationTabId } from "@/dual-screen/console/conversation/conversation-model";
 import {
   useBottomImeInset,
   useBottomSurfaceMetrics,
-  useDualActive,
+  useDualSurfaceMounted,
 } from "@/dual-screen/dual-screen-store";
 import { resolveOverlayCompactLayout } from "@/dual-screen/overlays/surface-compact";
 import { useVisibleWorkspace } from "@/dual-screen/shared/visible-workspace";
@@ -77,7 +78,10 @@ const emptyAttachments: UserComposerAttachment[] = [];
 export function BottomComposerScreen() {
   const [fullscreen, setFullscreen] = useState(false);
   const visible = useVisibleWorkspace();
-  const active = useDualActive();
+  // THOR(bottom-suspend): the tree follows the surface, not the window. Backgrounding the app and
+  // closing the Thor panel both suspend the window while the surface stays alive, and unmounting
+  // the tree there threw away the open console page and the composer's editing session.
+  const engaged = useDualSurfaceMounted();
   const surface = useBottomSurfaceMetrics();
   const conversation = useConsoleTabStore((state) => state.conversation);
   // P2-UX §3c: while the lower conversation page is open the editor talks to that agent, even
@@ -100,7 +104,7 @@ export function BottomComposerScreen() {
     return collectAllTabs(layout.root).find((item) => item.tabId === id) ?? null;
   }, [layout]);
   const target = useMemo<BottomComposerTarget | null>(() => {
-    if (!active) return null;
+    if (!engaged) return null;
     if (conversation) {
       const agentTab = layout ? findComposerAgentTab(layout, conversation.agentId) : null;
       return {
@@ -110,7 +114,7 @@ export function BottomComposerScreen() {
       };
     }
     return resolveBottomComposerTarget(layout);
-  }, [active, conversation, layout]);
+  }, [engaged, conversation, layout]);
   // The target's own tab carries the commands; a conversation agent without an upper tab has
   // none, and the dock falls back to the conversation itself.
   const commandTab = useMemo(() => {
@@ -120,7 +124,11 @@ export function BottomComposerScreen() {
     if (tab?.target.kind === "agent" && tab.target.agentId === target.agentId) return tab;
     return layout ? findComposerAgentTab(layout, target.agentId) : null;
   }, [layout, tab, target]);
-  if (!active) return null;
+  // One line per transition: on the device this is the only record of the tree surviving a suspend.
+  useEffect(() => {
+    dualLog(`bottom tree engaged=${engaged}`);
+  }, [engaged]);
+  if (!engaged) return null;
   const targetKey = target ? resolveComposerTargetKey(target) : null;
   const content =
     selection && workspaceKey && target && targetKey ? (

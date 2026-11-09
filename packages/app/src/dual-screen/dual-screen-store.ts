@@ -107,6 +107,16 @@ export function useDualActive(): boolean {
 }
 
 /**
+ * Whether the bottom tree should stay mounted: true while the surface exists, not only while the
+ * window is visible. Suspending (app in the background, Thor panel closed) hides the window and
+ * keeps the surface, so the open console page and the composer's editing session survive it. Only a
+ * surface that is really gone takes the tree with it.
+ */
+export function useDualSurfaceMounted(): boolean {
+  return useDualScreenStore((state) => state.dual.surfaceMounted);
+}
+
+/**
  * Size of this surface, in dp. Only meaningful inside the bottom-screen subtree: the top screen has
  * its own window and gets its size from `useWindowDimensions`.
  */

@@ -1,0 +1,159 @@
+Statistics since last charge:
+  System starts: 0, currently on battery: false
+  Estimated battery capacity: 6000 mAh
+  Last learned battery capacity: 5975 mAh
+  Min learned battery capacity: 5975 mAh
+  Max learned battery capacity: 5975 mAh
+  Time on battery: 0ms (0.0%) realtime, 0ms (--%) uptime
+  Time on battery screen off: 0ms (--%) realtime, 0ms (--%) uptime
+  Time on battery screen doze: 0ms (--%)
+  Total run time: 10m 0s 887ms realtime, 10m 0s 887ms uptime
+  Charge time remaining: 0ms 
+  Discharge: 0 mAh
+  Screen off discharge: 0 mAh
+  Screen doze discharge: 0 mAh
+  Screen on discharge: 0 mAh
+  Device light doze discharge: 0 mAh
+  Device deep doze discharge: 0 mAh
+  Start clock time: 2026-11-09-23-56-41
+  Screen on: 0ms (--%) 0x, Interactive: 0ms (--%)
+  Screen brightnesses: (no activity)
+
+  CONNECTIVITY POWER SUMMARY START
+  Logging duration for connectivity statistics: 0ms 
+  Cellular Statistics:
+     Cellular kernel active time: 0ms (--%)
+     Cellular Sleep time:  0ms (--%)
+     Cellular Idle time:   0ms (--%)
+     Cellular Rx time:     0ms (--%)
+     Cellular Tx time:     0ms (--%)
+     Active Cellular Radio Access Technology Breakdown:
+       (no activity)
+     Cellular data received: 0B
+     Cellular data sent: 0B
+     Cellular packets received: 0
+     Cellular packets sent: 0
+     Cellular Radio Access Technology: (no activity)
+     Cellular Rx signal strength (RSRP): (no activity)
+  Wifi Statistics:
+     Wifi kernel active time: 0ms (--%)
+     WiFi Scan time:  0ms (--%)
+     WiFi Sleep time:  0ms (--%)
+     WiFi Idle time:   0ms (--%)
+     WiFi Rx time:     0ms (--%)
+     WiFi Tx time:     0ms (--%)
+     Wifi data received: 0B
+     Wifi data sent: 0B
+     Wifi packets received: 0
+     Wifi packets sent: 0
+     Wifi states: (no activity)
+     Wifi supplicant states: (no activity)
+     Wifi Rx signal strength (RSSI): (no activity)
+  GPS Statistics:
+     GPS signal quality (Top 4 Average CN0):
+      poor (less than 20 dBHz): 0ms (--%) 
+      good (greater than 20 dBHz): 0ms (--%) 
+  CONNECTIVITY POWER SUMMARY END
+
+  Bluetooth total received: 0B, sent: 0B
+  Bluetooth scan time: 0ms 
+     Bluetooth Idle time:   0ms (--%)
+     Bluetooth Rx time:     0ms (--%)
+     Bluetooth Tx time:     0ms (--%)
+
+  Device battery use since last full charge
+    Amount discharged (lower bound): 0
+    Amount discharged (upper bound): 0
+    Amount discharged while screen on: 0
+    Amount discharged while screen off: 0
+    Amount discharged while screen doze: 0
+
+  Estimated power use (mAh):
+    Capacity: 5975, Computed drain: 0, actual drain: 0
+    Global
+
+  CPU freqs: 307200 441600 556800 672000 787200 902400 1017600 1113600 1228800 1344000 1459200 1555200 1670400 1785600 1900800 2016000 499200 614400 729600 844800 940800 1056000 1171200 1286400 1401600 1536000 1651200 1785600 1920000 2054400 2188800 2323200 2457600 2592000 2707200 2803200 595200 729600 864000 998400 1132800 1248000 1363200 1478400 1593600 1708800 1843200 1977600 2092800 2227200 2342400 2476800 2592000 2726400 2841600 2956800 3187200
+
+  1000:
+    Wake lock *alarm* realtime
+    Sensor 16777217: (not used)
+  1068:
+    (nothing executed)
+  1073:
+    (nothing executed)
+  u0a28:
+    (nothing executed)
+  u0a34:
+    (nothing executed)
+  u0a57:
+    (nothing executed)
+  u0a58:
+    (nothing executed)
+  u0a59:
+    (nothing executed)
+  u0a63:
+    (nothing executed)
+  u0a66:
+    (nothing executed)
+  u0a67:
+    Wake lock IntentOp:.reminders.notification.ScheduleTimeRemindersIntentOperation realtime
+    Wake lock IntentOp:.common.broadcast.BackgroundBroadcastReceiverSupport$PersistentReceiverIntentOperation realtime
+    Wake lock GCM_WORK realtime
+    Wake lock GCM_READ realtime
+    Wake lock IntentOp:.reminders.notification.RefreshNotificationsIntentOperation realtime
+    Apk com.google.android.gms:
+      (nothing executed)
+  u0a68:
+    (nothing executed)
+  u0a70:
+    (nothing executed)
+  u0a74:
+    (nothing executed)
+  u0a77:
+    (nothing executed)
+  u0a79:
+    (nothing executed)
+  u0a81:
+    (nothing executed)
+  u0a83:
+    (nothing executed)
+  u0a85:
+    (nothing executed)
+  u0a87:
+    (nothing executed)
+  u0a91:
+    (nothing executed)
+  u0a99:
+    (nothing executed)
+  u0a107:
+    (nothing executed)
+  u0a109:
+    (nothing executed)
+  u0a110:
+    (nothing executed)
+  u0a126:
+    (nothing executed)
+  u0a128:
+    (nothing executed)
+
+Per process state tracking available: false
+Total cpu time reads: 0
+Batching Duration (min): 1927
+All UID cpu time reads since the later of device start or stats reset: 16
+UIDs removed since the later of device start or stats reset: 0
+Currently mapped isolated uids:
+  1037->1000 (ref count = 1)
+
+BatteryStats constants:
+    track_cpu_active_cluster_time=true
+    kernel_uid_readers_throttle_time=1000
+    external_stats_collection_rate_limit_ms=600000
+    battery_level_collection_delay_ms=300000
+    procstate_change_collection_delay_ms=60000
+    max_history_files=32
+    max_history_buffer_kb=128
+    battery_charged_delay_ms=900000
+    phone_on_external_stats_collection=true
+
+On battery measured charge stats (microcoulombs) 
+    Not supported on this device.

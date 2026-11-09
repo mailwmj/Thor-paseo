@@ -14,11 +14,14 @@ interface PaseoDualDisplayNativeModule {
   enable(): void;
   getDisplays(): DisplayInfo[];
   getState(): DualSnapshot;
+  startKeepAlive(): boolean;
+  stopKeepAlive(): void;
   addListener(
     event: "onDisplaysChanged",
     handler: (payload: { displays: DisplayInfo[] }) => void,
   ): { remove(): void };
   addListener(event: "onGamepadKey", handler: (event: GamepadKeyEvent) => void): { remove(): void };
+  addListener(event: "onKeepAliveTick", handler: () => void): { remove(): void };
   addListener(
     event: "onDualSnapshot",
     handler: (snapshot: DualSnapshot) => void,
@@ -64,5 +67,27 @@ export function subscribeGamepadKey(handler: (event: GamepadKeyEvent) => void): 
 /** One complete state per change; the store keeps the highest sequence. */
 export function subscribeDualSnapshot(handler: (snapshot: DualSnapshot) => void): () => void {
   const subscription = module.addListener("onDualSnapshot", handler);
+  return () => subscription.remove();
+}
+
+/**
+ * Starts the keep-alive foreground service and reports whether Android accepted the start.
+ * `false` is a normal answer (the app may no longer be foreground enough to start a service), and
+ * the caller retries on the next departure.
+ */
+export function startKeepAlive(): boolean {
+  return module.startKeepAlive();
+}
+
+export function stopKeepAlive(): void {
+  module.stopKeepAlive();
+}
+
+/**
+ * Native nudge while the app is backgrounded. JS timers do not fire once the host is paused, so the
+ * caller's periodic work has to be driven from here instead.
+ */
+export function subscribeKeepAliveTick(handler: () => void): () => void {
+  const subscription = module.addListener("onKeepAliveTick", handler);
   return () => subscription.remove();
 }

@@ -530,6 +530,8 @@ describe("bottom composer assembly", () => {
         });
       });
       expect(node.querySelectorAll("textarea")).toHaveLength(1);
+      const bottomPlaceholder = `[placeholder="${i18n.t("composer.bottom.reply", { agent: "Assembly" })}"]`;
+      const bottomEditorBeforeSuspend = node.querySelector(bottomPlaceholder);
       await act(async () => {
         __setThorDualActiveForTest(false);
         useDualScreenStore.getState().applySnapshot({
@@ -549,7 +551,10 @@ describe("bottom composer assembly", () => {
         });
         root.render(renderTree(false));
       });
-      expect(node.querySelectorAll("textarea")).toHaveLength(1);
+      // Suspended, not closed: the top screen is on its own again, while the lower tree stays
+      // mounted so its page and the composer's editing session survive the trip (P2-17).
+      expect(node.querySelectorAll("textarea")).toHaveLength(2);
+      expect(node.querySelector(bottomPlaceholder)).toBe(bottomEditorBeforeSuspend);
       const upperEditor = upper.querySelector<HTMLTextAreaElement>("textarea")!;
       expect(upperEditor).not.toBeNull();
       await act(async () => {
@@ -563,10 +568,32 @@ describe("bottom composer assembly", () => {
       });
       expect(upperEditor.value).toBe("single screen");
       expect(useDraftStore.getState().getDraftInput(draftKey)?.text).toBe("single screen");
+      // A surface that is really gone takes the lower tree with it; only then does the top screen
+      // own the only editor.
+      await act(async () => {
+        useDualScreenStore.getState().applySnapshot({
+          sequence: 3,
+          reason: "test",
+          dual: {
+            surfaceMounted: false,
+            surfaceVisible: false,
+            displayOn: true,
+            foreground: true,
+            displayId: 2,
+            generation: 1,
+            reason: "test",
+          },
+          metrics: null,
+          ime: { generation: 1, bottomPx: 0, densityDpi: 369 },
+        });
+        root.render(renderTree(false));
+      });
+      expect(node.querySelectorAll("textarea")).toHaveLength(1);
+      expect(node.querySelector(bottomPlaceholder)).toBeNull();
       await act(async () => {
         __setThorDualActiveForTest(true);
         useDualScreenStore.getState().applySnapshot({
-          sequence: 3,
+          sequence: 4,
           reason: "test",
           dual: {
             surfaceMounted: true,

@@ -32,6 +32,7 @@ vi.stubGlobal("React", React);
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 vi.mock("@/dual-screen/dual-screen-store", () => ({
   useDualActive: () => state.active,
+  useDualSurfaceMounted: () => true,
   useBottomSurfaceMetrics: () => ({ widthDp: 538, heightDp: 468 }),
   useBottomImeInset: () => state.imeDp,
 }));

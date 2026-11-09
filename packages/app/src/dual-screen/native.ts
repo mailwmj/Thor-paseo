@@ -43,3 +43,18 @@ export function subscribeGamepadKey(_handler: (event: GamepadKeyEvent) => void):
 export function subscribeDualSnapshot(_handler: (snapshot: DualSnapshot) => void): () => void {
   return () => {};
 }
+
+/** No foreground service outside Android: nothing to keep alive and no notification to show. */
+export function startKeepAlive(): boolean {
+  return false;
+}
+
+export function stopKeepAlive(): void {}
+
+/**
+ * The background nudge. Only Android has one: elsewhere the caller's own timers keep running, so
+ * there is nothing to deliver.
+ */
+export function subscribeKeepAliveTick(_handler: () => void): () => void {
+  return () => {};
+}
