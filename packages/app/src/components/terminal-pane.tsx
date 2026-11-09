@@ -56,6 +56,8 @@ import { FileDropZone } from "@/components/file-drop/file-drop-zone";
 import { useFileDrop } from "@/components/file-drop/use-file-drop";
 import type { DroppedItem } from "@/components/file-drop/types";
 import { useIsLocalDaemon } from "@/hooks/use-is-local-daemon";
+// THOR(ux-v2) U-01: dual-screen mode moves the terminal key bar to the lower screen.
+import { useIsThorDualActive } from "@/dual-top-clean";
 import { getDesktopHost } from "@/desktop/host";
 import { routeTerminalDrop } from "@/terminal/drop/terminal-file-drop";
 import { prepareDroppedPathsForTerminal } from "@/terminal/drop/terminal-path";
@@ -278,7 +280,13 @@ export function TerminalPane({
     return trimmed.length > 0 ? trimmed : undefined;
   }, [settings.monoFontFamily]);
   const isMobile = useIsCompactFormFactor();
-  const showVirtualKeyBar = shouldShowTerminalVirtualKeyBar({ isNative, isCompact: isMobile });
+  // THOR(ux-v2) U-01
+  const isThorDualActive = useIsThorDualActive();
+  const showVirtualKeyBar = shouldShowTerminalVirtualKeyBar({
+    isNative,
+    isCompact: isMobile,
+    dualActive: isThorDualActive,
+  });
   const [keyBarWidth, setKeyBarWidth] = useState(0);
   const virtualKeyboardRows = resolveTerminalVirtualKeyboardRows({
     isCompact: isMobile,
@@ -1107,6 +1115,13 @@ export function TerminalPane({
     [keyboardPaddingStyle],
   );
 
+  // THOR(ux-v2) U-01: the lower screen carries the key bar in dual-screen mode, so the upper
+  // terminal gives its content an 8dp gutter instead of starting at the screen edge.
+  const outputContainerStyle = useMemo(
+    () => [styles.outputContainer, isThorDualActive && styles.outputContainerDual],
+    [isThorDualActive],
+  );
+
   const handleKeyBarLayout = useCallback((event: LayoutChangeEvent) => {
     const width = event.nativeEvent.layout.width;
     if (width > 0) setKeyBarWidth(width);
@@ -1189,7 +1204,7 @@ export function TerminalPane({
 
   return (
     <Animated.View style={containerStyle}>
-      <FileDropZone style={styles.outputContainer}>
+      <FileDropZone style={outputContainerStyle}>
         <TerminalFileDropSink onFiles={handleDroppedFiles} />
         <View style={styles.terminalGestureContainer}>
           <TerminalEmulator
@@ -1295,6 +1310,9 @@ const styles = StyleSheet.create((theme) => ({
   terminalGestureContainer: {
     flex: 1,
     minHeight: 0,
+  },
+  outputContainerDual: {
+    paddingHorizontal: theme.spacing[2],
   },
   attachOverlay: {
     ...StyleSheet.absoluteFill,

@@ -99,7 +99,10 @@ export function resolveTerminalVirtualKeyboardRows(input: {
 export function shouldShowTerminalVirtualKeyBar(input: {
   isNative: boolean;
   isCompact: boolean;
+  /** THOR(ux-v2) U-01: the lower screen carries its own copy of the key bar. */
+  dualActive: boolean;
 }): boolean {
+  if (input.dualActive) return false;
   return input.isNative || input.isCompact;
 }
 
