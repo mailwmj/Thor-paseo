@@ -22,6 +22,8 @@
 
 下屏有两个值，名字分开：`compact` / `isCompactLayout` 是 composer 自身布局（继续用 `useBottomSurfaceMetrics` 的真实宽度），`overlayCompactLayout` 是交给弹层的值，在下屏固定为 true（[surface-compact.ts](../../packages/app/src/dual-screen/overlays/surface-compact.ts:14)）。理由见“已裁决”一节。
 
+上游文件不直接 import `src/dual-screen/`：`composer/index.tsx` 与 `panels/agent-tracks.tsx` 只 import 根目录的 [dual-overlays.ts](../../packages/app/src/dual-overlays.ts:19)。开关关闭时该文件用条件 `require` 换成无副作用版本（`resolveOverlayCompactLayout` 返回 `undefined`、`runWithPickerFocus` 直接跑 `run`、`confirmBottomDialog` 为 `undefined`，调用方回退到 `confirmDialog`），和 `dual-top-clean.ts` / `dual-build-mount.tsx` 同一写法；类型一律用 `typeof import(...)`，构建时抹掉。
+
 三个原版原语各有一个可选参数，上游调用点不传时行为与原来一致：
 
 - `AdaptiveModalSheet`：`isCompactLayout`（[adaptive-modal-sheet.tsx](../../packages/app/src/components/adaptive-modal-sheet.tsx:568)，判定在 `:663`）。
@@ -57,7 +59,7 @@
 
 ## 测试
 
-新增 / 改写 9 个文件，33 项；连同已有的确认框语义和 `AdaptiveModalSheet` / 菜单 / `Combobox` 三个 compact 覆盖文件，共 13 个文件、47 项，全部单独在 `packages/app` 下运行通过（`npx vitest run <文件> --bail=1`，输出先写 `/tmp/p2-07-fix-*.log`）：
+新增 / 改写 10 个文件，35 项；连同已有的确认框语义和 `AdaptiveModalSheet` / 菜单 / `Combobox` 三个 compact 覆盖文件，共 14 个文件、49 项，全部单独在 `packages/app` 下运行通过（`npx vitest run <文件> --bail=1`，输出先写 `/tmp/p2-07-fix-*.log`）：
 
 - 并发确认宿主的真实生命周期（[bottom-confirm-dialog-host.test.tsx](../../packages/app/src/dual-screen/overlays/bottom-confirm-dialog-host.test.tsx)），5 项。
 - 下屏确认框结算语义（[bottom-confirm-dialog.test.ts](../../packages/app/src/dual-screen/overlays/bottom-confirm-dialog.test.ts)），5 项。
@@ -66,6 +68,7 @@
 - surface 量到轨道与 composer，含 620dp 一例（[bottom-composer.surface-measure.test.tsx](../../packages/app/src/dual-screen/composer/bottom-composer.surface-measure.test.tsx)），2 项。
 - 下屏弹层值固定为 true、上屏回退窗口断点（[surface-compact.test.ts](../../packages/app/src/dual-screen/overlays/surface-compact.test.ts)），2 项。
 - 轨道布局值：538dp 下屏 + 宽屏窗口时插件胶囊按 compact 布局，上屏/单屏回退窗口断点（[agent-tracks.layout-compact.test.tsx](../../packages/app/src/panels/agent-tracks.layout-compact.test.tsx)），3 项。
+- 开关关闭时不求值 `src/dual-screen/`：`@/dual-overlays` 回退、`@/composer` 与 `@/panels/agent-tracks` 可导入，并断言拿到的是“dual-screen 模块被求值”这个特定错误（[dual-overlays.test.ts](../../packages/app/src/dual-overlays.test.ts)），2 项。
 - 任务胶囊到 `MenuRoot` 的 sheet/popover 分支（[compact-layout.test.tsx](../../packages/app/src/composer/task-list/compact-layout.test.tsx)），3 项。
 - 子 agent 与后台任务轨道把量交给胶囊（[track-compact-layout.test.tsx](../../packages/app/src/panels/track-compact-layout.test.tsx)），2 项。
 - 插件附件来源到 `Combobox` 的 sheet/popover 分支（[picker-compact-layout.test.tsx](../../packages/app/src/plugins/attachments/picker-compact-layout.test.tsx)），3 项。
@@ -115,6 +118,8 @@
 
 - `compact` / `isCompactLayout`：composer 自身布局，继续用 `useBottomSurfaceMetrics` 的真实宽度（[bottom-composer.tsx](../../packages/app/src/dual-screen/composer/bottom-composer.tsx:96)）。
 - `overlayCompactLayout`：交给弹层的值，由 [resolveOverlayCompactLayout](../../packages/app/src/dual-screen/overlays/surface-compact.ts:14) 在下屏固定为 true，上屏和单屏返回 `undefined`（仍按窗口断点）。它经 `Composer` 传给插件来源、消息输入框的附件菜单、Issue/PR 搜索、模型 / 思考 / 权限 / feature 选择器（[composer/index.tsx](../../packages/app/src/composer/index.tsx:1340)），经 `bottom-composer.tsx` 传给 track 轨道（`:51`）；确认框宿主本来就固定 `isCompactLayout`（[bottom-confirm-dialog-host.tsx](../../packages/app/src/dual-screen/overlays/bottom-confirm-dialog-host.tsx:99)）。
+
+上游的接线也守住了工程约束：`git diff origin/thor..HEAD -- packages/app/src | grep '^+.*from "@/dual-screen'` 只在 `src/dual-screen/` 内部的文件里出现，上游只 import `@/dual-overlays`。
 
 轨道还有第三个值：`AgentTracks` 的 `compactLayout` 是**布局**（插件胶囊的密度、changes 视图），下屏由 composer 传真实宽度（[bottom-composer.tsx](../../packages/app/src/dual-screen/composer/bottom-composer.tsx:328)），因为 `AgentTracks` 在另一个窗口里，`useIsCompactFormFactor()` 读到的是上屏断点。测试见下：538dp 且窗口为宽屏时胶囊仍按 compact 布局（[agent-tracks.layout-compact.test.tsx](../../packages/app/src/panels/agent-tracks.layout-compact.test.tsx)），620dp 时布局走宽屏、弹层仍走 sheet。
 

@@ -1,0 +1,108 @@
+/** @vitest-environment jsdom */
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+// Environment stand-ins, not the subject: the unit project cannot parse or resolve a few modules
+// the composer and the track rail pull in (Flow sources, Expo native registries). None of them is
+// under `src/dual-screen/`, so the poison below still sees any dual-screen evaluation.
+vi.mock("@/composer/agent-controls", () => ({
+  AgentControls: () => null,
+  DraftAgentControls: () => null,
+}));
+vi.mock("@/components/ui/combobox", () => ({ Combobox: () => null }));
+vi.mock("@/components/ui/combobox-trigger", () => ({ ComboboxTrigger: () => null }));
+vi.mock("@/components/combined-model-selector", () => ({ CombinedModelSelector: () => null }));
+vi.mock("@/hooks/use-image-attachment-picker", () => ({
+  useImageAttachmentPicker: () => ({ pickImages: async () => null }),
+}));
+vi.mock("@/hooks/use-file-picker", () => ({
+  useFilePicker: () => ({ pickFiles: async () => null }),
+}));
+vi.mock("@/screens/workspace/sheet-pane", () => ({ useSheetPanePage: () => null }));
+
+/**
+ * Upstream files reach the lower screen's overlays through `src/dual-overlays.ts`, never through
+ * `src/dual-screen/` directly. An ordinary build inlines `THOR_DUAL_ENABLED` as false, so the
+ * conditional `require` never runs and nothing under `src/dual-screen/` is evaluated — including
+ * the native surface registration those modules trigger on import.
+ *
+ * Modelled on `src/dual-screen/composer/assembly.test.tsx`, which does the same for the layout
+ * store, and stricter about the failure: the modules throw a recognisable error so a test cannot
+ * pass on some unrelated import failure.
+ *
+ * The switch-on half is the same conditional `require` shape as `dual-build-mount.tsx` and
+ * `dual-top-clean.ts`; the unit project resolves `require` from a CJS context, so that half is
+ * covered by the builds and device runs, not here.
+ */
+const DUAL_MODULE_ERROR = "Unexpected dual-screen module";
+
+/** Vitest wraps a throwing mock factory; the planted error is carried as its cause. */
+function plantedMessage(error: unknown): string {
+  const cause = (error as { cause?: unknown }).cause;
+  return cause instanceof Error ? cause.message : String(cause);
+}
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.resetModules();
+});
+
+/** Resolves with the error a poisoned import fails with, or null when it loaded. */
+async function loadFailure(path: string): Promise<unknown> {
+  try {
+    await import(/* @vite-ignore */ path);
+    return null;
+  } catch (error) {
+    return error;
+  }
+}
+
+const pickedFile = async () => "picked";
+
+async function withDualModulesPoisoned(body: () => Promise<void>): Promise<void> {
+  const modules = Object.keys(import.meta.glob("./dual-screen/**/*.{ts,tsx}"));
+  expect(modules.length).toBeGreaterThan(0);
+  for (const path of modules) {
+    vi.doMock(path, () => {
+      throw new Error(`${DUAL_MODULE_ERROR}: ${path}`);
+    });
+  }
+  try {
+    await body();
+  } finally {
+    for (const path of modules) vi.doUnmock(path);
+  }
+}
+
+describe("upstream overlay imports", () => {
+  it("does not evaluate dual-screen modules when the switch is off", async () => {
+    vi.resetModules();
+    vi.stubEnv("EXPO_PUBLIC_THOR_DUAL", "0");
+    await withDualModulesPoisoned(async () => {
+      // The poison is real: reaching a dual-screen module fails with the message this test planted,
+      // not with a generic module-resolution error.
+      const dualModule = Object.keys(import.meta.glob("./dual-screen/**/*.{ts,tsx}"))[0];
+      const failure = await loadFailure(dualModule);
+      expect(failure).not.toBeNull();
+      expect(plantedMessage(failure)).toBe(`${DUAL_MODULE_ERROR}: ${dualModule}`);
+
+      const overlays = await import("@/dual-overlays");
+      expect(overlays.resolveOverlayCompactLayout(true)).toBeUndefined();
+      expect(overlays.confirmBottomDialog).toBeUndefined();
+      const target = { isBottomSurface: true, messageInputRef: { current: null } };
+      await expect(overlays.runWithPickerFocus(target, pickedFile)).resolves.toBe("picked");
+    });
+    vi.resetModules();
+  }, 30000);
+
+  it("loads the composer and the track rail without evaluating dual-screen modules", async () => {
+    vi.resetModules();
+    vi.stubEnv("EXPO_PUBLIC_THOR_DUAL", "0");
+    await withDualModulesPoisoned(async () => {
+      const composer = await import("@/composer");
+      expect(composer.Composer).toBeDefined();
+      const tracks = await import("@/panels/agent-tracks");
+      expect(tracks.AgentTracks).toBeDefined();
+    });
+    vi.resetModules();
+  }, 60000);
+});

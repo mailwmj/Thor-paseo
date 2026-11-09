@@ -142,8 +142,7 @@ import { useAppSettings } from "@/hooks/use-settings";
 import { RenderProfile } from "@/utils/render-profiler";
 import { AfterPaintPublication } from "@/composer/after-paint-publication";
 import { isWeb, isNative } from "@/constants/platform";
-import { resolveOverlayCompactLayout } from "@/dual-screen/overlays/surface-compact";
-import { runWithPickerFocus } from "@/dual-screen/overlays/picker-focus";
+import { resolveOverlayCompactLayout, runWithPickerFocus } from "@/dual-overlays";
 import type { ForgeSearchItem } from "@getpaseo/protocol/messages";
 import type {
   AttachmentMetadata,
