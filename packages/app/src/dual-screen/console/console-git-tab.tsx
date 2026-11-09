@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
-import { StyleSheet } from "react-native-unistyles";
+import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
+import { GitCommitHorizontal } from "lucide-react-native";
 import { BranchSwitcher } from "@/components/branch-switcher";
 import { Button } from "@/components/ui/button";
 import { queryClient } from "@/data/query-client";
@@ -14,6 +15,7 @@ import { useCheckoutStatusQuery } from "@/git/use-status-query";
 import { useGitActionRunner, useGitActionsController } from "@/git/use-actions";
 import { defaultChangesState, type ChangesState } from "@/panels/changes/state";
 import type { ActiveWorkspaceSelection } from "@/stores/last-workspace-selection";
+import type { Theme } from "@/styles/theme";
 import { useWorkspaceDirectory } from "@/stores/session-store-hooks";
 import { useSessionStore } from "@/stores/session-store";
 import { selectWorkspaceDirectory } from "@/stores/session-store-hooks/selectors";
@@ -26,6 +28,7 @@ import {
   CONSOLE_GIT_ACTION_BAR_ORDER,
   buildGitConfirmInput,
   findGitAction,
+  resolveCommitsAhead,
   resolveRemoteLabel,
   resolveRepoName,
   runConfirmedGitAction,
@@ -40,6 +43,19 @@ export function gitActionFocusId(id: ConsoleGitActionId): string {
 
 /** `theme.borderRadius.md`; a stylesheet value cannot be read outside one. */
 const GIT_ACTION_RADIUS = 8;
+
+const ThemedGitCommitHorizontal = withUnistyles(GitCommitHorizontal);
+const accentForegroundMapping = (theme: Theme) => ({ color: theme.colors.accentForeground });
+
+/**
+ * UX-v2 card R1-11: the action bar's icons are the policy's, already tinted `foregroundMuted` — a
+ * grey glyph on the accent-filled "提交" is nearly invisible. The commit button alone is filled, so
+ * it alone takes an icon in the colour of its own label.
+ */
+const CONSOLE_GIT_ACTION_ICONS = {
+  ...GIT_ACTION_ICONS,
+  commit: <ThemedGitCommitHorizontal size={16} uniProps={accentForegroundMapping} />,
+};
 
 /** The header's cursor stops (card S-12); module-level so the header's props stay stable. */
 const GIT_HEADER_FOCUS = { page: "git" } as const;
@@ -104,7 +120,7 @@ function GitConsole({
   const { gitActions, branchLabel, isGit } = useGitActionsController({
     serverId,
     cwd,
-    icons: GIT_ACTION_ICONS,
+    icons: CONSOLE_GIT_ACTION_ICONS,
     activeWorkspaceSelection: selection,
   });
   const { status } = useCheckoutStatusQuery({ serverId, cwd });
@@ -164,7 +180,7 @@ function GitConsole({
         branch: current.branchLabel,
         remote: resolveRemoteLabel(current.status?.upstreamRef),
         fileCount: current.fileCount,
-        commitsAhead: current.status?.aheadOfOrigin ?? current.status?.aheadBehind?.ahead ?? null,
+        commitsAhead: resolveCommitsAhead(current.status),
       };
       return runConfirmedGitAction({
         scope,
@@ -196,6 +212,11 @@ function GitConsole({
     const commit = findGitAction(gitActions, "commit");
     return commit && !commit.disabled ? "commit" : "pull";
   }, [gitActions]);
+
+  // UX-v2 card R1-11: the policy keeps push enabled when there is nothing to send — its "没有可推送
+  // 的提交" case is an `unavailableMessage`, a toast on tap, not a disabled action. The lower
+  // screen's button is a big, obvious target, so it says so up front instead.
+  const nothingToPush = resolveCommitsAhead(status) === 0;
 
   // The branch row the surface used to draw on its own header, now the page header's trailing pill
   // (card S-06). Same switcher, so the branch list, its loading state and its errors are unchanged.
@@ -250,6 +271,7 @@ function GitConsole({
             key={id}
             id={id}
             action={findGitAction(gitActions, id)}
+            blocked={id === "push" && nothingToPush}
             onRun={handleRun}
             initial={id === initialActionId}
           />
@@ -268,11 +290,14 @@ function resolveActionLabel(action: GitAction): string {
 function GitActionButton({
   id,
   action,
+  blocked,
   onRun,
   initial,
 }: {
   id: ConsoleGitActionId;
   action: GitAction | null;
+  /** True when this page knows the action has nothing to do, whatever the policy allows. */
+  blocked: boolean;
   onRun: (id: ConsoleGitActionId) => void;
   /** The page's first stop: "提交", or "拉取" when there is nothing to commit. */
   initial: boolean;
@@ -280,10 +305,10 @@ function GitActionButton({
   const { t } = useTranslation();
   const handlePress = useCallback(() => onRun(id), [id, onRun]);
   const label = action ? resolveActionLabel(action) : t(`workspace.git.actions.${id}.label`);
-  const runnable = action !== null && !action.disabled;
+  const disabled = !action || action.disabled || blocked;
   const focusable = useThorFocusable({
     id: gitActionFocusId(id),
-    onActivate: runnable ? handlePress : undefined,
+    onActivate: disabled ? undefined : handlePress,
     radius: GIT_ACTION_RADIUS,
     initial,
   });
@@ -295,7 +320,7 @@ function GitActionButton({
         style={styles.actionButtonInner}
         leftIcon={action?.icon}
         loading={action?.status === "pending"}
-        disabled={!action || action.disabled}
+        disabled={disabled}
         onPress={handlePress}
       >
         {label}

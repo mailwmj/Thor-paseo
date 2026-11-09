@@ -4,6 +4,7 @@ import {
   CONSOLE_GIT_ACTION_IDS,
   buildGitConfirmInput,
   findGitAction,
+  resolveCommitsAhead,
   resolveRemoteLabel,
   resolveRepoName,
   runConfirmedGitAction,
@@ -126,6 +127,21 @@ describe("buildGitConfirmInput", () => {
       labels,
     });
     expect(input.bodyLines[0]).toBe("thor · main");
+  });
+});
+
+describe("resolveCommitsAhead", () => {
+  it("takes how far the branch is ahead of its upstream", () => {
+    expect(resolveCommitsAhead({ aheadOfOrigin: 2, aheadBehind: { ahead: 5 } })).toBe(2);
+  });
+
+  it("falls back to the base comparison when the status has no upstream", () => {
+    expect(resolveCommitsAhead({ aheadOfOrigin: null, aheadBehind: { ahead: 3 } })).toBe(3);
+  });
+
+  it("says nothing when the status says nothing", () => {
+    expect(resolveCommitsAhead(null)).toBeNull();
+    expect(resolveCommitsAhead({})).toBeNull();
   });
 });
 

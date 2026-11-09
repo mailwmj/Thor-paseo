@@ -407,6 +407,44 @@ describe("bottom composer screen", () => {
     await act(async () => root.unmount());
   });
 
+  // Card R1-11: the Git page lists the changed files itself, next to the same "+31 −2" the rail's
+  // pill shows, and the pill costs the list a row and a half.
+  it("drops its rail on the Git page and brings it back on the next page", async () => {
+    const sessions = new ComposerEditingSessions();
+    const node = document.createElement("div");
+    const root = createRoot(node);
+    const render = async () =>
+      act(async () => {
+        root.render(
+          <ComposerEditingSessionsProvider sessions={sessions}>
+            <BottomComposerScreen />
+          </ComposerEditingSessionsProvider>,
+        );
+      });
+    state.active = true;
+    state.mounted = true;
+    state.imeDp = 0;
+    state.layout = layout("agent", "a");
+    useConsoleTabStore.getState().reset();
+    await render();
+    expect(node.querySelector('[data-testid="track-rail"]')).not.toBeNull();
+
+    act(() => {
+      useConsoleTabStore.getState().openMoreSubpage("git");
+    });
+    await render();
+    expect(node.querySelector('[data-testid="track-rail"]')).toBeNull();
+    expect(node.querySelector('[data-testid="editor"]')).not.toBeNull();
+
+    // Another subpage under "更多" keeps the rail: only Git duplicates its contents.
+    act(() => {
+      useConsoleTabStore.getState().setMoreSubpage("files");
+    });
+    await render();
+    expect(node.querySelector('[data-testid="track-rail"]')).not.toBeNull();
+    await act(async () => root.unmount());
+  });
+
   it("aims the single editor at the lower conversation, then back at the upper tab", async () => {
     const sessions = new ComposerEditingSessions();
     const node = document.createElement("div");
