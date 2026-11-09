@@ -108,3 +108,58 @@ npx vitest run --config /tmp/thor-checks/p2-12-owner-navigation-repro.config.mts
 - `:78`、`:80–93` 如实保留了真机未执行的限制。清单还应纳入“pending 在途消失后重现”和“冷 host/延迟目标 tab 的自动恢复”，并保留发送次数、identity、ready、userNavigationRevision 的证据。
 
 最终结论不变：原始第 2 个阻断已解除；原始第 1 个问题的正常双屏切换路径已改善，但请求失效边界仍破坏唯一 owner，不能合并当前修复。
+
+## 第二轮
+
+**结论：必须修改。发现 1 的实现已修复；发现 2 仅修复了首次落地前的误判，仍有一条不依赖用户导航版本的判定分支。**
+
+已按要求执行 `git fetch origin && git checkout --detach origin/p2-12-approval-takeover`，HEAD 确认为 `6ade300ee00e77de2cab3c92d6c2cea7d507551c`。只复查 `b6bef5529..6ade300ee` 中与原发现 1、2 有关的实现、测试和直接调用方。工作树开始、结束均干净；未提交、push、编译或启动任何服务，新增检查文件只在 `/tmp/thor-checks/`。
+
+### 发现 1：原阻断已解除；回归测试仍可补强
+
+- `agent-stream/permission-request-controller.ts:47–54` 现在先 `owner.valid = false; owner.generation++;`，通知订阅者后仅在 `!owner.inFlight` 时删 Map。请求暂时消失不会在旧 RPC 尚未完成时创建第二把锁。
+- `:99–114` 的提交资格同时检查 valid、捕获的 generation、当前 Map owner、真实 pending 的 agent/request 身份以及调用屏归属；`:120` 在实际发送的异步边界再次执行 `eligible()`。`:104–111` 用当前 `getIsThorDualActive()` 和 selection 判断，旧 callback 不依赖渲染时的只读值。下屏 `approval-takeover-host.tsx:159` 显式传 `surface: "bottom"`，上屏使用默认 `"top"`。
+- `:135–147` 的旧 catch 只有同一有效 generation 才写错误；finally 无条件结束 inFlight，失效且未被重挂载复用的 owner 才删除；generation 已变化或根本没发出的操作重置为 INITIAL。`getOwner():62` 会重新置 valid，但 generation、Map 身份及真实 pending 校验仍阻止删除前捕获的回调发送。
+- **实际补测通过：** 分别用旧 RPC 成功、失败验证两种时序：①消失并重现、复用 owner，旧调用结束后新卡解锁、没有旧错误、旧 callback 仍被拒绝、新 callback 可发送；②消失且卸载，旧调用结束后再重现，新卡可发送。另测了发送前 generation 改变会取消且解锁，以及上下屏双向资格转移、资格在发 RPC 前改变时取消且解锁。6 个针对性检查全部通过；未发现题目担心的“请求重现后锁永不释放”。正常同一 generation 成功后仍等待 pending 消失而保持按钮禁用，是既有完成契约。
+- **建议｜测试缺口：** `approval-takeover-controller.test.tsx:121–164` 的新用例在旧调用 reject 后就结束，没有断言 `third.controller.isResponding === false`、错误未污染或新卡能再次提交。因此删除 finally 的解锁处理、或让旧 catch 写入新 generation，现有这个用例仍可能绿。具体补法：在 `:159–162` 后断言新卡解锁且无旧错误，调用旧回调仍不发送，再调用新卡确认发送次数变 2；补同样的成功收尾分支。`:166–185` 已能检测上屏旧回调在下屏接管后被错误接受；本次临时补测另覆盖了反方向及异步边界。
+
+### 发现 2：重要问题仍未完整修复
+
+**已修复部分：** `approval-takeover-host.tsx:73` 传入 `topReady: visibleWorkspace.ready`，`:83` 加入 memo 依赖；`approval-takeover-model.ts:165` 只有 ready 非 false 才记为看见预期目标。首次看见目标之前，不再因 selection/tab 暂时既非目标又非基线就判用户移动。第一轮原封不动的反例已通过，包括无 selection 和目标 workspace 空 tab 两种情况。
+
+**残留位置与原文：** `packages/app/src/dual-screen/console/approval/approval-takeover-model.ts:166`：
+
+```ts
+else if (baseline.sawExpectedTop && input.topReady !== false) baseline.userMovedTop = true;
+```
+
+这仍然绕过 `:162–163` 的 `userNavigationRevision`。`ready` 是 workspace 的就绪状态，并不说明 tab 变化由用户产生；看见过一次目标也不能把后续每次 tab 变化都认作用户动作。实际模型反例：
+
+1. `userNavigationRevision=0`，导航到目标且 `topReady=true`，`sawExpectedTop=true`。
+2. 程序改变 tab（目标暂为空/别的 tab），workspace 仍 ready，revision 仍为 0。
+3. 程序重新显示目标，随后队列清空。
+
+步骤 2 会置 `userMovedTop=true`，步骤 3 不会复原该标记，最终 `restoreTop` 缺失。本次 `/tmp/thor-checks/p2-12-r2-boundaries.test.tsx:119–130` 的契约断言实际失败：`revision=0, userMoved=true, restores=false`；预期为 `false/true`。这是模型反例，未冒称已测到真机 Router 的具体中间帧发生率。
+
+**具体改法：** 删除 `:166` 这条以目标是否匹配推断用户切走的分支；`userMovedTop` 只由 `userNavigationRevision` 相对基线发生变化来置位。保留 ready 对目标落地观察的控制。`approval-takeover-model.test.ts:396–425` 两个“用户落地后切走”的既有场景当前只改变 target、没有改变 revision，实际上依赖残留分支；应让这些用户动作场景显式传 `userNavigationRevision: 1`，后续快照保持该值。再加“已落地 → 程序换 tab/空目标（ready=true，revision 不变）→ 回目标 → 队列清空仍恢复”的测试。
+
+**新测试能否拦回归：** `model.test.ts:373–394` 的三个新增 gap 用例全部发生在首次 landed 之前，能拦原来 `!isOnBaselineTop` 的过早推断，却不会击中 `sawExpectedTop=true` 后的残留分支。`integration.test.tsx` 本轮只调整了 imperative active mock 和依赖桩，真实导航仍被 mock，没有覆盖这个缺口。两项指定套件通过不能证明“只有 userNavigationRevision 能判用户切走”。
+
+### 第二轮执行记录
+
+按要求在 `packages/app` 逐个运行、读取日志：
+
+| 检查                                                       | 实际结果                                         | 日志                                        |
+| ---------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------- |
+| 第一轮原反例，使用原 `/tmp` config 与 test，`--bail=1`     | 1/1 通过，exit 0；脚本未改动                     | `/tmp/thor-checks/p2-12-r2-repro.log`       |
+| `approval-takeover-controller.test.tsx --bail=1`           | 8/8 通过，exit 0                                 | `/tmp/thor-checks/p2-12-r2-controller.log`  |
+| `approval-takeover-integration.test.tsx --bail=1`          | 7/7 通过，exit 0                                 | `/tmp/thor-checks/p2-12-r2-integration.log` |
+| 仅 `/tmp` 新增的边界检查，复用 app Vitest 配置，`--bail=1` | 6 通过、1 失败，exit 1；失败仅为落地后的导航误判 | `/tmp/thor-checks/p2-12-r2-boundaries.log`  |
+
+额外检查命令：
+
+```bash
+npx vitest run --config /tmp/thor-checks/p2-12-r2-boundaries.config.mts /tmp/thor-checks/p2-12-r2-boundaries.test.tsx --bail=1 > /tmp/thor-checks/p2-12-r2-boundaries.log 2>&1
+```
+
+本轮未跑 model 套件、全量测试、typecheck/lint/format 或真机流程；不将静态覆盖分析算作实际通过。最终 HEAD 仍为 `6ade300ee`，`git status --short` 为空。
