@@ -1,5 +1,10 @@
 import type { ComposerSendFeedback } from "@/composer/submit";
 import { useCallback, useEffect, useMemo, useRef } from "react";
+import {
+  clearDraftMirrorSelection,
+  publishDraftMirrorSelection,
+  resolveDraftMirrorSelection,
+} from "@/dual-screen/top/draft-mirror-store";
 import { Keyboard, StyleSheet as RNStyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { StyleSheet } from "react-native-unistyles";
@@ -342,6 +347,21 @@ export function WorkspaceDraftComposer({
   const draftSelectedMode = composerState.selectedMode;
   const draftSetMode = composerState.setModeFromUser;
   const draftFeatures = composerState.agentControls.features;
+  // THOR(ux-v2) U-04: the upper screen's draft tab mirrors this composer's pick. The lower screen
+  // owns the only composer that can change it, and the upper root's preferences cache is its own,
+  // so the labels are published from here rather than re-read there.
+  const draftMirrorSelection = useMemo(
+    () => resolveDraftMirrorSelection(composerState),
+    [composerState],
+  );
+  useEffect(() => {
+    if (!isBottomSurface) return;
+    publishDraftMirrorSelection(draftStoreKey, draftMirrorSelection);
+  }, [draftMirrorSelection, draftStoreKey, isBottomSurface]);
+  useEffect(() => {
+    if (!isBottomSurface) return;
+    return () => clearDraftMirrorSelection(draftStoreKey);
+  }, [draftStoreKey, isBottomSurface]);
   const draftOnSetFeature = composerState.agentControls.onSetFeature;
 
   const clearDraftInput = draftInput.clear;
