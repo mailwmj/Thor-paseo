@@ -78,6 +78,7 @@ const QUESTION_PERMISSION: PendingPermission = {
           header: "Component",
           options: [{ label: "Console" }, { label: "Explorer" }, { label: "Composer" }],
           multiSelect: false,
+          allowOther: true,
         },
       ],
     },
@@ -247,7 +248,28 @@ describe("approval takeover cards", () => {
     expect(actionRow.style.gap).toBe("8px");
   });
 
-  it("passes the provider's action to the single controller", () => {
+  it("pins question actions below a scrollable question body", () => {
+    render(
+      <ApprovalTakeoverCard
+        item={createItem(QUESTION_PERMISSION)}
+        controller={createController()}
+        position={1}
+        total={1}
+      />,
+    );
+
+    const takeover = container.querySelector('[data-testid="approval-takeover"]');
+    const questionScroll = container.querySelector('[data-testid="question-form-scroll"]');
+    const submit = container.querySelector('[data-testid="question-form-primary-action"]');
+    expect(takeover?.querySelector('[data-testid="approval-takeover-pinned"]')).not.toBeNull();
+    expect(questionScroll).not.toBeNull();
+    expect(
+      questionScroll?.querySelector('[data-testid="question-form-primary-action"]'),
+    ).toBeNull();
+    expect(submit).not.toBeNull();
+  });
+
+  it("passes both provider actions to the single controller", () => {
     const controller = createController();
     render(
       <ApprovalTakeoverCard
@@ -258,13 +280,44 @@ describe("approval takeover cards", () => {
       />,
     );
 
-    const allow = container.querySelector(
-      '[data-testid="permission-request-action-allow"]',
-    ) as HTMLElement;
-    act(() => allow.click());
-    expect(controller.respondToAction).toHaveBeenCalledWith(
+    act(() => within(container).getByRole("button", { name: "Allow" }).click());
+    act(() => within(container).getByRole("button", { name: "Deny" }).click());
+    expect(controller.respondToAction).toHaveBeenNthCalledWith(
+      1,
       expect.objectContaining({ id: "allow", behavior: "allow" }),
     );
+    expect(controller.respondToAction).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ id: "deny", behavior: "deny" }),
+    );
+  });
+
+  it("lets the takeover question select, type other, and submit", () => {
+    const controller = createController();
+    render(
+      <ApprovalTakeoverCard
+        item={createItem(QUESTION_PERMISSION)}
+        controller={controller}
+        position={1}
+        total={1}
+      />,
+    );
+
+    const view = within(container);
+    act(() => view.getByRole("radio", { name: "Explorer" }).click());
+    expect(view.getByRole("radio", { name: "Explorer" }).getAttribute("aria-checked")).toBe("true");
+    const input = view.getByRole<HTMLInputElement>("textbox", { name: "Which component?" });
+    const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    if (!valueSetter) throw new Error("HTML input value setter is unavailable");
+    act(() => {
+      valueSetter.call(input, "Custom");
+      input.dispatchEvent(new InputEvent("input", { bubbles: true, data: "Custom" }));
+    });
+    act(() => view.getByRole("button", { name: "Submit" }).click());
+    expect(controller.respond).toHaveBeenCalledWith({
+      behavior: "allow",
+      updatedInput: expect.objectContaining({ answers: { Component: "Custom" } }),
+    });
   });
 
   it("keeps single-screen behavior: the card owns its actions and submits them", async () => {
