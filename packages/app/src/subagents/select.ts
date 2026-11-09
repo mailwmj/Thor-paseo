@@ -43,8 +43,19 @@ export interface ProviderSubagentRow {
 
 export type SubagentRow = PaseoSubagentRow | ProviderSubagentRow;
 
-type SessionStoreSnapshot = ReturnType<typeof useSessionStore.getState>;
-type ProviderSubagentStoreSnapshot = ReturnType<typeof useProviderSubagentStore.getState>;
+/**
+ * The slice the subagent selectors read. The live stores satisfy these structurally, and a
+ * caller that only has the maps (the bottom-screen workspaces model) can build one without
+ * holding the whole store state.
+ */
+export interface SubagentSessionsState {
+  sessions: Record<string, { agents: Map<string, Agent> }>;
+}
+
+export interface ProviderSubagentSelectState {
+  descriptors: Map<string, ProviderSubagentDescriptorPayload>;
+  hiddenFromTrack: ReadonlySet<string>;
+}
 
 interface SelectSubagentsParams {
   serverId: string;
@@ -74,7 +85,7 @@ function toSubagentRow(agent: Agent): SubagentRow {
 }
 
 export function selectSubagentsForParent(
-  state: SessionStoreSnapshot,
+  state: SubagentSessionsState,
   params: SelectSubagentsParams,
   pendingArchiveIds: ReadonlySet<string>,
 ): SubagentRow[] {
@@ -108,7 +119,7 @@ export function selectSubagentsForParent(
 export function createSubagentsForParentSelector(
   params: SelectSubagentsParams,
   pendingArchiveIds: ReadonlySet<string>,
-): (state: SessionStoreSnapshot) => SubagentRow[] {
+): (state: SubagentSessionsState) => SubagentRow[] {
   let previousAgents: Array<[string, Map<string, Agent>]> = [];
   let previousRows: SubagentRow[] | null = null;
 
@@ -137,7 +148,7 @@ export function createSubagentsForParentSelector(
 }
 
 export function selectProviderSubagentsForParent(
-  state: ProviderSubagentStoreSnapshot,
+  state: ProviderSubagentSelectState,
   params: SelectSubagentsParams,
   supported: boolean,
   nestingSupported = false,
@@ -167,6 +178,23 @@ export function selectProviderSubagentsForParent(
       createdAt: new Date(subagent.createdAt),
     });
   }
+  rows.sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime());
+  return rows;
+}
+
+/**
+ * Managed and provider children share one list, oldest first. Managed first on equal timestamps
+ * so a provider starting and a child spawning in the same millisecond stay stable.
+ * Returns the managed rows untouched when there are no provider rows, so callers can keep the
+ * previous array identity.
+ */
+export function mergeSubagentRows(
+  paseoRows: SubagentRow[],
+  providerRows: SubagentRow[],
+): SubagentRow[] {
+  if (providerRows.length === 0) return paseoRows;
+  if (paseoRows.length === 0) return providerRows;
+  const rows = [...paseoRows, ...providerRows];
   rows.sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime());
   return rows;
 }
@@ -202,9 +230,6 @@ export function useSubagentsForParent(params: SelectSubagentsParams): SubagentRo
 
   return useMemo(() => {
     if (params.providerParentSubagentId) return providerRows;
-    if (providerRows.length === 0) return paseoRows;
-    const rows = [...paseoRows, ...providerRows];
-    rows.sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime());
-    return rows;
+    return mergeSubagentRows(paseoRows, providerRows);
   }, [params.providerParentSubagentId, paseoRows, providerRows]);
 }

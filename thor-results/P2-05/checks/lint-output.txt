@@ -1,0 +1,6 @@
+
+> paseo@0.15.3 lint
+> oxlint packages/app/src/components/sidebar-workspace-list.tsx packages/app/src/components/sidebar/sidebar-status-list.tsx packages/app/src/components/sidebar-workspace-injection.test.tsx packages/app/src/dual-screen/console/workspaces-model.ts packages/app/src/dual-screen/console/workspaces-model.test.ts packages/app/src/dual-screen/console/console-workspaces-tab.tsx packages/app/src/dual-screen/console/console-workspaces-tab.test.tsx packages/app/src/dual-screen/console/console-shell.tsx packages/app/src/dual-screen/console/console-shell.test.tsx
+
+Found 0 warnings and 0 errors.
+Finished in 417ms on 9 files with 177 rules using 12 threads.
