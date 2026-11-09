@@ -1,0 +1,93 @@
+--------- beginning of crash
+11-09 18:43:02.529 21111 21142 E AndroidRuntime: FATAL EXCEPTION: mqt_v_native
+11-09 18:43:02.529 21111 21142 E AndroidRuntime: Process: sh.paseo.debug, PID: 21111
+11-09 18:43:02.529 21111 21142 E AndroidRuntime: com.facebook.react.common.JavascriptException: Error: useAddHost requires AddHostProvider
+11-09 18:43:02.529 21111 21142 E AndroidRuntime: 
+11-09 18:43:02.529 21111 21142 E AndroidRuntime: This error is located at:
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at SessionsScreenContent (address at index.android.bundle:1:7119312)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at RCTView (<anonymous>)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at View (address at index.android.bundle:1:3019300)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at View (address at index.android.bundle:1:7684775)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at RCTView (<anonymous>)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at View (address at index.android.bundle:1:3019300)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at View (address at index.android.bundle:1:7684775)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at MorePage (address at index.android.bundle:1:7357773)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at ConsoleMoreTab (address at index.android.bundle:1:7356645)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at RCTView (<anonymous>)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at View (address at index.android.bundle:1:3019300)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at View (address at index.android.bundle:1:7684775)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at RNCSafeAreaView (<anonymous>)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at anonymous (address at index.android.bundle:1:3768608)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at ConsoleShell (address at index.android.bundle:1:7330001)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at RCTView (<anonymous>)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at View (address at index.android.bundle:1:3019300)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at View (address at index.android.bundle:1:7684775)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at RCTView (<anonymous>)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at View (address at index.android.bundle:1:3019300)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at View (address at index.android.bundle:1:7684775)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at RCTView (<anonymous>)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at View (address at index.android.bundle:1:3019300)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at View (address at index.android.bundle:1:7684775)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at AnimatedComponent(View) (address at index.android.bundle:1:7739985)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at View (address at index.android.bundle:1:7740042)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at KeyboardTranslateView (address at index.android.bundle:1:5875842)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at RCTView (<anonymous>)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at View (address at index.android.bundle:1:3019300)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at View (address at index.android.bundle:1:7684775)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at ComposerViewport (address at index.android.bundle:1:6041879)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at ComposerDock (address at index.android.bundle:1:6042861)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at BottomKeyboardShiftProvider (address at index.android.bundle:1:7364341)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at BottomComposerScreen (address at index.android.bundle:1:7323459)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at BottomPortalHost (address at index.android.bundle:1:7321238)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at ApprovalPreemptionProvider (address at index.android.bundle:1:7321440)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at RCTView (<anonymous>)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at View (address at index.android.bundle:1:3019300)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at View (address at index.android.bundle:1:7684775)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at SheetHostScope (address at index.android.bundle:1:4536059)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at FloatingPanelPortalHostNameProvider (address at index.android.bundle:1:5834930)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at PortalProviderComponent (address at index.android.bundle:1:4078827)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at BottomSheetModalProviderWrapper (address at index.android.bundle:1:4494668)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at PortalProviderComponent (address at index.android.bundle:1:4078827)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at ToastApiProvider (address at index.android.bundle:1:4350574)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at ToastProvider (address at index.android.bundle:1:4068480)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at OverlayProviders (address at index.android.bundle:1:7320826)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at ComposerEditingSessionsProvider (address at index.android.bundle:1:5236285)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at CommandCenterProvider (address at index.android.bundle:1:5392423)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at KeyboardActionDispatcherProvider (address at index.android.bundle:1:5391647)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at LucideProvider (address at index.android.bundle:1:4315259)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at RNCSafeAreaProvider (<anonymous>)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at SafeAreaProvider (address at index.android.bundle:1:3767606)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at I18nextProvider (address at index.android.bundle:1:4064112)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at I18nProvider (address at index.android.bundle:1:4026572)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at QueryClientProvider (address at index.android.bundle:1:4023442)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at DataProviders (address at index.android.bundle:1:7320597)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at BottomScreenProviders (address at index.android.bundle:1:7320322)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at RNGestureHandlerRootView (<anonymous>)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at GestureHandlerRootView (address at index.android.bundle:1:4462401)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at BottomScreenRoot (address at index.android.bundle:1:7320093)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at RCTView (<anonymous>)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at View (address at index.android.bundle:1:3019300)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime:     at AppContainer (address at index.android.bundle:1:3217595), stack:
+11-09 18:43:02.529 21111 21142 E AndroidRuntime: useAddHost@1:4517323
+11-09 18:43:02.529 21111 21142 E AndroidRuntime: useHostChooser@1:5453803
+11-09 18:43:02.529 21111 21142 E AndroidRuntime: useImportSession@1:5414370
+11-09 18:43:02.529 21111 21142 E AndroidRuntime: SessionsScreenContent@1:7119365
+11-09 18:43:02.529 21111 21142 E AndroidRuntime: renderWithHooks@1:3080115
+11-09 18:43:02.529 21111 21142 E AndroidRuntime: beginWork@1:3113059
+11-09 18:43:02.529 21111 21142 E AndroidRuntime: workLoopSync@1:3139380
+11-09 18:43:02.529 21111 21142 E AndroidRuntime: renderRootSync@1:3139187
+11-09 18:43:02.529 21111 21142 E AndroidRuntime: performWorkOnRoot@1:3133876
+11-09 18:43:02.529 21111 21142 E AndroidRuntime: flushSyncWorkAcrossRoots_impl@1:3074348
+11-09 18:43:02.529 21111 21142 E AndroidRuntime: anonymous@1:7395994
+11-09 18:43:02.529 21111 21142 E AndroidRuntime: 
+11-09 18:43:02.529 21111 21142 E AndroidRuntime: 	at com.facebook.react.modules.core.ExceptionsManagerModule.reportException(ExceptionsManagerModule.kt:52)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime: 	at com.facebook.jni.NativeRunnable.run(Native Method)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime: 	at android.os.Handler.handleCallback(Handler.java:942)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime: 	at com.facebook.react.bridge.queue.MessageQueueThreadHandler.dispatchMessage(MessageQueueThreadHandler.kt:21)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime: 	at android.os.Looper.loopOnce(Looper.java:201)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:288)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime: 	at com.facebook.react.bridge.queue.MessageQueueThreadImpl$Companion.startNewBackgroundThread$lambda$0(MessageQueueThreadImpl.kt:152)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime: 	at com.facebook.react.bridge.queue.MessageQueueThreadImpl$Companion.$r8$lambda$YYXYCFexeoKtAeDpeNYkxZZlpbA(Unknown Source:0)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime: 	at com.facebook.react.bridge.queue.MessageQueueThreadImpl$Companion$$ExternalSyntheticLambda0.run(D8$$SyntheticClass:0)
+11-09 18:43:02.529 21111 21142 E AndroidRuntime: 	at java.lang.Thread.run(Thread.java:1012)

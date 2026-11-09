@@ -1,0 +1,9 @@
+== crash buffer (logcat -b crash -d), whole session ==
+11-09 18:43:02.529 21111 21142 E AndroidRuntime: FATAL EXCEPTION: mqt_v_native
+11-09 18:43:02.529 21111 21142 E AndroidRuntime: Process: sh.paseo.debug, PID: 21111
+11-09 18:43:02.529 21111 21142 E AndroidRuntime: com.facebook.react.common.JavascriptException: Error: useAddHost requires AddHostProvider
+
+== events buffer (logcat -b events -d): am_anr lines ==
+0
+== unique crash processes ==
+Process: sh.paseo.debug
