@@ -12,6 +12,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   draftText: "hello world",
   openImportSheet: vi.fn(),
+  /** The workspace the draft will be created in: its display name and its live checkout. */
+  workspaceName: "feature-x",
+  currentBranch: "main" as string | null,
 }));
 
 vi.mock("react-i18next", async (importOriginal) => ({
@@ -22,7 +25,9 @@ vi.mock("react-i18next", async (importOriginal) => ({
   }),
 }));
 
-vi.mock("@/hooks/sidebar-workspaces-view-model", () => ({
+// The branch rule itself is the real one (R1-17); only the project name is stubbed.
+vi.mock("@/hooks/sidebar-workspaces-view-model", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   projectNameForWorkspace: () => "ledger-core",
 }));
 
@@ -31,7 +36,11 @@ vi.mock("@/stores/session-store-hooks", () => ({
     _serverId: string,
     _workspaceId: string,
     select: (workspace: unknown) => unknown,
-  ) => select({ gitRuntime: { currentBranch: "main" } }),
+  ) =>
+    select({
+      name: state.workspaceName,
+      gitRuntime: state.currentBranch === null ? undefined : { currentBranch: state.currentBranch },
+    }),
 }));
 
 vi.mock("@/panels/pane-context", () => ({
@@ -72,6 +81,8 @@ function renderMirror() {
 beforeEach(() => {
   state.draftText = "hello world";
   state.openImportSheet.mockClear();
+  state.workspaceName = "feature-x";
+  state.currentBranch = "main";
   publishDraftMirrorSelection(DRAFT_KEY, {
     providerLabel: "DeepSeek",
     modelLabel: "DeepSeek Chat",
@@ -91,6 +102,24 @@ describe("the upper screen's draft tab", () => {
     expect(screen.getByText("panels.draft.newAgent")).toBeTruthy();
     expect(screen.getByText("ledger-core · main")).toBeTruthy();
     expect(screen.getByText("DeepSeek · DeepSeek Chat · High")).toBeTruthy();
+  });
+
+  // R1-17: the tab says "New Agent @ ledger-core/main", so the mirror has to say "main" too.
+  it("names the checkout the agent will be created on, not the workspace's own name", () => {
+    state.workspaceName = "feature/checkout-split";
+    state.currentBranch = "main";
+    renderMirror();
+
+    expect(screen.getByText("ledger-core · main")).toBeTruthy();
+    expect(screen.queryByText(/feature\/checkout-split/)).toBeNull();
+  });
+
+  it("falls back to the workspace's own name before git reports a branch", () => {
+    state.workspaceName = "feature-x";
+    state.currentBranch = null;
+    renderMirror();
+
+    expect(screen.getByText("ledger-core · feature-x")).toBeTruthy();
   });
 
   it("echoes the text being typed on the lower screen", () => {

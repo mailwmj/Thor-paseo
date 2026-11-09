@@ -141,6 +141,23 @@ function normalizeCurrentBranch(currentBranch: string | null | undefined): strin
   return trimmed.length === 0 || trimmed === "HEAD" ? null : trimmed;
 }
 
+/**
+ * THOR(ux-v2 R1-17): the branch to name for a workspace.
+ *
+ * The live checkout when git has reported one, the workspace's own name otherwise (a non-git
+ * workspace, or before the first status arrives). `name` is a display name — the branch at
+ * creation, or a title someone gave the workspace — so after a branch switch inside the directory
+ * the two disagree, and anything that says "项目 · 分支" has to read the checkout.
+ */
+export function workspaceBranchLabel(
+  workspace: Pick<WorkspaceDescriptor, "name" | "gitRuntime">,
+): string | null {
+  const branch = normalizeCurrentBranch(workspace.gitRuntime?.currentBranch);
+  if (branch) return branch;
+  const name = workspace.name.trim();
+  return name.length > 0 ? name : null;
+}
+
 export function createSidebarWorkspaceEntry(input: {
   serverId: string;
   workspace: WorkspaceDescriptor;

@@ -5,7 +5,10 @@ import { Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { Button } from "@/components/ui/button";
 import type { DraftConversation } from "@/composer/draft/timeline";
-import { projectNameForWorkspace } from "@/hooks/sidebar-workspaces-view-model";
+import {
+  projectNameForWorkspace,
+  workspaceBranchLabel,
+} from "@/hooks/sidebar-workspaces-view-model";
 import { usePaneContext } from "@/panels/pane-context";
 import { buildDraftStoreKey } from "@/stores/draft-keys";
 import { useDraftStore } from "@/stores/draft-store";
@@ -48,9 +51,10 @@ export function ThorTopDraftMirror({
   });
   const selection = useDraftMirrorSelection(draftKey);
   const selectionLine = formatDraftMirrorSelection(selection);
+  // R1-17: the same branch the draft tab names after its "@", so the two cannot disagree.
   const workspaceFields = useWorkspaceFields(serverId, workspaceId, (workspace) => ({
     projectName: projectNameForWorkspace(workspace),
-    currentBranch: workspace.gitRuntime?.currentBranch ?? null,
+    currentBranch: workspaceBranchLabel(workspace),
   }));
   const identity = workspaceFields ? resolveTopWorkspaceIdentity(workspaceFields) : null;
   const { openImportSheet } = usePaneContext();

@@ -102,6 +102,25 @@ describe("buildDraftPanelDescriptor", () => {
     expect(
       formatDraftWorkspaceIdentity(workspace({ projectCustomName: "Core", name: "main" })),
     ).toBe("Core/main");
+
+    // THOR(ux-v2 R1-17): once git reports the checkout, that branch is what the agent lands on —
+    // the workspace's name is the branch it was created from and can be out of date.
+    expect(
+      formatDraftWorkspaceIdentity(
+        workspace({
+          name: "feature-x",
+          gitRuntime: {
+            currentBranch: "main",
+            remoteUrl: null,
+            isPaseoOwnedWorktree: true,
+            isDirty: false,
+            aheadBehind: null,
+            aheadOfOrigin: null,
+            behindOfOrigin: null,
+          },
+        }),
+      ),
+    ).toBe("PaseoCore/main");
   });
 
   it("uses the active language for draft descriptor chrome", async () => {
