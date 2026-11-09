@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { connectDualScreenState } from "./dual-screen-connection";
+import { ThorKeyHost } from "./keys/thor-key-host";
 
 /**
  * Top-screen half of the dual-screen feature: keeps the shared store fed from native events and
@@ -7,5 +8,5 @@ import { connectDualScreenState } from "./dual-screen-connection";
  */
 export function ThorDualHost() {
   useEffect(() => connectDualScreenState(), []);
-  return null;
+  return <ThorKeyHost />;
 }
