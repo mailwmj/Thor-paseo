@@ -1,0 +1,91 @@
+import type { GitAction, GitActions } from "@/git/policy";
+import type { ConfirmDialogInput } from "@/utils/confirm-dialog";
+
+export const CONSOLE_GIT_ACTION_IDS = ["commit", "push", "pull"] as const;
+export type ConsoleGitActionId = (typeof CONSOLE_GIT_ACTION_IDS)[number];
+
+/** The policy lists an action once, as primary or secondary, depending on repository state. */
+export function findGitAction(gitActions: GitActions, id: ConsoleGitActionId): GitAction | null {
+  const candidates = [gitActions.primary, ...gitActions.secondary, ...gitActions.menu];
+  return candidates.find((action) => action?.id === id) ?? null;
+}
+
+export interface GitConfirmTarget {
+  repoName: string;
+  branch: string;
+  /** Upstream the action talks to, such as `origin/main`. */
+  remote: string | null;
+  /** Null while the diff is still loading. */
+  fileCount: number | null;
+}
+
+interface GitConfirmLabels {
+  filesChanged: (count: number) => string;
+  commitMessageAuto: string;
+}
+
+/** "repo · branch → remote", then for a commit the file count and how the message is made. */
+export function buildGitConfirmInput(input: {
+  actionId: ConsoleGitActionId;
+  actionLabel: string;
+  target: GitConfirmTarget;
+  labels: GitConfirmLabels;
+}): ConfirmDialogInput {
+  const { actionId, actionLabel, target, labels } = input;
+  const lines = [
+    [`${target.repoName} · ${target.branch}`, target.remote].filter(Boolean).join(" → "),
+  ];
+  if (actionId === "commit") {
+    if (target.fileCount !== null) lines.push(labels.filesChanged(target.fileCount));
+    lines.push(labels.commitMessageAuto);
+  }
+  return { title: actionLabel, message: lines.join("\n"), confirmLabel: actionLabel };
+}
+
+/** Basename of the repository root; the workspace directory when the status has none. */
+export function resolveRepoName(repoRoot: string | null | undefined, fallback: string): string {
+  const source = repoRoot || fallback;
+  return source.replace(/\/+$/, "").split("/").at(-1) || source;
+}
+
+/** `refs/remotes/origin/main` becomes `origin/main`. Local-branch upstreams have no remote. */
+export function resolveRemoteLabel(upstreamRef: string | null | undefined): string | null {
+  if (!upstreamRef || !upstreamRef.startsWith("refs/remotes/")) return null;
+  return upstreamRef.slice("refs/remotes/".length);
+}
+
+interface ConfirmedGitActionDeps {
+  /** Reads the action as it is now, so a status that changed while asking is honoured. */
+  getAction: () => GitAction | null;
+  confirm: () => Promise<boolean>;
+  /** Runs the policy handler; surfaces the "unavailable" message for an action that cannot run. */
+  run: (action: GitAction) => void;
+  /** Held while a confirmation is open, so a second tap cannot stack another one. */
+  guard: { current: boolean };
+}
+
+/**
+ * Asks first, writes after. A declined or dismissed confirmation touches nothing; an action that is
+ * disabled (pending included) never asks.
+ */
+export async function runConfirmedGitAction({
+  getAction,
+  confirm,
+  run,
+  guard,
+}: ConfirmedGitActionDeps): Promise<void> {
+  const action = getAction();
+  if (!action || action.disabled || guard.current) return;
+  if (action.unavailableMessage) {
+    run(action);
+    return;
+  }
+  guard.current = true;
+  try {
+    if (!(await confirm())) return;
+    const latest = getAction();
+    if (latest && !latest.disabled) run(latest);
+  } finally {
+    guard.current = false;
+  }
+}

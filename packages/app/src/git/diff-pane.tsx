@@ -61,7 +61,7 @@ import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip
 import { GitActionsSplitButton } from "@/git/actions-split-button";
 import type { GitActions } from "@/git/policy";
 import { BranchSwitcher } from "@/components/branch-switcher";
-import { useGitActions } from "@/git/use-actions";
+import { useGitActionsController } from "@/git/use-actions";
 import { WorkspaceBaseBranchPicker } from "@/git/workspace-base-branch-picker";
 import { GIT_ACTION_ICONS } from "@/git/action-icons";
 import { buildForgeSignInCommand, getForgePresentation, type Forge } from "@/git/forge";
@@ -70,6 +70,10 @@ import type { ForgeAuthState } from "@getpaseo/protocol/messages";
 import { useCheckoutGitActionsStore } from "@/git/actions-store";
 import { useToast } from "@/contexts/toast-context";
 import { useSessionStore } from "@/stores/session-store";
+import {
+  useActiveWorkspaceSelection,
+  type ActiveWorkspaceSelection,
+} from "@/stores/navigation-active-workspace-store";
 import { confirmDialog } from "@/utils/confirm-dialog";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { Button } from "@/components/ui/button";
@@ -508,7 +512,7 @@ interface BuildChangesHeaderModelInput {
   compact: boolean;
   cwd: string;
   diffMode: "uncommitted" | "base" | "all";
-  gitActions: GitActions;
+  gitActions: GitActions | null;
   mode: ChangesToolbarMode;
   onOpenPullRequest: () => void;
   onSelectBase: () => void;
@@ -1476,7 +1480,22 @@ function useDiffTabNavigation({
   };
 }
 
-export function ChangesSurface({
+// THOR(git-console): the surface body takes the active selection as a prop. `ChangesSurface`
+// keeps the route read; the lower screen has no Router and uses `ControlledChangesSurface`.
+interface ControlledChangesSurfaceProps extends ChangesSurfaceProps {
+  activeWorkspaceSelection: ActiveWorkspaceSelection | null;
+  /** The lower console renders its own confirmed commit/push/pull row. */
+  hideGitActions?: boolean;
+}
+
+export function ChangesSurface(props: ChangesSurfaceProps) {
+  const activeWorkspaceSelection = useActiveWorkspaceSelection();
+  return (
+    <ControlledChangesSurface {...props} activeWorkspaceSelection={activeWorkspaceSelection} />
+  );
+}
+
+export function ControlledChangesSurface({
   serverId,
   workspaceId,
   cwd,
@@ -1490,7 +1509,9 @@ export function ChangesSurface({
   onAddToChat,
   state: changesState,
   onStateChange,
-}: ChangesSurfaceProps) {
+  activeWorkspaceSelection,
+  hideGitActions,
+}: ControlledChangesSurfaceProps) {
   const { settings: appSettings } = useAppSettings();
   const { preferences, updatePreferences } = useChangesPreferences();
   const { t } = useTranslation();
@@ -1802,10 +1823,11 @@ export function ChangesSurface({
     () => computeBaseRefLabel(baseRef, t("workspace.git.diff.base")),
     [baseRef, t],
   );
-  const { gitActions, branchLabel } = useGitActions({
+  const { gitActions, branchLabel } = useGitActionsController({
     serverId,
     cwd,
     icons: GIT_ACTION_ICONS,
+    activeWorkspaceSelection,
   });
   const committedDiffDescription = useMemo(
     () => computeCommittedDiffDescription(branchLabel, baseRefLabel),
@@ -1935,7 +1957,7 @@ export function ChangesSurface({
         compact: isMobile,
         cwd,
         diffMode,
-        gitActions,
+        gitActions: hideGitActions ? null : gitActions,
         mode: toolbarMode,
         onOpenPullRequest: handleOpenPullRequest,
         onSelectBase: handleSelectBase,
@@ -1954,6 +1976,7 @@ export function ChangesSurface({
       cwd,
       diffMode,
       gitActions,
+      hideGitActions,
       handleOpenPullRequest,
       handleSelectBase,
       handleSelectAll,

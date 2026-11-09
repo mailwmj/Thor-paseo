@@ -19,6 +19,9 @@ import { useApprovalTakeoverSelection } from "@/agent-stream/approval-takeover-s
 const navigation = vi.hoisted(() => ({ agent: vi.fn(), workspace: vi.fn() }));
 vi.stubGlobal("React", React);
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+// The Git tab behind the shell has its own suite; the real Changes surface needs a full theme.
+vi.mock("@/git/diff-pane", () => ({ ControlledChangesSurface: () => null }));
+
 vi.mock("react-i18next", () => ({
   initReactI18next: { type: "3rdParty", init: () => {} },
   useTranslation: () => ({ t: (key: string) => key }),

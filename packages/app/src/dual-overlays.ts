@@ -56,6 +56,17 @@ export const confirmBottomDialog:
     ).confirmBottomDialog
   : undefined;
 
+// THOR(git-console): the lower screen's diff pill opens the lower Git tab, not an upper Changes tab.
+export function showBottomGitTab(): void {
+  if (!THOR_DUAL_ENABLED) return;
+  // oxlint-disable-next-line import/no-commonjs -- Conditional require keeps dual-screen out of ordinary builds.
+  (
+    require("./dual-screen/console/console-tab-store") as typeof import("./dual-screen/console/console-tab-store")
+  ).useConsoleTabStore
+    .getState()
+    .setActiveTab("git");
+}
+
 // THOR(approval-takeover): callers use this only for user navigation on the lower surface.
 export function recordBottomUserNavigation(): void {
   if (!THOR_DUAL_ENABLED) return;

@@ -93,6 +93,8 @@ describe("upstream overlay imports", () => {
       const revision = useApprovalTakeoverSelection.getState().userNavigationRevision;
       overlays.recordBottomUserNavigation();
       expect(useApprovalTakeoverSelection.getState().userNavigationRevision).toBe(revision);
+      // THOR(git-console): the Git-tab switch is a no-op that never evaluates the console store.
+      overlays.showBottomGitTab();
       const target = { isBottomSurface: true, messageInputRef: { current: null } };
       await expect(overlays.runWithPickerFocus(target, pickedFile)).resolves.toBe("picked");
     });
