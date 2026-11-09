@@ -51,17 +51,24 @@ const SidebarModelContext = createContext<SidebarModel | null>(null);
 export function SidebarModelProvider({
   active,
   keyboardNavigationActive = false,
+  groupModeOverride,
   children,
 }: {
   active?: boolean;
   keyboardNavigationActive?: boolean;
   children: ReactNode;
+  /**
+   * THOR(status-tab): 下屏“状态”标签固定要按状态分组的投影，不管侧边栏当前选的哪种分组方式。
+   * 不传时读用户设置，侧边栏行为不变。
+   */
+  groupModeOverride?: SidebarGroupMode;
 }) {
   const { t } = useTranslation();
   const modelActive = active !== false || keyboardNavigationActive;
   const list = useSidebarWorkspacesList({ enabled: modelActive });
   const showBackground = useSidebarViewStore((state) => state.showBackground);
-  const groupMode = useSidebarViewStore((state) => state.groupMode);
+  const storeGroupMode = useSidebarViewStore((state) => state.groupMode);
+  const groupMode = groupModeOverride ?? storeGroupMode;
   const labelFilter = useSidebarViewStore((state) => state.labelFilter);
   const projectFilters = useSidebarViewStore((state) => state.projectFilters);
   const reconcileLabelFilter = useSidebarViewStore((state) => state.reconcileLabelFilter);
