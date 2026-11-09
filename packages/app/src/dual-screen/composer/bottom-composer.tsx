@@ -1,5 +1,4 @@
 import { useCallback, useMemo } from "react";
-import type { ComposerSendFeedback } from "@/composer/submit";
 import { Text, View } from "react-native";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { useTranslation } from "react-i18next";
@@ -8,6 +7,12 @@ import { useShallow } from "zustand/shallow";
 import { ComposerDock } from "@/composer/dock";
 import { ComposerTrackBar } from "@/composer/tracks";
 import { Composer } from "@/composer";
+import {
+  COMPOSER_PILL_MIN_HEIGHT,
+  resolveComposerPillClearance,
+  resolveComposerTrackControlClearance,
+} from "@/composer/pill-styles";
+import type { ComposerRetryPayload, ComposerSendFeedback } from "@/composer/submit";
 import type { TextReplacement } from "@/composer/types";
 import type { ComposerTextSource } from "@/composer/text-source";
 import type { UserComposerAttachment } from "@/attachments/types";
@@ -239,10 +244,11 @@ function DraftForDock({
     selection.serverId,
     target.tabId,
     JSON.stringify(target.target),
+    compact,
   );
   return (
     <View style={styles.composerGroup}>
-      <View style={styles.trackRail}>
+      <View style={[styles.trackRail, { height: trackRailHeight(compact) }]} testID="track-rail">
         <ComposerTrackBar>{feedbackContent}</ComposerTrackBar>
       </View>
       <DraftComposerSection
@@ -299,12 +305,12 @@ function AgentComposer({
     () => topComposerActions.sent(serverId, agentId),
     [serverId, agentId],
   );
-  const { onSendStart, feedbackContent } = useFeedback(serverId, tabId, agentId);
+  const { onSendStart, feedbackContent } = useFeedback(serverId, tabId, agentId, compact);
   if (!agent || agent.archivedAt)
     return <DisabledComposer serverId={serverId} workspaceId={workspaceId} compact={compact} />;
   return (
     <View style={styles.composerGroup}>
-      <View style={styles.trackRail}>
+      <View style={[styles.trackRail, { height: trackRailHeight(compact) }]} testID="track-rail">
         <AgentTracks
           serverId={serverId}
           workspaceId={workspaceId}
@@ -338,7 +344,19 @@ function AgentComposer({
   );
 }
 
-function useFeedback(serverId: string, tabId: string, target: string) {
+// THOR(bottom-composer): The rail is the shared pill rail, so it reserves the pill floor plus the
+// rail's own clearances instead of a height its own pills can outgrow.
+function trackRailHeight(compact: boolean) {
+  return resolveComposerTrackControlClearance(compact);
+}
+
+// THOR(bottom-composer): A failed send is a button, so it takes a touch target from the same pill
+// geometry while its text keeps the rail's appearance.
+function feedbackHitHeight(compact: boolean) {
+  return COMPOSER_PILL_MIN_HEIGHT + resolveComposerPillClearance(compact);
+}
+
+function useFeedback(serverId: string, tabId: string, target: string, compact: boolean) {
   const { t } = useTranslation();
   const feedbackKey = JSON.stringify([serverId, tabId]);
   const feedback = useSendFeedback(feedbackKey);
@@ -347,10 +365,7 @@ function useFeedback(serverId: string, tabId: string, target: string) {
       Object.assign(
         () => {
           const ticket = sendFeedback.start(feedbackKey, target);
-          return (
-            result: "submitted" | "failed",
-            payload: import("@/composer/submit").ComposerRetryPayload,
-          ) => {
+          return (result: "submitted" | "failed", payload: ComposerRetryPayload) => {
             sendFeedback.finish(
               feedbackKey,
               ticket,
@@ -360,7 +375,7 @@ function useFeedback(serverId: string, tabId: string, target: string) {
           };
         },
         {
-          register: (retry: Parameters<ComposerSendFeedback["register"]>[0]) =>
+          register: (retry: (payload: ComposerRetryPayload) => void) =>
             sendFeedback.register(feedbackKey, target, retry),
         },
       ),
@@ -379,16 +394,18 @@ function useFeedback(serverId: string, tabId: string, target: string) {
         accessibilityRole="button"
         disabled={feedback.status !== "failed"}
         onPress={retry}
+        style={[styles.feedbackButton, { minHeight: feedbackHitHeight(compact) }]}
       >
         <Text style={styles.feedback}>{labels[feedback.status]}</Text>
       </PressHighlight>
     );
-  }, [feedback, retry, t]);
+  }, [compact, feedback, retry, t]);
   return { onSendStart, feedbackContent };
 }
 
 const styles = StyleSheet.create((theme) => ({
   composerGroup: { flexGrow: 1, flexShrink: 1 },
-  trackRail: { height: 36, flexShrink: 0 },
+  trackRail: { flexShrink: 0 },
+  feedbackButton: { justifyContent: "center" },
   feedback: { color: theme.colors.foregroundMuted, fontSize: theme.fontSize.sm },
 }));

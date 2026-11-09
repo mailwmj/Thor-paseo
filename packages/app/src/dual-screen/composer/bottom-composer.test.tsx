@@ -1,6 +1,11 @@
 /** @vitest-environment jsdom */
 import React, { act, useCallback, useEffect } from "react";
 import { i18n } from "@/i18n/i18next";
+import {
+  COMPOSER_PILL_MIN_HEIGHT,
+  resolveComposerPillClearance,
+  resolveComposerTrackControlClearance,
+} from "@/composer/pill-styles";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -186,6 +191,15 @@ describe("bottom composer screen", () => {
     state.layout = layout("agent", "a");
     await render();
     expect(node.textContent).toContain(i18n.t("composer.bottom.failed"));
+    // The rail reserves the shared pill geometry, and the failed send is a full touch target.
+    const rail = node.querySelector<HTMLElement>('[data-testid="track-rail"]')!;
+    expect(parseFloat(rail.style.height)).toBe(resolveComposerTrackControlClearance(true));
+    const failedButton = Array.from(node.querySelectorAll<HTMLElement>('[role="button"]')).find(
+      (button) => button.textContent?.includes(i18n.t("composer.bottom.failed")),
+    )!;
+    const retryHitHeight = COMPOSER_PILL_MIN_HEIGHT + resolveComposerPillClearance(true);
+    expect(retryHitHeight).toBeGreaterThanOrEqual(40);
+    expect(parseFloat(failedButton.style.minHeight)).toBe(retryHitHeight);
     state.layout = layout("agent", "b");
     await render();
     expect(node.querySelectorAll('[data-testid="editor"]')).toHaveLength(1);
