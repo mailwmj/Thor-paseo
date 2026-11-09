@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Text, View } from "react-native";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { useTranslation } from "react-i18next";
@@ -48,6 +48,7 @@ import { useVisibleWorkspace } from "@/dual-screen/shared/visible-workspace";
 import { sendFeedback, useSendFeedback } from "./feedback";
 import { topComposerActions } from "@/composer/top-surface-actions";
 import { BottomKeyboardShiftProvider } from "./keyboard-shift";
+import { TerminalComposer } from "./terminal-composer";
 import {
   findComposerAgentTab,
   resolveBottomComposerTarget,
@@ -56,11 +57,12 @@ import {
 
 const noop = () => {};
 
-/** Keys the composer's own state per target: an agent, or a draft's identity. */
+/** Keys the composer's own state per target: an agent, a draft's identity, or a terminal. */
 function resolveComposerTargetKey(target: BottomComposerTarget): string {
-  return target.kind === "draft"
-    ? JSON.stringify(target.target)
-    : JSON.stringify({ kind: "agent", agentId: target.agentId });
+  if (target.kind === "draft") return JSON.stringify(target.target);
+  if (target.kind === "terminal")
+    return JSON.stringify({ kind: "terminal", terminalId: target.terminalId });
+  return JSON.stringify({ kind: "agent", agentId: target.agentId });
 }
 /**
  * The overlay form factor for this screen's panels. Fixed, not measured: a `Modal` opened here
@@ -114,6 +116,7 @@ export function BottomComposerScreen() {
   const commandTab = useMemo(() => {
     if (!target) return null;
     if (target.kind === "draft") return tab;
+    if (target.kind === "terminal") return tab?.tabId === target.tabId ? tab : null;
     if (tab?.target.kind === "agent" && tab.target.agentId === target.agentId) return tab;
     return layout ? findComposerAgentTab(layout, target.agentId) : null;
   }, [layout, tab, target]);
@@ -225,9 +228,8 @@ function FocusedDock({
     };
     // Without an upper tab the conversation's agent is still the target commands would address.
     const targetTabId = commandTab?.tabId ?? target.tabId;
-    const tabTarget: WorkspaceTab["target"] =
-      commandTab?.target ??
-      (target.kind === "draft" ? target.target : { kind: "agent", agentId: target.agentId });
+    const fallbackTarget = resolveFallbackTabTarget(target);
+    const tabTarget = commandTab?.target ?? fallbackTarget;
     return {
       ...selection,
       host: "main",
@@ -246,30 +248,49 @@ function FocusedDock({
       openImportSheet: noop,
     };
   }, [selection, target, commandTab, workspaceKey]);
-  return (
-    <PaneProvider value={pane}>
-      {target.kind === "draft" ? (
-        <DraftForDock
-          target={target}
-          selection={selection}
-          session={session}
-          compact={compact}
-          surfaceHeight={surfaceHeight}
-        />
-      ) : (
-        <AgentComposer
-          key={`${selection.serverId}:${target.agentId}`}
-          serverId={selection.serverId}
-          workspaceId={selection.workspaceId}
-          agentId={target.agentId}
-          tabId={target.tabId}
-          session={session}
-          compact={compact}
-          surfaceHeight={surfaceHeight}
-        />
-      )}
-    </PaneProvider>
-  );
+  let composer: ReactNode;
+  if (target.kind === "draft") {
+    composer = (
+      <DraftForDock
+        target={target}
+        selection={selection}
+        session={session}
+        compact={compact}
+        surfaceHeight={surfaceHeight}
+      />
+    );
+  } else if (target.kind === "terminal") {
+    composer = (
+      <TerminalComposer
+        serverId={selection.serverId}
+        terminalId={target.terminalId}
+        tabId={target.tabId}
+        session={session}
+        compact={compact}
+        surfaceHeight={surfaceHeight}
+      />
+    );
+  } else {
+    composer = (
+      <AgentComposer
+        key={`${selection.serverId}:${target.agentId}`}
+        serverId={selection.serverId}
+        workspaceId={selection.workspaceId}
+        agentId={target.agentId}
+        tabId={target.tabId}
+        session={session}
+        compact={compact}
+        surfaceHeight={surfaceHeight}
+      />
+    );
+  }
+  return <PaneProvider value={pane}>{composer}</PaneProvider>;
+}
+
+function resolveFallbackTabTarget(target: BottomComposerTarget): WorkspaceTab["target"] {
+  if (target.kind === "draft") return target.target;
+  if (target.kind === "terminal") return { kind: "terminal", terminalId: target.terminalId };
+  return { kind: "agent", agentId: target.agentId };
 }
 
 function DraftForDock({

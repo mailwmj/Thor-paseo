@@ -17,7 +17,10 @@ export type BottomComposerTarget =
       kind: "draft";
       tabId: string;
       target: { kind: "draft"; draftId: string; setup?: WorkspaceDraftTabSetup };
-    };
+    }
+  // THOR(terminal-pass-through): the upper screen shows a terminal, so the lower editor types into
+  // it instead of an agent (P2-UX §3 D4).
+  | { kind: "terminal"; tabId: string; terminalId: string };
 
 function previewBinding(target: WorkspaceTabTarget, state: JsonValue | undefined) {
   if (
@@ -49,6 +52,8 @@ export function resolveBottomComposerTarget(
   if (tab.target.kind === "agent")
     return { kind: "agent", tabId: tab.tabId, agentId: tab.target.agentId };
   if (tab.target.kind === "draft") return { kind: "draft", tabId: tab.tabId, target: tab.target };
+  if (tab.target.kind === "terminal")
+    return { kind: "terminal", tabId: tab.tabId, terminalId: tab.target.terminalId };
   const binding = previewBinding(tab.target, tab.state);
   return binding ? { kind: "agent", tabId: tab.tabId, agentId: binding.agentId as string } : null;
 }
