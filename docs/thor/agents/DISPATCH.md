@@ -20,7 +20,7 @@
 
 ## 3. 选模型
 
-**用户 11-09：Terra 和 Sol 优先走 pi**。公司电脑的 pi 也有这两个模型，额度比 Codex 多：`pi/tk-gpt/gpt-6.1-terra`、`pi/tk-gpt/gpt-6.1-sol`，思考档位 `xhigh`。pi 没有 `modeId`，创建时只传 `thinkingOptionId`。这条线路偶尔需要重试：agent 报错，或者没交付就停下时，用 `send_agent_prompt` 发"继续，接着上次做完"，最多重试 3 次；仍然失败就换 `codex/gpt-6.1-*`，并记进 lesson.md。下面写的 `codex/gpt-6.1-terra` / `codex/gpt-6.1-sol` 都按这条换成 pi 版本。"实现和核对不能是同一个模型"这条规则不变：pi 的 Terra 和 Codex 的 Terra 算同一个模型。
+**用户 11-09：Terra 和 Sol 优先走 pi**。公司电脑的 pi 也有这两个模型，额度比 Codex 多：`pi/tk-gpt/gpt-6.1-terra`、`pi/tk-gpt/gpt-6.1-sol`，思考档位 `xhigh`。pi 没有 `modeId`，创建时只传 `thinkingOptionId`。这条线路偶尔需要重试：agent 报错，或者没交付就停下时，用 `send_agent_prompt` 发"继续，接着上次做完"，最多重试 3 次；仍然失败就换 `codex/gpt-6.1-*`，并记进 lesson.md。**pi 的 tk-gpt 账号并发很低**（11-09 实测：两个 Terra 同时跑，双双 429 `account_concurrency_exceeded`）。同一时间 pi 上只放一个 tk-gpt 会话，要并行的另一个走 Codex。下面写的 `codex/gpt-6.1-terra` / `codex/gpt-6.1-sol` 都按这条换成 pi 版本。"实现和核对不能是同一个模型"这条规则不变：pi 的 Terra 和 Codex 的 Terra 算同一个模型。
 
 **用户 11-08 晚的分工（优先于下表）**：前端 = agy，agy 没额度时换**公司的 DeepSeek Flash**（`pi/tb-ds/deepseek-flash`）；后端和复杂逻辑 = **Terra 6.1**（`codex/gpt-6.1-terra`）实现，审查改由 Sol 做（实现和审查不能是同一个模型会话）；核对（对照任务卡、设计规范和审查条目）= **Terra**（用户 11-08 晚改定，不用 DeepSeek）；Terra 实现的卡由 Sol 审查和核对，不让同一个模型核对自己的实现。两边的 DeepSeek 额度都充足；家里的更快，但家里同一时间只能有一个写入者，所以**家里只做必须在家里做的事**（原生、编译、真机、长时间执行），纯 JS 卡和核对都在公司做（各开 worktree 并行）。
 
