@@ -145,6 +145,7 @@ export const zhCN: TranslationResources = {
       sent: "已送达 ✓",
       failed: "失败，点击重试",
       draftPlaceholder: "新 agent 的第一条指令…",
+      noTarget: "没有回复对象",
       start: "启动",
     },
     placeholders: {

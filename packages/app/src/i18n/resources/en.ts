@@ -141,6 +141,7 @@ export const en = {
       sent: "Delivered ✓",
       failed: "Failed, tap to retry",
       draftPlaceholder: "First instruction for the new agent…",
+      noTarget: "No reply target",
       start: "Start",
     },
     placeholders: {

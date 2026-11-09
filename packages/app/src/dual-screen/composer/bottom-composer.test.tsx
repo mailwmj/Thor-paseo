@@ -74,7 +74,13 @@ vi.mock("@/composer/tracks", () => ({
 vi.mock("@/composer/dock", () => ({
   ComposerDock: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
-vi.mock("@/composer", () => ({ Composer: () => <div data-testid="disabled" /> }));
+vi.mock("@/composer", () => ({
+  // Renders whatever the read-only surface is told to show, which is how the empty state's label
+  // reaches the screen (UX-v2 card T-03).
+  Composer: ({ textSource }: { textSource: { getSnapshot: () => string } }) => (
+    <div data-testid="disabled">{textSource.getSnapshot()}</div>
+  ),
+}));
 vi.mock("@/composer/draft/input-draft", () => ({ useAgentInputDraft: () => ({}) }));
 vi.mock("@/panels/agent-tracks", () => ({
   // Forwards the content height the way the real `AgentTracks` forwards it to its `ComposerTrackBar`;
@@ -429,6 +435,30 @@ describe("bottom composer screen", () => {
     await render();
     expect(node.querySelectorAll('[data-testid="editor"]')).toHaveLength(1);
     expect(node.querySelector('[data-testid="editor"]')?.textContent).toBe("a");
+    await act(async () => root.unmount());
+  });
+
+  it("names the missing recipient in the read-only composer instead of leaving it blank", async () => {
+    const sessions = new ComposerEditingSessions();
+    const node = document.createElement("div");
+    const root = createRoot(node);
+    const render = async () =>
+      act(async () => {
+        root.render(
+          <ComposerEditingSessionsProvider sessions={sessions}>
+            <BottomComposerScreen />
+          </ComposerEditingSessionsProvider>,
+        );
+      });
+    state.active = true;
+    state.mounted = true;
+    // No tab to reply to: this is the empty dock, not an agent's composer.
+    state.layout = undefined;
+    await render();
+
+    expect(node.querySelector('[data-testid="bottom-composer-disabled"]')).not.toBeNull();
+    // Before T-03 this surface was an empty dotted box.
+    expect(node.textContent).toContain(i18n.t("composer.bottom.noTarget"));
     await act(async () => root.unmount());
   });
 });

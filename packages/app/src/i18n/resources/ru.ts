@@ -146,6 +146,7 @@ export const ru: TranslationResources = {
       sent: "Доставлено ✓",
       failed: "Ошибка, нажмите для повтора",
       draftPlaceholder: "Первое задание для нового агента…",
+      noTarget: "Нет получателя",
       start: "Запустить",
     },
     placeholders: {

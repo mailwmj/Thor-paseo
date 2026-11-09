@@ -145,6 +145,7 @@ export const ar: TranslationResources = {
       sent: "تم التسليم ✓",
       failed: "فشل، اضغط لإعادة المحاولة",
       draftPlaceholder: "التعليمة الأولى للوكيل الجديد…",
+      noTarget: "لا يوجد مستلم",
       start: "بدء",
     },
     placeholders: {

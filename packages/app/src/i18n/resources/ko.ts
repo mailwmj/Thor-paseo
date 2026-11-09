@@ -145,6 +145,7 @@ export const ko: TranslationResources = {
       sent: "전달됨 ✓",
       failed: "실패, 눌러서 다시 시도",
       draftPlaceholder: "새 에이전트의 첫 번째 지시…",
+      noTarget: "응답 대상이 없습니다",
       start: "시작",
     },
     placeholders: {
