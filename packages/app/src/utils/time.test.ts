@@ -161,9 +161,9 @@ describe("localized relative labels", () => {
     t: (key: string, options?: Record<string, unknown>) => {
       const table: Record<string, string> = {
         "common.relativeTime.justNow": "刚刚",
-        "common.relativeTime.minuteAgo": `${options?.value} 分钟前`,
-        "common.relativeTime.hourAgo": `${options?.value} 小时前`,
-        "common.relativeTime.dayAgo": `${options?.value} 天前`,
+        "common.relativeTime.minutesAgo": `${options?.value} 分钟前`,
+        "common.relativeTime.hoursAgo": `${options?.value} 小时前`,
+        "common.relativeTime.daysAgo": `${options?.value} 天前`,
       };
       return table[key] ?? key;
     },

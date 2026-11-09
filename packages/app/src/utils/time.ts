@@ -103,7 +103,8 @@ export function describeTimeAgo(
     };
   }
   if (age.kind === "elapsed") {
-    const key = `common.relativeTime.${age.unit}Ago`;
+    // The resources key every unit in the plural (`minutesAgo`), one entry per language.
+    const key = `common.relativeTime.${age.unit}sAgo`;
     return {
       label: translator ? translator.t(key, { value: age.count }) : `${age.value} ago`,
       resolution: age.resolution,
