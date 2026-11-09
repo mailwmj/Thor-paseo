@@ -443,13 +443,45 @@ describe("approval takeover cards", () => {
     );
     const navRow = container.querySelector('[data-testid="question-form-nav-row"]') as HTMLElement;
     expect(navRow).not.toBeNull();
-    // 48dp pagination row, gutter either side.
-    expect(navRow.style.height).toBe("48px");
+    // R1-09: a 40dp pagination row (a 32dp pill on it), gutter either side.
+    expect(navRow.style.height).toBe("40px");
     expect(navRow.style.paddingLeft).toBe("12px");
+    const pill = container.querySelector(
+      '[data-testid="question-form-question-nav-2"]',
+    ) as HTMLElement;
+    expect(pill.style.minHeight).toBe("32px");
     const badge = container.querySelector('[data-testid="approval-takeover-queue-badge"]');
     expect(badge?.textContent).toBe("2/3");
     expect(badge?.parentElement?.getAttribute("data-testid")).toBe("question-form-nav-row");
     expect(container.querySelector('[data-testid="question-form-question-nav-2"]')).not.toBeNull();
+  });
+
+  it("prints a question's options as plain text on back-to-back 48dp rows", () => {
+    render(
+      <ApprovalTakeoverCard
+        item={createItem(QUESTION_PERMISSION)}
+        controller={createController()}
+        position={1}
+        total={1}
+      />,
+    );
+    const labels = Array.from(
+      container.querySelectorAll('[data-testid="question-form-option-label"]'),
+    ) as HTMLElement[];
+    expect(labels.map((label) => label.textContent)).toEqual(["Console", "Explorer", "Composer"]);
+    // R1-09: the name is one `lg` foreground line, not the markdown renderer's output, which
+    // turned file-shaped labels into file links the cursor could not open. (The test theme's `lg`
+    // is 18.)
+    expect(labels[0].style.fontSize).toBe("18px");
+    expect(labels[0].style.color).toBe("rgb(17, 17, 17)");
+    expect(labels[0].querySelector("span")).toBeNull();
+    expect(container.querySelector("a")).toBeNull();
+    // Rows keep their own 48dp minimum and sit back to back: react-native-web prints no gap
+    // declaration for a zero gap, where the timeline's card prints `4px`.
+    const rows = labels.map((label) => label.closest('[role="radio"]') as HTMLElement);
+    expect(rows.every((row) => row !== null)).toBe(true);
+    expect(rows[0].style.minHeight).toBe("48px");
+    expect(rows[0].parentElement?.style.gap).toBe("");
   });
 
   it("pins question actions below a scrollable question body", () => {

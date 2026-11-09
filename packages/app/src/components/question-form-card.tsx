@@ -4,6 +4,7 @@ import { ScrollView } from "@/components/ui/scroll-view";
 import {
   useState,
   useCallback,
+  useEffect,
   useMemo,
   useRef,
   useSyncExternalStore,
@@ -14,7 +15,11 @@ import {
   View,
   Text,
   Pressable,
+  ScrollView as NativeScrollView,
   type GestureResponderEvent,
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   type PressableStateCallbackType,
 } from "react-native";
 import { StyleSheet, useUnistyles } from "react-native-unistyles";
@@ -27,6 +32,7 @@ import type { PendingPermission } from "@/types/shared";
 import type { AgentPermissionResponse } from "@getpaseo/protocol/agent-types";
 import { isWeb } from "@/constants/platform";
 import { EditingTextInput as TextInput } from "@/components/ui/text-input";
+import { EdgeFade } from "@/components/ui/edge-fade";
 import type { EditingTextInputHandle } from "@/components/ui/text-input/types";
 import { ScrollableCodeSurface } from "@/components/ui/scrollable-code-surface";
 import { MarkdownRenderer } from "@/components/markdown/renderer";
@@ -212,12 +218,16 @@ function QuestionOptionRow({
           {isSelected && !multiSelect ? <View style={radioDotStyle} /> : null}
         </View>
         <View style={styles.optionTextBlock}>
-          <MarkdownRenderer
-            text={option.label}
-            compact={!takeover}
-            muted={!isSelected}
-            selectable={false}
-          />
+          {takeover ? (
+            // THOR(ux-v2/R1-09): an option's name is plain text on the lower screen. The markdown
+            // renderer turned file-shaped labels (`rounding.ts`) into green file links the cursor
+            // could not open, so the label is printed as one `lg` line of foreground text.
+            <Text style={styles.optionLabelTakeover} testID="question-form-option-label">
+              {option.label}
+            </Text>
+          ) : (
+            <MarkdownRenderer text={option.label} compact muted={!isSelected} selectable={false} />
+          )}
           {option.description ? (
             <View testID="question-form-option-description">
               <MarkdownRenderer text={option.description} compact muted />
@@ -250,6 +260,8 @@ interface QuestionNavButtonProps {
   isActive: boolean;
   isAnswered: boolean;
   isResponding: boolean;
+  /** THOR(ux-v2/R1-09): the lower screen's 32dp pill. */
+  takeover?: boolean;
   onSelect: (index: number) => void;
   /** THOR(ux-v2) S-12: wraps the pill for the lower screen's cursor. */
   focusSlot?: FocusSlot;
@@ -262,6 +274,7 @@ function QuestionNavButton({
   isActive,
   isAnswered,
   isResponding,
+  takeover = false,
   onSelect,
   focusSlot,
 }: QuestionNavButtonProps) {
@@ -274,6 +287,7 @@ function QuestionNavButton({
     ({ pressed, hovered }: PressableStateCallbackType & { hovered?: boolean }) => {
       return [
         styles.questionNavButton,
+        takeover && styles.questionNavButtonTakeover,
         {
           backgroundColor:
             isActive || Boolean(hovered) ? theme.colors.surface2 : theme.colors.surface1,
@@ -284,6 +298,7 @@ function QuestionNavButton({
     },
     [
       isActive,
+      takeover,
       theme.colors.border,
       theme.colors.foregroundMuted,
       theme.colors.surface1,
@@ -359,6 +374,7 @@ function QuestionNav({
       isActive={qIndex === activeIndex}
       isAnswered={isAnswered(qIndex)}
       isResponding={isResponding}
+      takeover={takeover}
       onSelect={onSelect}
       focusSlot={focusSlot}
     />
@@ -831,7 +847,10 @@ function QuestionAnswers({
   return (
     <View key={activeQuestion.question} style={styles.questionBlock}>
       {activeQuestion.options.length > 0 ? (
-        <View style={styles.optionsWrap} {...groupAccessibility}>
+        <View
+          style={[styles.optionsWrap, takeover && styles.optionsWrapTakeover]}
+          {...groupAccessibility}
+        >
           {activeQuestion.options.map((option, optIndex) => (
             <QuestionOptionRow
               key={option.label}
@@ -877,6 +896,44 @@ function QuestionAnswers({
 }
 
 /**
+ * THOR(ux-v2/R1-09): whether the body still has content below its fold.
+ *
+ * The fade is painted from measured heights rather than from a guess, so it disappears exactly
+ * when the last line reaches the fold. The measurements live in a ref: only the boolean that the
+ * fade draws is state, so scrolling re-renders the card only when that boolean flips.
+ */
+function useScrollOverflow() {
+  const [overflowing, setOverflowing] = useState(false);
+  const measurements = useRef({ offset: 0, content: 0, viewport: 0 });
+  const report = useCallback(() => {
+    const { offset, content, viewport } = measurements.current;
+    setOverflowing(content - viewport - offset > 1);
+  }, []);
+  const onScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      measurements.current.offset = event.nativeEvent.contentOffset.y;
+      report();
+    },
+    [report],
+  );
+  const onLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      measurements.current.viewport = event.nativeEvent.layout.height;
+      report();
+    },
+    [report],
+  );
+  const onContentSizeChange = useCallback(
+    (_width: number, height: number) => {
+      measurements.current.content = height;
+      report();
+    },
+    [report],
+  );
+  return { overflowing, onScroll, onLayout, onContentSizeChange };
+}
+
+/**
  * THOR(ux-v2/F-02): the lower screen's question card. Three fixed bands — an optional pagination
  * row with the queue position, the body that takes whatever is left, and the action bar — so the
  * question and its options get the room the transcript had (16: a page of text, not a sliver).
@@ -895,6 +952,13 @@ function TakeoverQuestionCard({
   focusSlot?: FocusSlot;
 }) {
   const paginated = view.questions.length > 1;
+  const scrollRef = useRef<NativeScrollView>(null);
+  const { overflowing, onScroll, onLayout, onContentSizeChange } = useScrollOverflow();
+  // THOR(ux-v2/R1-09): a question opens at its own top line, and so does the next one after a
+  // pagination jump: the body never starts mid-question.
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [view.activeIndex]);
   // THOR(ux-v2/F-02): the queue position replaces the card's own title row, which repeated the
   // agent name the page header already carries. With several questions it sits on the pagination
   // row; with one there is no such row, so it moves left of the action bar's dismiss button.
@@ -913,15 +977,27 @@ function TakeoverQuestionCard({
         </View>
       ) : null}
 
-      <ScrollView
-        style={styles.takeoverBody}
-        contentContainerStyle={styles.takeoverBodyContent}
-        keyboardShouldPersistTaps="handled"
-        testID="question-form-scroll"
-      >
-        <QuestionPrompt view={view} takeover />
-        <QuestionAnswers view={view} takeover focusSlot={focusSlot} />
-      </ScrollView>
+      <View style={styles.takeoverBodyWrap} onLayout={onLayout}>
+        <ScrollView
+          ref={scrollRef}
+          style={styles.takeoverBody}
+          contentContainerStyle={styles.takeoverBodyContent}
+          keyboardShouldPersistTaps="handled"
+          onScroll={onScroll}
+          onContentSizeChange={onContentSizeChange}
+          scrollEventThrottle={16}
+          testID="question-form-scroll"
+        >
+          <QuestionPrompt view={view} takeover />
+          <QuestionAnswers view={view} takeover focusSlot={focusSlot} />
+        </ScrollView>
+        {overflowing ? (
+          // THOR(ux-v2/R1-09): the body dissolves into the page where more rows wait below it.
+          <View pointerEvents="none" style={styles.takeoverFade} testID="question-form-scroll-fade">
+            <EdgeFade edge="bottom" backdrop="surface0" solidFraction={0} style={styles.fadeFill} />
+          </View>
+        ) : null}
+      </View>
 
       {view.responseError ? (
         <Alert variant="error" description={view.responseError} size="sm" />
@@ -1096,7 +1172,8 @@ const styles = StyleSheet.create((theme) => ({
     flexDirection: "row",
     alignItems: "center",
     gap: theme.spacing[2],
-    height: 48,
+    // THOR(ux-v2/R1-09): a 32dp pill on a 40dp row frees 8dp of body.
+    height: 40,
     paddingHorizontal: theme.spacing[3],
   },
   takeoverNavScroll: {
@@ -1108,6 +1185,21 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: "center",
     gap: theme.spacing[1],
     paddingRight: theme.spacing[2],
+  },
+  // THOR(ux-v2/R1-09): the body wrapper owns the fade that floats over the last line.
+  takeoverBodyWrap: {
+    flex: 1,
+    minHeight: 0,
+  },
+  takeoverFade: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 24,
+  },
+  fadeFill: {
+    flex: 1,
   },
   takeoverBody: {
     flex: 1,
@@ -1157,6 +1249,10 @@ const styles = StyleSheet.create((theme) => ({
   optionsWrap: {
     gap: theme.spacing[1],
   },
+  // THOR(ux-v2/R1-09): rows sit back to back, so the 48dp minimum is the whole row.
+  optionsWrapTakeover: {
+    gap: 0,
+  },
   questionNav: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -1173,6 +1269,10 @@ const styles = StyleSheet.create((theme) => ({
     paddingVertical: theme.spacing[1],
     borderRadius: theme.borderRadius.md,
     borderWidth: theme.borderWidth[1],
+  },
+  // THOR(ux-v2/R1-09): the lower screen's pill.
+  questionNavButtonTakeover: {
+    minHeight: 32,
   },
   questionNavText: {
     fontSize: theme.fontSize.base,
@@ -1202,6 +1302,11 @@ const styles = StyleSheet.create((theme) => ({
   optionTextBlock: {
     flex: 1,
     gap: theme.spacing[1],
+  },
+  // THOR(ux-v2/R1-09): the option's name, at the lower screen's own step.
+  optionLabelTakeover: {
+    fontSize: theme.fontSize.lg,
+    color: theme.colors.foreground,
   },
   optionPreviewText: {
     lineHeight: 20,
