@@ -20,6 +20,8 @@
 
 ## 3. 选模型
 
+**用户 11-09 晚定（优先于本节其他所有分工）：以后的活都交给家里的 DeepSeek**（`pi/tk-DEEPSEEK/deepseek-flash`，serverId `srv_6ldXy4lma29O`，工作区 `wks_595408d25c87609c`）。实现、核对、编译、真机验收都派到家里。每个任务都开新会话。会话之间只靠 git worktree 隔离：每张卡在仓库内建 `.thor-tmp/<卡名>`，用自己的分支，做完删掉；只有编译和真机验收在主工作区做，同一时间只能有一个。"实现和核对不是同一个会话"这条照旧，但允许是同一个模型。每张发往家里的卡都带隐私和边界条款。公司电脑只做总设计师的文档工作，以及临时的只读查看。
+
 **11-09 实测：家里 DeepSeek 比公司 DeepSeek 快约 6 倍、质量相当**（见 lesson.md）。用 DeepSeek 的只读核对优先派到家里，在仓库内的临时 worktree `.thor-tmp/<名字>` 里做，报告贴在回复里，做完删除。隐私条款照旧。**用户 11-09 晚改定：不再用 Sonnet 子 agent**（11-09 碰到 5 小时额度上限，B1 做到一半中断），这类活改给 agy。下面这段只作为记录保留。**用户 11-09 晚：总设计师可以用 Claude Sonnet 子 agent 干活**（Agent 工具，`model: sonnet`，`isolation: worktree`，在本机后台运行）。适合范围明确、复用依据已经写到函数级的卡（例如 P2-11），以及核对 agy 的产出。Sonnet 实现的卡交给 Sol 或 Terra 核对。同样遵守任务卡模板和公司电脑的边界。
 
 **用户 11-09：Terra 和 Sol 优先走 pi**。公司电脑的 pi 也有这两个模型，额度比 Codex 多：`pi/tk-gpt/gpt-6.1-terra`、`pi/tk-gpt/gpt-6.1-sol`，思考档位 `xhigh`。pi 没有 `modeId`，创建时只传 `thinkingOptionId`。这条线路偶尔需要重试：agent 报错，或者没交付就停下时，用 `send_agent_prompt` 发"继续，接着上次做完"，最多重试 3 次；仍然失败就换 `codex/gpt-6.1-*`，并记进 lesson.md。pi 的 tk-gpt 可以并行；遇到 429 `account_concurrency_exceeded`（上游并发已满）属于临时状况，照常发"继续"重试即可（用户 11-09），不要因此换线路。下面写的 `codex/gpt-6.1-terra` / `codex/gpt-6.1-sol` 都按这条换成 pi 版本。"实现和核对不能是同一个模型"这条规则不变：pi 的 Terra 和 Codex 的 Terra 算同一个模型。
