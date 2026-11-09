@@ -40,6 +40,9 @@ export const ko: TranslationResources = {
       filesChanged: "변경된 파일 {{count}}개",
       commitMessageAuto: "커밋 메시지는 자동으로 생성됩니다",
     },
+    conversation: {
+      openOnTop: "위 화면에서 열기",
+    },
   },
   common: {
     bottomSheetBackdrop: "하단 시트 배경",

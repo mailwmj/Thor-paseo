@@ -1,4 +1,3 @@
-import { useApprovalTakeoverSelection } from "@/agent-stream/approval-takeover-selection";
 import {
   AdaptiveWorkspaceChrome,
   type WorkspaceCompactHeaderActions,
@@ -1666,8 +1665,6 @@ function WorkspaceScreenContent({
       if (!tabId || !persistenceKey) {
         return;
       }
-      // THOR(approval-takeover): record the user selection even before route navigation lands.
-      useApprovalTakeoverSelection.getState().recordUserNavigation();
       revealWorkspaceTab(persistenceKey, tabId);
     },
     [persistenceKey],
@@ -1675,8 +1672,6 @@ function WorkspaceScreenContent({
   const selectTabInPane = useCallback(
     (paneId: string, tabId: string) => {
       if (persistenceKey) {
-        // THOR(approval-takeover): pane selection is a user navigation event.
-        useApprovalTakeoverSelection.getState().recordUserNavigation();
         selectWorkspaceTabInPane(persistenceKey, paneId, tabId);
       }
     },

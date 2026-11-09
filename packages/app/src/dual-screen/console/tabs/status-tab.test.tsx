@@ -166,6 +166,12 @@ vi.mock("../status-model", () => ({
   useConsoleStatusModel: () => mockModel.current,
 }));
 
+// P2-27: the row opens the lower conversation; where that lands is that module's suite.
+const openBottomConversationMock = vi.fn();
+vi.mock("@/dual-screen/console/conversation/open-conversation", () => ({
+  openBottomConversation: (args: unknown) => openBottomConversationMock(args),
+}));
+
 const mockVisibleWorkspace = vi.hoisted(() => ({
   current: { ready: true, selection: null as { serverId: string; workspaceId: string } | null },
 }));
@@ -183,6 +189,12 @@ if (typeof Element !== "undefined" && !Element.prototype.animate) {
 
 import type { HostBadgeModel } from "@/hosts/appearance";
 import type { WorkspaceDescriptor } from "@/stores/session-store";
+import { useSessionStore } from "@/stores/session-store";
+import {
+  createAgentFixture,
+  createSessionFixture,
+  createWorkspaceFixture,
+} from "../conversation/conversation-test-fixtures";
 import { createSidebarWorkspaceEntry } from "@/hooks/sidebar-workspaces-view-model";
 import { ConsoleStatusTab } from "./status-tab";
 
@@ -230,6 +242,7 @@ describe("ConsoleStatusTab", () => {
 
   beforeEach(() => {
     navigateToWorkspaceMock.mockClear();
+    openBottomConversationMock.mockClear();
     mockVisibleWorkspace.current = { ready: true, selection: null };
     container = document.createElement("div");
     document.body.appendChild(container);
@@ -323,7 +336,7 @@ describe("ConsoleStatusTab", () => {
     }
   });
 
-  it("switches the upper screen to a row's workspace when it is pressed", () => {
+  it("opens the row's agent conversation on the lower screen when it is pressed", () => {
     const failed = mockWorkspace("ws-failed", "broken", "failed");
     mockModel.current = baseModel({
       groups: [
@@ -334,6 +347,15 @@ describe("ConsoleStatusTab", () => {
           leading: { kind: "status", bucket: "failed" },
         },
       ],
+    });
+    // The sidebar's own projection already names each workspace's agent.
+    useSessionStore.setState({
+      sessions: {
+        "srv-1": createSessionFixture({
+          agents: [createAgentFixture({ id: "ag-failed", workspaceId: "ws-failed" })],
+          workspaces: [createWorkspaceFixture({ id: "ws-failed", status: "failed" })],
+        }),
+      },
     });
 
     act(() => {
@@ -347,7 +369,39 @@ describe("ConsoleStatusTab", () => {
       row?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
 
-    expect(navigateToWorkspaceMock).toHaveBeenCalledTimes(1);
+    expect(openBottomConversationMock).toHaveBeenCalledWith({
+      serverId: "srv-1",
+      workspaceId: "ws-failed",
+      agentId: "ag-failed",
+    });
+    expect(navigateToWorkspaceMock).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the upper screen for a workspace that has no agent", () => {
+    const failed = mockWorkspace("ws-failed", "broken", "failed");
+    mockModel.current = baseModel({
+      groups: [
+        {
+          key: "failed",
+          label: "失败",
+          rows: [failed],
+          leading: { kind: "status", bucket: "failed" },
+        },
+      ],
+    });
+    useSessionStore.setState({ sessions: {} });
+
+    act(() => {
+      root?.render(<ConsoleStatusTab />);
+    });
+
+    act(() => {
+      container
+        ?.querySelector('[data-testid="sidebar-workspace-row-srv-1:ws-failed"]')
+        ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+
+    expect(openBottomConversationMock).not.toHaveBeenCalled();
     expect(navigateToWorkspaceMock).toHaveBeenCalledWith({
       serverId: "srv-1",
       workspaceId: "ws-failed",

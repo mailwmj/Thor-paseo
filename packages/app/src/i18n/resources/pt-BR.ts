@@ -41,6 +41,9 @@ export const ptBR: TranslationResources = {
       filesChanged: "{{count}} arquivos alterados",
       commitMessageAuto: "A mensagem do commit é gerada automaticamente",
     },
+    conversation: {
+      openOnTop: "Abrir na tela superior",
+    },
   },
   common: {
     bottomSheetBackdrop: "Fundo do painel inferior",

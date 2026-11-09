@@ -36,6 +36,9 @@ export const en = {
       filesChanged: "{{count}} files changed",
       commitMessageAuto: "Commit message is generated automatically",
     },
+    conversation: {
+      openOnTop: "Open on top",
+    },
   },
   common: {
     bottomSheetBackdrop: "Bottom sheet backdrop",

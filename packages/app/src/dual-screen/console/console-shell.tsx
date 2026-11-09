@@ -8,8 +8,10 @@ import { useBottomImeInset, useBottomSurfaceMetrics, useDualActive } from "../du
 import { ConsoleTabBar } from "./console-tabbar";
 import { useConsoleTabStore } from "./console-tab-store";
 import { ApprovalTakeoverHost } from "./approval/approval-takeover-host";
+import { BottomConversationPage } from "./conversation/bottom-conversation";
+import { openBottomConversation } from "./conversation/open-conversation";
 import { HomeReminderRow } from "./home-reminder-row";
-import { useConsoleReminders } from "./reminders-model";
+import { useConsoleReminders, type ConsoleReminder } from "./reminders-model";
 import { ConsoleWorkspacesTab } from "./console-workspaces-tab";
 import { ConsoleStatusTab } from "./tabs/status-tab";
 import { ConsoleUsageTab } from "./tabs/usage-tab";
@@ -30,7 +32,7 @@ export function ConsoleShell({
   const dualActive = useDualActive();
 
   const activeTab = useConsoleTabStore((state) => state.activeTab);
-  const setActiveTab = useConsoleTabStore((state) => state.setActiveTab);
+  const conversation = useConsoleTabStore((state) => state.conversation);
   const remindersResult = useConsoleReminders();
 
   useEffect(() => {
@@ -45,10 +47,15 @@ export function ConsoleShell({
     dualLog(`bottom ime hook ${imeDp.toFixed(1)}dp`);
   }, [imeDp]);
 
-  // P2-UX §3b: a reminder is a pointer at the session, not a jump — the status tab does the jump.
-  const handleReminderPress = useCallback(() => {
-    setActiveTab("status");
-  }, [setActiveTab]);
+  // P2-UX §3c: a reminder is a pointer at the agent's own conversation, which opens here and
+  // leaves the upper screen where it is.
+  const handleReminderPress = useCallback((reminder: ConsoleReminder) => {
+    openBottomConversation({
+      serverId: reminder.serverId,
+      agentId: reminder.agentId,
+      workspaceId: reminder.workspaceId,
+    });
+  }, []);
 
   const renderInputTab = () => {
     if (remindersResult.totalCount === 0) {
@@ -75,6 +82,9 @@ export function ConsoleShell({
   };
 
   const renderTabContent = () => {
+    if (conversation) {
+      return <BottomConversationPage conversation={conversation} />;
+    }
     if (activeTab === "input") {
       return renderInputTab();
     }
@@ -95,7 +105,7 @@ export function ConsoleShell({
       <ConsoleTabBar alertCount={remindersResult.totalCount} activeTab={activeTab} />
       <View style={styles.contentArea} testID="console-content-area">
         {renderTabContent()}
-        {/* THOR(approval-takeover): covers the tab content while a permission request is pending. */}
+        {/* THOR(approval-takeover): drives the lower conversation and its card; renders nothing. */}
         <ApprovalTakeoverHost active={dualActive} />
       </View>
       {showReservedInputArea ? (

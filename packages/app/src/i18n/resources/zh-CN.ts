@@ -40,6 +40,9 @@ export const zhCN: TranslationResources = {
       filesChanged: "{{count}} 个文件有改动",
       commitMessageAuto: "提交信息自动生成",
     },
+    conversation: {
+      openOnTop: "上屏打开",
+    },
   },
   common: {
     bottomSheetBackdrop: "底部面板背景",

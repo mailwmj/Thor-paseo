@@ -83,6 +83,7 @@ import { formatCompactTimeAgoAsProse } from "@/utils/time";
 import { buildWorkspaceKeyboardHandlerId } from "@/keyboard/handler-id";
 import type { KeyboardActionDefinition } from "@/keyboard/keyboard-action-dispatcher";
 import { WorkspaceNewTabMenuContent } from "@/screens/workspace/workspace-new-tab-menu";
+import { useTopTabFlash } from "@/dual-overlays";
 import {
   paneContentToolbarIconSize,
   paneContentToolbarTrailingPadding,
@@ -779,6 +780,12 @@ function TabChip({
   );
   const isCompact = useIsCompactFormFactor();
   const [hovered, setHovered] = useState(false);
+  // THOR(bottom-conversation): the lower screen points at the tab it already shows; a short
+  // flash of the next fill on the rail says "it is already here".
+  const isFlashing = useTopTabFlash(
+    serverId,
+    tab.target.kind === "agent" ? tab.target.agentId : null,
+  );
   // An active tab in a pane that does not have focus stays legible but quiet: it keeps the fill of
   // a hovered chip and the muted label, so only one chip in the window reads as the live one.
   const isActiveFocused = isActive && isFocused;
@@ -806,6 +813,7 @@ function TabChip({
     () => [
       styles.tab,
       isFilled && styles.tabFill(chipBackdrop),
+      isFlashing && styles.tabFlash,
       isWeb && isDragging && ({ cursor: "grabbing" } as object),
       {
         minWidth: resolvedTabWidth,
@@ -813,7 +821,7 @@ function TabChip({
         maxWidth: resolvedTabWidth,
       },
     ],
-    [chipBackdrop, isDragging, isFilled, resolvedTabWidth],
+    [chipBackdrop, isDragging, isFilled, isFlashing, resolvedTabWidth],
   );
 
   const handleTabPointerEnter = useCallback(() => {
@@ -1698,6 +1706,10 @@ const styles = StyleSheet.create((theme) => ({
   tabFill: (backdrop: SurfaceBackdrop) => ({
     backgroundColor: theme.colors[backdrop],
   }),
+  // THOR(bottom-conversation): one step past the selected chip on the same surface ladder.
+  tabFlash: {
+    backgroundColor: theme.colors.surface3,
+  },
   tabHoverFrame: {
     position: "relative",
   },

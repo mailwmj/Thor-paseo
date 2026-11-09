@@ -23,6 +23,12 @@ vi.mock("@/stores/navigation-active-workspace-store", () => ({
 vi.mock("@/dual-screen/console/tabs/status-tab", () => ({ ConsoleStatusTab: () => "status-tab" }));
 vi.mock("@/dual-screen/console/tabs/usage-tab", () => ({ ConsoleUsageTab: () => "usage-tab" }));
 vi.mock("@/dual-screen/console/tabs/more-tab", () => ({ ConsoleMoreTab: () => "more-tab" }));
+// The conversation page's timeline is its own suite; the shell only decides when it is shown.
+vi.mock("@/dual-screen/console/conversation/bottom-conversation", () => ({
+  BottomConversationPage: ({ conversation }: { conversation: { agentId: string } }) => (
+    <div data-testid="console-conversation">conversation:{conversation.agentId}</div>
+  ),
+}));
 
 // The package resolves to its untranspiled `src` entry in this test environment; the console
 // workspaces tab only needs the nestable container to render its rows.
@@ -487,7 +493,7 @@ describe("ConsoleShell", () => {
     expect(container?.textContent).not.toContain("空");
   });
 
-  it("switches to the status tab when a reminder is pressed", () => {
+  it("opens the reminder's conversation on the lower screen when a reminder is pressed", () => {
     const ws = createMockWorkspace({ id: "ws-1", projectDisplayName: "PaseoCore" });
     const agent = createMockAgent({
       id: "ag-1",
@@ -509,9 +515,15 @@ describe("ConsoleShell", () => {
       row?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
 
-    expect(useConsoleTabStore.getState().activeTab).toBe("status");
-    expect(container?.textContent).toContain("status-tab");
-    // The reminder is a pointer at the session, not a jump to the upper screen.
+    expect(useConsoleTabStore.getState().conversation).toEqual({
+      serverId: "srv-1",
+      workspaceId: "ws-1",
+      agentId: "ag-1",
+    });
+    // The reminder is a pointer at the agent's own conversation; the tab it was pressed from and
+    // the upper screen both stay where they were.
+    expect(useConsoleTabStore.getState().activeTab).toBe("input");
+    expect(container?.textContent).toContain("conversation:ag-1");
     expect(navigateToAgentMock).not.toHaveBeenCalled();
   });
 

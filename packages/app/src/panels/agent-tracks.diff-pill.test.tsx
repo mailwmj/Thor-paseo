@@ -11,7 +11,6 @@ afterEach(() => cleanup());
  */
 const calls = vi.hoisted(() => ({
   openComposerChanges: vi.fn(),
-  recordBottomUserNavigation: vi.fn(),
 }));
 
 vi.mock("@/constants/layout", async (importOriginal) => ({
@@ -84,7 +83,6 @@ vi.mock("@/dual-overlays", async () => {
   const { useConsoleTabStore } = await import("@/dual-screen/console/console-tab-store");
   return {
     confirmBottomDialog: undefined,
-    recordBottomUserNavigation: calls.recordBottomUserNavigation,
     showBottomGitTab: () => useConsoleTabStore.getState().openMoreSubpage("git"),
   };
 });
@@ -108,7 +106,6 @@ function renderTracks(isBottomSurface: boolean) {
 beforeEach(() => {
   vi.stubGlobal("React", React);
   calls.openComposerChanges.mockClear();
-  calls.recordBottomUserNavigation.mockClear();
   useConsoleTabStore.getState().reset();
 });
 
@@ -119,7 +116,6 @@ describe("diff-stat pill", () => {
     expect(useConsoleTabStore.getState().activeTab).toBe("more");
     expect(useConsoleTabStore.getState().moreSubpage).toBe("git");
     expect(calls.openComposerChanges).not.toHaveBeenCalled();
-    expect(calls.recordBottomUserNavigation).toHaveBeenCalledTimes(1);
   });
 
   it("opens the Changes tab as before when the surface is not the lower screen", () => {
@@ -131,6 +127,5 @@ describe("diff-stat pill", () => {
       preferences: false,
     });
     expect(useConsoleTabStore.getState().activeTab).toBe("input");
-    expect(calls.recordBottomUserNavigation).not.toHaveBeenCalled();
   });
 });

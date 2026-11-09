@@ -41,6 +41,9 @@ export const ru: TranslationResources = {
       filesChanged: "Изменено файлов: {{count}}",
       commitMessageAuto: "Сообщение коммита создаётся автоматически",
     },
+    conversation: {
+      openOnTop: "Открыть сверху",
+    },
   },
   common: {
     bottomSheetBackdrop: "Фон нижней панели",

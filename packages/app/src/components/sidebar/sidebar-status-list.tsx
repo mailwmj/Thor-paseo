@@ -134,10 +134,19 @@ interface StatusWorkspaceListProps {
   // THOR(status-tab): 下屏是第二个 RN root，但按键 dispatcher 与上屏共享。行级 handlerId 需要
   // 窗口前缀，否则同一个工作区的归档快捷键会在两个窗口之间互相覆盖。侧边栏不传，id 保持不变。
   handlerScope?: string;
+  // THOR(bottom-conversation): 下屏“状态”标签的行打开下屏对话，不再让上屏跳过去。侧边栏不传，
+  // 行保持原有的 navigateToWorkspace。
+  workspacePressOverride?: StatusWorkspacePressOverride;
 }
 
 // THOR(status-tab): 行级按键 handler 的窗口作用域。侧边栏不提供（保持原有 handlerId），下屏传入自己的前缀。
 const StatusRowHandlerScopeContext = createContext<string | null>(null);
+
+// THOR(bottom-conversation): 行按下后的去向。侧边栏不提供，行自己导航。
+export type StatusWorkspacePressOverride = (workspace: SidebarWorkspaceEntry) => void;
+const StatusWorkspacePressOverrideContext = createContext<StatusWorkspacePressOverride | null>(
+  null,
+);
 
 export function SidebarStatusWorkspaceList(props: StatusWorkspaceListProps) {
   const activeWorkspaceSelection = useActiveWorkspaceSelection();
@@ -168,6 +177,7 @@ export function SidebarStatusWorkspaceListContent({
   parentGestureRef,
   dragGestureHostActive,
   handlerScope,
+  workspacePressOverride,
   activeWorkspaceSelection,
 }: StatusWorkspaceListProps & {
   activeWorkspaceSelection: ActiveWorkspaceSelection | null;
@@ -303,27 +313,29 @@ export function SidebarStatusWorkspaceListContent({
 
   return (
     <StatusRowHandlerScopeContext.Provider value={handlerScope ?? null}>
-      <View style={styles.container}>
-        {platformIsNative ? (
-          <NestableScrollContainer
-            style={styles.list}
-            contentContainerStyle={styles.listContent}
-            showsVerticalScrollIndicator={false}
-            testID="sidebar-status-list-scroll"
-          >
-            {content}
-          </NestableScrollContainer>
-        ) : (
-          <ScrollView
-            style={styles.list}
-            contentContainerStyle={styles.listContent}
-            showsVerticalScrollIndicator={false}
-            testID="sidebar-status-list-scroll"
-          >
-            {content}
-          </ScrollView>
-        )}
-      </View>
+      <StatusWorkspacePressOverrideContext.Provider value={workspacePressOverride ?? null}>
+        <View style={styles.container}>
+          {platformIsNative ? (
+            <NestableScrollContainer
+              style={styles.list}
+              contentContainerStyle={styles.listContent}
+              showsVerticalScrollIndicator={false}
+              testID="sidebar-status-list-scroll"
+            >
+              {content}
+            </NestableScrollContainer>
+          ) : (
+            <ScrollView
+              style={styles.list}
+              contentContainerStyle={styles.listContent}
+              showsVerticalScrollIndicator={false}
+              testID="sidebar-status-list-scroll"
+            >
+              {content}
+            </ScrollView>
+          )}
+        </View>
+      </StatusWorkspacePressOverrideContext.Provider>
     </StatusRowHandlerScopeContext.Provider>
   );
 }
@@ -613,10 +625,15 @@ const StatusWorkspaceRow = memo(function StatusWorkspaceRow({
   isDragging?: boolean;
   dragHandleProps?: DraggableListDragHandleProps;
 }) {
+  const workspacePressOverride = useContext(StatusWorkspacePressOverrideContext);
   const handlePress = useCallback(() => {
+    if (workspacePressOverride) {
+      workspacePressOverride(workspace);
+      return;
+    }
     if (!workspace.serverId) return;
     navigateToWorkspace({ serverId: workspace.serverId, workspaceId: workspace.workspaceId });
-  }, [workspace.serverId, workspace.workspaceId]);
+  }, [workspace, workspacePressOverride]);
 
   return (
     <StatusWorkspaceRowWithMenu

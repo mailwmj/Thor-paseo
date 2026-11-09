@@ -41,6 +41,9 @@ export const fr: TranslationResources = {
       filesChanged: "{{count}} fichiers modifiés",
       commitMessageAuto: "Le message de commit est généré automatiquement",
     },
+    conversation: {
+      openOnTop: "Ouvrir en haut",
+    },
   },
   common: {
     bottomSheetBackdrop: "Arrière-plan du panneau inférieur",

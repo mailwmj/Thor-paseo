@@ -1,52 +1,25 @@
-import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useApprovalPreemption } from "../../overlays/approval-preemption";
 import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/shallow";
 import { useSessionStore } from "@/stores/session-store";
-import type { ActiveWorkspaceSelection } from "@/stores/last-workspace-selection";
-import type { WorkspaceTabTarget } from "@/workspace-tabs/model";
-import { buildWorkspaceTabPersistenceKey } from "@/workspace-tabs/model";
-import {
-  collectAllTabs,
-  findPaneById,
-  useWorkspaceLayoutStore,
-} from "@/stores/workspace-layout-store";
-import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
-import { navigateToAgent } from "@/utils/navigate-to-agent";
-import { useHostRuntimeClient } from "@/runtime/host-runtime";
-import { useApprovalTakeoverSelection } from "@/agent-stream/approval-takeover-selection";
-import { usePermissionRequestController } from "@/agent-stream/permission-request-controller";
-import { useVisibleWorkspace, visibleWorkspaceStore } from "../../shared/visible-workspace";
 import { useConsoleTabStore } from "../console-tab-store";
 import { approvalItemsFromFields, selectApprovalFields } from "./approval-takeover-selector";
-import { restoreApprovalTab } from "./approval-takeover-navigation";
-import { ApprovalTakeoverCard } from "./approval-takeover-card";
-import { ApprovalCardBoundary } from "./approval-card-boundary";
-import { useBottomOwnsRequest } from "./use-bottom-owns-request";
+import { useBottomApprovalStore } from "./bottom-approval-store";
 import {
   applyApprovalTakeoverEffects,
   createApprovalTakeoverState,
   syncApprovalTakeover,
-  type ApprovalQueueItem,
-  type ApprovalTakeoverSyncInput,
+  type ApprovalTakeoverState,
 } from "./approval-takeover-model";
-
-interface TopFocusedTab {
-  tabId: string | null;
-  target: WorkspaceTabTarget | null;
-  paneId: string | null;
-}
-
-const RESTORE_READY_TIMEOUT_MS = 10_000;
-
-const NO_TOP_FOCUSED_TAB: TopFocusedTab = { tabId: null, target: null, paneId: null };
 
 /**
  * Bottom-screen approval takeover.
  *
  * THOR(approval-takeover): subscribes to the same `pendingPermissions` maps the upper timeline
- * reads, shows the current request on the bottom screen, and navigates the upper screen to its
- * agent. Both cards observe the request-scoped submission owner.
+ * reads, closes the lower screen's overlays, and opens the requesting agent's conversation page,
+ * which is where the card lives (`bottom-approval-card.tsx`). It renders nothing itself and never
+ * touches the upper screen: no tab there moves, and its scroll position is left alone.
  */
 export function ApprovalTakeoverHost({ active }: { active: boolean }) {
   const { t } = useTranslation();
@@ -57,138 +30,36 @@ export function ApprovalTakeoverHost({ active }: { active: boolean }) {
     () => approvalItemsFromFields(fields, fallbackAgentTitle),
     [fields, fallbackAgentTitle],
   );
-
-  const visibleWorkspace = useVisibleWorkspace();
-  const topFocusedTab = useTopFocusedTab(visibleWorkspace.selection);
-  const userNavigationRevision = useApprovalTakeoverSelection(
-    (state) => state.userNavigationRevision,
-  );
-  const bottomTab = useConsoleTabStore((state) => state.activeTab);
-  const setBottomTab = useConsoleTabStore((state) => state.setActiveTab);
-
-  const [restoreTimedOut, setRestoreTimedOut] = useState(false);
-  const input = useMemo<ApprovalTakeoverSyncInput>(
-    () => ({
-      items,
-      restoreTimedOut,
-      userNavigationRevision,
-      bottomTab,
-      topSelection: visibleWorkspace.selection,
-      topReady: visibleWorkspace.ready,
-      topTarget: topFocusedTab.target,
-      topTabId: topFocusedTab.tabId,
-      topPaneId: topFocusedTab.paneId,
-    }),
-    [
-      items,
-      restoreTimedOut,
-      userNavigationRevision,
-      bottomTab,
-      visibleWorkspace.selection,
-      visibleWorkspace.ready,
-      topFocusedTab.target,
-      topFocusedTab.tabId,
-      topFocusedTab.paneId,
-    ],
-  );
-
-  const stateRef = useRef(createApprovalTakeoverState());
-  const [, invalidate] = useReducer((version: number) => version + 1, 0);
-  const waitingForReady =
-    stateRef.current.currentKey === null && stateRef.current.baseline !== null;
+  const conversation = useConsoleTabStore((state) => state.conversation);
+  const openConversation = useConsoleTabStore((state) => state.openConversation);
+  const closeConversation = useConsoleTabStore((state) => state.closeConversation);
+  const publish = useBottomApprovalStore((state) => state.publish);
+  const stateRef = useRef<ApprovalTakeoverState>(createApprovalTakeoverState());
 
   useEffect(() => {
-    if (!waitingForReady) {
-      setRestoreTimedOut(false);
+    if (!active) {
+      stateRef.current = createApprovalTakeoverState();
+      publish(null);
       return;
     }
-    const timer = setTimeout(() => setRestoreTimedOut(true), RESTORE_READY_TIMEOUT_MS);
-    return () => clearTimeout(timer);
-  }, [waitingForReady]);
+    const previous = stateRef.current;
+    const { state, effects } = syncApprovalTakeover(previous, { items, conversation });
+    stateRef.current = state;
 
-  useEffect(() => {
-    if (!active) return;
-    // Re-read the stores in the same turn as restoration; the render snapshot can have been
-    // superseded by a user navigation before this effect runs.
-    const currentVisible = visibleWorkspaceStore.getSnapshot();
-    const currentTab = selectTopFocusedTab(
-      useWorkspaceLayoutStore.getState(),
-      currentVisible.selection,
+    const current = state.currentKey ? (items.get(state.currentKey) ?? null) : null;
+    publish(
+      current
+        ? {
+            item: current,
+            position: state.queue.indexOf(current.key) + 1,
+            total: state.queue.length,
+          }
+        : null,
     );
-    const currentInput = {
-      ...input,
-      userNavigationRevision: useApprovalTakeoverSelection.getState().userNavigationRevision,
-      topSelection: currentVisible.selection,
-      topReady: currentVisible.ready,
-      topTarget: currentTab.target,
-      topTabId: currentTab.tabId,
-      topPaneId: currentTab.paneId,
-    };
-    const { state, effects } = syncApprovalTakeover(stateRef.current, currentInput);
-    if (!stateRef.current.currentKey && state.currentKey) {
-      preempt();
-    }
-    if (state !== stateRef.current) {
-      stateRef.current = state;
-      invalidate();
-    }
-    applyApprovalTakeoverEffects(effects, {
-      navigateToAgent,
-      navigateToWorkspace,
-      setBottomTab,
-      restoreTab: restoreApprovalTab,
-    });
-  }, [active, input, items, setBottomTab, preempt]);
+    // A request that takes the screen closes the overlays opened before it, then the page opens.
+    if (current && state.currentKey !== previous.currentKey) preempt();
+    applyApprovalTakeoverEffects(effects, { openConversation, closeConversation });
+  }, [active, items, conversation, openConversation, closeConversation, preempt, publish]);
 
-  const state = stateRef.current;
-  const currentItem = state.currentKey ? (items.get(state.currentKey) ?? null) : null;
-  if (!active || !currentItem) return null;
-
-  const position = state.queue.indexOf(currentItem.key) + 1;
-  return (
-    <ApprovalCardBoundary key={currentItem.key}>
-      <CurrentApproval item={currentItem} position={position} total={state.queue.length} />
-    </ApprovalCardBoundary>
-  );
-}
-
-function CurrentApproval({
-  item,
-  position,
-  total,
-}: {
-  item: ApprovalQueueItem;
-  position: number;
-  total: number;
-}) {
-  const client = useHostRuntimeClient(item.serverId);
-  const controller = usePermissionRequestController({
-    permission: item.permission,
-    client,
-    serverId: item.serverId,
-    surface: "bottom",
-  });
-  // THOR(approval-takeover): the upper card turns read-only only after this card has committed.
-  useBottomOwnsRequest(item.serverId, item.permission.key);
-  return (
-    <ApprovalTakeoverCard item={item} controller={controller} position={position} total={total} />
-  );
-}
-
-function selectTopFocusedTab(
-  state: ReturnType<typeof useWorkspaceLayoutStore.getState>,
-  selection: ActiveWorkspaceSelection | null,
-): TopFocusedTab {
-  const workspaceKey = selection ? buildWorkspaceTabPersistenceKey(selection) : null;
-  if (!workspaceKey) return NO_TOP_FOCUSED_TAB;
-  const layout = state.layoutByWorkspace[workspaceKey];
-  if (!layout) return NO_TOP_FOCUSED_TAB;
-  const tabId = findPaneById(layout.root, layout.focusedPaneId)?.focusedTabId ?? null;
-  if (!tabId) return NO_TOP_FOCUSED_TAB;
-  const target = collectAllTabs(layout.root).find((tab) => tab.tabId === tabId)?.target ?? null;
-  return target ? { tabId, target, paneId: layout.focusedPaneId } : NO_TOP_FOCUSED_TAB;
-}
-
-function useTopFocusedTab(selection: ActiveWorkspaceSelection | null): TopFocusedTab {
-  return useWorkspaceLayoutStore(useShallow((state) => selectTopFocusedTab(state, selection)));
+  return null;
 }

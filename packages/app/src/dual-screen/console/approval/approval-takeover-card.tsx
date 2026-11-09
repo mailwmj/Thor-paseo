@@ -13,8 +13,9 @@ interface ApprovalTakeoverCardProps {
 }
 
 /**
- * The bottom screen's approval content: request header plus the existing permission card. It adds
- * no action of its own so the provider's own actions remain the only choices.
+ * The lower screen's approval content: request header plus the existing permission card. It adds
+ * no action of its own so the provider's own actions remain the only choices. It sits at the end
+ * of the conversation page's message list, right above the input area (P2-28).
  */
 export function ApprovalTakeoverCard({
   item,
@@ -43,10 +44,10 @@ export function ApprovalTakeoverCard({
     />
   );
   // A question form scrolls its own questions and keeps Submit pinned under them, so the buttons
-  // stay inside the lower viewport however tall the question is. Other requests scroll as a whole.
+  // stay inside the card however tall the question is. Other requests scroll as a whole.
   if (item.permission.request.kind === "question") {
     return (
-      <View style={[styles.overlay, styles.pinned]} testID="approval-takeover">
+      <View style={[styles.card, styles.pinned]} testID="approval-takeover">
         {header}
         <View style={styles.pinnedCard} testID="approval-takeover-pinned">
           {card}
@@ -55,7 +56,7 @@ export function ApprovalTakeoverCard({
     );
   }
   return (
-    <View style={styles.overlay} testID="approval-takeover">
+    <View style={styles.card} testID="approval-takeover">
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.content}
@@ -70,23 +71,16 @@ export function ApprovalTakeoverCard({
 }
 
 const styles = StyleSheet.create((theme) => ({
-  // THOR(approval-takeover): written out instead of spreading `StyleSheet.absoluteFillObject`.
-  // React Native 0.86 removed that property (`Libraries/StyleSheet/StyleSheetExports.js` only
-  // exports `absoluteFill`), and unistyles copies whatever RN has onto its own StyleSheet — so it
-  // is `undefined` on device whichever module the import comes from (measured:
-  // `approval overlay style absoluteFillObject=undefined`). Spreading it left the overlay as an
-  // ordinary flex child: it shrank to its content height at the bottom of the console content area
-  // and the card never covered the lower screen (gate A, A8). `absoluteFill` still exists.
-  overlay: {
-    position: "absolute",
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    backgroundColor: theme.colors.surface0,
+  // THOR(approval-takeover): in flow at the end of the message list, not an overlay. The card is
+  // bounded by the page (`flexShrink`) so its own scrolling keeps the actions reachable.
+  card: {
+    flexShrink: 1,
+    borderTopWidth: 1,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.surface1,
   },
   scroll: {
-    flex: 1,
+    flexShrink: 1,
   },
   pinned: {
     padding: theme.spacing[3],
@@ -99,8 +93,6 @@ const styles = StyleSheet.create((theme) => ({
   content: {
     padding: theme.spacing[3],
     gap: theme.spacing[2],
-    flexGrow: 1,
-    justifyContent: "center",
   },
   header: {
     flexDirection: "row",

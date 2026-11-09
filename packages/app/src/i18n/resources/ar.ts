@@ -40,6 +40,9 @@ export const ar: TranslationResources = {
       filesChanged: "{{count}} ملفات معدّلة",
       commitMessageAuto: "تُنشأ رسالة الـ commit تلقائيًا",
     },
+    conversation: {
+      openOnTop: "فتح في الشاشة العلوية",
+    },
   },
   common: {
     bottomSheetBackdrop: "خلفية اللوحة السفلية",
