@@ -1,0 +1,21 @@
+# 审批全部用手点下屏卡片结清（没有用 `paseo permit` 结清）
+
+真机操作顺序与 `paseo permit ls` 的输出（release 包 a7d7e8a9）：
+
+1. echo 发起 3 选项问答 → 下屏打开 echo 的对话页，卡片在页内（`C7-1-first-request-card.png`）
+   `paseo permit ls` → `025be3c  rpiv-que  Pi ask_user_question`
+2. 在下屏打开模型选择弹层（`C6-2-sheet-open-before-second-request.png`）；
+   india 再发起一条 → 弹层**被关掉**（`C6-3-second-arrival-sheet-closed-1of2.png`），
+   卡片仍是 echo、右上角 `1/2`。
+   `paseo permit ls` → 两行：`3f0c4ff`（india）、`025be3c`（echo）
+3. 在卡片上滑动题面 → 点选项（单选圈变实心，`提交` 变实心绿）→ 点 `提交`
+   （`C9-1-option-selected-in-scrolled-body.png`）
+   `paseo permit ls` → 只剩 `3f0c4ff`；下屏自动切到 india 的对话页（`C7-3-auto-advanced-to-second.png`）
+4. 同样滑动、点选项、点 `提交` → `paseo permit ls` **空**；
+   下屏回到进入前的「项目」标签（`C7-4-after-all-restored.png`）
+5. C8：hotel（上屏正开着它）发起 4 选项问答 → 上屏卡只读、下屏卡有按钮
+   （`C8-1-top-readonly-card.png` / `C8-2-bottom-card-with-actions.png`）→ 下屏滑动、点选项、点 `提交`
+   （`C8-3-bottom-option-selected.png`）→ `paseo permit ls` **空**，上屏的卡变回普通对话
+   （`C8-4-top-card-gone-after-submit.png`）
+
+上屏在上面的每一步都没有滚动或切标签：C6-1 与 C6-4 逐像素相同（`C6-top-unchanged.txt`）。
