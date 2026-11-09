@@ -112,7 +112,27 @@ vi.mock("@floating-ui/react-native", () => ({
   }),
 }));
 vi.mock("@/components/ui/combobox", () => ({
-  Combobox: () => null,
+  Combobox: ({
+    open,
+    onSelect,
+    isCompactLayout,
+  }: {
+    open: boolean;
+    onSelect: (id: string) => void;
+    isCompactLayout?: boolean;
+  }) => {
+    const select = React.useCallback(() => onSelect("auto"), [onSelect]);
+    return open ? (
+      <button
+        type="button"
+        data-testid="mode-option"
+        data-compact={String(isCompactLayout)}
+        onClick={select}
+      >
+        Auto
+      </button>
+    ) : null;
+  },
   SearchInput: () => null,
   ComboboxItem: () => null,
   ComboboxEmpty: () => null,
@@ -120,6 +140,7 @@ vi.mock("@/components/ui/combobox", () => ({
 vi.mock("@/dual-screen/console", () => ({ ConsoleShell: () => <div>console</div> }));
 
 import { BottomScreenProviders } from "@/dual-screen/bottom-screen-providers";
+import { AgentModeControl, useLiveAgentModeControl } from "@/composer/agent-controls/mode-control";
 import { KeyboardShiftProvider } from "@/keyboard/shift";
 import { WorkspaceScreen } from "@/screens/workspace/workspace-screen";
 import { MobilePanelsProvider } from "@/mobile-panels/provider";
@@ -137,6 +158,85 @@ import { queryClient } from "@/data/query-client";
 import { sharedRootInstances } from "@/dual-screen/shared/instances";
 import { __setThorDualActiveForTest } from "@/dual-top-clean";
 import { createWorkspaceLayoutStore, collectAllTabs } from "@/stores/workspace-layout-store";
+
+describe("permission mode control", () => {
+  const serverId = "mode-host";
+  const setAgentMode = vi.fn().mockResolvedValue(undefined);
+  const modeAgent = (id: string, availableModes: { id: string; label: string }[]) => ({
+    id,
+    provider: "codex",
+    cwd: "/repo",
+    currentModeId: availableModes[0]?.id ?? null,
+    availableModes,
+  });
+  function LiveMode({ agentId }: { agentId: string }) {
+    const control = useLiveAgentModeControl(serverId, agentId);
+    return control ? (
+      <AgentModeControl {...control} surface="sheet" isCompactLayout />
+    ) : (
+      <div data-testid="no-mode" />
+    );
+  }
+  async function renderLiveMode(agentId: string) {
+    const node = document.createElement("div");
+    const root = createRoot(node);
+    await act(async () =>
+      root.render(
+        <BottomScreenProviders>
+          <LiveMode agentId={agentId} />
+        </BottomScreenProviders>,
+      ),
+    );
+    return { node, unmount: () => act(async () => root.unmount()) };
+  }
+  function seed() {
+    useSessionStore.setState({
+      sessions: {
+        [serverId]: {
+          serverId,
+          client: { setAgentMode },
+          agents: new Map<string, unknown>([
+            [
+              "with-modes",
+              modeAgent("with-modes", [
+                { id: "ask", label: "Ask" },
+                { id: "auto", label: "Auto" },
+              ]),
+            ],
+            ["no-modes", modeAgent("no-modes", [])],
+          ]),
+        } as unknown as SessionState,
+      },
+    });
+  }
+
+  it("selects a mode on the lower surface through the live agent chain, as a sheet", async () => {
+    seed();
+    setAgentMode.mockClear();
+    const { node, unmount } = await renderLiveMode("with-modes");
+    await act(async () => {
+      node.querySelector<HTMLElement>('[data-testid="mode-control"]')!.click();
+    });
+    const option = node.querySelector<HTMLElement>('[data-testid="mode-option"]');
+    expect(option?.getAttribute("data-compact")).toBe("true");
+    await act(async () => {
+      option!.click();
+    });
+    expect(setAgentMode).toHaveBeenCalledWith("with-modes", "auto");
+    expect(node.querySelector('[data-testid="mode-option"]')).toBeNull();
+    await unmount();
+  });
+
+  // Pi exposes no selectable modes (server `modes: []`), so the A6 fixture agent has no
+  // permission-mode row to tap; the row must follow the agent, not appear for every agent.
+  it("renders no mode control for an agent without modes", async () => {
+    seed();
+    const { node, unmount } = await renderLiveMode("no-modes");
+    expect(node.querySelector('[data-testid="no-mode"]')).not.toBeNull();
+    expect(node.querySelector('[data-testid="mode-control"]')).toBeNull();
+    await unmount();
+  });
+});
 
 describe("bottom composer assembly", () => {
   it("does not bind preview tabs while dual mode is off", () => {
