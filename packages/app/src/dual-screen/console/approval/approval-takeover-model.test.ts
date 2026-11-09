@@ -277,6 +277,42 @@ describe("syncApprovalTakeover", () => {
     expect(second.state.queue).toEqual(["perm-A", "perm-B"]);
   });
 
+  it("reports every arrival, including one that queues behind an unanswered request", () => {
+    const itemA = createItem("perm-A", "agent-A");
+    const itemB = createItem("perm-B", "agent-B");
+    const first = sync(createApprovalTakeoverState(), new Map([[itemA.key, itemA]]));
+    const second = sync(
+      first.state,
+      new Map([
+        [itemA.key, itemA],
+        [itemB.key, itemB],
+      ]),
+      conversationOf("agent-A"),
+    );
+    const repeat = sync(
+      second.state,
+      new Map([
+        [itemA.key, itemA],
+        [itemB.key, itemB],
+      ]),
+      conversationOf("agent-A"),
+    );
+
+    expect(first.arrived).toBe(true);
+    // The card on screen does not change, but the second request still just arrived.
+    expect(second.arrived).toBe(true);
+    expect(second.state.currentKey).toBe(itemA.key);
+    expect(repeat.arrived).toBe(false);
+  });
+
+  it("does not report an arrival for a request that is being resolved", () => {
+    const itemA = createItem("perm-A", "agent-A");
+    const entered = sync(createApprovalTakeoverState(), new Map([[itemA.key, itemA]]));
+    const answered = sync(entered.state, new Map(), conversationOf("agent-A"));
+
+    expect(answered.arrived).toBe(false);
+  });
+
   it("moves to the next request's page when the current one is answered", () => {
     const itemA = createItem("perm-A", "agent-A");
     const itemB = createItem("perm-B", "agent-B");

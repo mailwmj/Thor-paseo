@@ -10,6 +10,7 @@ import { useDualScreenStore } from "@/dual-screen/dual-screen-store";
 import { __setThorDualActiveForTest } from "@/dual-top-clean";
 import { PendingPermissionCards } from "@/agent-stream/pending-permission-cards";
 import { ConsoleShell } from "../console-shell";
+import { resolveQuestionBodyMaxHeight } from "./approval-takeover-card";
 import { useConsoleTabStore } from "../console-tab-store";
 import { visibleWorkspaceStore } from "../../shared/visible-workspace";
 import {
@@ -91,6 +92,15 @@ vi.mock("@/components/markdown/renderer", () => ({
 
 const allowAction = { id: "allow", label: "Allow", behavior: "allow" as const };
 
+// THOR(approval-takeover): the preemption callback closes the lower screen's overlays; the host
+// must ask for it on every arrival, so this suite watches the calls instead of a real sheet.
+const preempted = vi.hoisted(() => ({ calls: 0 }));
+vi.mock("@/dual-screen/overlays/approval-preemption", () => ({
+  useApprovalPreemption: () => () => {
+    preempted.calls += 1;
+  },
+}));
+
 function createPermission(key: string, agentId: string): PendingPermission {
   return {
     key,
@@ -105,6 +115,33 @@ function createPermission(key: string, agentId: string): PendingPermission {
     },
   };
 }
+
+const QUESTION_PERMISSION: PendingPermission = {
+  key: "agent-a:question",
+  agentId: "agent-a",
+  request: {
+    id: "agent-a:question",
+    provider: "pi",
+    kind: "question",
+    name: "Pi ask_user_question",
+    title: "Which layer collapsed?",
+    input: {
+      questions: [
+        {
+          question: "Which layer collapsed?",
+          header: "Layer",
+          options: [
+            { label: "Card body", description: "The body inside the pinned question card." },
+            { label: "Message list", description: "The transcript above the card." },
+            { label: "Input area", description: "The composer docked under the card." },
+          ],
+          multiSelect: false,
+          allowOther: true,
+        },
+      ],
+    },
+  },
+};
 
 const PERMISSION_A = createPermission("agent-a:request", "agent-a");
 const PERMISSION_B = createPermission("agent-b:request", "agent-b");
@@ -358,6 +395,42 @@ describe("approval in the lower conversation page", () => {
     expect(top.querySelectorAll('[data-testid="permission-request-action-allow"]')).toHaveLength(1);
     expect(useConsoleTabStore.getState().conversation).toBeNull();
     expect(bottom.querySelector('[data-testid="approval-takeover"]')).toBeNull();
+  });
+
+  it("bounds the lower card by the height the page measures for itself", () => {
+    mount({} as DaemonClient);
+    arrive(QUESTION_PERMISSION);
+
+    const page = bottom.querySelector('[data-testid="console-conversation"]') as HTMLElement & {
+      __reactLayoutHandler?: (event: unknown) => void;
+    };
+    expect(typeof page.__reactLayoutHandler).toBe("function");
+    act(() =>
+      page.__reactLayoutHandler?.({
+        nativeEvent: { layout: { height: 400, width: 500, x: 0, y: 0 } },
+      }),
+    );
+
+    const scroll = bottom.querySelector('[data-testid="question-form-scroll"]') as HTMLElement;
+    expect(scroll).not.toBeNull();
+    // The body keeps a height budget, so a tall question scrolls instead of collapsing to 0.
+    expect(scroll.style.maxHeight).toBe(`${resolveQuestionBodyMaxHeight(400)}px`);
+    expect(scroll.querySelector('[data-testid="question-form-primary-action"]')).toBeNull();
+    expect(bottom.querySelector('[data-testid="question-form-primary-action"]')).not.toBeNull();
+  });
+
+  it("closes what the lower screen has open for every arrival, not only the first", () => {
+    mount({} as DaemonClient);
+    preempted.calls = 0;
+
+    arrive(PERMISSION_A);
+    expect(preempted.calls).toBe(1);
+
+    // A second request queues behind the one the user is answering: the card stays, but the
+    // sheet the user opened in the meantime must close.
+    arrive(PERMISSION_A, PERMISSION_B);
+    expect(preempted.calls).toBe(2);
+    expect(useConsoleTabStore.getState().conversation?.agentId).toBe("agent-a");
   });
 
   it("keeps upstream behaviour when dual mode is off", () => {

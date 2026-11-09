@@ -16,7 +16,13 @@ import {
   clearQuestionFormDraft,
   getQuestionFormDraft,
 } from "@/components/question-form-card";
-import { ApprovalTakeoverCard } from "./approval-takeover-card";
+import {
+  APPROVAL_CARD_MAX_HEIGHT_RATIO,
+  ApprovalTakeoverCard,
+  QUESTION_CARD_CHROME_HEIGHT,
+  resolveApprovalCardMaxHeight,
+  resolveQuestionBodyMaxHeight,
+} from "./approval-takeover-card";
 import type { ApprovalQueueItem } from "./approval-takeover-model";
 
 vi.stubGlobal("React", React);
@@ -250,19 +256,91 @@ describe("approval takeover cards", () => {
 
   it("sits after the message list instead of covering the screen", () => {
     // P2-28 moved the card out of the takeover overlay and into the request's conversation page,
-    // under its transcript, so it must stay in flow and be able to shrink for its own scrolling.
+    // under its transcript, so it must stay in flow and be content-sized: C9's zero-height body
+    // came from flexing children inside a card whose height nothing had defined.
     render(
       <ApprovalTakeoverCard
         item={createItem(QUESTION_PERMISSION)}
         controller={createController()}
         position={1}
         total={1}
+        pageHeight={400}
       />,
     );
     const takeover = container.querySelector('[data-testid="approval-takeover"]') as HTMLElement;
     expect(takeover.style.position).not.toBe("absolute");
-    expect(takeover.style.flexShrink).toBe("1");
+    expect(takeover.style.flexShrink).toBe("0");
     expect(takeover.style.borderTopWidth).toBe("1px");
+    // Nothing in the chain claims a share of a height the parent does not define.
+    const questionCard = container.querySelector(
+      '[data-testid="question-form-card"]',
+    ) as HTMLElement;
+    expect(questionCard.style.flexGrow).not.toBe("1");
+    expect(questionCard.style.flexBasis).not.toBe("0%");
+  });
+
+  it("bounds a tall question body to the card's share of the page", () => {
+    render(
+      <ApprovalTakeoverCard
+        item={createItem(QUESTION_PERMISSION)}
+        controller={createController()}
+        position={1}
+        total={1}
+        pageHeight={400}
+      />,
+    );
+
+    const bodyMaxHeight = resolveQuestionBodyMaxHeight(400);
+    expect(bodyMaxHeight).toBe(
+      Math.round(400 * APPROVAL_CARD_MAX_HEIGHT_RATIO) - QUESTION_CARD_CHROME_HEIGHT,
+    );
+    // The message list keeps the rest of the page, so the body can never use all of it.
+    expect(bodyMaxHeight).toBeLessThan(400 * APPROVAL_CARD_MAX_HEIGHT_RATIO);
+    expect(bodyMaxHeight).toBeGreaterThan(0);
+    const questionScroll = container.querySelector(
+      '[data-testid="question-form-scroll"]',
+    ) as HTMLElement;
+    expect(questionScroll.style.maxHeight).toBe(`${bodyMaxHeight}px`);
+    // A body that scrolls, with the pinned actions outside it: they stay reachable.
+    expect(questionScroll.style.flexBasis).not.toBe("0%");
+    expect(questionScroll.querySelector('[data-testid="question-form-primary-action"]')).toBeNull();
+    expect(container.querySelector('[data-testid="question-form-primary-action"]')).not.toBeNull();
+  });
+
+  it("never gives the question body a negative height on a page shorter than the card's chrome", () => {
+    expect(resolveQuestionBodyMaxHeight(120)).toBe(0);
+    render(
+      <ApprovalTakeoverCard
+        item={createItem(QUESTION_PERMISSION)}
+        controller={createController()}
+        position={1}
+        total={1}
+        pageHeight={120}
+      />,
+    );
+    const questionScroll = container.querySelector(
+      '[data-testid="question-form-scroll"]',
+    ) as HTMLElement;
+    expect(questionScroll.style.maxHeight).toBe("0px");
+    expect(container.querySelector('[data-testid="question-form-primary-action"]')).not.toBeNull();
+  });
+
+  it("bounds a tool request's card the same way, and leaves it unbounded before the page is measured", () => {
+    render(
+      <ApprovalTakeoverCard
+        item={createItem(TOOL_PERMISSION)}
+        controller={createController()}
+        position={1}
+        total={1}
+        pageHeight={400}
+      />,
+    );
+    const scroller = container.querySelector(
+      '[data-testid="approval-takeover-scroll"]',
+    ) as HTMLElement;
+    expect(scroller.style.maxHeight).toBe(`${resolveApprovalCardMaxHeight(400)}px`);
+    expect(resolveApprovalCardMaxHeight(undefined)).toBeUndefined();
+    expect(resolveQuestionBodyMaxHeight(undefined)).toBeUndefined();
   });
 
   it("pins question actions below a scrollable question body", () => {

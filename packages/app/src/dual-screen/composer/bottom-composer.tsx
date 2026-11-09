@@ -38,7 +38,11 @@ import { buildWorkspaceTabPersistenceKey, type WorkspaceTab } from "@/workspace-
 import { ConsoleShell } from "@/dual-screen/console";
 import { useConsoleTabStore } from "@/dual-screen/console/console-tab-store";
 import { buildConversationTabId } from "@/dual-screen/console/conversation/conversation-model";
-import { useBottomSurfaceMetrics, useDualActive } from "@/dual-screen/dual-screen-store";
+import {
+  useBottomImeInset,
+  useBottomSurfaceMetrics,
+  useDualActive,
+} from "@/dual-screen/dual-screen-store";
 import { resolveOverlayCompactLayout } from "@/dual-screen/overlays/surface-compact";
 import { useVisibleWorkspace } from "@/dual-screen/shared/visible-workspace";
 import { sendFeedback, useSendFeedback } from "./feedback";
@@ -355,25 +359,28 @@ function AgentComposer({
     () => topComposerActions.sent(serverId, agentId),
     [serverId, agentId],
   );
+  const collapsed = useTypingRailCollapsed();
   const { onSendStart, feedbackContent } = useFeedback(serverId, tabId, agentId, compact);
   const recipientName = agent?.title || t("agentList.fallbackTitle");
   if (!agent || agent.archivedAt)
     return <DisabledComposer serverId={serverId} workspaceId={workspaceId} compact={compact} />;
   return (
     <View style={styles.composerGroup}>
-      <View style={[styles.trackRail, { height: trackRailHeight(compact) }]} testID="track-rail">
-        <AgentTracks
-          serverId={serverId}
-          workspaceId={workspaceId}
-          agentId={agentId}
-          parentAgentId={parentAgentId}
-          isBottomSurface
-          // THOR(bottom-overlays): layout follows this surface's measured width, panels are sheets.
-          compactLayout={compact}
-          overlayCompactLayout={OVERLAY_COMPACT_LAYOUT}
-          trailingContent={feedbackContent}
-        />
-      </View>
+      {collapsed ? null : (
+        <View style={[styles.trackRail, { height: trackRailHeight(compact) }]} testID="track-rail">
+          <AgentTracks
+            serverId={serverId}
+            workspaceId={workspaceId}
+            agentId={agentId}
+            parentAgentId={parentAgentId}
+            isBottomSurface
+            // THOR(bottom-overlays): layout follows this surface's measured width, panels are sheets.
+            compactLayout={compact}
+            overlayCompactLayout={OVERLAY_COMPACT_LAYOUT}
+            trailingContent={feedbackContent}
+          />
+        </View>
+      )}
       <ActiveAgentComposer
         serverId={serverId}
         agentId={agentId}
@@ -394,6 +401,18 @@ function AgentComposer({
       />
     </View>
   );
+}
+
+/**
+ * THOR(bottom-keyboard): on the lower screen the keyboard (261.5 dp) plus the docked composer leave
+ * the conversation page an 86 dp strip; the rail alone is 48 dp of it. The design already collapses
+ * the composer's other entries while typing ("键盘弹起时整个输入框保留，其他入口收起"), so the rail
+ * steps aside until the keyboard closes and the transcript keeps the strip. Other tabs keep it.
+ */
+function useTypingRailCollapsed(): boolean {
+  const ime = useBottomImeInset();
+  const conversationOpen = useConsoleTabStore((state) => state.conversation !== null);
+  return ime > 0 && conversationOpen;
 }
 
 // THOR(bottom-composer): The rail is the shared pill rail, so it reserves the pill floor plus the

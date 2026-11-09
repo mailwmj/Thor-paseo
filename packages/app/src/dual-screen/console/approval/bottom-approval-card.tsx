@@ -12,19 +12,28 @@ import { useBottomOwnsRequest } from "./use-bottom-owns-request";
  * the page of the request the controller is currently on, so a queued request never shows next to
  * another agent's transcript.
  */
-export function BottomApprovalCard({ serverId, agentId }: { serverId: string; agentId: string }) {
+export function BottomApprovalCard({
+  serverId,
+  agentId,
+  pageHeight,
+}: {
+  serverId: string;
+  agentId: string;
+  /** The conversation page's height; the card's share of it bounds the card (C9). */
+  pageHeight?: number;
+}) {
   const current = useBottomApprovalStore((state) => state.current);
   if (!current || current.item.serverId !== serverId || current.item.agentId !== agentId) {
     return null;
   }
   return (
     <ApprovalCardBoundary key={current.item.key}>
-      <CurrentApproval card={current} />
+      <CurrentApproval card={current} pageHeight={pageHeight} />
     </ApprovalCardBoundary>
   );
 }
 
-function CurrentApproval({ card }: { card: BottomApproval }) {
+function CurrentApproval({ card, pageHeight }: { card: BottomApproval; pageHeight?: number }) {
   const { item, position, total } = card;
   const client = useHostRuntimeClient(item.serverId);
   const controller = usePermissionRequestController({
@@ -36,6 +45,12 @@ function CurrentApproval({ card }: { card: BottomApproval }) {
   // THOR(approval-takeover): the upper card turns read-only only after this card has mounted.
   useBottomOwnsRequest(item.serverId, item.permission.key);
   return (
-    <ApprovalTakeoverCard item={item} controller={controller} position={position} total={total} />
+    <ApprovalTakeoverCard
+      item={item}
+      controller={controller}
+      position={position}
+      total={total}
+      pageHeight={pageHeight}
+    />
   );
 }

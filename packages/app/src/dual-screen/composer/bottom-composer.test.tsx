@@ -20,6 +20,7 @@ import {
 
 const state = vi.hoisted(() => ({
   active: true,
+  imeDp: 0,
   shellMounts: 0,
   shellUnmounts: 0,
   layout: undefined as unknown,
@@ -36,7 +37,7 @@ vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 vi.mock("@/dual-screen/dual-screen-store", () => ({
   useDualActive: () => state.active,
   useBottomSurfaceMetrics: () => ({ widthDp: 538, heightDp: 800 }),
-  useBottomImeInset: () => 0,
+  useBottomImeInset: () => state.imeDp,
 }));
 vi.mock("@/dual-screen/shared/visible-workspace", () => ({
   useVisibleWorkspace: () => ({ ready: true, selection: { serverId: "host", workspaceId: "ws" } }),
@@ -275,6 +276,47 @@ describe("bottom composer screen", () => {
       state.finish!("submitted", { text: "hello", attachments: [] });
     });
     expect(node.textContent).toContain(i18n.t("composer.bottom.sent"));
+    await act(async () => root.unmount());
+  });
+
+  it("collapses its rail for the conversation page while the keyboard is up", async () => {
+    const sessions = new ComposerEditingSessions();
+    const node = document.createElement("div");
+    const root = createRoot(node);
+    const render = async () =>
+      act(async () => {
+        root.render(
+          <ComposerEditingSessionsProvider sessions={sessions}>
+            <BottomComposerScreen />
+          </ComposerEditingSessionsProvider>,
+        );
+      });
+    state.active = true;
+    state.layout = layout("agent", "a");
+    state.imeDp = 261.5;
+    useConsoleTabStore.getState().reset();
+    await render();
+    // Other tabs keep their rail: the keyboard behaves exactly as before there.
+    expect(node.querySelector('[data-testid="track-rail"]')).not.toBeNull();
+
+    // THOR(bottom-keyboard): on the conversation page the keyboard leaves the dock ~85 dp of
+    // screen; the rail would spend half of it, so it steps aside for the transcript.
+    act(() => {
+      useConsoleTabStore.getState().openConversation({
+        serverId: "host",
+        workspaceId: "ws",
+        agentId: "b",
+      });
+    });
+    await render();
+    expect(node.querySelector('[data-testid="track-rail"]')).toBeNull();
+    expect(node.querySelector('[data-testid="editor"]')?.textContent).toBe("b");
+
+    // Closing the keyboard brings the rail back, on the same page.
+    state.imeDp = 0;
+    await render();
+    expect(node.querySelector('[data-testid="track-rail"]')).not.toBeNull();
+    state.imeDp = 0;
     await act(async () => root.unmount());
   });
 

@@ -43,7 +43,7 @@ export function ApprovalTakeoverHost({ active }: { active: boolean }) {
       return;
     }
     const previous = stateRef.current;
-    const { state, effects } = syncApprovalTakeover(previous, { items, conversation });
+    const { state, effects, arrived } = syncApprovalTakeover(previous, { items, conversation });
     stateRef.current = state;
 
     const current = state.currentKey ? (items.get(state.currentKey) ?? null) : null;
@@ -57,7 +57,9 @@ export function ApprovalTakeoverHost({ active }: { active: boolean }) {
         : null,
     );
     // A request that takes the screen closes the overlays opened before it, then the page opens.
-    if (current && state.currentKey !== previous.currentKey) preempt();
+    // Every arrival counts, not only the one that becomes the current card: a second request
+    // waiting behind an unanswered one must still close a sheet the user has just opened.
+    if (current && (arrived || state.currentKey !== previous.currentKey)) preempt();
     applyApprovalTakeoverEffects(effects, { openConversation, closeConversation });
   }, [active, items, conversation, openConversation, closeConversation, preempt, publish]);
 

@@ -1,8 +1,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { resolveComposerBottomPlacement } from "@/composer/dock/internal/capacity";
 import { resolveTopComposerFullscreen } from "@/dual-top-clean";
 import { SPACING } from "@/styles/theme";
-import { resolveBottomComposerGeometry, resolveBottomImeShift } from "./keyboard-lift";
+import {
+  resolveBottomComposerGeometry,
+  resolveBottomContentOffset,
+  resolveBottomImeShift,
+} from "./keyboard-lift";
 
 describe("upper composer fullscreen", () => {
   it("preserves fullscreen in single-screen mode and ignores lower fullscreen in dual-screen mode", () => {
@@ -47,6 +52,24 @@ describe("lower dock keyboard placement", () => {
       expect(g.composerBottom).toBeLessThanOrEqual(surfaceHeight - imeHeight + 0.001);
       expect(g.composerBottom).toBeGreaterThan(0);
     }
+  });
+
+  it("cancels exactly the dock's own lift, so the conversation page keeps its chrome", () => {
+    // THOR(bottom-keyboard): the dock translates its whole surface; the page content cancels the
+    // same distance and reserves it, which is what keeps the header and tab bar on screen.
+    const g = resolveBottomComposerGeometry({
+      surfaceHeight: 468.3,
+      imeHeight: 261.5,
+      safeAreaBottom: 0,
+      contentSpacing: spacing,
+    });
+    const placement = resolveComposerBottomPlacement({
+      safeAreaBottom: 0,
+      contentSpacing: spacing,
+    });
+    expect(resolveBottomContentOffset(g.shift, placement.keyboardGap)).toBeCloseTo(g.lift);
+    // Nothing is reserved or cancelled while the keyboard is closed.
+    expect(resolveBottomContentOffset(0, placement.keyboardGap)).toBe(0);
   });
 
   it("applies no shift without an IME", () => {

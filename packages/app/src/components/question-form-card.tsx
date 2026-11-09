@@ -56,6 +56,12 @@ interface QuestionFormCardProps {
   permission: PendingPermission;
   serverId?: string;
   layout?: "takeover";
+  /**
+   * THOR(approval-takeover): bound the scrolling question body instead of letting it flex inside
+   * the card. The lower screen's card passes its own height budget so the question and its options
+   * scroll while the pinned actions stay visible.
+   */
+  bodyMaxHeight?: number;
   onRespond: (response: AgentPermissionResponse) => void;
   isResponding: boolean;
   responseError: string | null;
@@ -328,11 +334,25 @@ function questionInputKey(readOnly: boolean, index: number, text: string): strin
   return readOnly ? `view:${index}:${text}` : `edit:${index}`;
 }
 
-function QuestionContentScroll({ layout, children }: { layout?: "takeover"; children: ReactNode }) {
+function QuestionContentScroll({
+  layout,
+  bodyMaxHeight,
+  children,
+}: {
+  layout?: "takeover";
+  bodyMaxHeight?: number;
+  children: ReactNode;
+}) {
+  // Content-sized up to the budget: a plain ScrollView also shrinks and grows inside a bounded
+  // card (the flex it carries by default), which resolves to nothing without a defined height.
+  const boundedStyle = useMemo<StyleProp<ViewStyle>>(
+    () => ({ maxHeight: bodyMaxHeight, flexGrow: 0, flexShrink: 0, flexBasis: "auto" }),
+    [bodyMaxHeight],
+  );
   if (layout !== "takeover") return children;
   return (
     <ScrollView
-      style={styles.pinnedScroll}
+      style={bodyMaxHeight === undefined ? styles.pinnedScroll : boundedStyle}
       contentContainerStyle={styles.pinnedScrollContent}
       keyboardShouldPersistTaps="handled"
       testID="question-form-scroll"
@@ -345,9 +365,15 @@ function QuestionContentScroll({ layout, children }: { layout?: "takeover"; chil
 function questionContainerStyle(
   layout: "takeover" | undefined,
   baseStyle: StyleProp<ViewStyle>,
+  bodyMaxHeight: number | undefined,
 ): StyleProp<ViewStyle> {
   if (layout !== "takeover") return baseStyle;
-  return [baseStyle, styles.pinnedContainer];
+  // A bounded body makes the card content-sized, so the container must not claim a share of an
+  // indeterminate parent height (it would resolve to zero).
+  return [
+    baseStyle,
+    bodyMaxHeight === undefined ? styles.pinnedContainer : styles.pinnedContainerBounded,
+  ];
 }
 
 function QuestionOtherInput({
@@ -472,6 +498,7 @@ export function QuestionFormCard({
   permission,
   serverId,
   layout,
+  bodyMaxHeight,
   onRespond,
   isResponding,
   responseError,
@@ -758,8 +785,13 @@ export function QuestionFormCard({
     </>
   );
   return (
-    <View style={questionContainerStyle(layout, containerStyle)} testID="question-form-card">
-      <QuestionContentScroll layout={layout}>{questionsContent}</QuestionContentScroll>
+    <View
+      style={questionContainerStyle(layout, containerStyle, bodyMaxHeight)}
+      testID="question-form-card"
+    >
+      <QuestionContentScroll layout={layout} bodyMaxHeight={bodyMaxHeight}>
+        {questionsContent}
+      </QuestionContentScroll>
 
       {responseError ? <Alert variant="error" description={responseError} size="sm" /> : null}
 
@@ -815,6 +847,11 @@ const styles = StyleSheet.create((theme) => ({
   },
   pinnedContainer: {
     flex: 1,
+    minHeight: 0,
+  },
+  // A bounded body makes the card content-sized: it must not claim a share of a parent height
+  // nothing defines.
+  pinnedContainerBounded: {
     minHeight: 0,
   },
   pinnedScroll: {

@@ -20,6 +20,16 @@ export function resolveBottomImeShift(imeHeight: number, safeAreaBottom: number)
 }
 
 /**
+ * How far the docked composer rises above its resting place. `KeyboardTranslateView` moves the
+ * whole dock surface by this much, so page content that must stay put cancels it and reserves the
+ * same height instead (`stationary-content.tsx`).
+ */
+export function resolveBottomContentOffset(shift: number, keyboardGap: number): number {
+  "worklet";
+  return resolveKeyboardLift({ shift, enabled: true, bottomClearance: 0, keyboardGap });
+}
+
+/**
  * Where the docked composer ends up, in dp from the top of the lower surface. It must sit above
  * the IME and inside the surface; the tab bar above it may be covered.
  */
@@ -34,12 +44,7 @@ export function resolveBottomComposerGeometry(input: {
     safeAreaBottom: input.safeAreaBottom,
     contentSpacing: input.contentSpacing,
   });
-  const lift = resolveKeyboardLift({
-    shift,
-    enabled: true,
-    bottomClearance: 0,
-    keyboardGap: placement.keyboardGap,
-  });
+  const lift = resolveBottomContentOffset(shift, placement.keyboardGap);
   return {
     shift,
     lift,

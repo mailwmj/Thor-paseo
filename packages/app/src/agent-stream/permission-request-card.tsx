@@ -104,6 +104,8 @@ export interface PermissionRequestCardProps {
    * THOR(approval-takeover): the bottom host passes its view of the shared request owner.
    */
   controller?: PermissionRequestController;
+  /** THOR(approval-takeover): the lower card's height budget for a scrolling question body. */
+  bodyMaxHeight?: number;
 }
 
 export function PermissionRequestCard(props: PermissionRequestCardProps) {
@@ -115,6 +117,7 @@ export function PermissionRequestCard(props: PermissionRequestCardProps) {
         layout={props.layout}
         controller={props.controller}
         readOnly={props.readOnly}
+        bodyMaxHeight={props.bodyMaxHeight}
       />
     );
   }
@@ -127,6 +130,7 @@ function OwnedPermissionRequestCard({
   serverId,
   readOnly,
   layout,
+  bodyMaxHeight,
 }: PermissionRequestCardProps) {
   const controller = usePermissionRequestControllerOwner({
     permission,
@@ -140,6 +144,7 @@ function OwnedPermissionRequestCard({
       layout={layout}
       controller={controller}
       readOnly={readOnly}
+      bodyMaxHeight={bodyMaxHeight}
     />
   );
 }
@@ -150,12 +155,14 @@ function PermissionRequestCardBody({
   layout,
   controller,
   readOnly = false,
+  bodyMaxHeight,
 }: {
   permission: PendingPermission;
   serverId?: string;
   layout?: "takeover";
   controller: PermissionRequestController;
   readOnly?: boolean;
+  bodyMaxHeight?: number;
 }) {
   const { t } = useTranslation();
   const isMobile = useIsCompactFormFactor();
@@ -297,6 +304,7 @@ function PermissionRequestCardBody({
         permission={permission}
         serverId={serverId}
         layout={layout}
+        bodyMaxHeight={bodyMaxHeight}
         onRespond={controller.respond}
         isResponding={isResponding}
         responseError={controller.responseError}

@@ -49,6 +49,11 @@ export interface ApprovalTakeoverEffects {
 export interface ApprovalTakeoverSyncResult {
   state: ApprovalTakeoverState;
   effects: ApprovalTakeoverEffects;
+  /**
+   * A request the queue did not hold before. Every arrival closes whatever the lower screen has
+   * open over the page, not only the first one (`approval-preemption`).
+   */
+  arrived: boolean;
 }
 
 /**
@@ -65,10 +70,11 @@ export function syncApprovalTakeover(
 ): ApprovalTakeoverSyncResult {
   const effects: ApprovalTakeoverEffects = {};
   const queue = mergeArrivalQueue(previous.queue, input.items);
+  const arrived = queue.some((key) => !previous.queue.includes(key));
 
   if (queue.length === 0) {
     if (previous.baseline) effects.restore = previous.baseline;
-    return { state: { queue, currentKey: null, baseline: null }, effects };
+    return { state: { queue, currentKey: null, baseline: null }, effects, arrived };
   }
 
   const currentKey =
@@ -79,7 +85,7 @@ export function syncApprovalTakeover(
   const target = conversationFor(input.items.get(currentKey)!);
   if (!sameConversation(input.conversation, target)) effects.openConversation = target;
 
-  return { state: { queue, currentKey, baseline }, effects };
+  return { state: { queue, currentKey, baseline }, effects, arrived };
 }
 
 export interface ApprovalTakeoverEffectDeps {

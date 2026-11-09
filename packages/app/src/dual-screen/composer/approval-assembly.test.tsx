@@ -417,7 +417,8 @@ describe("approval in the lower conversation page", () => {
         "c",
       );
       expect(request.respond).toHaveBeenCalledTimes(1);
-      expect(navigation.dismissAll).toHaveBeenCalledTimes(2);
+      // The first arrival, the queued second one (every arrival preempts) and the switch to it.
+      expect(navigation.dismissAll).toHaveBeenCalledTimes(3);
 
       await act(async () => {
         (

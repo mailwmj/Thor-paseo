@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef } from "react";
-import { Text, View } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Text, View, type LayoutChangeEvent } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, ArrowUp } from "lucide-react-native";
@@ -55,6 +55,19 @@ export function BottomConversationPage({ conversation }: { conversation: Console
   const streamItems = useMemo(() => sliceRecentConversationItems(tail ?? []), [tail]);
   const tabId = buildConversationTabId(conversation);
   const streamRef = useRef<AgentStreamViewHandle | null>(null);
+  // THOR(approval-takeover): the approval card's height budget comes from this page's own height,
+  // so the message list keeps a visible share of it (C9).
+  const [pageHeight, setPageHeight] = useState(0);
+  const measurePage = useCallback((event: LayoutChangeEvent) => {
+    const { height } = event.nativeEvent.layout;
+    setPageHeight((previous) => {
+      if (Math.abs(previous - height) < 0.5) return previous;
+      // THOR(bottom-keyboard): a shrinking page (the keyboard took the lower strip) would otherwise
+      // keep the old offset and cut the newest message; typing is about the end of the transcript.
+      if (previous > 0 && height < previous) streamRef.current?.scrollToBottom("jump-to-bottom");
+      return height;
+    });
+  }, []);
 
   useViewedConversationAgent({ sourceId: tabId, serverId, agentId });
 
@@ -71,7 +84,7 @@ export function BottomConversationPage({ conversation }: { conversation: Console
   }, [agentId, closeConversation, conversation.workspaceId, serverId]);
 
   return (
-    <View style={styles.page} testID="console-conversation">
+    <View style={styles.page} testID="console-conversation" onLayout={measurePage}>
       <View style={styles.header}>
         <PressHighlight
           accessibilityRole="button"
@@ -111,7 +124,7 @@ export function BottomConversationPage({ conversation }: { conversation: Console
           />
         ) : null}
       </View>
-      <BottomApprovalCard serverId={serverId} agentId={agentId} />
+      <BottomApprovalCard serverId={serverId} agentId={agentId} pageHeight={pageHeight} />
     </View>
   );
 }
