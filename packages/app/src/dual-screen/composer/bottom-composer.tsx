@@ -259,7 +259,9 @@ function FocusedDock({
       },
       setCurrentTabState: (state) => store.setTabState(workspaceKey, targetTabId, state),
       openFileInWorkspace: ({ location }) => open({ kind: "file", ...location }),
-      openImportSheet: noop,
+      // THOR(ux-v2 F-01): no import sheet on the lower surface. A noop here rendered the "import
+      // session" pill, which pushed the draft composer off-screen and did nothing when pressed.
+      openImportSheet: undefined,
     };
   }, [selection, target, commandTab, workspaceKey]);
   let composer: ReactNode;

@@ -21,7 +21,9 @@ export interface PaneContextValue {
   retargetCurrentTab: (target: WorkspaceTabTarget) => void;
   setCurrentTabState: (state: JsonValue) => void;
   openFileInWorkspace: (request: WorkspaceFileOpenRequest) => void;
-  openImportSheet: () => void;
+  // THOR(ux-v2 F-01): optional, because the lower surface has no import sheet. A noop here made
+  // the draft composer render an "import session" pill that did nothing when pressed.
+  openImportSheet?: () => void;
 }
 
 export interface PaneFocusContextValue {

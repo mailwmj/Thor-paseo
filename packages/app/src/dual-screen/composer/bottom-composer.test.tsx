@@ -143,8 +143,17 @@ vi.mock("@/panels/agent-panel", () => ({
     const send = useCallback(() => {
       state.finish = onSendStart();
     }, [onSendStart]);
+    // F-01: the draft composer renders upstream's "import session" pill whenever the pane context
+    // carries a handler, so the surface's handler is what this test needs to observe.
+    const { openImportSheet } = usePaneContext();
     return (
-      <button type="button" data-testid="draft-editor" data-draft={draft.draftId} onClick={send}>
+      <button
+        type="button"
+        data-testid="draft-editor"
+        data-draft={draft.draftId}
+        data-import-sheet={openImportSheet ? "yes" : "no"}
+        onClick={send}
+      >
         draft
       </button>
     );
@@ -152,6 +161,7 @@ vi.mock("@/panels/agent-panel", () => ({
 }));
 
 import { BottomComposerScreen } from "./bottom-composer";
+import { usePaneContext } from "@/panels/pane-context";
 import { useConsoleTabStore } from "@/dual-screen/console/console-tab-store";
 
 function layout(kind: "agent" | "terminal", id: string): WorkspaceLayout {
@@ -315,6 +325,9 @@ describe("bottom composer screen", () => {
     // provider/model/thinking pills come with it, and no agent editor competes with it.
     const draftEditor = node.querySelector<HTMLElement>('[data-testid="draft-editor"]');
     expect(draftEditor?.getAttribute("data-draft")).toBe("d");
+    // F-01: no import sheet here. The pill it would render took a whole row and pushed the draft
+    // composer off the screen, and pressing it did nothing; import lives on the upper tab (U-04).
+    expect(draftEditor?.getAttribute("data-import-sheet")).toBe("no");
     expect(node.querySelector('[data-testid="editor"]')).toBeNull();
     expect(node.querySelector('[data-testid="disabled"]')).toBeNull();
 
