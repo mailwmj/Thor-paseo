@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Standing notification of the keep-alive foreground service (P2-17). Short on purpose: it is
+       a fact in the status bar, not a message. -->
+  <string name="paseo_dual_keep_alive_connected">Connected</string>
+  <string name="paseo_dual_keep_alive_channel">Connection</string>
+</resources>

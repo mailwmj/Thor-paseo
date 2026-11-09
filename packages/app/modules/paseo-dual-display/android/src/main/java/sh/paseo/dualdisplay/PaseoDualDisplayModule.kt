@@ -39,6 +39,21 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   private var bottomPanelResolver: android.content.ContentResolver? = null
   /** Set from the first resume when the launcher intent cannot name the main activity. */
   private var fallbackHostClassName: String? = null
+  /** The keep-alive service is up, so backgrounding may need the tick below. */
+  private var keepAliveServiceRunning = false
+  /** Whether the keep-alive tick is currently posted; see updateKeepAliveTick(). */
+  private var keepAliveTicking = false
+  /**
+   * While the app is backgrounded, one event every KEEP_ALIVE_TICK_MS is how JS keeps the daemon
+   * connection alive: React Native removes the JS timer frame callback when the host pauses, and
+   * events are still delivered to a paused host.
+   */
+  private val keepAliveTick = object : Runnable {
+    override fun run() {
+      sendEvent("onKeepAliveTick")
+      mainHandler.postDelayed(this, KEEP_ALIVE_TICK_MS)
+    }
+  }
   /**
    * Payload counter shared by every event and the snapshot. JS applies a payload only when its
    * sequence is newer, so events and the snapshot cannot be reordered by their delivery.
@@ -91,6 +106,8 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
       // One complete snapshot per change: JS keeps the highest sequence and never has to merge
       // partial payloads from different fields (P2-02 review, blocker).
       "onDualSnapshot",
+      // A nudge for JS while its host is paused; see updateKeepAliveTick().
+      "onKeepAliveTick",
     )
     // JS module methods run on the JS thread; every window and view touch has to happen on main.
     Function("enable") { onMain { enable() } }
@@ -98,6 +115,25 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     // Cold start and reconnect read the current facts instead of starting from zero. The value is an
     // immutable map published on main, so this call on the JS thread never touches live state.
     Function("getState") { publishedSnapshot }
+    // P2-17: the keep-alive service keeps the process (and with it this JS runtime and the daemon
+    // connection) alive in the background. Starting a service touches no window and no view, so it
+    // runs on the calling thread: posting it to main would throw away the answer JS acts on.
+    Function("startKeepAlive") {
+      val started = reactContext()?.let(KeepAliveService::start) ?: false
+      // The service start itself is synchronous (JS acts on the answer); the tick bookkeeping that
+      // follows it belongs to main, next to every other lifecycle-driven change.
+      if (started) {
+        onMain {
+          keepAliveServiceRunning = true
+          updateKeepAliveTick()
+        }
+      }
+      started
+    }
+    Function("stopKeepAlive") {
+      reactContext()?.let(KeepAliveService::stop)
+      Unit
+    }
     // Nothing is registered on creation: the build switch lives in JS, so the activity callbacks,
     // the display listener and the window key wrappers start only when JS calls enable(). That is
     // what keeps an ordinary build free of PaseoDual logging and of key interception.
@@ -134,6 +170,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
           focusSnapshot(),
       )
       sync("activity-resumed")
+      updateKeepAliveTick()
     }
 
     override fun onActivityDestroyed(activity: Activity) = onMain {
@@ -178,6 +215,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
       // while the app was in the background.
       sync("activity-started")
       publishSnapshot("activity-started")
+      updateKeepAliveTick()
     }
 
     override fun onActivityPaused(activity: Activity) = Unit
@@ -196,6 +234,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
       host?.suspend("activity-stopped")
       updateKeyRouting()
       publishSnapshot("activity-stopped")
+      updateKeepAliveTick()
     }
 
     override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
@@ -254,6 +293,12 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   private companion object {
     /** How long a just-turned-on display needs before its density is trustworthy on this device. */
     const val SETTLE_DELAY_MS = 600L
+
+    /**
+     * Matches the daemon client's own liveness heartbeat cadence
+     * (`LIVENESS_HEARTBEAT_INTERVAL_MS` in the client).
+     */
+    const val KEEP_ALIVE_TICK_MS = 10_000L
   }
 
   private fun registerActivityCallbacks() {
@@ -305,6 +350,29 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     keyRouter.releaseAll()
     host?.releaseAll("module-destroyed")
     host = null
+    // The keep-alive service outlives the bottom window on purpose, but not the module: leaving it
+    // running would show a "connected" notification behind an app that is gone.
+    keepAliveServiceRunning = false
+    updateKeepAliveTick()
+    reactContext()?.let(KeepAliveService::stop)
+  }
+
+  /**
+   * Posts or drops the keep-alive tick. It runs only while the service is up and the activity is
+   * stopped: in the foreground JS has its own timers, and the client's liveness heartbeat needs no
+   * help.
+   */
+  private fun updateKeepAliveTick() {
+    val shouldTick = keepAliveServiceRunning && !foreground
+    if (shouldTick == keepAliveTicking) return
+    keepAliveTicking = shouldTick
+    mainHandler.removeCallbacks(keepAliveTick)
+    if (shouldTick) {
+      mainHandler.postDelayed(keepAliveTick, KEEP_ALIVE_TICK_MS)
+      Log.i(LOG_TAG, "keep alive tick start intervalMs=$KEEP_ALIVE_TICK_MS")
+    } else {
+      Log.i(LOG_TAG, "keep alive tick stop")
+    }
   }
 
   private fun displayChanged(reason: String) = onMain {
@@ -487,6 +555,8 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   private inline fun onMain(crossinline block: () -> Unit) {
     if (Looper.myLooper() == Looper.getMainLooper()) block() else mainHandler.post { block() }
   }
+
+  private fun reactContext(): Context? = appContext.reactContext
 
   private fun manager(): DisplayManager? {
     displayManager?.let { return it }

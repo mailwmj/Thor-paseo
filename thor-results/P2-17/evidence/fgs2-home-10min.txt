@@ -1,0 +1,157 @@
+﻿=== T0-foreground @ 23:35:15
+--- app sockets (uid 10128)
+   1: 0000000000000000FFFF00009C7BA8C0:88CC 0000000000000000FFFF0000080012C6:01BB 01 00000000:00000000 00:00000000 00000000 10128        0 9064611 1 0000000000000000 21 4 26 10 -1
+--- process state
+    curProcState=0 mRepProcState=0 setProcState=0 lastStateTime=-1d7h35m51s932ms
+    hasPendingCompaction=false    isFreezeExempt=true isPendingFreeze=false isFrozen=false
+    curProcState=19 mRepProcState=19 setProcState=19 lastStateTime=-5h47m25s19ms
+    hasPendingCompaction=false    isFreezeExempt=false isPendingFreeze=false isFrozen=true
+    curProcState=0 mRepProcState=0 setProcState=0 lastStateTime=-1d7h35m44s523ms
+    hasPendingCompaction=false    isFreezeExempt=false isPendingFreeze=false isFrozen=false
+  *APP* UID 10128 ProcessRecord{4ee1589 31513:sh.paseo.debug/u0a128}
+      - 5847ae/com.android.providers.settings/.SettingsProvider->31513:sh.paseo.debug/u0a128 s1/1 u0/0 +18s222ms
+      - 68cdd7/com.android.providers.media.module/com.android.providers.media.MediaProvider->31513:sh.paseo.debug/u0a128 s0/6 u1/7 +3s612ms
+    Proc # 0: fg     T/A/TOP  LCMN  t: 0 31513:sh.paseo.debug/u0a128 (top-activity)
+--- our notification (id 5890)
+    NotificationRecord(0x0739108f: pkg=android user=UserHandle{-1} id=2147483647 tag=ranker_group importance=1 key=-1|android|2147483647|ranker_group|1000|ranker_group: Notification(channel=USB shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x702 color=0x00000000 groupKey=ranker_group vis=PRIVATE))
+    NotificationRecord(0x06b7e725: pkg=android user=UserHandle{-1} id=26 tag=null importance=4 key=-1|android|26|null|1000: Notification(channel=DEVELOPER_IMPORTANT shortcut=null contentView=null vibrate=null sound=null tick defaults=0x0 flags=0x802 color=0x00000000 vis=PUBLIC))
+                android.title=String (宸茶繛鎺ュ埌 USB 璋冭瘯)
+                android.text=String (鐐规寜鍗冲彲鍏抽棴 USB 璋冭瘯)
+    NotificationRecord(0x01dac108: pkg=android user=UserHandle{-1} id=32 tag=null importance=1 key=-1|android|32|null|1000: Notification(channel=USB shortcut=null contentView=null vibrate=null sound=null tick defaults=0x0 flags=0x802 color=0x00000000 vis=PUBLIC))
+                android.title=String (姝ｅ湪閫氳繃 USB 涓烘璁惧鍏呯數)
+                android.text=String (鐐规寜鍗冲彲鏌ョ湅鏇村閫夐」銆?
+    NotificationRecord(0x05c412c6: pkg=sh.paseo user=UserHandle{0} id=2147483647 tag=ranker_group importance=3 key=0|sh.paseo|2147483647|ranker_group|10126|ranker_group: Notification(channel=fcm_fallback_notification_channel shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x700 color=0xff20744a groupKey=ranker_group vis=PRIVATE))
+    NotificationRecord(0x031cd5dd: pkg=sh.paseo user=UserHandle{0} id=0 tag=FCM-Notification:101645426 importance=3 key=0|sh.paseo|0|FCM-Notification:101645426|10126: Notification(channel=fcm_fallback_notification_channel shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x10 color=0xff20744a vis=PRIVATE))
+                android.title=String (Agent finished)
+                android.text=String (鍗板害)
+    NotificationRecord(0x0295f2d9: pkg=sh.paseo user=UserHandle{0} id=0 tag=FCM-Notification:101638370 importance=3 key=0|sh.paseo|0|FCM-Notification:101638370|10126: Notification(channel=fcm_fallback_notification_channel shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x10 color=0xff20744a vis=PRIVATE))
+--- foreground services
+--- presentation windows
+1
+--- last PaseoDual lines
+11-09 23:34:59.932 I/ReactNativeJS(31513): PaseoDual: bottom tree engaged=false
+11-09 23:34:59.994 I/ReactNativeJS(31513): PaseoDual: state snapshot seq=4 active=true mounted=true visible=true displayOn=true foreground=true displayId=4 epoch=1
+11-09 23:35:00.027 I/ReactNativeJS(31513): PaseoDual: bottom metrics hook epoch=1 537.7x468.3dp @369dpi
+11-09 23:35:00.027 I/ReactNativeJS(31513): PaseoDual: bottom ime hook 0.0dp
+11-09 23:35:00.030 I/ReactNativeJS(31513): PaseoDual: bottom tree engaged=true
+11-09 23:35:03.772 W/ReactNativeJS(31513): '[PushNotifications] Failed to register push token', { [Error: Unable to get Firebase Messaging instance. Did you configure `googleServicesFile` path in app config? Make sure to complete the guide at https://docs.expo.dev/push-notifications/fcm-credentials/ : Default FirebaseApp is not initialized in this process sh.paseo.debug. Make sure to call FirebaseApp.initializeApp(Context) first.] code: 'E_REGISTRATION_FAILED' }
+=== T1min @ 23:35:56
+--- app sockets (uid 10128)
+   1: 0000000000000000FFFF00009C7BA8C0:88CC 0000000000000000FFFF0000080012C6:01BB 01 00000000:00000000 00:00000000 00000000 10128        0 9064611 1 0000000000000000 21 4 24 10 -1
+--- process state
+    curProcState=0 mRepProcState=0 setProcState=0 lastStateTime=-1d7h36m32s580ms
+    hasPendingCompaction=false    isFreezeExempt=true isPendingFreeze=false isFrozen=false
+    curProcState=19 mRepProcState=19 setProcState=19 lastStateTime=-5h48m5s667ms
+    hasPendingCompaction=false    isFreezeExempt=false isPendingFreeze=false isFrozen=true
+    curProcState=0 mRepProcState=0 setProcState=0 lastStateTime=-1d7h36m25s171ms
+    hasPendingCompaction=false    isFreezeExempt=false isPendingFreeze=false isFrozen=false
+  *APP* UID 10128 ProcessRecord{4ee1589 31513:sh.paseo.debug/u0a128}
+      - 5847ae/com.android.providers.settings/.SettingsProvider->31513:sh.paseo.debug/u0a128 s1/1 u0/0 +58s859ms
+      - 68cdd7/com.android.providers.media.module/com.android.providers.media.MediaProvider->31513:sh.paseo.debug/u0a128 s0/2 u2/4 +4s376ms
+    Proc # 1: fg +50 F/S/FGS  ---N  t: 0 31513:sh.paseo.debug/u0a128 (fg-service-act)
+--- our notification (id 5890)
+    NotificationRecord(0x0739108f: pkg=android user=UserHandle{-1} id=2147483647 tag=ranker_group importance=1 key=-1|android|2147483647|ranker_group|1000|ranker_group: Notification(channel=USB shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x702 color=0x00000000 groupKey=ranker_group vis=PRIVATE))
+    NotificationRecord(0x06b7e725: pkg=android user=UserHandle{-1} id=26 tag=null importance=4 key=-1|android|26|null|1000: Notification(channel=DEVELOPER_IMPORTANT shortcut=null contentView=null vibrate=null sound=null tick defaults=0x0 flags=0x802 color=0x00000000 vis=PUBLIC))
+                android.title=String (宸茶繛鎺ュ埌 USB 璋冭瘯)
+                android.text=String (鐐规寜鍗冲彲鍏抽棴 USB 璋冭瘯)
+    NotificationRecord(0x01dac108: pkg=android user=UserHandle{-1} id=32 tag=null importance=1 key=-1|android|32|null|1000: Notification(channel=USB shortcut=null contentView=null vibrate=null sound=null tick defaults=0x0 flags=0x802 color=0x00000000 vis=PUBLIC))
+                android.title=String (姝ｅ湪閫氳繃 USB 涓烘璁惧鍏呯數)
+                android.text=String (鐐规寜鍗冲彲鏌ョ湅鏇村閫夐」銆?
+    NotificationRecord(0x05c412c6: pkg=sh.paseo user=UserHandle{0} id=2147483647 tag=ranker_group importance=3 key=0|sh.paseo|2147483647|ranker_group|10126|ranker_group: Notification(channel=fcm_fallback_notification_channel shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x700 color=0xff20744a groupKey=ranker_group vis=PRIVATE))
+    NotificationRecord(0x031cd5dd: pkg=sh.paseo user=UserHandle{0} id=0 tag=FCM-Notification:101645426 importance=3 key=0|sh.paseo|0|FCM-Notification:101645426|10126: Notification(channel=fcm_fallback_notification_channel shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x10 color=0xff20744a vis=PRIVATE))
+                android.title=String (Agent finished)
+                android.text=String (鍗板害)
+    NotificationRecord(0x0295f2d9: pkg=sh.paseo user=UserHandle{0} id=0 tag=FCM-Notification:101638370 importance=3 key=0|sh.paseo|0|FCM-Notification:101638370|10126: Notification(channel=fcm_fallback_notification_channel shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x10 color=0xff20744a vis=PRIVATE))
+--- foreground services
+  * ServiceRecord{5e02d5c u0 sh.paseo.debug/sh.paseo.dualdisplay.KeepAliveService}
+    isForeground=true foregroundId=5889 foregroundNoti=Notification(channel=paseo_connection shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x62 color=0x00000000 category=service vis=PRIVATE)
+    startRequested=true delayedStop=false stopIfKilled=true callStart=true lastStartId=1
+--- presentation windows
+1
+--- last PaseoDual lines
+11-09 23:35:37.387 I/PaseoDual(31513): key routing dual=false reason=state observed=1 window=none
+11-09 23:35:37.390 I/PaseoDual(31513): keys released observed=0 restored=true
+11-09 23:35:37.391 I/PaseoDual(31513): state reason=activity-stopped mounted=true visible=false displayOn=true foreground=false generation=1 sequence=5
+11-09 23:35:37.393 I/PaseoDual(31513): keep alive tick start intervalMs=10000
+11-09 23:35:37.396 I/ReactNativeJS(31513): PaseoDual: state reason=activity-stopped seq=5 active=false mounted=true visible=false displayOn=true foreground=false displayId=4 epoch=1 surface=537.7x468.3dp ime=0.0dp
+11-09 23:35:37.408 I/ReactNativeJS(31513): PaseoDual: bottom metrics hook epoch=1 537.7x468.3dp @369dpi
+=== T5min @ 23:39:57
+--- app sockets (uid 10128)
+   1: 0000000000000000FFFF00009C7BA8C0:88CC 0000000000000000FFFF0000080012C6:01BB 01 00000000:00000000 00:00000000 00000000 10128        0 9064611 1 0000000000000000 22 4 30 10 -1
+--- process state
+    curProcState=0 mRepProcState=0 setProcState=0 lastStateTime=-1d7h40m33s230ms
+    hasPendingCompaction=false    isFreezeExempt=true isPendingFreeze=false isFrozen=false
+    curProcState=19 mRepProcState=19 setProcState=19 lastStateTime=-5h52m6s317ms
+    hasPendingCompaction=false    isFreezeExempt=false isPendingFreeze=false isFrozen=true
+    curProcState=0 mRepProcState=0 setProcState=0 lastStateTime=-1d7h40m25s821ms
+    hasPendingCompaction=false    isFreezeExempt=false isPendingFreeze=false isFrozen=false
+  *APP* UID 10128 ProcessRecord{4ee1589 31513:sh.paseo.debug/u0a128}
+      - 5847ae/com.android.providers.settings/.SettingsProvider->31513:sh.paseo.debug/u0a128 s1/1 u0/0 +4m59s520ms
+      - 68cdd7/com.android.providers.media.module/com.android.providers.media.MediaProvider->31513:sh.paseo.debug/u0a128 s0/2 u1/3 +1s55ms
+    Proc # 1: fg +50 F/S/FGS  ---N  t: 0 31513:sh.paseo.debug/u0a128 (fg-service-act)
+--- our notification (id 5890)
+    NotificationRecord(0x0739108f: pkg=android user=UserHandle{-1} id=2147483647 tag=ranker_group importance=1 key=-1|android|2147483647|ranker_group|1000|ranker_group: Notification(channel=USB shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x702 color=0x00000000 groupKey=ranker_group vis=PRIVATE))
+    NotificationRecord(0x06b7e725: pkg=android user=UserHandle{-1} id=26 tag=null importance=4 key=-1|android|26|null|1000: Notification(channel=DEVELOPER_IMPORTANT shortcut=null contentView=null vibrate=null sound=null tick defaults=0x0 flags=0x802 color=0x00000000 vis=PUBLIC))
+                android.title=String (宸茶繛鎺ュ埌 USB 璋冭瘯)
+                android.text=String (鐐规寜鍗冲彲鍏抽棴 USB 璋冭瘯)
+    NotificationRecord(0x01dac108: pkg=android user=UserHandle{-1} id=32 tag=null importance=1 key=-1|android|32|null|1000: Notification(channel=USB shortcut=null contentView=null vibrate=null sound=null tick defaults=0x0 flags=0x802 color=0x00000000 vis=PUBLIC))
+                android.title=String (姝ｅ湪閫氳繃 USB 涓烘璁惧鍏呯數)
+                android.text=String (鐐规寜鍗冲彲鏌ョ湅鏇村閫夐」銆?
+    NotificationRecord(0x05c412c6: pkg=sh.paseo user=UserHandle{0} id=2147483647 tag=ranker_group importance=3 key=0|sh.paseo|2147483647|ranker_group|10126|ranker_group: Notification(channel=fcm_fallback_notification_channel shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x700 color=0xff20744a groupKey=ranker_group vis=PRIVATE))
+    NotificationRecord(0x031cd5dd: pkg=sh.paseo user=UserHandle{0} id=0 tag=FCM-Notification:101645426 importance=3 key=0|sh.paseo|0|FCM-Notification:101645426|10126: Notification(channel=fcm_fallback_notification_channel shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x10 color=0xff20744a vis=PRIVATE))
+                android.title=String (Agent finished)
+                android.text=String (鍗板害)
+    NotificationRecord(0x0295f2d9: pkg=sh.paseo user=UserHandle{0} id=0 tag=FCM-Notification:101638370 importance=3 key=0|sh.paseo|0|FCM-Notification:101638370|10126: Notification(channel=fcm_fallback_notification_channel shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x10 color=0xff20744a vis=PRIVATE))
+--- foreground services
+  * ServiceRecord{5e02d5c u0 sh.paseo.debug/sh.paseo.dualdisplay.KeepAliveService}
+    isForeground=true foregroundId=5889 foregroundNoti=Notification(channel=paseo_connection shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x62 color=0x00000000 category=service vis=PRIVATE)
+    startRequested=true delayedStop=false stopIfKilled=true callStart=true lastStartId=1
+--- presentation windows
+1
+--- last PaseoDual lines
+11-09 23:35:37.387 I/PaseoDual(31513): key routing dual=false reason=state observed=1 window=none
+11-09 23:35:37.390 I/PaseoDual(31513): keys released observed=0 restored=true
+11-09 23:35:37.391 I/PaseoDual(31513): state reason=activity-stopped mounted=true visible=false displayOn=true foreground=false generation=1 sequence=5
+11-09 23:35:37.393 I/PaseoDual(31513): keep alive tick start intervalMs=10000
+11-09 23:35:37.396 I/ReactNativeJS(31513): PaseoDual: state reason=activity-stopped seq=5 active=false mounted=true visible=false displayOn=true foreground=false displayId=4 epoch=1 surface=537.7x468.3dp ime=0.0dp
+11-09 23:35:37.408 I/ReactNativeJS(31513): PaseoDual: bottom metrics hook epoch=1 537.7x468.3dp @369dpi
+=== T10min @ 23:44:57
+--- app sockets (uid 10128)
+   1: 0000000000000000FFFF00009C7BA8C0:88CC 0000000000000000FFFF0000080012C6:01BB 01 00000000:00000000 00:00000000 00000000 10128        0 9064611 1 0000000000000000 22 4 30 10 -1
+--- process state
+    curProcState=0 mRepProcState=0 setProcState=0 lastStateTime=-1d7h45m33s897ms
+    hasPendingCompaction=false    isFreezeExempt=true isPendingFreeze=false isFrozen=false
+    curProcState=19 mRepProcState=19 setProcState=19 lastStateTime=-5h57m6s983ms
+    hasPendingCompaction=false    isFreezeExempt=false isPendingFreeze=false isFrozen=true
+    curProcState=0 mRepProcState=0 setProcState=0 lastStateTime=-1d7h45m26s487ms
+    hasPendingCompaction=false    isFreezeExempt=false isPendingFreeze=false isFrozen=false
+  *APP* UID 10128 ProcessRecord{4ee1589 31513:sh.paseo.debug/u0a128}
+      - 5847ae/com.android.providers.settings/.SettingsProvider->31513:sh.paseo.debug/u0a128 s1/1 u0/0 +10m0s162ms
+      - 68cdd7/com.android.providers.media.module/com.android.providers.media.MediaProvider->31513:sh.paseo.debug/u0a128 s0/3 u2/5 +5s453ms
+    Proc # 1: fg +50 F/S/FGS  ---N  t: 0 31513:sh.paseo.debug/u0a128 (fg-service-act)
+--- our notification (id 5890)
+    NotificationRecord(0x0739108f: pkg=android user=UserHandle{-1} id=2147483647 tag=ranker_group importance=1 key=-1|android|2147483647|ranker_group|1000|ranker_group: Notification(channel=USB shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x702 color=0x00000000 groupKey=ranker_group vis=PRIVATE))
+    NotificationRecord(0x06b7e725: pkg=android user=UserHandle{-1} id=26 tag=null importance=4 key=-1|android|26|null|1000: Notification(channel=DEVELOPER_IMPORTANT shortcut=null contentView=null vibrate=null sound=null tick defaults=0x0 flags=0x802 color=0x00000000 vis=PUBLIC))
+                android.title=String (宸茶繛鎺ュ埌 USB 璋冭瘯)
+                android.text=String (鐐规寜鍗冲彲鍏抽棴 USB 璋冭瘯)
+    NotificationRecord(0x01dac108: pkg=android user=UserHandle{-1} id=32 tag=null importance=1 key=-1|android|32|null|1000: Notification(channel=USB shortcut=null contentView=null vibrate=null sound=null tick defaults=0x0 flags=0x802 color=0x00000000 vis=PUBLIC))
+                android.title=String (姝ｅ湪閫氳繃 USB 涓烘璁惧鍏呯數)
+                android.text=String (鐐规寜鍗冲彲鏌ョ湅鏇村閫夐」銆?
+    NotificationRecord(0x05c412c6: pkg=sh.paseo user=UserHandle{0} id=2147483647 tag=ranker_group importance=3 key=0|sh.paseo|2147483647|ranker_group|10126|ranker_group: Notification(channel=fcm_fallback_notification_channel shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x700 color=0xff20744a groupKey=ranker_group vis=PRIVATE))
+    NotificationRecord(0x031cd5dd: pkg=sh.paseo user=UserHandle{0} id=0 tag=FCM-Notification:101645426 importance=3 key=0|sh.paseo|0|FCM-Notification:101645426|10126: Notification(channel=fcm_fallback_notification_channel shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x10 color=0xff20744a vis=PRIVATE))
+                android.title=String (Agent finished)
+                android.text=String (鍗板害)
+    NotificationRecord(0x0295f2d9: pkg=sh.paseo user=UserHandle{0} id=0 tag=FCM-Notification:101638370 importance=3 key=0|sh.paseo|0|FCM-Notification:101638370|10126: Notification(channel=fcm_fallback_notification_channel shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x10 color=0xff20744a vis=PRIVATE))
+--- foreground services
+  * ServiceRecord{5e02d5c u0 sh.paseo.debug/sh.paseo.dualdisplay.KeepAliveService}
+    isForeground=true foregroundId=5889 foregroundNoti=Notification(channel=paseo_connection shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x62 color=0x00000000 category=service vis=PRIVATE)
+    startRequested=true delayedStop=false stopIfKilled=true callStart=true lastStartId=1
+--- presentation windows
+1
+--- last PaseoDual lines
+11-09 23:35:37.387 I/PaseoDual(31513): key routing dual=false reason=state observed=1 window=none
+11-09 23:35:37.390 I/PaseoDual(31513): keys released observed=0 restored=true
+11-09 23:35:37.391 I/PaseoDual(31513): state reason=activity-stopped mounted=true visible=false displayOn=true foreground=false generation=1 sequence=5
+11-09 23:35:37.393 I/PaseoDual(31513): keep alive tick start intervalMs=10000
+11-09 23:35:37.396 I/ReactNativeJS(31513): PaseoDual: state reason=activity-stopped seq=5 active=false mounted=true visible=false displayOn=true foreground=false displayId=4 epoch=1 surface=537.7x468.3dp ime=0.0dp
+11-09 23:35:37.408 I/ReactNativeJS(31513): PaseoDual: bottom metrics hook epoch=1 537.7x468.3dp @369dpi

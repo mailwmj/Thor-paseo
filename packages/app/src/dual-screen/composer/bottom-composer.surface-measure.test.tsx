@@ -36,6 +36,7 @@ vi.mock("@/constants/layout", async (importOriginal) => ({
 
 vi.mock("@/dual-screen/dual-screen-store", () => ({
   useDualActive: () => true,
+  useDualSurfaceMounted: () => true,
   useBottomSurfaceMetrics: () => ({ widthDp: state.widthDp, heightDp: 800 }),
   useBottomImeInset: () => 0,
 }));

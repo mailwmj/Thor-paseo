@@ -20,6 +20,7 @@ import {
 
 const state = vi.hoisted(() => ({
   active: true,
+  mounted: true,
   imeDp: 0,
   shellMounts: 0,
   shellUnmounts: 0,
@@ -36,6 +37,7 @@ vi.stubGlobal("React", React);
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 vi.mock("@/dual-screen/dual-screen-store", () => ({
   useDualActive: () => state.active,
+  useDualSurfaceMounted: () => state.mounted,
   useBottomSurfaceMetrics: () => ({ widthDp: 538, heightDp: 800 }),
   useBottomImeInset: () => state.imeDp,
 }));
@@ -195,6 +197,7 @@ describe("bottom composer screen", () => {
         );
       });
     state.active = true;
+    state.mounted = true;
     state.shellMounts = 0;
     state.shellUnmounts = 0;
     state.text = "";
@@ -246,9 +249,18 @@ describe("bottom composer screen", () => {
     expect(node.querySelector('[data-testid="disabled"]')).not.toBeNull();
     expect(state.shellMounts).toBe(1);
     expect(state.shellUnmounts).toBe(0);
+    // A suspended window keeps the surface, so the tree stays mounted: this is what keeps the open
+    // console page and the editing session across a trip to the background.
+    state.layout = layout("agent", "a");
     state.active = false;
     await render();
+    expect(node.querySelectorAll('[data-testid="editor"]')).toHaveLength(1);
+    expect(state.shellUnmounts).toBe(0);
+    state.active = true;
+    state.mounted = false;
+    await render();
     expect(node.innerHTML).toBe("");
+    expect(state.shellUnmounts).toBe(1);
     await act(async () => root.unmount());
   });
   it("keeps draft send feedback when creation turns its tab into an agent", async () => {
@@ -264,6 +276,7 @@ describe("bottom composer screen", () => {
         );
       });
     state.active = true;
+    state.mounted = true;
     state.layout = draftLayout();
     await render();
     await act(async () => {
@@ -292,6 +305,7 @@ describe("bottom composer screen", () => {
         );
       });
     state.active = true;
+    state.mounted = true;
     state.layout = layout("agent", "a");
     state.imeDp = 261.5;
     useConsoleTabStore.getState().reset();
@@ -333,6 +347,7 @@ describe("bottom composer screen", () => {
         );
       });
     state.active = true;
+    state.mounted = true;
     state.layout = layout("agent", "a");
     useConsoleTabStore.getState().reset();
     await render();
