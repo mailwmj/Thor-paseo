@@ -110,3 +110,14 @@
 - 编译：`docs/thor/BUILD.md`
 - 真机事实：`thor-results/T0/SUMMARY.md`；各阶段结果在 `thor-results/` 下（在 `thor` 分支）
 - 审查：`docs/thor/reviews/`；任务卡：`docs/thor/specs/`；设计：`docs/thor/design/`
+
+## 2026-11-10 夜间停点
+
+- `origin/v040-rc` = `e82c259e6`：thor + 上游同步 + P2-14b/14c、P2-15、P2-16（Thor 没有系统识别服务，麦克风回退到原版）、P2-18/18b、P2-29、smoke 脚本、关口 G 修复、UX-11 A/B/C。
+- 用户决定"明天再跑"，打算自己在真机上按清单试。`UX-11-device` 卡还没执行。主工作区停在 `ux11-device`，与 rc 相同，没有改动。
+- 合回 thor 之前还差几项：
+  - 用户实测：浏览器真实页面、通知、审批卡、右摇杆、UX-11 九项清单；
+  - 或者执行 `UX-11-device` 卡（会补"焦点滚进视口"）。
+- 通过后：合回 thor 和 ux-v2，打 `thor-v0.4.0` 标签，最终包存为 `artifacts/thor-v0.4.0.apk`；然后做 P2-19 第二阶段总验收。
+- 已知问题：冷启动第一次按 X 不弹键盘（IME 停在 display 0）；B 关对话页时偶尔撕裂帧。
+- 用户待办：在应用里手动删掉 P2-18 留下的离线 dev host。
