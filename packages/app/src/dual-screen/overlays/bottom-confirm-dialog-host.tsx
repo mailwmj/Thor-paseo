@@ -32,8 +32,8 @@ const TITLE_ROW_HEIGHT = 48;
 const LINE_HEIGHT = 24;
 /** Body bottom padding; the title row carries its own height. */
 const BODY_BOTTOM_PADDING = 12;
-/** Action bar: two 48dp buttons, 8dp above and below, plus the 1px top border. */
-const ACTION_BAR_HEIGHT = THOR_BOTTOM.actionButtonHeight + 16 + 1;
+/** Action bar: 32dp buttons on a 44dp bar, which already carries its 1px top border. */
+const ACTION_BAR_HEIGHT = THOR_BOTTOM.actionBarHeight;
 /** `theme.borderRadius.lg`; a stylesheet value cannot be read outside one. */
 const SHEET_ACTION_RADIUS = 8;
 /** The pad's two face buttons, drawn before the labels they trigger. */
@@ -292,7 +292,6 @@ function ConfirmFocus({
       radius={SHEET_ACTION_RADIUS}
       // The button is drawn as a pill, so its ring is one too (card R1-04).
       shape="pill"
-      style={styles.actionSlot}
     >
       {children}
     </ThorFocusTarget>
@@ -319,13 +318,12 @@ const styles = StyleSheet.create((theme) => ({
   actionsSpacing: {
     marginTop: theme.spacing[4],
   },
+  // THOR(compact-actions): as wide as its label, 32dp tall, hung on the row's right end.
   action: {
-    flex: 1,
     height: THOR_BOTTOM.actionButtonHeight,
-  },
-  // The focus wrapper takes the button's share of the row, so wrapping adds no width.
-  actionSlot: {
-    flex: 1,
+    minHeight: THOR_BOTTOM.actionButtonHeight,
+    minWidth: 72,
+    paddingHorizontal: THOR_BOTTOM.gutter,
   },
   // The sheet's own content inset is for a card body; this layout owns its rows' rails.
   structuredContent: {
@@ -381,9 +379,9 @@ const styles = StyleSheet.create((theme) => ({
   },
   actionBar: {
     height: ACTION_BAR_HEIGHT,
-    paddingVertical: theme.spacing[2],
+    paddingVertical: (THOR_BOTTOM.actionBarHeight - THOR_BOTTOM.actionButtonHeight) / 2,
     paddingHorizontal: THOR_BOTTOM.gutter,
     gap: theme.spacing[2],
-    justifyContent: "flex-start",
+    justifyContent: "flex-end",
   },
 }));

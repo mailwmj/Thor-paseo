@@ -64,14 +64,17 @@ const QUESTION_PERMISSION: PendingPermission = {
 const DRAFT_KEY = JSON.stringify(["", QUESTION_PERMISSION.key]);
 /** An 18dp pill on the pagination row above the body. */
 const NAV_PILL = { x: 12, y: 60, width: 120, height: 32 };
-/** The card's rows are the screen's width, so they sit under both action buttons alike. */
-const OPTION_CENTER = 267;
+/** The card's rows are the screen's width, so both action buttons hang under their right half. */
 const BODY_LEFT = 12;
 const BODY_WIDTH = 510;
-/** Ⓑ and Ⓐ divide the action bar: the same distance from the middle of the option above them. */
-const ACTION_WIDTH = 250;
+/**
+ * The compact action bar: 32dp buttons hung on its right end, as wide as their labels. Ⓐ hangs
+ * further out than Ⓑ, which is why the press into their row must still reach Ⓐ (card R1-03).
+ */
 const ACTION_Y = 400;
-const ACTION_HEIGHT = 48;
+const ACTION_HEIGHT = 32;
+const DISMISS_RECT = { x: 330, width: 80 };
+const PRIMARY_RECT = { x: 418, width: 108 };
 
 /**
  * The rect each stop would have on the device. jsdom lays nothing out, and the card's rows are the
@@ -92,17 +95,12 @@ function rectFor(id: string): { x: number; y: number; width: number; height: num
     return { x: BODY_LEFT, y: 120 + OPTION_COUNT * 48, width: BODY_WIDTH, height: 48 };
   }
   if (id.startsWith("question-form-nav-")) return NAV_PILL;
-  // Two buttons splitting the bar: one either side of the rows' middle, the same distance apart.
+  // The two buttons hang on the bar's right end; both are under the option rows' middle.
   if (id === QUESTION_DISMISS_FOCUS_ID) {
-    return {
-      x: OPTION_CENTER - ACTION_WIDTH,
-      y: ACTION_Y,
-      width: ACTION_WIDTH,
-      height: ACTION_HEIGHT,
-    };
+    return { ...DISMISS_RECT, y: ACTION_Y, height: ACTION_HEIGHT };
   }
   if (id === QUESTION_PRIMARY_FOCUS_ID) {
-    return { x: OPTION_CENTER, y: ACTION_Y, width: ACTION_WIDTH, height: ACTION_HEIGHT };
+    return { ...PRIMARY_RECT, y: ACTION_Y, height: ACTION_HEIGHT };
   }
   throw new Error(`no layout for ${id}`);
 }
@@ -200,7 +198,8 @@ describe("the cursor on the lower screen's question card (card R1-03)", () => {
     expect(move("down")).toBe(questionOptionFocusId(0, 1));
     expect(move("down")).toBe(questionOptionFocusId(0, 2));
     expect(move("down")).toBe("question-form-other-0");
-    // Ⓐ and Ⓑ are equally far from the row above them; the preferred one takes the press.
+    // Both buttons are on the same row below the options; Ⓐ hangs further right, and the
+    // preferred one takes the press anyway.
     expect(move("down")).toBe(QUESTION_PRIMARY_FOCUS_ID);
   });
 

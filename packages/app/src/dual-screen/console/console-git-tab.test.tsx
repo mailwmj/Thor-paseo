@@ -298,6 +298,11 @@ describe("ConsoleGitTab", () => {
     expect(screen.getByTestId("console-git-commit").style.height).toBe(
       `${THOR_BOTTOM.actionButtonHeight}px`,
     );
+    // The bar is 44dp tall and its buttons hang on the right end at their own width.
+    expect(parseFloat(bar.style.height)).toBe(44);
+    expect(bar.style.justifyContent).toBe("flex-end");
+    expect(screen.getByTestId("console-git-commit").style.flexGrow).toBe("");
+    expect(screen.getByTestId("console-git-commit").style.minWidth).toBe("72px");
   });
 
   it("reports the back press from its own header", () => {

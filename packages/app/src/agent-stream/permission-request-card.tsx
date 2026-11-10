@@ -499,7 +499,7 @@ export function orderTakeoverActions(
     else if (action === firstDeny) badge = badges?.deny;
     return { action, testID, badge, isPrimary };
   });
-  // Up to two actions share one 64dp line; a third makes a second line instead of squeezing the
+  // Up to two actions share one 44dp line; a third makes a second line instead of squeezing the
   // labels.
   if (buttons.length <= 2) return buttons.length > 0 ? [buttons] : [];
   const rows: TakeoverActionButton[][] = [];
@@ -645,12 +645,13 @@ function TakeoverActionButton({
       id: takeOverActionFocusId(button),
       onActivate: handlePress,
       initial: button.isPrimary,
-      stretch: true,
       // THOR(ux-v2) R1-04: a `Button` is drawn as a pill, so the ring is one too.
       shape: "pill",
     },
     <Button
-      variant={button.isPrimary ? "default" : "secondary"}
+      // THOR(compact-actions): the dismiss-shaped actions are the lightest ones on the bar; the
+      // provider's primary action keeps the accent.
+      variant={button.isPrimary ? "default" : "ghost"}
       leftIcon={button.badge}
       onPress={handlePress}
       disabled={isResponding}
@@ -713,26 +714,29 @@ const permissionStyles = StyleSheet.create((theme) => ({
     fontWeight: theme.fontWeight.medium,
     color: theme.colors.foreground,
   },
-  // THOR(ux-v2/F-03): the action bar grows with its rows instead of squeezing a third action onto
-  // the first line: 8 + 48 + 8 = 64dp for one row, two rows add another 56.
+  // THOR(ux-v2/F-03, compact-actions): the action bar grows with its rows instead of squeezing a
+  // third action onto the first line: 6 + 32 + 6 = 44dp for one row, two rows add another 40.
   takeoverActions: {
     flexShrink: 0,
     gap: theme.spacing[2],
     paddingHorizontal: theme.spacing[3],
-    paddingVertical: theme.spacing[2],
+    paddingVertical: 6,
     borderTopWidth: theme.borderWidth[1],
     borderTopColor: theme.colors.border,
   },
+  // THOR(compact-actions): the buttons sit on the bar's right end, 8dp apart, as wide as their
+  // labels; they no longer divide the row between them.
   takeoverActionRow: {
     flexDirection: "row",
     alignItems: "stretch",
+    justifyContent: "flex-end",
     gap: theme.spacing[2],
   },
   takeoverAction: {
-    flexGrow: 1,
-    flexBasis: 0,
-    minWidth: 0,
-    minHeight: 48,
+    height: 32,
+    minHeight: 32,
+    minWidth: 72,
+    paddingHorizontal: theme.spacing[3],
   },
   takeoverPreviewContent: {
     padding: theme.spacing[3],

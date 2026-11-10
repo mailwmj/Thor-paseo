@@ -21,8 +21,8 @@ export interface ThorFocusCandidate<T> {
   key: T;
   rect: ThorFocusRect;
   /**
-   * Wins a tie against the other candidates on the same cost (card R1-03): the card's Ⓐ action
-   * sits beside its Ⓑ action, equally far from the option above them, and ↓ must reach Ⓐ.
+   * Wins against a sibling on the same row (card R1-03): the action bar's Ⓐ and Ⓑ sit the same
+   * distance from the row above them, and ↓ has to reach Ⓐ.
    */
   preferred?: boolean;
 }
@@ -61,8 +61,12 @@ function primaryDistance(
 /**
  * The element the cursor moves to, or `null` when nothing lies that way.
  *
- * A tie keeps the candidate seen first, so the same layout always moves the same way instead of
- * depending on object order — unless one of the tied candidates is `preferred`.
+ * The cheapest candidate wins, and a tie keeps the candidate seen first, so the same layout always
+ * moves the same way instead of depending on object order. A `preferred` candidate takes the press
+ * over its siblings on the same row, as long as they are equally far along the pressed axis: since
+ * the compact action bar hangs its buttons on the right, Ⓐ sits further out than Ⓑ even though a
+ * press into their row is the same press for both (card R1-03). Across rows the cost decides as
+ * before, so a preferred element further away never wins.
  */
 export function pickInDirection<T>(
   from: ThorFocusRect,
@@ -71,15 +75,25 @@ export function pickInDirection<T>(
 ): T | null {
   let bestKey: T | null = null;
   let bestCost = Number.POSITIVE_INFINITY;
+  let bestPrimary = Number.POSITIVE_INFINITY;
   let bestPreferred = false;
   for (const candidate of candidates) {
     const distance = primaryDistance(from, candidate.rect, direction);
     if (!distance) continue;
     const cost = distance.primary + 2 * distance.secondary;
     const preferred = candidate.preferred === true;
-    if (cost > bestCost) continue;
-    // Equal cost: the preferred candidate takes the press, and two preferred ones keep the first.
-    if (cost === bestCost && (bestPreferred || !preferred)) continue;
+    if (distance.primary === bestPrimary) {
+      // Same row: the preferred candidate takes the press, whatever its sideways offset; between
+      // two candidates of the same standing the cheaper one wins and an equal cost keeps the first.
+      if (preferred !== bestPreferred) {
+        if (!preferred) continue;
+      } else if (cost >= bestCost) {
+        continue;
+      }
+    } else if (cost >= bestCost) {
+      continue;
+    }
+    bestPrimary = distance.primary;
     bestCost = cost;
     bestKey = candidate.key;
     bestPreferred = preferred;

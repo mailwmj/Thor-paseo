@@ -15,8 +15,8 @@ describe("THOR_BOTTOM", () => {
       rowHeightTwoLine: 56,
       reminderRowHeight: 64,
       tileHeight: 64,
-      actionBarHeight: 64,
-      actionButtonHeight: 48,
+      actionBarHeight: 44,
+      actionButtonHeight: 32,
       minTarget: 48,
       focusRingWidth: 2,
       focusRingOffset: 2,
@@ -30,8 +30,8 @@ describe("THOR_BOTTOM", () => {
   it("keeps the derived heights consistent with their parts", () => {
     // 标签栏 = 分段 + 上下各 spacing[1]。
     expect(THOR_BOTTOM.tabBarHeight).toBe(THOR_BOTTOM.tabSegmentHeight + 4 * 2);
-    // 操作条 = 按钮 + 上下各 spacing[2]。
-    expect(THOR_BOTTOM.actionBarHeight).toBe(THOR_BOTTOM.actionButtonHeight + 8 * 2);
+    // 操作条 = 按钮 + 上下各 spacing[1.5]（UX-v2 紧凑操作条）。
+    expect(THOR_BOTTOM.actionBarHeight).toBe(THOR_BOTTOM.actionButtonHeight + 6 * 2);
     // 轨道栏 = 胶囊 32 + 上下各 spacing[1]。
     expect(THOR_BOTTOM.trackRailHeightFilled).toBe(32 + 4 * 2);
     // 两行行高必须容下单行行高，提醒行比列表行还高（卡片 R1-08）。

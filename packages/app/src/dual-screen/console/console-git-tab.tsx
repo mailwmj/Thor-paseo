@@ -341,24 +341,29 @@ const styles = StyleSheet.create((theme) => ({
     minHeight: 0,
   },
   // UX-v2 card S-06: the actions sit under the change list, not above it, so the list keeps the
-  // height and the buttons land under the player's thumb.
+  // height and the buttons land under the player's thumb. The bar is 44dp tall with 32dp buttons
+  // hung on its right end.
   actionBar: {
     height: THOR_BOTTOM.actionBarHeight,
     flexShrink: 0,
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "flex-end",
     gap: theme.spacing[2],
     paddingHorizontal: THOR_BOTTOM.gutter,
     borderTopWidth: theme.borderWidth[1],
     borderTopColor: theme.colors.border,
   },
+  // The cursor's wrapper is the button's own size, so the ring hugs it.
   actionButton: {
-    flex: 1,
     height: THOR_BOTTOM.actionButtonHeight,
   },
+  // As wide as its label (12dp either side of it), never narrower than 72dp.
   actionButtonInner: {
-    flex: 1,
     height: THOR_BOTTOM.actionButtonHeight,
+    minHeight: THOR_BOTTOM.actionButtonHeight,
+    minWidth: 72,
+    paddingHorizontal: THOR_BOTTOM.gutter,
   },
   // The pill around the upstream branch trigger: 32dp tall, the page header's one trailing control.
   branchPill: {

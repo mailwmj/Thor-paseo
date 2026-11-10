@@ -35,8 +35,8 @@ export interface FocusSlotSpec {
   /** The element sits inside a region that scrolls, so its ring is clipped with it. */
   clipped?: boolean;
   /**
-   * Wins a tie against a sibling on the same row (card R1-03): the action bar's Ⓐ and Ⓑ buttons
-   * are the same distance from the option above them, and ↓ has to reach Ⓐ.
+   * Wins against a sibling on the same row (card R1-03): the action bar's Ⓐ sits beside its Ⓑ, and
+   * ↓ from the row above has to reach Ⓐ even when Ⓐ hangs further out on the right.
    */
   preferred?: boolean;
   /** Not a cursor stop — the cross skips it and A never presses it (a disabled button). */

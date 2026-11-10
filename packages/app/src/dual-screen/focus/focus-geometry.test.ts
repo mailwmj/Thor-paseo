@@ -53,7 +53,7 @@ describe("pickInDirection", () => {
     expect(pickInDirection(at("from", 100, 100).rect, candidates, "down")).toBe("first");
   });
 
-  it("gives a tie to the preferred candidate (card R1-03)", () => {
+  it("gives the same row's press to the preferred candidate (card R1-03)", () => {
     // The question card's action bar: Ⓑ on the left, Ⓐ on the right, both under a full-width option
     // row and the same distance from it. ↓ has to reach Ⓐ, so it is the one marked preferred.
     const candidates = [
@@ -61,7 +61,14 @@ describe("pickInDirection", () => {
       { ...at("primary", 140, 200), preferred: true },
     ];
     expect(pickInDirection(at("last-option", 100, 100).rect, candidates, "down")).toBe("primary");
-    // A preferred candidate does not win a press that is not a tie.
+    // The compact action bar hangs both buttons on the right, so Ⓐ sits further sideways than Ⓑ;
+    // the press into their row is still the same press, and it is Ⓐ that takes it.
+    const rightHung = [
+      { ...at("dismiss", 280, 200), preferred: false },
+      { ...at("primary", 420, 200), preferred: true },
+    ];
+    expect(pickInDirection(at("last-option", 100, 100).rect, rightHung, "down")).toBe("primary");
+    // A preferred candidate does not win a press that is not on its own row.
     expect(
       pickInDirection(
         at("from", 100, 100).rect,

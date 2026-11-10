@@ -1000,7 +1000,7 @@ function TakeoverQuestionCard({
   // row; with one there is no such row, so it moves left of the action bar's dismiss button.
   const queueBadge =
     queue && queue.total > 1 ? (
-      <View testID="approval-takeover-queue-badge">
+      <View style={styles.takeoverQueueBadge} testID="approval-takeover-queue-badge">
         <StatusBadge variant="warning" size="sm" label={`${queue.position}/${queue.total}`} />
       </View>
     ) : null;
@@ -1059,13 +1059,13 @@ function TakeoverQuestionCard({
             {
               id: QUESTION_DISMISS_FOCUS_ID,
               onActivate: view.onDismiss,
-              stretch: true,
               shape: "pill",
               // Card R1-03: a button the pad cannot press is not a stop either.
               disabled: view.pendingAction === "dismiss",
             },
             <Button
-              variant="secondary"
+              // THOR(compact-actions): the dismiss-shaped action is the lightest one on the bar.
+              variant="ghost"
               leftIcon={badges?.deny}
               onPress={view.onDismiss}
               disabled={view.pendingAction === "dismiss"}
@@ -1082,11 +1082,9 @@ function TakeoverQuestionCard({
             {
               id: QUESTION_PRIMARY_FOCUS_ID,
               onActivate: view.onPrimaryAction,
-              stretch: true,
               shape: "pill",
-              // Card R1-03: ↓ from the last option has to reach the Ⓐ action; it is the same
-              // distance from that option as Ⓑ, so it wins the tie. Unanswered it is a disabled
-              // stop instead, which leaves that press to Ⓑ.
+              // Card R1-03: ↓ from the last option has to reach the Ⓐ action, which shares its row
+              // with Ⓑ. Unanswered it is a disabled stop instead, which leaves that press to Ⓑ.
               preferred: true,
               disabled: view.primaryDisabled,
             },
@@ -1275,20 +1273,28 @@ const styles = StyleSheet.create((theme) => ({
     paddingHorizontal: theme.spacing[3],
     paddingVertical: theme.spacing[3],
   },
+  // THOR(compact-actions): 32dp buttons on a 44dp bar, hung on the right instead of dividing it,
+  // so the card's body keeps the height the full-width buttons used to take.
   takeoverActions: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "flex-end",
     gap: theme.spacing[2],
-    height: 64,
+    height: 44,
     paddingHorizontal: theme.spacing[3],
     borderTopWidth: theme.borderWidth[1],
     borderTopColor: theme.colors.border,
   },
+  // The queue position keeps the bar's left end while the buttons cluster on its right.
+  takeoverQueueBadge: {
+    marginRight: "auto",
+  },
+  // As wide as its label (12dp either side of it), 32dp tall, on the bar's own 6dp of padding.
   takeoverAction: {
-    flexGrow: 1,
-    flexBasis: 0,
-    minWidth: 0,
-    height: 48,
+    height: 32,
+    minHeight: 32,
+    minWidth: 72,
+    paddingHorizontal: theme.spacing[3],
   },
   pinnedScroll: {
     flex: 1,

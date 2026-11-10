@@ -308,9 +308,9 @@ describe("BottomConfirmDialogHost", () => {
 
   it("sizes a structured sheet to its content instead of the 65% detent", () => {
     const sheetHeight = confirmSheetHeightDp(3);
-    // ~220dp for a three-line commit confirmation, which is a bit under half of the 468dp screen.
-    expect(sheetHeight).toBeGreaterThan(210);
-    expect(sheetHeight).toBeLessThan(230);
+    // 24dp handle + 48dp title + three 24dp lines + 12dp gap + the 44dp action bar = 200dp, a bit
+    // under half of the 468dp screen.
+    expect(sheetHeight).toBe(200);
     expect(confirmSheetSnapPercent(3, 468.3)).toBeLessThan(65);
     // Two lines are shorter than three; a page of lines stops at the sheet's own ceiling.
     expect(confirmSheetSnapPercent(2, 468.3)).toBeLessThan(confirmSheetSnapPercent(3, 468.3));

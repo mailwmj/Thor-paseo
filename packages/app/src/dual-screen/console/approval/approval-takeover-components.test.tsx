@@ -225,9 +225,9 @@ describe("approval takeover cards", () => {
     );
     const bar = container.querySelector('[data-testid="approval-takeover-actions"]') as HTMLElement;
     expect(bar).not.toBeNull();
-    // One line: the bar's own 8dp padding either side of the 48dp buttons.
+    // One line: the bar's own 6dp padding either side of the 32dp buttons.
     expect(bar.style.borderTopWidth).toBe("1px");
-    expect(bar.style.paddingTop).toBe("8px");
+    expect(bar.style.paddingTop).toBe("6px");
     expect(bar.style.paddingLeft).toBe("12px");
 
     const buttons = Array.from(bar.querySelectorAll('[data-testid^="permission-request-"]'));
@@ -240,11 +240,18 @@ describe("approval takeover cards", () => {
     expect(allow.querySelector('[data-testid="key-hint-A"]')).not.toBeNull();
     expect(deny.querySelector('[data-testid="key-hint-A"]')).toBeNull();
     expect(allow.querySelector('[data-testid="key-hint-B"]')).toBeNull();
-    // Both ends share the line evenly; the allow side is the filled one.
-    expect(deny.style.flexGrow).toBe("1");
-    expect(allow.style.flexGrow).toBe("1");
-    expect(deny.style.minHeight).toBe("48px");
-    // The allow side is the filled one: the accent, not the secondary surface.
+    // The buttons hang on the bar's right end as wide as their labels: they no longer divide the
+    // row between them, and the allow side is the filled one.
+    const row = bar.children[0] as HTMLElement;
+    expect(row.style.justifyContent).toBe("flex-end");
+    expect((deny.parentElement as HTMLElement).style.flexGrow).toBe("");
+    expect((allow.parentElement as HTMLElement).style.flexGrow).toBe("");
+    expect(deny.style.flexGrow).toBe("");
+    expect(allow.style.flexGrow).toBe("");
+    expect(deny.style.height).toBe("32px");
+    expect(allow.style.height).toBe("32px");
+    expect(deny.style.minWidth).toBe("72px");
+    // The allow side is the filled one: the accent, not the lighter dismiss surface.
     expect(allow.style.backgroundColor).toBe("rgb(37, 99, 235)");
     expect(deny.style.backgroundColor).not.toBe(allow.style.backgroundColor);
   });
@@ -392,23 +399,26 @@ describe("approval takeover cards", () => {
       '[data-testid="question-form-actions"]',
     ) as HTMLElement;
     expect(actionBar).not.toBeNull();
-    // 64dp bar, one line above it, both buttons 48dp tall and split evenly.
-    expect(actionBar.style.height).toBe("64px");
+    // 44dp bar, one line above it, both buttons 32dp tall, as wide as their labels and hung right.
+    expect(actionBar.style.height).toBe("44px");
     expect(actionBar.style.borderTopWidth).toBe("1px");
     expect(actionBar.style.paddingLeft).toBe("12px");
+    expect(actionBar.style.justifyContent).toBe("flex-end");
     const dismiss = container.querySelector('[data-testid="question-form-dismiss"]') as HTMLElement;
     const submit = container.querySelector(
       '[data-testid="question-form-primary-action"]',
     ) as HTMLElement;
-    // Each button sits in the cursor's wrapper, and the wrapper is what divides the row.
+    // Each button sits in the cursor's wrapper, which is the button's own size now.
     expect(dismiss.parentElement?.parentElement).toBe(actionBar);
     expect(submit.parentElement?.parentElement).toBe(actionBar);
-    expect((dismiss.parentElement as HTMLElement).style.flexGrow).toBe("1");
-    expect((submit.parentElement as HTMLElement).style.flexGrow).toBe("1");
-    expect(dismiss.style.height).toBe("48px");
-    expect(submit.style.height).toBe("48px");
-    expect(dismiss.style.flexGrow).toBe("1");
-    expect(submit.style.flexGrow).toBe("1");
+    expect((dismiss.parentElement as HTMLElement).style.flexGrow).toBe("");
+    expect((submit.parentElement as HTMLElement).style.flexGrow).toBe("");
+    expect(dismiss.style.height).toBe("32px");
+    expect(submit.style.height).toBe("32px");
+    expect(dismiss.style.flexGrow).toBe("");
+    expect(submit.style.flexGrow).toBe("");
+    expect(dismiss.style.minWidth).toBe("72px");
+    expect(submit.style.minWidth).toBe("72px");
     // Ⓑ on the dismiss-shaped action, Ⓐ on the one the pad's A triggers.
     expect(dismiss.querySelector('[data-testid="key-hint-B"]')).not.toBeNull();
     expect(submit.querySelector('[data-testid="key-hint-A"]')).not.toBeNull();

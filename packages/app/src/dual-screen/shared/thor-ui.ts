@@ -24,10 +24,10 @@ export const THOR_BOTTOM = {
   reminderRowHeight: 64,
   /** "更多"入口块。 */
   tileHeight: 64,
-  /** 卡片和 Git 页底部操作条：按钮 48 + 上下各 8。 */
-  actionBarHeight: 64,
-  /** 操作条按钮高度。 */
-  actionButtonHeight: 48,
+  /** 卡片和 Git 页底部操作条：按钮 32 + 上下各 6，按钮靠右排列（UX-v2 紧凑操作条）。 */
+  actionBarHeight: 44,
+  /** 操作条按钮高度；宽度跟着文字走，最小 72，左右各 12 内边距。 */
+  actionButtonHeight: 32,
   /** 任何可点元素的最小命中区。 */
   minTarget: 48,
   /** 焦点环线宽。 */
