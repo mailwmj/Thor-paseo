@@ -46,6 +46,10 @@ export function ComposerInputPresentation({
    * the send disc as a row item inside the box rather than under it.
    */
   singleLine,
+  /**
+   * THOR(ux-v2 R-01): what the one-line dock ends in — the same disc the toolbar would show there.
+   */
+  singleLineTrailing,
   showFullscreenButton,
   onEnter,
   overlay,
@@ -66,6 +70,7 @@ export function ComposerInputPresentation({
   /** THOR(ux-v2) S-11: a glyph in front of the text column, inside the input box. */
   inputLeading: ReactNode;
   singleLine?: boolean;
+  singleLineTrailing?: ReactNode;
   showFullscreenButton: boolean;
   onEnter: () => void;
   overlay: ReactNode;
@@ -157,8 +162,9 @@ export function ComposerInputPresentation({
               </Button>
             ) : null}
           </View>
-          {/* THOR(compact-actions): the one-line dock keeps Send inside the box. */}
-          {singleLine && !fullscreen ? send : null}
+          {/* THOR(compact-actions, ux-v2 R-01): the one-line dock keeps its trailing disc inside
+              the box. */}
+          {singleLine && !fullscreen ? (singleLineTrailing ?? send) : null}
           {fullscreen || singleLine ? null : toolbar}
         </View>
       </ComposerFullscreenBody>

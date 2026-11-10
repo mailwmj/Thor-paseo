@@ -2144,6 +2144,14 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
         sendTooltipLabel,
       ],
     );
+    // THOR(ux-v2 R-01): the resting one-line dock still ends in one disc — the stop while the agent
+    // runs, Send once there is text, and upstream's voice disc when there is neither. The toolbar
+    // row, which is where the voice disc normally lives, is not rendered in this shape.
+    const singleLineTrailing = useMemo(
+      () =>
+        primaryActionKind === "none" && voiceModeContent != null ? voiceModeContent : sendButton,
+      [primaryActionKind, voiceModeContent, sendButton],
+    );
     const textSurface = useMemo(
       () => (
         <RenderProfile id="ComposerTextSurface">
@@ -2374,6 +2382,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
           attachmentSlot={attachmentSlot}
           inputLeading={inputLeading}
           singleLine={props.singleLine}
+          singleLineTrailing={singleLineTrailing}
           showFullscreenButton={shouldShowFullscreenControl(
             isCompact,
             readOnly,

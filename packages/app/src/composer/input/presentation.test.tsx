@@ -12,11 +12,12 @@ vi.stubGlobal("React", React);
 const SURFACE = <div data-testid="surface" />;
 const TOOLBAR = <div data-testid="toolbar" />;
 const SEND = <div data-testid="send" />;
+const TRAILING = <div data-testid="trailing" />;
 const ATTACHMENTS = <div data-testid="attachments" />;
 const INPUT_WRAPPER_REF = React.createRef<React.ComponentRef<typeof View>>();
 function noop(): void {}
 
-function draw(singleLine: boolean) {
+function draw(singleLine: boolean, trailing?: React.ReactNode) {
   const { container } = render(
     <ComposerInputPresentation
       fullscreen={false}
@@ -33,6 +34,7 @@ function draw(singleLine: boolean) {
       attachmentSlot={ATTACHMENTS}
       inputLeading={null}
       singleLine={singleLine}
+      singleLineTrailing={trailing}
       showFullscreenButton={false}
       onEnter={noop}
       overlay={null}
@@ -55,5 +57,19 @@ describe("ComposerInputPresentation", () => {
     expect(container.querySelector('[data-testid="attachments"]')).toBeNull();
     expect(container.querySelector('[data-testid="send"]')).toBeTruthy();
     expect(container.querySelector('[data-testid="surface"]')).toBeTruthy();
+  });
+
+  // THOR(ux-v2 R-01): the resting dock's trailing disc is whatever the dock ends in — Send, Stop,
+  // or the voice disc the toolbar row would carry. The dock picks it; the presentation shows it.
+  it("ends the one-line box in the dock's own trailing control when it names one", () => {
+    const container = draw(true, TRAILING);
+    expect(container.querySelector('[data-testid="trailing"]')).toBeTruthy();
+    expect(container.querySelector('[data-testid="send"]')).toBeNull();
+  });
+
+  it("keeps the dock's trailing control out of the full layout", () => {
+    const container = draw(false, TRAILING);
+    expect(container.querySelector('[data-testid="trailing"]')).toBeNull();
+    expect(container.querySelector('[data-testid="toolbar"]')).toBeTruthy();
   });
 });
