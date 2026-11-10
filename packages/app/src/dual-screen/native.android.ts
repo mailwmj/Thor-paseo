@@ -98,7 +98,6 @@ export function stopKeepAlive(): void {
   module.stopKeepAlive();
 }
 
-
 /**
  * Native nudge while the app is backgrounded. JS timers do not fire once the host is paused, so the
  * caller's periodic work has to be driven from here instead.
