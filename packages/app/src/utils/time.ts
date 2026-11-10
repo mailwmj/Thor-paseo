@@ -30,6 +30,7 @@ const ABSOLUTE_AFTER_MS = 7 * DAY_MS;
  */
 type Age =
   | { kind: "now"; resolution: "minute" }
+  // THOR(T-06): the label is built from a translator now, so the count and unit travel with it.
   | {
       kind: "elapsed";
       value: string;
@@ -40,7 +41,8 @@ type Age =
   | { kind: "date"; value: string; resolution: "static" };
 
 /**
- * Translation of the relative labels, for the surfaces that are localized.
+ * THOR(T-06): translation of the relative labels, for the surfaces that are localized.
+ *
  *
  * `describeTimeAgo` answers with words ("just now", "5m ago"), so a caller that shows them has to
  * supply the wording. Without one the English label comes back unchanged: the pure function stays
@@ -81,6 +83,7 @@ function describeAge(date: Date, now: Date): Age {
   return { kind: "date", value: `${month} ${date.getDate()}`, resolution: "static" };
 }
 
+// THOR(T-06): the absolute date is spelled in the reader's language too.
 /** The absolute label the reader expects: "11月9日" in Chinese, "Nov 9" in English. */
 function absoluteLabel(date: Date, language: string): string {
   return date.toLocaleDateString(language, { month: "short", day: "numeric" });

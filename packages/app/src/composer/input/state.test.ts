@@ -63,6 +63,7 @@ describe("composer surface presentation", () => {
   });
 });
 
+// THOR(ux-v2 R1-06): the lower screen's read-only dock must not offer a live Send.
 describe("presented send", () => {
   const empty = { hasText: false, attachments: [], hasExternalContent: false };
 

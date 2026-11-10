@@ -54,6 +54,7 @@ function getBackdropStyle(backdrop: SurfaceBackdrop | null | undefined) {
       return styles.backdropSurfaceSidebarSelected;
     case "surface2":
       return styles.backdropSurface2;
+    // THOR(ux-v2 U-02): the selected top tab rings itself against surface3.
     case "surface3":
       return styles.backdropSurface3;
     default:
@@ -97,6 +98,7 @@ export const styles = StyleSheet.create((theme) => {
     backdropSurfaceSidebarHover: { backgroundColor: theme.colors.surfaceSidebarHover },
     backdropSurfaceSidebarSelected: { backgroundColor: theme.colors.surfaceSidebarSelected },
     backdropSurface2: { backgroundColor: theme.colors.surface2 },
+    // THOR(ux-v2 U-02): see the `surface3` case in `getBackdropStyle`.
     backdropSurface3: { backgroundColor: theme.colors.surface3 },
 
     // The closed ring the quarter runs on. Same colour rather than a grey so the indicator is one

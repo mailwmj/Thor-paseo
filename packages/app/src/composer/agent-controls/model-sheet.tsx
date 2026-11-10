@@ -61,6 +61,8 @@ interface CompactModelSheetProps {
   /** False when the toolbar is too narrow for labels: the trigger shows the provider glyph only. */
   showLabels: boolean;
   canSwitchProvider: boolean;
+  // THOR(bottom-overlays): the folded model sheet is a bottom sheet on the lower surface even
+  // though its window reports a desktop breakpoint.
   /** Form factor of the surface that opened the sheet; defaults to the window breakpoint. */
   isCompactLayout?: boolean;
   /** Carries the composer's contexts into the sheets, which draw away from it. */

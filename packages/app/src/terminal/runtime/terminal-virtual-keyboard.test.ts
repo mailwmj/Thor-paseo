@@ -60,6 +60,7 @@ describe("terminal virtual keyboard policy", () => {
     ).toBe(false);
   });
 
+  // THOR(ux-v2 U-01): the lower screen has the only key bar while both screens are live.
   it("drops the upper key bar in dual-screen mode, where the lower screen owns it", () => {
     expect(
       shouldShowTerminalVirtualKeyBar({ isNative: true, isCompact: false, dualActive: true }),

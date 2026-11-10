@@ -88,6 +88,8 @@ export function AgentModeControl({
 }: AgentModeControlValue & {
   surface?: "toolbar" | "sheet";
   onClose?: () => void;
+  // THOR(bottom-overlays): pickers present as sheets on the lower surface whatever the window
+  // breakpoint says.
   /** Form factor of the surface that opened the picker; defaults to the window breakpoint. */
   isCompactLayout?: boolean;
 }) {

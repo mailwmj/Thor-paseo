@@ -28,6 +28,7 @@ describe("composer editing session", () => {
     expect(text).toBe("draft typed since publication /review /test ");
   });
 
+  // THOR(bottom-composer): both surfaces attach editors for the same session; the newest owns it.
   it("keeps the new editor when an older registration of the same editor detaches", () => {
     const session = new ComposerEditingSession();
     let text = "lower draft";

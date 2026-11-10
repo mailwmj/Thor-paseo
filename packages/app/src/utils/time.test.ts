@@ -154,6 +154,7 @@ describe("formatMessageTimestamp", () => {
   });
 });
 
+// THOR(T-06): relative labels take their words from the translation resources.
 describe("localized relative labels", () => {
   // The words come from the caller, so this stands in for i18next with the zh-CN wording.
   const zh = {

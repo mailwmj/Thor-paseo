@@ -42,6 +42,8 @@ export function MenuRoot({
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
   compactMode?: MenuCompactMode;
+  // THOR(bottom-overlays): the lower screen is a second window whose breakpoint reports the upper
+  // display, so overlays take the surface's own form factor instead.
   /** Form factor of the surface this menu belongs to; defaults to the window breakpoint. */
   isCompactLayout?: boolean;
 }>): ReactElement {

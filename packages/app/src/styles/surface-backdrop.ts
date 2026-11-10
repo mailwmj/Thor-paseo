@@ -15,6 +15,7 @@ export type SurfaceBackdrop =
   | "surface0"
   | "surface1"
   | "surface2"
+  // THOR(ux-v2 U-02): the selected top tab knocks out against surface3.
   | "surface3"
   | "surfaceSidebar"
   | "surfaceSidebarHover"

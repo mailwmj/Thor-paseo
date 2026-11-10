@@ -104,6 +104,8 @@ interface SidebarSharedProps {
   workspaceGroups: SidebarWorkspaceGroup[];
   projectIconTargets: SidebarProjectIconTarget[];
   pinnedGroups: PinnedSidebarGroups;
+  // THOR(ux-v2 P2-24): the console's status tab reuses the sidebar's pinned rows, so the list
+  // takes the pinned entries it was already resolving rather than re-deriving them.
   pinnedWorkspaceEntries: SidebarWorkspaceEntry[];
   projects: SidebarProjectEntry[];
   hasProjectsBeforeFilter: boolean;

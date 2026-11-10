@@ -25,7 +25,8 @@ const env = {
       ? "-dirty"
       : ""),
 };
-// npm, npx and gradlew.bat are cmd scripts, so Windows needs a shell to launch them.
+// THOR(build-tooling M0): Windows launcher shim — npm, npx and gradlew.bat are cmd scripts, so
+// Windows needs a shell to launch them.
 // Linux and macOS keep the direct exec so signals and exit codes are unchanged.
 // The Gradle wrapper is a .bat script on Windows, and current-directory lookup is disabled
 // in some shells (NoDefaultCurrentDirectoryInExePath), so point at it explicitly.

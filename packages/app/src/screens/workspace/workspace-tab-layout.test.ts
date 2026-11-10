@@ -84,6 +84,7 @@ describe("computeWorkspaceTabLayout", () => {
     expect(result.items.every((item) => item.showLabel)).toBe(true);
   });
 
+  // THOR(ux-v2 U-02): the selected top tab is wider in dual-screen mode.
   it("lets only the selected chip grow to its wider dual-screen cap", () => {
     const dualMetrics = { ...metrics, activeTabMaxWidth: 280, activeTabIndex: 1 };
     const fitted = computeWorkspaceTabLayout({
@@ -359,6 +360,7 @@ it("gives the tab switcher a readable popover width independent of its 16pt coun
   expect(frame[0].minWidth).toBeGreaterThanOrEqual(320);
 });
 
+// THOR(ux-v2 R2-08): the chip keeps room for the ellipsis and the close control.
 describe("tab chip close control", () => {
   // R2-08: the top rail is a native surface, where the control is always drawn — that is why the
   // label has to stop in front of it instead of fading out underneath.

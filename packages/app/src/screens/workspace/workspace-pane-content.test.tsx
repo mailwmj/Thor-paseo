@@ -91,6 +91,7 @@ describe("WorkspacePaneContent", () => {
     unmountCount.mockClear();
   });
 
+  // THOR(preview-binding): the panel sees the app's own state, never the Thor agent binding.
   it("passes the original preview state to its panel without the Thor binding", () => {
     const content = buildContent({
       key: "file",

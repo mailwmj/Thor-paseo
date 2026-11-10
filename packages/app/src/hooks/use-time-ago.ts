@@ -43,6 +43,7 @@ export function useCompactTimeAgo(date: Date | null): string {
   return useRelativeTimeLabel(date, describe);
 }
 
+// THOR(T-06): the labels follow the app's UI language instead of staying English.
 /** The active language's wording for these labels, so they follow the app's UI language. */
 function useTimeAgoTranslator(): TimeAgoTranslator {
   const { t, i18n } = useTranslation();

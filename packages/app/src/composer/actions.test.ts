@@ -419,6 +419,7 @@ describe("pickAndPersistImages", () => {
 });
 
 describe("dispatchComposerAgentMessage", () => {
+  // THOR(bottom-composer): the lower editor and the upper screen can change selection mid-send.
   it("keeps an in-flight send addressed to the original agent when selection changes", async () => {
     const client = createFakeSendClient();
     const stream = createFakeStream();

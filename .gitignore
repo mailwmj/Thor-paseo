@@ -90,7 +90,7 @@ packages/protocol/codegen/generated/
 
 /artifacts
 
-# Thor 构建工具：本机特有配置和增量编译的 stamp 不提交
+# THOR(build-tooling M0): 本机特有配置和增量编译的 stamp 不提交
 scripts/thor/local.ps1
 scripts/thor/.state/
 packages/desktop/.cache/

@@ -94,6 +94,7 @@ describe("formatAmount", () => {
     expect(formatProviderUsageLabel("custom_limit", "Custom limit")).toBe("Custom limit");
   });
 
+  // THOR(T-06): usage sources ship English labels; the UI language wins.
   it("translates the balance labels usage sources ship in English", async () => {
     try {
       await i18n.changeLanguage("zh-CN");

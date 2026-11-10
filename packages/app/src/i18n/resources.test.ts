@@ -446,7 +446,7 @@ describe("translation resources", () => {
 
   it("includes sidebar and workspace creation keys for the Batch 4C migration", () => {
     expect(en.sidebar.workspace.actions.copyPath).toBe("Copy path");
-    // R2-09: the sidebar's mark-as-read pair used to be hardcoded English.
+    // THOR(ux-v2 R2-09): the sidebar's mark-as-read pair used to be hardcoded English.
     expect(en.sidebar.workspace.actions.markAsRead).toBe("Mark as read");
     expect(en.sidebar.workspace.actions.markAsUnread).toBe("Mark as unread");
     expect(zhCN.sidebar.workspace.actions.markAsRead).toBe("标为已读");

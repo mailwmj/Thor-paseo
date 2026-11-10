@@ -890,6 +890,7 @@ describe("git-actions-policy", () => {
 
     expect(actions.primary).toMatchObject({
       id: "pull",
+      // THOR(T-06): the zh-CN resource wording replaces the hardcoded English labels.
       label: "拉取",
       pendingLabel: "正在拉取...",
       successLabel: "已拉取",

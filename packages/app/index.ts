@@ -14,6 +14,7 @@ import { RootApp } from "./src/root-app";
 import { THOR_DUAL_ENABLED } from "./src/dual-build-flag";
 
 startWatchdog();
+// THOR(dual-mount M2): the second surface registers here, behind the build flag.
 if (THOR_DUAL_ENABLED) {
   // Registration and the native enable call are behind the build flag so an ordinary bundle never
   // evaluates anything under `src/dual-screen/`.

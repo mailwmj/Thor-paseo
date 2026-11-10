@@ -246,6 +246,7 @@ describe("useAgentInputDraft live contract", () => {
     expect(getLatest().attachments).toEqual([{ kind: "image", metadata: image }]);
   });
 
+  // THOR(bottom-composer): one draft per agent, and the lower editor switches between them.
   it("restores each agent's text and attachments after A to B to A", async () => {
     let latest: ReturnType<typeof useAgentInputDraft> | undefined;
     const attachment = createWorkspaceFileAttachment({ path: "src/a.ts" });

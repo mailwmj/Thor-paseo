@@ -312,6 +312,7 @@ export default defineConfig({
         replacement: path.resolve(__dirname, "test-stubs/expo-linking.ts"),
       },
       {
+        // THOR(test-stubs): the lower screen's add-host flow reaches expo-camera; stub it in unit tests.
         find: /^expo-camera$/,
         replacement: path.resolve(__dirname, "test-stubs/expo-camera.ts"),
       },
