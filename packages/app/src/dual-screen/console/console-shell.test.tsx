@@ -824,6 +824,30 @@ describe("ConsoleShell", () => {
     expect(navigateToWorkspaceMock).not.toHaveBeenCalled();
   });
 
+  it("swaps the conversation page for the tab's own page in one commit", () => {
+    setSessionStoreState([], []);
+    useConsoleTabStore.getState().setActiveTab("more");
+    useConsoleTabStore
+      .getState()
+      .openConversation({ serverId: "srv-1", workspaceId: "ws-1", agentId: "ag-1" });
+
+    act(() => {
+      root?.render(<ConsoleShell />);
+    });
+
+    const contentText = () =>
+      container?.querySelector('[data-testid="console-content-area"]')?.textContent ?? null;
+    expect(contentText()).toBe("conversation:ag-1");
+
+    // THOR(smallfix-1): the device flashed black on the press that closed this page. Whatever
+    // paints that frame, the content area is not the source: the commit that drops the conversation
+    // already holds the tab's own page, and there is no render in between that holds neither.
+    act(() => {
+      useConsoleTabStore.getState().closeConversation();
+    });
+    expect(contentText()).toBe("more-tab");
+  });
+
   it("opens the draft in the workspace the picker answers with and lands on 输入", () => {
     setSessionStoreState([], []);
     navigateToWorkspaceMock.mockClear();

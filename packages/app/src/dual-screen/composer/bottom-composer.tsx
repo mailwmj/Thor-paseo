@@ -46,6 +46,7 @@ import {
   useDualSurfaceMounted,
 } from "@/dual-screen/dual-screen-store";
 import { bottomSurfaceFocus } from "@/composer/bottom-surface-focus";
+import { focusBottomEditor } from "./editor-focus";
 import { ThorFocusScope } from "@/dual-screen/focus/thor-focus-scope";
 import { ThorFocusTarget } from "@/dual-screen/focus/thor-focus-target";
 import { resolveOverlayCompactLayout } from "@/dual-screen/overlays/surface-compact";
@@ -77,7 +78,7 @@ const COMPOSER_FOCUS_RADIUS = 12;
 
 /** X's handler, so A on the dock and X from anywhere reach the same editor (card S-12). */
 function focusComposer(): void {
-  bottomSurfaceFocus.focus();
+  focusBottomEditor();
 }
 
 /** Keys the composer's own state per target: an agent, a draft's identity, or a terminal. */
@@ -170,7 +171,7 @@ export function BottomComposerScreen() {
   // Child effects run before this one, so the composer that just mounted has already registered.
   useEffect(() => {
     if (!dockRevealed) return;
-    bottomSurfaceFocus.focus();
+    focusBottomEditor();
   }, [dockRevealed]);
   // B on a shown dock closes the keyboard; the dock goes with it, and the page stays open.
   const keyboardWasUp = useRef(false);

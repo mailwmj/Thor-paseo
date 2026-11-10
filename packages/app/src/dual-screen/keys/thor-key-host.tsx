@@ -10,7 +10,8 @@ import {
   getRelativeSidebarShortcutTarget,
   type SidebarShortcutWorkspaceTarget,
 } from "@/utils/sidebar-shortcuts";
-import { bottomSurfaceFocus } from "@/composer/bottom-surface-focus";
+import { cancelBottomEditorFocusRetry, focusBottomEditor } from "../composer/editor-focus";
+import { dualLog } from "../dual-screen-connection";
 import { approvalKeyActions } from "../console/approval/approval-key-actions";
 import { useConsoleTabStore } from "../console/console-tab-store";
 import { startNewAgentFromConsole } from "../console/open-new-agent-draft";
@@ -105,18 +106,28 @@ export function ThorKeyHost() {
         startNewAgentFromConsole(visibleWorkspaceStore.getSnapshot().selection);
       },
       focusInput: () => {
-        bottomSurfaceFocus.focus();
+        // THOR(smallfix-1): the first press of a cold session can be dropped by the IME while the
+        // field is already focused; the editor's own entry point retries once for that.
+        focusBottomEditor();
       },
       backToInput: () => {
         useConsoleTabStore.getState().setActiveTab("input");
       },
       dismissKeyboard: () => {
+        // A dismiss is the user putting the keyboard away, so a retry an earlier X armed must not
+        // bring it back.
+        cancelBottomEditorFocusRetry();
         Keyboard.dismiss();
       },
       dismissOverlay: () => {
         dispatchTopOverlayKeyDown(ESCAPE_EVENT);
       },
       closeConversation: () => {
+        // THOR(smallfix-1): the press that closes the lower page is also the moment that page
+        // flashed black for one frame on the device. One line here is the timestamp a later log
+        // needs to line it up with the snapshot lines `dual-screen-connection` already writes
+        // (`mounted=`, `foreground=`) and with the IME inset changes.
+        dualLog("conversation close from bottom back key");
         useConsoleTabStore.getState().closeConversation();
       },
       closeMoreSubpage: () => {

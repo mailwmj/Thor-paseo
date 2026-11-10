@@ -85,6 +85,7 @@ describe("openBottomConversation", () => {
   it("flashes the upper tab instead of opening a second copy of the same agent", () => {
     publishUpperWorkspace(AGENT_ID);
     expect(isAgentShownOnTop({ serverId: SERVER_ID, agentId: AGENT_ID })).toBe(true);
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
 
     openBottomConversation({ serverId: SERVER_ID, agentId: AGENT_ID, workspaceId: WORKSPACE_ID });
 
@@ -93,6 +94,12 @@ describe("openBottomConversation", () => {
       serverId: SERVER_ID,
       agentId: AGENT_ID,
     });
+    // THOR(smallfix-1): the flash is drawn on the other screen, so the lower screen's own record of
+    // "this press went to the upper tab" is this line.
+    expect(log).toHaveBeenCalledWith(
+      `PaseoDual: conversation declined: upper tab flashes agent=${AGENT_ID}`,
+    );
+    log.mockRestore();
   });
 
   it("resolves the workspace an entry without one belongs to", () => {
@@ -101,9 +108,18 @@ describe("openBottomConversation", () => {
   });
 
   it("opens nothing for an agent the session does not know", () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
     openBottomConversation({ serverId: SERVER_ID, agentId: "unknown" });
+
     expect(useConsoleTabStore.getState().conversation).toBeNull();
     expect(useTopTabFlashStore.getState().request).toBeNull();
+    // A press that dies on a missing workspace has to say so: it is one of the two ways this screen
+    // stays exactly as it was.
+    expect(log).toHaveBeenCalledWith(
+      `PaseoDual: conversation declined: workspace unknown server=${SERVER_ID} agent=unknown`,
+    );
+    log.mockRestore();
   });
 
   it("only treats the upper screen's focused tab as showing the agent", () => {
