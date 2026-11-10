@@ -26,7 +26,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
   ContextMenu,
@@ -37,6 +36,10 @@ import {
 import { Shortcut } from "@/components/ui/shortcut";
 import { OpenInFileManagerMenuItem } from "@/workspace/open-in-file-manager/menu-item";
 import { resolveSidebarWorkspaceAccessibilityLabel } from "@/components/sidebar/sidebar-workspace-title";
+import {
+  SidebarMenuTrigger,
+  type SidebarRowFocusHook,
+} from "@/components/sidebar/sidebar-row-focus";
 import { bySizing } from "@/components/ui/control-geometry";
 import {
   workspaceServiceLabelKey,
@@ -142,6 +145,10 @@ export interface SidebarWorkspaceMenuProps {
   // so it needs its own square `minTarget` box.
   triggerStyle?: StyleProp<ViewStyle>;
   triggerTestID?: string;
+  // THOR(ux-11): the lower screen's cursor takes the kebab as a stop. Absent on the upper sidebar,
+  // which has none.
+  useRowFocus?: SidebarRowFocusHook;
+  focusId?: string;
 }
 
 interface SidebarWorkspaceMenuItemsProps extends Omit<
@@ -310,6 +317,8 @@ export function SidebarWorkspaceMenu({
   onOpenChange,
   triggerStyle: triggerStyleOverride,
   triggerTestID,
+  useRowFocus,
+  focusId,
 }: SidebarWorkspaceMenuProps) {
   const { t } = useTranslation();
   const workspaceTarget = useMemo<WorkspaceLabelTarget | null>(
@@ -320,15 +329,17 @@ export function SidebarWorkspaceMenu({
   const pages = useWorkspaceLabelMenuPages(workspaceTarget);
   return (
     <DropdownMenu compactMode="sheet" open={open} onOpenChange={onOpenChange}>
-      <DropdownMenuTrigger
+      <SidebarMenuTrigger
         hitSlop={8}
         style={triggerStyleOverride ?? triggerStyle}
         accessibilityRole={isWeb ? undefined : "button"}
         accessibilityLabel={t("sidebar.workspace.actions.menu")}
         testID={triggerTestID ?? `sidebar-workspace-kebab-${workspaceKey}`}
+        useRowFocus={useRowFocus}
+        focusId={focusId}
       >
         {renderTriggerIcon}
-      </DropdownMenuTrigger>
+      </SidebarMenuTrigger>
       <DropdownMenuContent
         align="end"
         width={260}

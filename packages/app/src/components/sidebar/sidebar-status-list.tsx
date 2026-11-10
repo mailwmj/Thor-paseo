@@ -27,6 +27,11 @@ import { type SidebarWorkspaceEntry } from "@/hooks/use-sidebar-workspaces-list"
 import type { StatusBucket } from "@/hooks/sidebar-status-view-model";
 import type { SidebarWorkspaceGroup } from "@/components/sidebar/sidebar-labels";
 import { SidebarFilterEmptyState } from "@/components/sidebar/empty-states";
+import {
+  sidebarRowFocusId,
+  useSidebarRowFocus,
+  type SidebarRowFocusHook,
+} from "@/components/sidebar/sidebar-row-focus";
 import type { HostBadgeModel } from "@/hosts/appearance";
 import { isWeb as platformIsWeb, isNative as platformIsNative } from "@/constants/platform";
 import { useIsCompactFormFactor } from "@/constants/layout";
@@ -137,6 +142,9 @@ interface StatusWorkspaceListProps {
   // THOR(bottom-conversation): 下屏“状态”标签的行打开下屏对话，不再让上屏跳过去。侧边栏不传，
   // 行保持原有的 navigateToWorkspace。
   workspacePressOverride?: StatusWorkspacePressOverride;
+  // THOR(ux-11): 下屏“项目”标签在按状态分组时也画这份列表，行和 ⋮ 要参与下屏的十字键焦点。
+  // 侧边栏不传，行和触发的注册是空操作。
+  useRowFocus?: SidebarRowFocusHook;
 }
 
 // THOR(status-tab): 行级按键 handler 的窗口作用域。侧边栏不提供（保持原有 handlerId），下屏传入自己的前缀。
@@ -147,6 +155,9 @@ export type StatusWorkspacePressOverride = (workspace: SidebarWorkspaceEntry) =>
 const StatusWorkspacePressOverrideContext = createContext<StatusWorkspacePressOverride | null>(
   null,
 );
+
+// THOR(ux-11): 行和 ⋮ 的十字键注册。侧边栏不提供，`useSidebarRowFocus` 退化成空操作。
+const StatusRowFocusHookContext = createContext<SidebarRowFocusHook | undefined>(undefined);
 
 export function SidebarStatusWorkspaceList(props: StatusWorkspaceListProps) {
   const activeWorkspaceSelection = useActiveWorkspaceSelection();
@@ -178,6 +189,7 @@ export function SidebarStatusWorkspaceListContent({
   dragGestureHostActive,
   handlerScope,
   workspacePressOverride,
+  useRowFocus,
   activeWorkspaceSelection,
 }: StatusWorkspaceListProps & {
   activeWorkspaceSelection: ActiveWorkspaceSelection | null;
@@ -314,27 +326,29 @@ export function SidebarStatusWorkspaceListContent({
   return (
     <StatusRowHandlerScopeContext.Provider value={handlerScope ?? null}>
       <StatusWorkspacePressOverrideContext.Provider value={workspacePressOverride ?? null}>
-        <View style={styles.container}>
-          {platformIsNative ? (
-            <NestableScrollContainer
-              style={styles.list}
-              contentContainerStyle={styles.listContent}
-              showsVerticalScrollIndicator={false}
-              testID="sidebar-status-list-scroll"
-            >
-              {content}
-            </NestableScrollContainer>
-          ) : (
-            <ScrollView
-              style={styles.list}
-              contentContainerStyle={styles.listContent}
-              showsVerticalScrollIndicator={false}
-              testID="sidebar-status-list-scroll"
-            >
-              {content}
-            </ScrollView>
-          )}
-        </View>
+        <StatusRowFocusHookContext.Provider value={useRowFocus}>
+          <View style={styles.container}>
+            {platformIsNative ? (
+              <NestableScrollContainer
+                style={styles.list}
+                contentContainerStyle={styles.listContent}
+                showsVerticalScrollIndicator={false}
+                testID="sidebar-status-list-scroll"
+              >
+                {content}
+              </NestableScrollContainer>
+            ) : (
+              <ScrollView
+                style={styles.list}
+                contentContainerStyle={styles.listContent}
+                showsVerticalScrollIndicator={false}
+                testID="sidebar-status-list-scroll"
+              >
+                {content}
+              </ScrollView>
+            )}
+          </View>
+        </StatusRowFocusHookContext.Provider>
       </StatusWorkspacePressOverrideContext.Provider>
     </StatusRowHandlerScopeContext.Provider>
   );
@@ -927,6 +941,12 @@ function StatusWorkspaceRowInnerContent({
     setIsPressed(false);
     endDragPress?.();
   }, [endDragPress]);
+  // THOR(ux-11): the row is a cursor stop on a surface that has one, and A presses the row.
+  const focus = useSidebarRowFocus(useContext(StatusRowFocusHookContext), {
+    id: sidebarRowFocusId.workspaceRow(workspace.workspaceKey),
+    onActivate: handlePress,
+    radius: 8,
+  });
 
   return (
     <SidebarWorkspaceRowFrame workspace={workspace} isDragging={isDragging}>
@@ -987,6 +1007,8 @@ function StatusWorkspaceRowInnerContent({
               disabled={isArchiving}
               accessibilityRole="button"
               accessibilityState={accessibilityState}
+              triggerRef={focus.ref}
+              onLayout={focus.onLayout}
               style={workspaceRowStyle}
               highlightStyle={styles.workspaceRowPressed}
               onPressIn={handlePressIn}
@@ -1085,6 +1107,7 @@ function StatusWorkspaceActionSlot({
   archiveShortcutKeys?: ShortcutKey[][] | null;
 }) {
   const kebab = useOpenKebabMenuVisibility(showKebab);
+  const useRowFocus = useContext(StatusRowFocusHookContext);
   return (
     <SidebarWorkspaceTrailingActionSlot reserveWidth={reserveSlotWidth}>
       <SidebarWorkspaceTrailingActionBase presentation={trailingPresentation}>
@@ -1115,6 +1138,9 @@ function StatusWorkspaceActionSlot({
             archiveShortcutKeys={archiveShortcutKeys}
             isPinned={isPinned}
             onTogglePin={onTogglePin}
+            // THOR(ux-11): the kebab is a stop of a surface that has a cursor.
+            useRowFocus={useRowFocus}
+            focusId={sidebarRowFocusId.workspaceMenu(workspace.workspaceKey)}
           />
         ) : null}
       </SidebarWorkspaceTrailingActionOverlay>
