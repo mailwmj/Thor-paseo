@@ -28,7 +28,9 @@ import { sharedRootInstances } from "./shared/instances";
  * surfaces, so this name must never be the default one (`thor-results/P2-01/MATRIX.md`, O1).
  *
  * THOR(ux-v2 R1-05): the value lives in `floating-panel-portal` because upstream code has to be able
- * to tell "this tree is the lower surface" without importing `@/dual-screen`.
+ * to tell "this tree is the lower surface" without importing `@/dual-screen`. R2-02 splits that job:
+ * the name addresses this surface's host, `FloatingPanelLowerSurfaceProvider` says which surface the
+ * tree belongs to (the name alone cannot, because a surface can rename its host).
  */
 export const BOTTOM_PORTAL_HOST = BOTTOM_SURFACE_PORTAL_HOST;
 
@@ -84,7 +86,7 @@ function OverlayProviders({ children }: { children: ReactNode }) {
             provider，所有 sheet 仍走 IsolatedBottomSheetModal / SheetHostScope，不跨窗口 present，
             单屏行为与上游一致。 */}
         <BottomSheetModalProvider>
-          <FloatingPanelPortalHostNameProvider hostName={BOTTOM_PORTAL_HOST}>
+          <FloatingPanelPortalHostNameProvider hostName={BOTTOM_PORTAL_HOST} lowerSurface>
             {/* THOR(per-window-sheet-stack): sheets opened here draw in this window's host and
                 stack, never the upper screen's. The host spans the whole lower surface so a sheet
                 sizes to this window; content reads the providers above this scope. */}
