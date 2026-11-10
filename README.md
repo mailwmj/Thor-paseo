@@ -4,6 +4,8 @@
 
 <h1 align="center">Paseo</h1>
 
+> **Thor-paseo**：这是 Paseo 的 AYN Thor 双屏 Android 版。上屏是工作区，下屏是控制台（输入、项目、状态、用量、更多），支持实体手柄键。Thor 相关的设计、计划和验收记录在 [`docs/thor/`](docs/thor/)；应用代码在 `thor` 分支。下面是上游 Paseo 的原始说明。
+
 <p align="center">
   <a href="README.md">English</a> ·
   <a href="README.zh-CN.md">简体中文</a> ·
