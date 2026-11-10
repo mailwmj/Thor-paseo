@@ -5,9 +5,13 @@ import type { ThorFocusRect } from "./focus-geometry";
  *
  * A sheet's panel rises after it mounts (gorhom's Android animation is a 250ms timing), and
  * `measureInWindow` reports the position in flight. The ring is placed at `element rect − layer
- * origin`, and the two are read on different frames, so the difference is however much panel is
- * still left to travel: in screenshot 27e the ring landed on an empty pill beside the title, a
- * panel's rise above where Ⓐ actually is.
+ * origin`, and the two are read on different frames, so a rect can be off by however much panel is
+ * still left to travel.
+ *
+ * (Screenshot 27e's ring beside the title turned out *not* to be that: it was the page's own "提交"
+ * button measured correctly behind the sheet — the trap inside the sheet had no stops at all. See
+ * `useThorFocusTrapBridge`. The loop below is kept because it still holds the invariant it was
+ * written for: the element's rect and the layer's origin come from the same instant.)
  *
  * So a read is not one measurement but a run of them, until the number stops changing:
  *

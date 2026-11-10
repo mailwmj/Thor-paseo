@@ -7,9 +7,9 @@ import { X } from "lucide-react-native";
 import { AdaptiveModalSheet } from "@/components/adaptive-modal-sheet";
 import { Button } from "@/components/ui/button";
 import { PressHighlight } from "@/components/ui/press-highlight";
-import { ThorFocusTrap } from "../focus/thor-focus-scope";
 import { ThorFocusRingLayer } from "../focus/thor-focus-ring";
 import { ThorFocusTarget } from "../focus/thor-focus-target";
+import { useThorFocusTrapBridge } from "../focus/thor-focus-scope";
 import { KeyHint } from "../shared/key-hint";
 import { THOR_BOTTOM, thorBottomType } from "../shared/thor-ui";
 import {
@@ -105,6 +105,10 @@ export function BottomConfirmDialogHost() {
   const active = snapshot.active;
 
   const [presented, setPresented] = useState<PresentedConfirm | null>(null);
+  // The sheet renders on the far side of gorhom's portal, so the trap's scope has to travel with
+  // it: `bridge` re-provides it around the content, and around the footer the sheet draws outside
+  // that bridge (card R2-03). The trap is open only while a panel is.
+  const bridge = useThorFocusTrapBridge(presented !== null);
 
   useEffect(() => resetBottomConfirmDialogs, []);
 
@@ -197,68 +201,66 @@ export function BottomConfirmDialogHost() {
   const { input } = request;
   if (bodyLines) {
     return (
-      <ThorFocusTrap>
-        <AdaptiveModalSheet
-          key={request.id}
-          visible={presented.visible}
-          isCompactLayout
-          onClose={cancel}
-          onDismiss={handleDismiss}
-          snapPoints={snapPoints}
-          contentStyle={styles.structuredContent}
-          footer={footer}
-          footerContainerStyle={styles.actionBar}
-          testID="bottom-confirm-dialog"
-        >
-          <View style={styles.titleRow}>
-            <Text style={styles.title} numberOfLines={1}>
-              {input.title}
-            </Text>
-            <PressHighlight
-              accessibilityRole="button"
-              accessibilityLabel={t("common.actions.close")}
-              onPress={cancel}
-              testID="bottom-confirm-close"
-              style={styles.closeButton}
-              highlightStyle={styles.closeButtonHighlight}
-            >
-              <X
-                size={styles.closeIcon.width}
-                color={styles.closeIcon.color}
-                strokeWidth={styles.closeIcon.strokeWidth}
-              />
-            </PressHighlight>
-          </View>
-          <View style={styles.lines} testID="bottom-confirm-lines">
-            {bodyLines.map((line, index) => (
-              <Text key={line} style={index === 0 ? styles.subjectLine : styles.detailLine}>
-                {line}
-              </Text>
-            ))}
-          </View>
-        </AdaptiveModalSheet>
-      </ThorFocusTrap>
-    );
-  }
-
-  return (
-    <ThorFocusTrap>
       <AdaptiveModalSheet
-        // One instance per request: no request inherits the previous sheet's tracker phase, and a
-        // teardown callback stays bound to the request that produced it.
         key={request.id}
         visible={presented.visible}
         isCompactLayout
         onClose={cancel}
         onDismiss={handleDismiss}
-        header={header}
-        footer={footer}
+        snapPoints={snapPoints}
+        contentStyle={styles.structuredContent}
+        footer={bridge(footer)}
         footerContainerStyle={styles.actionBar}
         testID="bottom-confirm-dialog"
+        contextBridge={bridge}
       >
-        <Text style={styles.message}>{input.message}</Text>
+        <View style={styles.titleRow}>
+          <Text style={styles.title} numberOfLines={1}>
+            {input.title}
+          </Text>
+          <PressHighlight
+            accessibilityRole="button"
+            accessibilityLabel={t("common.actions.close")}
+            onPress={cancel}
+            testID="bottom-confirm-close"
+            style={styles.closeButton}
+            highlightStyle={styles.closeButtonHighlight}
+          >
+            <X
+              size={styles.closeIcon.width}
+              color={styles.closeIcon.color}
+              strokeWidth={styles.closeIcon.strokeWidth}
+            />
+          </PressHighlight>
+        </View>
+        <View style={styles.lines} testID="bottom-confirm-lines">
+          {bodyLines.map((line, index) => (
+            <Text key={line} style={index === 0 ? styles.subjectLine : styles.detailLine}>
+              {line}
+            </Text>
+          ))}
+        </View>
       </AdaptiveModalSheet>
-    </ThorFocusTrap>
+    );
+  }
+
+  return (
+    <AdaptiveModalSheet
+      // One instance per request: no request inherits the previous sheet's tracker phase, and a
+      // teardown callback stays bound to the request that produced it.
+      key={request.id}
+      visible={presented.visible}
+      isCompactLayout
+      onClose={cancel}
+      onDismiss={handleDismiss}
+      header={header}
+      footer={bridge(footer)}
+      footerContainerStyle={styles.actionBar}
+      testID="bottom-confirm-dialog"
+      contextBridge={bridge}
+    >
+      <Text style={styles.message}>{input.message}</Text>
+    </AdaptiveModalSheet>
   );
 }
 
@@ -304,9 +306,11 @@ const styles = StyleSheet.create((theme) => ({
     gap: theme.spacing[2],
   },
   // The footer bar's row takes the height it is given (the bar's 44 minus its 6dp either side), so
-  // the buttons sit on the bar's own line instead of sinking into the sheet's leftover space.
+  // the buttons sit on the bar's own line instead of sinking into the sheet's leftover space, and
+  // they hang on its right end like the cards' and the Git page's (card R2-03).
   footerRow: {
     flexGrow: 1,
+    justifyContent: "flex-end",
   },
   // THOR(compact-actions): as wide as its label, 32dp tall, hung on the row's right end.
   action: {

@@ -243,6 +243,23 @@ export function createThorFocusStore() {
     for (const listener of remeasureListeners) listener();
   }
 
+  /**
+   * A trap's declared first stop can arrive after the trap itself (card R2-03): a sheet's content
+   * commits one render behind the panel that presents it, so `enterTrap` ran with nothing to land
+   * on and the cursor kept the page element behind the panel. The trap's first stop is what the
+   * cursor belongs on while the panel is up, so it takes it as soon as it exists — but only a
+   * cursor that was already showing, exactly like `enterTrap`: a ring hidden by a touch stays
+   * where the user left it.
+   */
+  function adoptLateInitialStop(id: string, registration: ThorFocusRegistrationInput) {
+    if (!registration.initial || registration.disabled) return;
+    if (registration.trapId === null || !traps.has(registration.trapId)) return;
+    if (!showing) return;
+    const current = snapshot.focusedId ? registrations.get(snapshot.focusedId) : undefined;
+    if (current?.trapId === registration.trapId) return;
+    focus(id);
+  }
+
   return {
     getSnapshot: () => snapshot,
 
@@ -272,6 +289,7 @@ export function createThorFocusStore() {
         shape: registration.shape ?? "rect",
         rect: null,
       });
+      adoptLateInitialStop(id, registration);
     },
 
     /**

@@ -61,6 +61,7 @@ vi.mock("@/components/adaptive-modal-sheet", async () => {
     snapPoints?: string[];
     children?: React.ReactNode;
     testID?: string;
+    contextBridge?: ((content: React.ReactNode) => React.ReactNode) | null;
   }
 
   function FakeSheet(props: Props) {
@@ -120,9 +121,12 @@ vi.mock("@/components/adaptive-modal-sheet", async () => {
       "div",
       { "data-testid": props.testID, "data-visible": props.visible },
       props.header?.title,
-      props.children,
+      // `@gorhom/portal` is not a React portal: the content resolves its contexts where the host
+      // renders it, which is why the sheet has a bridge at all. A fake that kept the caller's
+      // context would hide every bug this file is about (card R2-03).
+      props.contextBridge ? props.contextBridge(props.children) : props.children,
       // The footer is a box of its own, so a test can tell the sheet's action bar from buttons the
-      // body draws.
+      // body draws. The sheet draws it outside the body bridge, as gorhom does.
       props.footer == null
         ? null
         : createElement("div", { "data-testid": "sheet-footer" }, props.footer),
@@ -285,6 +289,33 @@ describe("BottomConfirmDialogHost", () => {
     await expect(answer).resolves.toBe(true);
     // Teardown gives the page its cross back.
     expect(thorFocus.hasTrap()).toBe(false);
+  });
+
+  it("walks Ⓐ → Ⓑ on the sheet's own buttons and presses what the ring is on (card R2-03)", async () => {
+    render(<BottomConfirmDialogHost />);
+    let answer!: Promise<boolean>;
+    act(() => {
+      answer = confirmBottomDialog(STRUCTURED);
+    });
+
+    // jsdom never lays anything out, so the two buttons are handed the geometry the sheet lays out:
+    // Ⓑ to the left of Ⓐ, both on the action bar's line.
+    act(() => {
+      thorFocus.setRect("bottom-confirm-cancel-focus", { x: 353, y: 431, width: 82, height: 32 });
+      thorFocus.setRect("bottom-confirm-accept-focus", { x: 444, y: 431, width: 82, height: 32 });
+    });
+
+    act(() => thorFocus.move("down"));
+    expect(thorFocus.getSnapshot().focusedId).toBe("bottom-confirm-accept-focus");
+    act(() => thorFocus.move("left"));
+    expect(thorFocus.getSnapshot().focusedId).toBe("bottom-confirm-cancel-focus");
+    act(() => thorFocus.move("right"));
+    expect(thorFocus.getSnapshot().focusedId).toBe("bottom-confirm-accept-focus");
+
+    act(() => thorFocus.activate());
+    expect(getBottomConfirmSnapshot().active).toBeNull();
+    act(() => latestSheet().teardown());
+    await expect(answer).resolves.toBe(true);
   });
 
   it("waits for the first sheet to dismiss before presenting the next request", async () => {

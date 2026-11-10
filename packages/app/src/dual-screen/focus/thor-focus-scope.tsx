@@ -217,15 +217,52 @@ export function ThorFocusTrap({
   initialFocusId?: string | null;
 }) {
   const { trapId, value } = useTrapScope(true, null);
-  // Own effects run after the children's, so the trap's stops are registered by the time it takes
-  // the cursor: the same order a card inside the page's tree gets.
+  useTrapLifecycle(trapId, initialFocusId);
+  return <ThorFocusScopeContext.Provider value={value}>{children}</ThorFocusScopeContext.Provider>;
+}
+
+/**
+ * The same trap for a sheet's content, which is teleported out of this subtree (card R2-03).
+ *
+ * `@gorhom/portal` is not a React portal: it stores the element and lets a host elsewhere in the
+ * tree render it, so a context resolves at the *host's* position, not here. `ThorFocusTrap` around
+ * an `AdaptiveModalSheet` therefore reached nothing inside it — the sheet's two buttons registered
+ * with no band, the trap had no stops at all, and the cross fell through to the page's own "提交"
+ * button behind the panel: the ring drew over the sheet at that button's coordinates while ←→↑↓
+ * and A did nothing (screenshot 27e).
+ *
+ * The sheet's `contextBridge` is the only way across, so the trap hands one out: it re-provides the
+ * scope wherever the sheet renders it. The sheet draws its footer outside that bridge, so the
+ * caller wraps the footer with the same function.
+ *
+ * `active` is what keeps the trap alive for the panel and not for the host: the caller holds this
+ * hook for the whole screen, and a trap that stayed open would own every press (B would stop
+ * walking back a page, A would stop reaching the page's own buttons).
+ */
+export function useThorFocusTrapBridge(active: boolean): (node: ReactNode) => ReactNode {
+  const { trapId, value } = useTrapScope(true, null);
+  useTrapLifecycle(active ? trapId : null, null);
+  return useCallback(
+    (node: ReactNode) => (
+      <ThorFocusScopeContext.Provider value={value}>{node}</ThorFocusScopeContext.Provider>
+    ),
+    [value],
+  );
+}
+
+/**
+ * The trap's own lifetime: it exists while the panel does, and takes the cursor as it mounts.
+ * Effects run after the children's, so the trap's stops are registered by the time it takes the
+ * cursor — the same order a card inside the page's tree gets. A stop that arrives later (a sheet's
+ * content, one commit behind the panel) takes it through `focus-store`'s late-stop rule.
+ */
+function useTrapLifecycle(trapId: string | null, initialFocusId: string | null) {
   useEffect(() => {
     if (!trapId) return undefined;
     thorFocus.openTrap(trapId);
     thorFocus.enterTrap(trapId, initialFocusId);
     return () => thorFocus.closeTrap(trapId);
   }, [initialFocusId, trapId]);
-  return <ThorFocusScopeContext.Provider value={value}>{children}</ThorFocusScopeContext.Provider>;
 }
 
 /**

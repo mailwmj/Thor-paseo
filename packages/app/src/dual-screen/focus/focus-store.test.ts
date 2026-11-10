@@ -454,6 +454,65 @@ describe("the lower screen's focus cursor", () => {
     expect(store.getSnapshot().ring).not.toBeNull();
   });
 
+  it("takes the cursor when a trap's first stop arrives after the trap opened (card R2-03)", () => {
+    const store = setup();
+    store.move("down");
+    expect(store.getSnapshot().focusedId).toBe("r1");
+
+    // A sheet opens while the ring shows: the trap is up before its content has committed (the
+    // content lands on the far side of gorhom's portal, one render later), so `enterTrap` had
+    // nothing to land on and the cursor stayed on the row behind the panel.
+    store.openTrap("sheet");
+    store.enterTrap("sheet", null);
+    expect(store.getSnapshot().focusedId).toBe("r1");
+
+    store.register("sheet-cancel", {
+      group: "content",
+      trapId: "sheet",
+      radius: 16,
+      onActivate: undefined,
+      onFocus: undefined,
+      scrollIntoView: undefined,
+    });
+    store.register("sheet-accept", {
+      group: "content",
+      trapId: "sheet",
+      initial: true,
+      radius: 16,
+      onActivate: undefined,
+      onFocus: undefined,
+      scrollIntoView: undefined,
+    });
+    store.setRect("sheet-cancel", rect(230, 430, 32));
+    store.setRect("sheet-accept", rect(320, 430, 32));
+
+    // The trap's declared first stop, not whichever button registered first.
+    expect(store.getSnapshot().focusedId).toBe("sheet-accept");
+  });
+
+  it("leaves a cursor hidden by a touch alone when a trap's first stop arrives (card R2-03)", () => {
+    const store = setup();
+    store.move("down");
+    store.hide();
+
+    store.openTrap("sheet");
+    store.enterTrap("sheet", null);
+    store.register("sheet-accept", {
+      group: "content",
+      trapId: "sheet",
+      initial: true,
+      radius: 16,
+      onActivate: undefined,
+      onFocus: undefined,
+      scrollIntoView: undefined,
+    });
+    store.setRect("sheet-accept", rect(320, 430, 32));
+
+    // The ring is hidden, so the panel does not move it: the next press shows it where it was.
+    expect(store.getSnapshot().focusedId).toBe("r1");
+    expect(store.getSnapshot().visible).toBe(false);
+  });
+
   it("always puts the ring somewhere after each page's mount and unmount sequence", () => {
     // The four paths the review found the cross dead on (card R1-01): the pages themselves, the
     // "more" subpage after B, a conversation, and a card holding one of them.
