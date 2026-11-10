@@ -1,4 +1,5 @@
 import type { ComponentType } from "react";
+import type { NotificationOpenSource } from "./notification-open/source";
 import { THOR_DUAL_ENABLED } from "./dual-build-flag";
 
 /**
@@ -24,6 +25,25 @@ const openAgentConversation: ((target: { serverId: string; agentId: string }) =>
 
 export function ThorDualMount() {
   return DualScreenHost ? <DualScreenHost /> : null;
+}
+
+// THOR(notifications): the tap adapter that tells a new notification of the same agent apart from a
+// replay of the old one; see `dual-screen/notifications/tap-delivery`.
+const withDeliveries: ((source: NotificationOpenSource) => NotificationOpenSource) | null =
+  THOR_DUAL_ENABLED
+    ? // oxlint-disable-next-line import/no-commonjs -- Same isolation as above.
+      (
+        require("./dual-screen/notifications/tap-delivery") as typeof import("./dual-screen/notifications/tap-delivery")
+      ).withThorNotificationDeliveries
+    : null;
+
+/**
+ * THOR(notifications): `@/notification-open` hands its source through here before the router sees a
+ * tap. In an ordinary build this returns the source unchanged, because nothing posts Thor
+ * notifications then.
+ */
+export function thorNotificationOpenSource(source: NotificationOpenSource): NotificationOpenSource {
+  return withDeliveries ? withDeliveries(source) : source;
 }
 
 /**
