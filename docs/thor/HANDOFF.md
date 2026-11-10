@@ -90,6 +90,8 @@
 
 **等用户决定（Opus 建议重新考虑，`design/ux-v2/README.md` 第 7 节和 `review-round1.md` 第 4 节）**：R-01 输入区静止时收成一行；R-02 "更多"子页不显示输入区；R-03 关下屏时侧边栏保持收起；第 4 条（问答卡或审批卡在场时收起输入区）**用户 11-10 定：卡片在场时输入区收成单行（隐藏工具行和轨道栏），同时操作条按钮缩小**（分支 `ux2-compact-actions`）。R-01～R-03 仍待用户决定。
 
+**仓库清理（用户 11-10）**：GitHub Actions 已由用户关闭（额度问题，上游 workflow 我们不用）；Projects 关、合并后自动删分支开、旧 PoC 预发布已删；仓库描述和 topics 标明 Thor 版，README 顶部加了说明；删掉 FUNDING、issue/PR 模板、`docker/`。已删 35 个合进 `thor` 的远端分支；`ux-v2` 合回 `thor` 后再删 `r1-*`、`r2-*`、`ux2-*` 共 23 个。上游代码目录和 workflow 文件不删（删了每次同步上游都要处理冲突）。
+
 **发布与回滚（用户 11-09 夜）**：关口 D 通过后，在 `thor` 上打标签 `thor-v0.2.0` 并 push（家里把对应 APK 存为 `artifacts/thor-v0.2.0.apk`，记 sha256）。随后从这个标签新建集成分支 `ux-v2`，UX 优化的所有卡片都合进 `ux-v2`，**不合进 `thor`**；`ux-v2` 真机验收通过、用户确认后再合回 `thor`。要回滚就装回 `thor-v0.2.0` 的 APK。
 
 1. **用户充值 Codex 后**：Sol 核对 P2-06；Terra 核对 P2-05（对照 `docs/thor/reviews/P2-05-check.md`）、P2-07、P2-12。有问题退回修（P2-06 退给 Terra；P2-05/07/12 退给公司 DeepSeek），修好由你对照核对，合进 `thor`。合并顺序：P2-06 → P2-07；P2-05 和 P2-06 都改了 `subagents/track.tsx`，后合并的解决冲突。
