@@ -2,6 +2,7 @@ import React, { memo, useCallback, useMemo, type ReactNode } from "react";
 import { View } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { SPACING, type Theme } from "@/styles/theme";
+import { useIsThorDualActive } from "@/dual-top-clean";
 import type { TurnTiming } from "@/timeline/turn-time";
 import type { StreamItem } from "@/types/stream";
 import {
@@ -27,6 +28,29 @@ export const TURN_FOOTER_BOTTOM_SPACING = SPACING[8];
 // this content height, so a turn ending swaps the footer's controls without moving the rows
 // above it.
 const TURN_FOOTER_CONTENT_HEIGHT = 24;
+
+/**
+ * THOR(ux-11) §A-4: the footer's bottom spacing is what the upper screen's composer would cover.
+ * In dual-screen mode the composer is on the lower screen, so that spacing is empty space under the
+ * last line — "最下面空白有点多". 16 leaves a gap between the last line and the screen edge.
+ */
+const THOR_NO_COMPOSER_FOOTER_BOTTOM_SPACING = SPACING[4];
+
+/** The pixels the footer keeps under its last line, with and without a composer covering them. */
+export function resolveTurnFooterBottomSpacing(noUpperComposer: boolean): number {
+  return noUpperComposer ? THOR_NO_COMPOSER_FOOTER_BOTTOM_SPACING : TURN_FOOTER_BOTTOM_SPACING;
+}
+
+function useTurnFooterSlotStyle() {
+  const dualActive = useIsThorDualActive();
+  return useMemo(
+    () =>
+      dualActive
+        ? [stylesheet.turnFooterSlot, stylesheet.turnFooterSlotNoComposer]
+        : stylesheet.turnFooterSlot,
+    [dualActive],
+  );
+}
 
 export type TurnContentStrategy = StreamStrategy;
 export type AssistantTurnForkHandler = (input: {
@@ -150,8 +174,9 @@ function RunningTurnFooter({
   inFlightTurnStartedAt: Date | null;
   onForkInFlightTurn?: InFlightTurnForkHandler;
 }) {
+  const slotStyle = useTurnFooterSlotStyle();
   return (
-    <View style={stylesheet.turnFooterSlot} testID="turn-working-indicator">
+    <View style={slotStyle} testID="turn-working-indicator">
       <WorkingIndicator
         inFlightTurnStartedAt={inFlightTurnStartedAt}
         onForkInFlightTurn={onForkInFlightTurn}
@@ -199,7 +224,7 @@ function CompletedTurnFooter({
     [boundary, onForkAssistantTurn],
   );
   return (
-    <View style={stylesheet.turnFooterSlot}>
+    <View style={useTurnFooterSlotStyle()}>
       <AssistantTurnFooter
         getContent={items[startIndex]?.kind === "assistant_message" ? getContent : undefined}
         completedAt={timing?.completedAt}
@@ -237,8 +262,13 @@ const stylesheet = StyleSheet.create((theme) => ({
     flexDirection: "row",
     alignItems: "center",
     alignSelf: "stretch",
-    minHeight: TURN_FOOTER_CONTENT_HEIGHT + TURN_FOOTER_BOTTOM_SPACING,
-    paddingBottom: TURN_FOOTER_BOTTOM_SPACING,
+    minHeight: TURN_FOOTER_CONTENT_HEIGHT + resolveTurnFooterBottomSpacing(false),
+    paddingBottom: resolveTurnFooterBottomSpacing(false),
+  },
+  // THOR(ux-11) §A-4: the composer these pixels were reserved for is on the lower screen.
+  turnFooterSlotNoComposer: {
+    minHeight: TURN_FOOTER_CONTENT_HEIGHT + resolveTurnFooterBottomSpacing(true),
+    paddingBottom: resolveTurnFooterBottomSpacing(true),
   },
   turnFooterContent: {
     height: TURN_FOOTER_CONTENT_HEIGHT,

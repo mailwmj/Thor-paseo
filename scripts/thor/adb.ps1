@@ -20,7 +20,8 @@ if ($args.Count -eq 0) {
 if ($args[0] -eq "--thor-screenshot") {
   if ($args.Count -ne 3 -or $args[2] -notmatch '^\d+$') { throw "Invalid screenshot arguments" }
   $info = New-Object System.Diagnostics.ProcessStartInfo
-  $info.FileName = (Get-Command adb -CommandType Application).Source
+  # PATH 里可能有不止一个 adb.exe；`& adb` 用第一个，这里也要用第一个，否则取到的是数组。
+  $info.FileName = (Get-Command adb -CommandType Application | Select-Object -First 1).Source
   $info.Arguments = "exec-out screencap -p -d $($args[2])"
   $info.UseShellExecute = $false
   $info.RedirectStandardOutput = $true
