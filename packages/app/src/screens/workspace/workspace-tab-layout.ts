@@ -50,6 +50,26 @@ export interface WorkspaceTabLayoutResult {
   requiresHorizontalScrollFallback: boolean;
 }
 
+/**
+ * THOR(ux-v2) R2-08: whether a chip draws its inline close control.
+ *
+ * Native surfaces have no hover, so the control is always there and the label has to leave room
+ * for it; on the web it only appears under the pointer. Kept out of the chip component so the
+ * rule can be pinned down without rendering the whole tab rail.
+ */
+export function shouldShowTabCloseControl(input: {
+  showCloseButton: boolean;
+  isHovered: boolean;
+  isNative: boolean;
+  isCompact: boolean;
+  isClosingTab: boolean;
+}): boolean {
+  return (
+    input.showCloseButton &&
+    (input.isHovered || input.isNative || input.isCompact || input.isClosingTab)
+  );
+}
+
 export function retainWorkspaceTabMeasuredWidth(
   currentWidth: number,
   measuredWidth: number,

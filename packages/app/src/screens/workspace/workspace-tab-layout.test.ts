@@ -12,6 +12,7 @@ import {
   selectWorkspaceChrome,
   computeWorkspaceTabLayout,
   retainWorkspaceTabMeasuredWidth,
+  shouldShowTabCloseControl,
 } from "@/screens/workspace/workspace-tab-layout";
 
 const metrics = {
@@ -356,4 +357,32 @@ it("gives the tab switcher a readable popover width independent of its 16pt coun
     availableHeight: 600,
   }) as Array<{ minWidth?: number }>;
   expect(frame[0].minWidth).toBeGreaterThanOrEqual(320);
+});
+
+describe("tab chip close control", () => {
+  // R2-08: the top rail is a native surface, where the control is always drawn — that is why the
+  // label has to stop in front of it instead of fading out underneath.
+  const base = {
+    showCloseButton: true,
+    isHovered: false,
+    isNative: false,
+    isCompact: false,
+    isClosingTab: false,
+  };
+
+  it("draws the control on a native surface without waiting for hover", () => {
+    expect(shouldShowTabCloseControl({ ...base, isNative: true })).toBe(true);
+  });
+
+  it("draws the control under the pointer on the web", () => {
+    expect(shouldShowTabCloseControl(base)).toBe(false);
+    expect(shouldShowTabCloseControl({ ...base, isHovered: true })).toBe(true);
+    expect(shouldShowTabCloseControl({ ...base, isClosingTab: true })).toBe(true);
+  });
+
+  it("keeps the control off when the layout gives the chip no close button", () => {
+    expect(shouldShowTabCloseControl({ ...base, showCloseButton: false, isNative: true })).toBe(
+      false,
+    );
+  });
 });

@@ -53,7 +53,10 @@ import { CONTROL_HEIGHTS } from "@/components/ui/control-geometry";
 import type { ShortcutKey } from "@/utils/format-shortcut";
 import { Shortcut } from "@/components/ui/shortcut";
 import { useWorkspaceTabLayout } from "@/screens/workspace/use-workspace-tab-layout";
-import { retainWorkspaceTabMeasuredWidth } from "@/screens/workspace/workspace-tab-layout";
+import {
+  retainWorkspaceTabMeasuredWidth,
+  shouldShowTabCloseControl,
+} from "@/screens/workspace/workspace-tab-layout";
 import {
   WorkspaceTabPresentationResolver,
   WorkspaceTabIcon,
@@ -128,6 +131,13 @@ const TAB_MAX_WIDTH = 160;
 // THOR(ux-v2) U-02: the selected chip may grow past the resting cap on the top rail.
 const TAB_ACTIVE_MAX_WIDTH = 280;
 const TAB_CLOSE_BUTTON_RESERVED_WIDTH = 0;
+// THOR(ux-v2) R2-08: the close control is drawn over the chip's trailing edge, so on the top rail
+// a truncated label has to stop in front of it: the button's right inset, its box, and a 4dp gap.
+const TAB_CLOSE_BUTTON_SIZE = 18;
+const TAB_CLOSE_BUTTON_INSET = 4;
+const TAB_TRAILING_ACTION_WIDTH = TAB_CLOSE_BUTTON_INSET + TAB_CLOSE_BUTTON_SIZE;
+const TAB_LABEL_TRAILING_GAP = 4;
+const TAB_DUAL_LABEL_TRAILING_RESERVE = TAB_TRAILING_ACTION_WIDTH + TAB_LABEL_TRAILING_GAP;
 const TAB_LABEL_LAYOUT_ALLOWANCE = 4;
 const AGENT_TOOLTIP_TITLE_MAX_LENGTH = 80;
 
@@ -815,7 +825,17 @@ function TabChip({
     isFilled,
     isDualActive,
   });
-  const showCloseControl = showCloseButton && (isHovered || isNative || isCompact || isClosingTab);
+  const showCloseControl = shouldShowTabCloseControl({
+    showCloseButton,
+    isHovered,
+    isNative,
+    isCompact,
+    isClosingTab,
+  });
+  // THOR(ux-v2) R2-08: on the top rail the close control is always shown (the surface is native),
+  // so the label's box ends in front of it: the title truncates with an ellipsis there instead of
+  // fading out underneath the ×.
+  const reserveTrailingAction = isDualActive && showCloseControl;
   const closeButtonDragBlockers = isWeb
     ? ({
         onPointerDown: (event: { stopPropagation?: () => void }) => {
@@ -832,6 +852,7 @@ function TabChip({
       styles.tab,
       isFilled && styles.tabFill(chipBackdrop),
       isFlashing && styles.tabFlash,
+      reserveTrailingAction && styles.tabTrailingActionReserve,
       isWeb && isDragging && ({ cursor: "grabbing" } as object),
       {
         minWidth: resolvedTabWidth,
@@ -839,7 +860,7 @@ function TabChip({
         maxWidth: resolvedTabWidth,
       },
     ],
-    [chipBackdrop, isDragging, isFilled, isFlashing, resolvedTabWidth],
+    [chipBackdrop, isDragging, isFilled, isFlashing, reserveTrailingAction, resolvedTabWidth],
   );
 
   const handleTabPointerEnter = useCallback(() => {
@@ -943,7 +964,10 @@ function TabChip({
               showCloseControl ? styles.tabTrailingOverlayShown : styles.tabTrailingOverlayHidden,
             ]}
           >
-            <TrailingActionScrim backdrop={chipBackdrop} />
+            <TrailingActionScrim
+              backdrop={chipBackdrop}
+              width={reserveTrailingAction ? TAB_TRAILING_ACTION_WIDTH : undefined}
+            />
             <Pressable
               {...(closeButtonDragBlockers as object | undefined)}
               testID={closeButtonTestId}
@@ -1862,6 +1886,11 @@ const styles = StyleSheet.create((theme) => ({
     zIndex: 2,
     overflow: "hidden",
   },
+  // THOR(ux-v2) R2-08: the label's box ends in front of the close control, so its ellipsis stays
+  // visible and the × has a gap to itself.
+  tabTrailingActionReserve: {
+    paddingRight: TAB_DUAL_LABEL_TRAILING_RESERVE,
+  },
   tabTrailingOverlayShown: {
     opacity: 1,
   },
@@ -1870,9 +1899,9 @@ const styles = StyleSheet.create((theme) => ({
   },
   tabCloseButton: {
     position: "absolute",
-    right: 4,
-    width: 18,
-    height: 18,
+    right: TAB_CLOSE_BUTTON_INSET,
+    width: TAB_CLOSE_BUTTON_SIZE,
+    height: TAB_CLOSE_BUTTON_SIZE,
     borderRadius: theme.borderRadius.sm,
     alignItems: "center",
     justifyContent: "center",
