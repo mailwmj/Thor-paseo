@@ -198,6 +198,10 @@ export function BottomComposerScreen() {
         bottomSpacing={THOR_BOTTOM.dockBottomSpacing}
         // THOR(ux-v2 R2-01): measurements are per surface, so the dock is told which one it is in.
         surfaceGeneration={surface?.generation}
+        // THOR(ux-v2 R2-01): this window is 468dp tall and its keyboard covers 261dp of it. Keeping
+        // that reserve after the keyboard closes caps the composer's slot below the composer itself
+        // and the dock slides off the bottom edge, so the reserve goes with the keyboard.
+        retainKeyboardReserve={false}
         // THOR(terminal-composer): the terminal's key bar plus line editor are fixed-height and
         // have no conversation above to keep room for; 60% of the capacity clips them off-screen.
         capacityFraction={target?.kind === "terminal" ? 1 : undefined}

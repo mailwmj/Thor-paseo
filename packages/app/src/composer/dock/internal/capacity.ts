@@ -12,6 +12,14 @@ interface ComposerGeometry {
    * not inherit the reserve measured against the previous one (UX-v2 card R2-01).
    */
   generation?: number;
+  /**
+   * THOR(ux-v2 R2-01): keep the last keyboard reserve while the keyboard is closed. Upstream does,
+   * so the conversation above a closed keyboard does not grow into the space it will take again.
+   * The lower screen turns it off: its own window is 468dp tall and its IME covers 261dp of it, so
+   * a reserve kept after the keyboard closes caps the composer's slot below the composer itself and
+   * the dock slides off the bottom edge until the app restarts. Defaults to keeping it.
+   */
+  retainKeyboardReserve?: boolean;
 }
 
 export interface ComposerCapacity {
@@ -85,8 +93,10 @@ export function updateComposerCapacity(
   if (input.height <= 0 && inherited) return inherited;
   // Closing the keyboard moves the composer; it does not enlarge its editing
   // capacity. A subsequent keyboard opening supplies the next reservation.
-  const keyboardReserve =
-    input.keyboardShift > 0 ? input.keyboardShift : (inherited?.keyboardReserve ?? 0);
+  let keyboardReserve = 0;
+  if (input.keyboardShift > 0) keyboardReserve = input.keyboardShift;
+  else if (inherited !== undefined && input.retainKeyboardReserve !== false)
+    keyboardReserve = inherited.keyboardReserve;
   return {
     keyboardReserve,
     capacity: resolveComposerCapacity({ ...input, keyboardShift: keyboardReserve }),

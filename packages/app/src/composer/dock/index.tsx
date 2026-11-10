@@ -25,6 +25,8 @@ interface ComposerDockProps {
   bottomSpacing?: number;
   /** Native-only: epoch of the lower window the dock measures against (no web window to rebuild). */
   surfaceGeneration?: number;
+  /** Native-only: whether a closed keyboard keeps its reserve; see the native dock. */
+  retainKeyboardReserve?: boolean;
 }
 
 export function ComposerDock({

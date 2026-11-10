@@ -34,6 +34,8 @@ interface ComposerViewportProps extends ViewProps {
   centered?: boolean;
   /** Epoch of the window this viewport belongs to; a rebuild starts the measurements over. */
   surfaceGeneration?: number;
+  /** See `ComposerGeometry.retainKeyboardReserve`. */
+  retainKeyboardReserve?: boolean;
 }
 
 /** Measure the stationary space below the header, outside keyboard translation. */
@@ -44,6 +46,7 @@ function ComposerViewport({
   keyboardGap = 0,
   centered = false,
   surfaceGeneration = 0,
+  retainKeyboardReserve,
   ...props
 }: ComposerViewportProps) {
   const measuredHeight = useSharedValue(0);
@@ -58,6 +61,7 @@ function ComposerViewport({
       keyboardGap,
       centered,
       generation: surfaceGeneration,
+      retainKeyboardReserve,
     }),
     (geometry) => {
       if (geometry.height <= 0) return;
@@ -153,6 +157,11 @@ interface ComposerDockProps {
    * viewport and keyboard reserve again instead of reusing the previous one's numbers.
    */
   surfaceGeneration?: number;
+  /**
+   * THOR(ux-v2 R2-01): whether a closed keyboard keeps its reserve. The lower screen must not: see
+   * `ComposerGeometry.retainKeyboardReserve`. Defaults to the upstream behaviour.
+   */
+  retainKeyboardReserve?: boolean;
 }
 
 /** The stationary viewport, translated surface, and bounded composer are one owner. */
@@ -164,6 +173,7 @@ export function ComposerDock({
   capacityFraction,
   bottomSpacing,
   surfaceGeneration = 0,
+  retainKeyboardReserve,
 }: ComposerDockProps) {
   const insets = useSafeAreaInsets();
   const contentMaxWidth = resolveContentMaxWidth(useAppSettings().settings);
@@ -196,6 +206,7 @@ export function ComposerDock({
         bottomInset={bottomInset}
         centered
         surfaceGeneration={surfaceGeneration}
+        retainKeyboardReserve={retainKeyboardReserve}
         onLayout={centeredClearance.measureViewport}
       >
         <KeyboardTranslateView
@@ -237,6 +248,7 @@ export function ComposerDock({
       style={dockStyles.viewport}
       keyboardGap={placement.keyboardGap}
       surfaceGeneration={surfaceGeneration}
+      retainKeyboardReserve={retainKeyboardReserve}
     >
       <KeyboardTranslateView
         style={dockStyles.surface}

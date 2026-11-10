@@ -262,3 +262,32 @@ describe("composer viewport across a rebuilt window", () => {
     expect(closed.capacity).toBe(open.capacity);
   });
 });
+
+describe("composer viewport reserve after the keyboard closes", () => {
+  const geometry = {
+    height: 468.3,
+    bottomInset: 0,
+    safeAreaBottom: 0,
+    keyboardGap: 0,
+    centered: false,
+    generation: 1,
+  };
+
+  it("keeps the reserve by default, so the conversation does not grow into it", () => {
+    const open = updateComposerCapacity(undefined, { ...geometry, keyboardShift: 261.5 });
+    const closed = updateComposerCapacity(open, { ...geometry, keyboardShift: 0 });
+    expect(closed.keyboardReserve).toBe(261.5);
+    expect(closed.capacity).toBe(open.capacity);
+  });
+
+  it("drops the reserve where the caller says so, so the composer gets its space back", () => {
+    // THOR(ux-v2 R2-01): the lower screen. 60% of the reserved capacity was below the composer
+    // itself, which is what pushed the dock off the bottom edge after the keyboard closed.
+    const lower = { ...geometry, retainKeyboardReserve: false };
+    const open = updateComposerCapacity(undefined, { ...lower, keyboardShift: 261.5 });
+    const closed = updateComposerCapacity(open, { ...lower, keyboardShift: 0 });
+    expect(closed.keyboardReserve).toBe(0);
+    expect(closed.capacity).toBe(468.3 - 5);
+    expect(closed.capacity).toBeGreaterThan(open.capacity);
+  });
+});
