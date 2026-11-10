@@ -84,8 +84,9 @@
 | `i18n/resources.test.ts`                                | —    | PASS（9 个语言的键集合仍一致）                                                                    |
 
 回归：`--project unit` 跑了 `src/dual-screen`、`src/desktop/browser`、`src/command-center`、`src/i18n`、
-`src/workspace-tabs`、`src/stores/workspace-layout-store.test.ts`、`src/screens/workspace`——**125 个文件 / 1258 用例全通过**
-（含 `assembly.test.tsx` 的"开关关闭时不求值 `src/dual-screen/`"守护）。
+`src/workspace-tabs`、`src/stores/workspace-layout-store.test.ts`、`src/screens/workspace`、`src/dual-overlays.test.ts`
+——**127 个文件 / 1263 用例全通过**（含 `assembly.test.tsx` 的"开关关闭时不求值 `src/dual-screen/`"守护）。
+`dual-overlays.test.ts` 需要给新桥补一个同形的桩（开关打开时该文件会同时要求所有双屏模块），第二个提交补上。
 
 检查：
 
