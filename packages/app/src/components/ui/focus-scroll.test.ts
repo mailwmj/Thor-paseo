@@ -51,3 +51,30 @@ describe("revealing the cursor's row (card R1-03)", () => {
     expect(revealOffset(row, { ...viewport, height: 120 })).toBe(200 + 48 + 16 - 120);
   });
 });
+
+describe("keeping rows out of the band the fade covers (card R2-06)", () => {
+  /** The question card's body: 224dp of box, 32dp of fade drawn over its bottom. */
+  const fadedBox: FocusScrollViewport = { top: 100, height: 224, offset: 0, bottomInset: 32 };
+
+  it("scrolls a row that would end under the fade up until it clears it", () => {
+    // The row ends 24dp above the box's bottom: past the margin the box keeps, but behind the fade.
+    const row = { y: 100 + 152, height: 48 };
+    // It has to come up until it ends 16dp above the fade's upper edge (224 - 32 - 16 = 176).
+    expect(revealOffset(row, fadedBox)).toBe(200 - 176);
+    // Without the fade it is visible already, which is what the card used to accept.
+    expect(revealOffset(row, { ...fadedBox, bottomInset: 0 })).toBeNull();
+  });
+
+  it("leaves a row that clears the fade alone", () => {
+    expect(revealOffset({ y: 100 + 16, height: 48 }, fadedBox)).toBeNull();
+  });
+
+  it("treats a row too tall for the visible region as too tall for the box", () => {
+    // An expanded option with a long description: 170 + 2 * 16 > 224 - 32, so it keeps its top
+    // margin instead of trying to show both.
+    const row = { y: 100 + 150, height: 170 };
+    expect(revealOffset(row, fadedBox)).toBe(150 - FOCUS_SCROLL_MARGIN);
+    // The same row does fit the box itself, and then it keeps both margins.
+    expect(revealOffset(row, { ...fadedBox, bottomInset: 0 })).toBe(320 - 208);
+  });
+});

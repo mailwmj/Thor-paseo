@@ -24,15 +24,14 @@ import { ConsoleUsageTab } from "./tabs/usage-tab";
 import { ConsoleMoreTab } from "./tabs/more-tab";
 
 /**
- * Reserved height for the persistent composer dock introduced in P2-06.
+ * The lower screen's page area.
+ *
+ * Card R2-04: the page ends where the dock's own rail or input frame begins, because the dock lays
+ * the shell out above the composer instead of reserving a guessed band for it. The old
+ * `RESERVED_INPUT_AREA_MIN_HEIGHT` strip is gone: a constant cannot know how tall the rail or the
+ * one-line composer is, and anything it reserved twice took the room the content needed.
  */
-const RESERVED_INPUT_AREA_MIN_HEIGHT = 110;
-
-export function ConsoleShell({
-  showReservedInputArea = true,
-}: {
-  showReservedInputArea?: boolean;
-}) {
+export function ConsoleShell() {
   const surface = useBottomSurfaceMetrics();
   const imeDp = useBottomImeInset();
   const dualActive = useDualActive();
@@ -153,9 +152,6 @@ export function ConsoleShell({
             <ApprovalTakeoverHost active={dualActive} />
           </View>
         </ThorFocusScope>
-        {showReservedInputArea ? (
-          <View style={styles.reservedInputArea} testID="console-reserved-input-area" />
-        ) : null}
       </ThorFocusScope>
     </SafeAreaView>
   );
@@ -250,12 +246,5 @@ const styles = StyleSheet.create((theme) => ({
     // 卡片 R1-08: 这是一个链接行，不是列表行的次文字，尺寸留在上游的 `base`。
     fontSize: theme.fontSize.base,
     color: theme.colors.foregroundMuted,
-  },
-  reservedInputArea: {
-    minHeight: RESERVED_INPUT_AREA_MIN_HEIGHT,
-    backgroundColor: theme.colors.surface1,
-    borderTopWidth: 1,
-    borderColor: theme.colors.border,
-    flexShrink: 0,
   },
 }));

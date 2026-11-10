@@ -289,7 +289,11 @@ export function createThorFocusStore() {
       const registration = registrations.get(id);
       if (!registration || registration.rect === rect) return;
       registration.rect = rect;
-      if (snapshot.focusedId === id) publishFocus(id, snapshot.visible);
+      // Card R2-06: the cursor can hold an element that has not measured itself yet (it had just
+      // mounted when the press landed on it). Its ring could not be drawn then, so it is drawn as
+      // soon as the rect arrives — otherwise the cursor kept a position that showed nothing, and the
+      // next press looked like it had swallowed the ring.
+      if (snapshot.focusedId === id) publishFocus(id, showing);
     },
 
     /**

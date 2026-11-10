@@ -24,7 +24,8 @@ describe("THOR_BOTTOM", () => {
       focusRingOffset: 2,
       gutter: 12,
       statusDiscSize: 28,
-      trackRailHeightFilled: 40,
+      trackRailClearance: 8,
+      trackRailHeightFilled: 48,
       dockBottomSpacing: 8,
     });
   });
@@ -39,8 +40,9 @@ describe("THOR_BOTTOM", () => {
       THOR_BOTTOM.actionBarHeight,
     );
     expect(THOR_BOTTOM.actionHitSlopHorizontal).toBe(THOR_BOTTOM.actionHitSlopVertical + 2);
-    // 轨道栏 = 胶囊 32 + 上下各 spacing[1]。
-    expect(THOR_BOTTOM.trackRailHeightFilled).toBe(32 + 4 * 2);
+    // 轨道栏 = 胶囊 32 + 上下各 `trackRailClearance`（卡片 R2-04：上边那 8dp 是让内容停在
+    // 胶囊上方、而不是压在胶囊上）。
+    expect(THOR_BOTTOM.trackRailHeightFilled).toBe(32 + 2 * THOR_BOTTOM.trackRailClearance);
     // 两行行高必须容下单行行高，提醒行比列表行还高（卡片 R1-08）。
     expect(THOR_BOTTOM.rowHeightTwoLine).toBeGreaterThan(THOR_BOTTOM.rowHeight);
     expect(THOR_BOTTOM.reminderRowHeight).toBeGreaterThan(THOR_BOTTOM.rowHeightTwoLine);

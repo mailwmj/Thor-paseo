@@ -790,16 +790,16 @@ describe("ConsoleShell", () => {
     newContainer.remove();
   });
 
-  it("reserves fixed empty input area at bottom without placeholder text", () => {
+  it("ends the page at the dock instead of reserving a band of its own (card R2-04)", () => {
     setSessionStoreState([], []);
 
     act(() => {
       root?.render(<ConsoleShell />);
     });
 
-    const reservedArea = container?.querySelector('[data-testid="console-reserved-input-area"]');
-    expect(reservedArea).not.toBeNull();
-    expect(reservedArea?.textContent).toBe("");
+    // The dock measures the rail and the input frame and lays the page out above them; a strip of
+    // its own would be a second reservation the dock knows nothing about.
+    expect(container?.querySelector('[data-testid="console-reserved-input-area"]')).toBeNull();
   });
 
   it("stands the workspace picker in for the tab content while it is open", () => {

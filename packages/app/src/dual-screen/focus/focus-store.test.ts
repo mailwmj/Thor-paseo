@@ -136,6 +136,53 @@ describe("the lower screen's focus cursor", () => {
     expect(store.getSnapshot().focusedId).toBe("r1");
   });
 
+  it("draws the ring as soon as the row it landed on measures itself (card R2-06)", () => {
+    const store = createThorFocusStore();
+    const add = (id: string, initial = false) => {
+      store.register(id, {
+        group: "content",
+        trapId: "card",
+        initial,
+        radius: 8,
+        onActivate: undefined,
+        onFocus: undefined,
+        scrollIntoView: undefined,
+      });
+    };
+    add("option-1");
+    // The row the card opens on has mounted but has not reported a rect yet, which is what a row
+    // inside a scrolling body looks like in the frame it appears in. The page under the card has a
+    // measured row, so the cursor is already showing when the card takes it.
+    add("other", true);
+    store.register("page-row", {
+      group: "content",
+      trapId: null,
+      radius: 8,
+      onActivate: undefined,
+      onFocus: undefined,
+      scrollIntoView: undefined,
+    });
+    store.setRect("page-row", rect(270, 60, 490));
+    store.setRect("option-1", rect(270, 120, 490));
+    store.declareInitial("content", "page-row");
+
+    store.move("down");
+    expect(store.getSnapshot().focusedId).toBe("page-row");
+    // The card mounts with the cursor already showing, and names its own first stop.
+    store.openTrap("card");
+    store.enterTrap("card", "other");
+    expect(store.getSnapshot().focusedId).toBe("other");
+    // Nothing to draw yet: the ring has no geometry, and a touch did not hide the cursor.
+    expect(store.getSnapshot().visible).toBe(false);
+
+    // The layout pass arrives; the cursor was showing, so the ring comes with it. Without this the
+    // element kept the cursor but drew nothing until the user pressed a second time.
+    store.setRect("other", rect(270, 180, 490));
+    expect(store.getSnapshot().focusedId).toBe("other");
+    expect(store.getSnapshot().visible).toBe(true);
+    expect(store.getSnapshot().ring?.rect).toEqual(rect(270, 180, 490));
+  });
+
   it("hides on touch and continues from where it was", () => {
     const store = setup();
     store.move("down");
