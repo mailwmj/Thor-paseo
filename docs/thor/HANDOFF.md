@@ -90,7 +90,9 @@
 
 **等用户决定（Opus 建议重新考虑，`design/ux-v2/README.md` 第 7 节和 `review-round1.md` 第 4 节）**：R-01 输入区静止时收成一行；R-02 "更多"子页不显示输入区；R-03 关下屏时侧边栏保持收起；第 4 条（问答卡或审批卡在场时收起输入区）**用户 11-10 定：卡片在场时输入区收成单行（隐藏工具行和轨道栏），同时操作条按钮缩小**（分支 `ux2-compact-actions`）。R-01～R-03 仍待用户决定。
 
-**仓库清理（用户 11-10）**：GitHub Actions 已由用户关闭（额度问题，上游 workflow 我们不用）；Projects 关、合并后自动删分支开、旧 PoC 预发布已删；仓库描述和 topics 标明 Thor 版，README 顶部加了说明；删掉 FUNDING、issue/PR 模板、`docker/`。已删 35 个合进 `thor` 的远端分支；`ux-v2` 合回 `thor` 后再删 `r1-*`、`r2-*`、`ux2-*` 共 23 个。上游代码目录和 workflow 文件不删（删了每次同步上游都要处理冲突）。
+**仓库清理（用户 11-10）**：GitHub Actions 已由用户关闭（额度问题，上游 workflow 我们不用）；Projects 关、合并后自动删分支开、旧 PoC 预发布已删；仓库描述和 topics 标明 Thor 版，README 顶部加了说明；删掉 FUNDING、issue/PR 模板、`docker/`。已删 35 个合进 `thor` 的远端分支；`ux-v2` 合回 `thor` 后又删了 `r1-*`、`r2-*`、`ux2-*` 共 23 个。上游代码目录和 workflow 文件不删（删了每次同步上游都要处理冲突）。
+
+**v0.3.0（11-10）**：关口 E 通过，`ux-v2` 快进合回 `thor`（`0c64165c0`），打标签 `thor-v0.3.0`，APK 存为家里 `artifacts/thor-v0.3.0.apk`（sha256 `76225c86…15c4b1bf2`），已装在 Thor 上。遗留：R2-03 提交确认的手柄焦点（修复中，分支 `r2-03-fix`）；审批卡（工具权限）真机未验证，codex 不发审批请求。
 
 **发布与回滚（用户 11-09 夜）**：关口 D 通过后，在 `thor` 上打标签 `thor-v0.2.0` 并 push（家里把对应 APK 存为 `artifacts/thor-v0.2.0.apk`，记 sha256）。随后从这个标签新建集成分支 `ux-v2`，UX 优化的所有卡片都合进 `ux-v2`，**不合进 `thor`**；`ux-v2` 真机验收通过、用户确认后再合回 `thor`。要回滚就装回 `thor-v0.2.0` 的 APK。
 
