@@ -18,12 +18,13 @@ Thor-paseo 是 Paseo 的 fork。上游每天在合 PR，Thor 的改动集中在�
 3. 跑盘点脚本，把输出存进结果目录：
 
    ```bash
-   node scripts/thor/upstream-report.mjs
+   node scripts/thor/upstream-report.mjs                      # 当前分支 vs upstream/main
+   node scripts/thor/upstream-report.mjs --base origin/thor    # 切分支之前先看分行情况
    ```
 
    它给出：分叉点、上游新增提交数、Thor 改过的上游文件及 `THOR(` 标记数、两边都改过的文件（冲突候选）、**没带 THOR 标记的上游改动**（应为 0）。
 
-4. 盘点结果里"没带 THOR 标记"的文件要么补标记，要么在 SUMMARY 里说明为什么不需要（见第 7 节）。
+4. 盘点结果里"没带 THOR 标记"的文件要么补标记，要么在 SUMMARY 里说明为什么不需要（见第 8 节）。
 
 ## 3. 合并
 
@@ -87,13 +88,23 @@ worktree 的 `node_modules` 通常整目录 junction 到主 worktree，这会让
 
 规律：**冲突几乎都发生在"上游重构了一个我们薄薄包了一层的组件"，而不是 Thor 自己的目录**。所以 Thor 的接入点越薄越好；`packages/app/src/dual-screen/` 里的东西从不冲突。
 
-## 8. 合回 `thor` 的条件
+## 8. THOR 标记
+
+上游文件里只要动了逻辑，就在改动处（或该组改动的第一行上方）写一行 `// THOR(<主题>): <为什么>`。主题用卡号（`ux-v2 U-02`、`P2-24`）或模块名（`bottom-overlays`、`build-tooling`）。注释里写"为什么需要这行"，不要复述代码。
+
+- 一个文件的改动分成互不相干的几块时，每块各自一条；同一块只写一条，不逐行标。
+- i18n 资源文件（`packages/app/src/i18n/resources/*.ts`）在上游对象里加了键，就在 `console:` 块上方放一条汇总说明（列出涉及的卡），因为键分散整个文件。
+- 纯测试文件也标：测试保护的是 Thor 的行为，上游改契约时先看这些标记。
+- 盘点脚本报"没带 THOR 标记的上游改动 0"，才算标记这件事做完。
+
+## 9. 合回 `thor` 的条件
 
 同时满足才可以：
 
 1. 第 4 节检查清单全绿（允许第 6 节的环境性失败，但要写清数量与原因）。
 2. 第 5 节真机冒烟清单全过，结果写进 `thor-results/<卡号>/SUMMARY.md`。
 3. 上游新增的 state/protocol 字段已覆盖到 Thor 的调用方与测试。
-4. SUMMARY 里明确写出"建议合回"和残余风险。
+4. 盘点脚本报"没带 THOR 标记的上游改动 0"（第 8 节）。
+5. SUMMARY 里明确写出"建议合回"和残余风险。
 
 合回方式与其它卡一致：`sync-upstream-<日期>` 分支先确认包含 `origin/thor`，再快进 `thor`；不做 `--force`。若中间 `thor` 又前进过，重新 merge 一次 `thor` 进来再合。

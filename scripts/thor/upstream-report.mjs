@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// 上游同步盘点：跑一次就知道 `origin/thor` 和 `upstream/main` 分叉多远、
-// Thor 改过哪些上游文件、哪些改动漏了 THOR 标记。
+// 上游同步盘点：跑一次就知道当前分支和 `upstream/main` 分叉多远、Thor 改过哪些上游文件、
+// 哪些改动漏了 THOR 标记。
 //
 // 用法（仓库任意 worktree 内）：
-//   node scripts/thor/upstream-report.mjs                 # 默认 origin/thor vs upstream/main
-//   node scripts/thor/upstream-report.mjs --base origin/thor --upstream upstream/main
+//   node scripts/thor/upstream-report.mjs                 # 默认 HEAD vs upstream/main
+//   node scripts/thor/upstream-report.mjs --base origin/thor   # 从 thor 切分支之前先看分行情况
 //
 // 前置：`git fetch upstream` + `git fetch origin`。
 // 注意：输出里只有 ref 名和仓库内路径，不打印远端 URL（URL 带账号）。
@@ -23,7 +23,7 @@ const THOR_DIRS = [
 const MARKER = "THOR(";
 
 function parseArgs(argv) {
-  const args = { base: "origin/thor", upstream: "upstream/main" };
+  const args = { base: "HEAD", upstream: "upstream/main" };
   for (let i = 0; i < argv.length; i += 1) {
     const key = argv[i];
     const value = argv[i + 1];

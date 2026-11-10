@@ -2,7 +2,7 @@
 
 分支 `sync-upstream-2026-11-10`（worktree `.thor-tmp/p2-22-upstream-sync`，从 `origin/thor` 切出）。流程文档见 `docs/thor/UPSTREAM-SYNC.md`，盘点脚本见 `scripts/thor/upstream-report.mjs`。
 
-结论：**上游 57 个提交合进来了，12 个冲突文件全部按"上游逻辑为准 + Thor 薄接入重新挂上"解决，全仓 typecheck 0 错，Thor 相关测试全绿；建议在真机冒烟通过后合回 `thor`。** 唯一需要人判断的遗留项是 35 个改动没带 `THOR(` 标记的旧文件（第 3 节）。
+结论：**上游 57 个提交合进来了，12 个冲突文件全部按"上游逻辑为准 + Thor 薄接入重新挂上"解决，全仓 typecheck 0 错，Thor 相关测试全绿；建议在真机冒烟通过后合回 `thor`。** 原卡遗留的 35 个无标记上游文件已补齐 `THOR(` 标记（第 3 节），盘点脚本现在报“没带 THOR 标记的上游改动 0”。
 
 ## 1. 上游领先多少
 
@@ -11,9 +11,9 @@
 | 分叉点                 | `b7b38412a`（2026-11-07，"Keep turn footer timing…(#9007)"）                         |
 | 上游 HEAD              | `63ea3e556`（2026-11-10，"test(plugins): isolate failed-update assertions…(#9275)"） |
 | 上游新增提交           | **57**                                                                               |
-| Thor 独有提交          | 459                                                                                  |
+| Thor 独有提交          | 464（含标记提交）                                                                    |
 | 上游改动文件           | 619                                                                                  |
-| Thor 改过的上游文件    | 121（带 `THOR(` 标记 86，无标记 35）                                                 |
+| Thor 改过的上游文件    | 121（带 `THOR(` 标记 **121**，无标记 **0**）                                         |
 | 两边都改过（冲突候选） | 34                                                                                   |
 | 实际冲突文件           | **12**                                                                               |
 
@@ -48,15 +48,33 @@
 - 复杂度上限 20：合并后 `ControlledAgentControls`(21)、`ChatAgentReadyContent`(22)、`openTab`(21) 超限 → 各抽出一个具名小函数（`resolveOverlayCompact`、`resolveTimelineChrome`、`resolveOpenedPreviewState`），没有关规则。
 - Thor 的 `tooltip.bottom-surface.test.tsx` 读 frame 的方式，随上游"surface/holder 分帧"改为合并两个样式元素（断言内容不变）。
 
-## 3. 盘点发现：35 个上游改动没带 THOR 标记（应为 0）
+## 3. THOR 标记：35 个无标记文件已补齐（未标记 0）
 
-`node scripts/thor/upstream-report.mjs` 输出里"没带 THOR 标记的上游改动"是 35 个文件，全部在 `origin/thor` 现有的历史里，不是这次合并引入的。主要几类：
+合并完成时 `node scripts/thor/upstream-report.mjs` 报 35 个"上游改动但没带 `THOR(` 标记"的文件，全部来自这次合并之前的历史。现已补齐（提交 `3c498a7c5`，纯注释、不动逻辑），主题取自 `git log`/`blame` 对应的卡号或提交主题：
 
-- 旧卡改的 UI 与工具文件（`left-sidebar.tsx`、`status-icon.tsx`、`subagents/parent/pill.tsx`、`styles/surface-backdrop.ts`、`utils/time.ts`、`hooks/use-time-ago.ts`）；
-- i18n 资源 `packages/app/src/i18n/resources/*.ts`（9 个，Thor 加了键）；
-- 测试与工具链（`vitest.config.ts`、`test-stubs/*`、若干 `*.test.ts`）、`packages/app/index.ts`、`.gitignore`、`scripts/build-apk.mjs`。
+| 主题                                              | 文件                                                                                                             |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `ux-v2 U-01`                                      | `terminal/runtime/terminal-virtual-keyboard.test.ts`                                                             |
+| `ux-v2 U-02`                                      | `status-icon.tsx`、`status-ring/frame.tsx`、`styles/surface-backdrop.ts`、`workspace-tab-layout.test.ts`         |
+| `ux-v2 T-02`/`T-04`                               | `test-stubs/react-native-unistyles.ts`（字号/行高/图标档位、焦点高亮色）                                         |
+| `T-06`                                            | `utils/time.ts`、`hooks/use-time-ago.ts`、`utils/time.test.ts`、`usage/format.test.ts`、`git/policy.test.ts`     |
+| `R1-06`、`R2-08`、`R2-09`                         | `composer/input/state.test.ts`、`workspace-tab-layout.test.ts`、`i18n/resources.test.ts`                         |
+| `i18n`（九个语言资源文件）                        | `i18n/resources/*.ts`：`console:` 块上方一条汇总，列出 ux-v2 console、T-06、R1-10、R2-09                         |
+| `bottom-overlays`                                 | `ui/menu/menu-root.tsx`、`agent-controls/mode-control.tsx`、`agent-controls/model-sheet.tsx`                     |
+| `bottom-composer`                                 | `composer/actions.test.ts`、`composer/draft/input-draft.live.test.tsx`、`composer/editing-session/index.test.ts` |
+| `preview-binding`                                 | `screens/workspace/workspace-pane-content.test.tsx`                                                              |
+| `ux-v2 P2-24`、`P2-28`                            | `components/left-sidebar.tsx`（`pinnedWorkspaceEntries`）、`subagents/parent/pill.tsx`                           |
+| `dual-mount M2`、`build-tooling M0`、`test-stubs` | `packages/app/index.ts`、`.gitignore`、`scripts/build-apk.mjs`、`vitest.config.ts`                               |
 
-本卡不擅自补标（会给合并增加 35 个文件的噪声），只记录：**下次同步前补标记，或给这几类文件在 `docs/thor/PLAN.md` 里写明"不需要标记的理由"**（例如纯 i18n 键新增、纯测试）。
+验证：盘点脚本的默认 base 改为 `HEAD`（在刚切出的同步分支上等价于 `origin/thor`），重跑输出 **"Thor 改过的上游文件：121（带标记 121，无标记 0）"**；`git diff --check` 干净，`oxfmt --check`/`oxlint` 全绿，app typecheck 0 错，涉及改动的 15 个测试文件 329 用例里只挂 3 个已知的 locale 问题。
+
+**只记录、没动的地方**（按卡要求不动逻辑，留给总设计师决定）：
+
+- `subagents/parent/pill.tsx` 的 `const openParent = parent.open` + `useCallback` 包装只是把 `parent.open` 转一手；它来自 P2-28 的审批抢占，**未验证**是否仍必要，若确实无用可以删掉这几行。
+- `styles/surface-backdrop.ts` + `status-icon.tsx` + `status-ring/frame.tsx` 里的 `surface3` 是 Thor 给"选中顶栏标签"新增的 backdrop token；若上游已有等价 token（或可以复用 `surface2`），这三处能消掉。
+- `scripts/build-apk.mjs` 的 Windows 支持与 `APP_VARIANT` 覆盖对上游同样适用，适合反向提 PR；提了之后这处标记就能删。
+- `packages/app/index.ts`、`.gitignore`、`vitest.config.ts` 是纯接入配置，挪进 Thor 目录就不生效。
+- i18n 资源文件由上游拥有，Thor 的键必须就地加（放不进桥接文件）。
 
 ## 4. 检查结果（证据）
 
@@ -98,9 +116,9 @@
 
 ## 6. 本次产出
 
-- 合并提交 `28c25f3b4`（`sync-upstream-2026-11-10`，已推到 origin）
+- 合并提交 `28c25f3b4`、THOR 标记提交 `3c498a7c5`（`sync-upstream-2026-11-10`，已推到 origin）
 - `scripts/thor/upstream-report.mjs`（`git fetch` 后一条命令出盘点）
-- `docs/thor/UPSTREAM-SYNC.md`（节奏、步骤、冲突原则、检查清单、真机冒烟清单、合回条件、常见冲突点）
+- `docs/thor/UPSTREAM-SYNC.md`（节奏、步骤、冲突原则、检查清单、真机冒烟清单、THOR 标记约定、合回条件、常见冲突点）
 - 本文件
 
 ## 7. 环境备注
