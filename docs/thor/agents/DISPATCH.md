@@ -113,3 +113,9 @@
 - **同一块代码的后续修改发给原会话**，不新开。
 - **真机步骤写成脚本一次跑完**，比如截上下屏、查 crash 缓冲区、冷启动；不要一条 adb、一次 sleep 地来回。等待用轮询条件，不用固定 sleep。
 - **SUMMARY 不超过 60 行**，只写结论、证据文件名和没做完的事。
+
+## 9. 家里的模型分工（用户 11-10）
+
+- DeepSeek（`pi/tk-DEEPSEEK/deepseek-flash`，thinking high）：默认并发 4 个会话。连接偶尔中断，发"从中断处继续"即可接着做。
+- Codex Terra（`codex/gpt-6.1-terra`，thinking high，**模式 `full-access`**）：DeepSeek 满 4 个时，多出来的任务给它；集成、审查、脚本这类任务也给它。创建时在 `settings.modeId` 设 `full-access`，后续提示用 `sessionMode: "full-access"`。
+- worktree 里的检查不要用 junction 借主工作区的 `node_modules`：上游同步后依赖版本可能不同，要在 worktree 里 `npm ci`。
