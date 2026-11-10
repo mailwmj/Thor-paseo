@@ -119,3 +119,4 @@
 - DeepSeek（`pi/tk-DEEPSEEK/deepseek-flash`，thinking high）：默认并发 4 个会话。连接偶尔中断，发"从中断处继续"即可接着做。
 - Codex Terra（`codex/gpt-6.1-terra`，thinking high，**模式 `full-access`**）：DeepSeek 满 4 个时，多出来的任务给它；集成、审查、脚本这类任务也给它。创建时在 `settings.modeId` 设 `full-access`，后续提示用 `sessionMode: "full-access"`。
 - worktree 里的检查不要用 junction 借主工作区的 `node_modules`：上游同步后依赖版本可能不同，要在 worktree 里 `npm ci`。
+- 并行时，收尾只删本会话自己建的临时文件和目录，绝不删 `.thor-tmp` 本身或别的会话的 worktree。每张卡的【收尾】都写这一句。
