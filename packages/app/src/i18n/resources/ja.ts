@@ -46,7 +46,6 @@ export const ja: TranslationResources = {
       status: "ステータス",
       usage: "使用量",
       more: "その他",
-      add: "追加",
       files: "ファイル",
       newAgent: "新規エージェント",
       git: "Git",

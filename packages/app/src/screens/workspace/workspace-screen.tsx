@@ -92,6 +92,7 @@ import {
   useIsThorDualActive,
   resolveTopComposerFullscreen,
 } from "@/dual-top-clean";
+import { requestOpenBrowserUrl } from "@/dual-overlays";
 import {
   openPreferredWorkspacePreview,
   openPreferredWorkspaceTarget,
@@ -3387,11 +3388,18 @@ function WorkspaceScreenContent({
     [createTerminalMutation.isPending, pendingTerminalCreateInput],
   );
   const showCreateBrowserTab = getIsElectron();
+  // THOR(browser): the tab strip's "+" asks the lower screen for an address (card P2-15). The
+  // question lives on that screen, so a build without one offers no such row.
+  const openBrowserUrl = useMemo(
+    () => (isThorDualActive ? requestOpenBrowserUrl : undefined),
+    [isThorDualActive],
+  );
   const newTabLauncher = useMemo<NewTabLauncher>(
     () => ({
       showChanges: isGitCheckout,
       showPullRequest: hasPullRequest,
       showBrowser: showCreateBrowserTab,
+      openBrowserUrl,
       terminalDisabled: createTerminalDisabled,
       launch: launchWorkspaceTab,
     }),
@@ -3400,6 +3408,7 @@ function WorkspaceScreenContent({
       hasPullRequest,
       isGitCheckout,
       launchWorkspaceTab,
+      openBrowserUrl,
       showCreateBrowserTab,
     ],
   );

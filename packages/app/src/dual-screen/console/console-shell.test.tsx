@@ -65,41 +65,6 @@ vi.mock("@/dual-screen/console/open-url-prompt", () => ({
   },
 }));
 
-// The menu engine has its own tests; here the surface is flattened so the "+" menu's rows can be
-// pressed without opening a popover.
-vi.mock("@/components/ui/dropdown-menu", () => ({
-  DropdownMenu: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  DropdownMenuTrigger: ({
-    children,
-    onPress,
-    testID,
-  }: {
-    children: React.ReactNode;
-    onPress?: () => void;
-    testID?: string;
-  }) => (
-    <button type="button" data-testid={testID} onClick={onPress}>
-      {children}
-    </button>
-  ),
-  DropdownMenuContent: ({ children, testID }: { children: React.ReactNode; testID?: string }) => (
-    <div data-testid={testID}>{children}</div>
-  ),
-  DropdownMenuItem: ({
-    children,
-    testID,
-    onSelect,
-  }: {
-    children: React.ReactNode;
-    testID?: string;
-    onSelect?: () => void;
-  }) => (
-    <button type="button" data-testid={testID} onClick={onSelect}>
-      {children}
-    </button>
-  ),
-}));
-
 // The package resolves to its untranspiled `src` entry in this test environment; the console
 // workspaces tab only needs the nestable container to render its rows.
 vi.mock("react-native-draggable-flatlist", () => ({
@@ -428,9 +393,7 @@ describe("ConsoleTabBar", () => {
       root?.render(<ConsoleTabBar alertCount={0} />);
     });
 
-    const addButton = container?.querySelector(
-      '[data-testid="console-tab-add-content"] [data-testid="console-tab-new-agent"]',
-    );
+    const addButton = container?.querySelector('[data-testid="console-tab-new-agent"]');
     expect(addButton).not.toBeNull();
 
     act(() => {
@@ -453,9 +416,7 @@ describe("ConsoleTabBar", () => {
       root?.render(<ConsoleTabBar alertCount={0} />);
     });
 
-    const addButton = container?.querySelector(
-      '[data-testid="console-tab-add-content"] [data-testid="console-tab-new-agent"]',
-    );
+    const addButton = container?.querySelector('[data-testid="console-tab-new-agent"]');
     expect(addButton).not.toBeNull();
 
     act(() => {
@@ -483,9 +444,7 @@ describe("ConsoleTabBar", () => {
       root?.render(<ConsoleTabBar alertCount={0} />);
     });
 
-    const addButton = container?.querySelector(
-      '[data-testid="console-tab-add-content"] [data-testid="console-tab-new-agent"]',
-    );
+    const addButton = container?.querySelector('[data-testid="console-tab-new-agent"]');
     act(() => {
       addButton?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
@@ -511,9 +470,7 @@ describe("ConsoleTabBar", () => {
       root?.render(<ConsoleTabBar alertCount={0} />);
     });
 
-    const addButton = container?.querySelector(
-      '[data-testid="console-tab-add-content"] [data-testid="console-tab-new-agent"]',
-    );
+    const addButton = container?.querySelector('[data-testid="console-tab-new-agent"]');
     act(() => {
       addButton?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
@@ -856,26 +813,6 @@ describe("ConsoleShell", () => {
     // The dock measures the rail and the input frame and lays the page out above them; a strip of
     // its own would be a second reservation the dock knows nothing about.
     expect(container?.querySelector('[data-testid="console-reserved-input-area"]')).toBeNull();
-  });
-
-  it('asks the lower screen for an address from the "+" menu and opens no tab by itself', () => {
-    act(() => {
-      root?.render(<ConsoleTabBar alertCount={0} />);
-    });
-
-    const openUrlRow = container?.querySelector(
-      '[data-testid="console-tab-add-content"] [data-testid="console-tab-open-url"]',
-    );
-    expect(openUrlRow).not.toBeNull();
-
-    act(() => {
-      openUrlRow?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    });
-
-    // THOR(browser): the address question is the lower screen's page; the tab opens from its answer.
-    expect(useConsoleTabStore.getState().urlPrompt).toBe(true);
-    expect(useConsoleTabStore.getState().newAgentPicker).toBe(false);
-    expect(navigateToWorkspaceMock).not.toHaveBeenCalled();
   });
 
   it("stands the URL page in for the tab content while it is open", () => {

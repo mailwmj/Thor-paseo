@@ -41,7 +41,6 @@ export const en = {
       status: "Status",
       usage: "Usage",
       more: "More",
-      add: "Add",
       files: "Files",
       newAgent: "New agent",
       git: "Git",

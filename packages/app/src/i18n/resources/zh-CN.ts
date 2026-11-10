@@ -45,7 +45,6 @@ export const zhCN: TranslationResources = {
       status: "状态",
       usage: "用量",
       more: "更多",
-      add: "添加",
       files: "文件",
       newAgent: "新建 agent",
       git: "Git",

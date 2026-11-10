@@ -5,7 +5,7 @@
 > **未编包、未碰设备、未重启 daemon、未改 daemon 配置、未跑 CLI onboarding。**
 
 **结论先行**：上屏有了原生浏览器标签（`react-native-webview`，复用上游的 `BrowserRecord`、面板注册和标签栏），
-下屏的"+"菜单和命令面板都能问网址并在上屏开标签；打开时按 D2 绑定 agent（复用上游已有的
+上屏标签栏"+"菜单、命令面板、下屏"更多"三处都能问网址并在上屏开标签；打开时按 D2 绑定 agent（复用上游已有的
 `bindPreviewToFocusedAgent` / `latestTopLevelAgentId`，即关口 D 修复第 3 项的规则），右摇杆经 `useUpperScrollSink`
 调 `injectJavaScript` 滚页面，B 在浏览器标签里优先后退网页，加载失败显示一行错误和"重试"。
 7 条要求的代码都在，单测覆盖第 7 条列的五项（另加历史句柄和两条下屏接线）；**标签页本身（WebView 渲染、
@@ -24,7 +24,7 @@
 | `console/open-url-prompt.tsx`（新）               | 下屏"打开网址"页：单行输入（`EditingTextInput`，回车提交）+ 最近地址候选行；不是 `Modal`（下屏的 Modal 会落到上屏）                                   |
 | `console/console-tab-store.ts`                    | 新增 `urlPrompt` / `openUrlPrompt` / `closeUrlPrompt`，与 conversation、picker 一样互斥                                                               |
 | `console/console-shell.tsx`                       | `urlPrompt` 时用 `OpenUrlPrompt` 顶替标签内容                                                                                                         |
-| `console/console-tabbar.tsx`                      | "+"从直接开草稿改为菜单（`新建 agent` / `打开网址`），两行都是既有动作                                                                                |
+| `console/tabs/more-tab.tsx`                       | "更多"列表加第八块"打开网址"（`opens: "ask"`），点一下在下屏弹同一个单行输入，不离屏、不带角标                                                        |
 | `keys/key-table.ts`                               | 上下文加 `browserCanGoBack`，意图加 `browser-back`；`backIntent` 里排在键盘之后、会话页/子页之前                                                      |
 | `keys/press-context.ts`                           | 读取 `browserHistoryCanGoBack()`                                                                                                                      |
 | `keys/apply-intent.ts` / `keys/thor-key-host.tsx` | `browser-back` → `browserHistoryGoBack()`                                                                                                             |
@@ -34,12 +34,15 @@
 
 | 文件                                              | 改动                                                                                                                                                                               |
 | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `workspace-tabs/launcher/internal/catalog.ts`     | 新增 `insertLaunchItemAfter`：把"打开网址"这一行插在"浏览器标签"之后（没有它时落到末尾）                                                                                           |
+| `workspace-tabs/launcher/index.tsx`               | `NewTabLauncher` 加可选 `openBrowserUrl`；仅在菜单形态、且该主机支持 browser 面板时生成 `browser-url` 行                                                                           |
+| `screens/workspace/workspace-screen.tsx`          | 双屏时把 `requestOpenBrowserUrl` 交给标签栏"+"菜单（`isThorDualActive`）                                                                                                           |
 | `desktop/browser/pane/index.tsx`（原生占位→实现） | 原生 WebView 浏览器页：地址行（只读地址 + 后退 + 刷新）、错误行 + 重试、导航/标题/可后退写回同一份 `BrowserRecord`、外链本标签内打开、非 http(s) 交系统、右摇杆 sink、B 的历史句柄 |
 | `desktop/browser/store/state.ts`                  | 新增 `browserTabLabel`（页面标题，没有就用主机名）                                                                                                                                 |
 | `desktop/browser/panel.tsx`                       | 改用 `browserTabLabel`（原私有 `getBrowserLabel` 删除，行为不变）                                                                                                                  |
 | `command-center/workspace-contributions.ts`       | 能力加 `canOpenBrowserUrl`；查询项加 `打开网址`（`rank 3.5`），`run` 调 `requestOpenBrowserUrl()`                                                                                  |
 | `command-center/workspace-registration.tsx`       | `canOpenBrowserUrl: isThorDualActive`（`@/dual-top-clean`，不是 `@/dual-screen`）                                                                                                  |
-| `i18n/resources/*.ts`（9 个语言）                 | `console.tabs.add`、`console.browser.openUrl/addressPlaceholder/invalidAddress`                                                                                                    |
+| `i18n/resources/*.ts`（9 个语言）                 | `console.browser.openUrl/addressPlaceholder/invalidAddress`（三处入口共用同一个标签）                                                                                              |
 
 `git diff` 里上游对 `@/dual-screen` 的新增静态 import：零命中（仍是 `@/dual-overlays` / `@/dual-top-clean` 的
 条件 require 桥）。
@@ -58,34 +61,37 @@
 - **关口 D 第 4 项**：`console/tabs/files-services.tsx` 的"网页服务"行本来就是"只列设备可达地址、拿不到整块不渲染"，
   本轮不动它；它的 `openBrowserTarget` 现在打开真标签而不是系统浏览器。
 
-## 3. 与卡不同的两处写法（请负责人裁决）
+## 3. 裁决与落地（第一版 §3 的两处偏离）
 
-1. **"+"变成了菜单**。卡说"下屏'+'菜单…加'打开网址'"，但这个版本的"+"是直接开草稿的按钮（P2-UX D5、
-   `console-shell.test.tsx` 的既有用例都按这个写）。要让"打开网址"有地方放，只能给它加一层菜单：第一行
-   `新建 agent`（原行为），第二行 `打开网址`。代价是开草稿多一次点击；Start 键仍是一步开草稿。
-   改的是 4 条既有用例的点击目标（先展开菜单），没有删用例。
-2. **B 的优先级**：卡说"浏览器标签内优先后退网页，没有历史时才按原有规则"。我把**键盘**留在它前面——
-   正在打字时 B 是"收起键盘"，这是两块屏上 B 的一贯含义（`key-table.ts` 的 `backIntent` 注释里写了理由）。
-   会话页、更多子页、审批卡、弹层都在浏览器后退之后，与原规则一致。
+1. **下屏"+"（第一版改成两级菜单）——已撤回**。裁决：卡里"下屏'+'菜单"是笔误，下屏"+"按用户定的恢复成一步开草稿，
+   `console-tabbar.tsx` 回到基线，4 条既有用例改回原样（点 `console-tab-new-agent`）。"打开网址"改放三处：
+   - **上屏标签栏的"+"菜单**：新增 `browser-url` 行，和"新建 agent""新建 Terminal"同级同组，排在"浏览器标签"之后
+     （`insertLaunchItemAfter`）；只在双屏生效（`NewTabLauncher.openBrowserUrl` 仅在 `isThorDualActive` 时提供），
+     点了走同一个下屏单行输入。紧凑"新建面板"保持只有标签目标，不加这一行。
+   - **命令面板**：`tab:open-url`（第一版已有，未改）。
+   - **下屏"更多"列表**：第八块"打开网址"（`opens: "ask"`），与"主机""历史"同级，点开同一个单行输入，不离屏、不带角标。
+2. **B 的优先级——接受**：键盘最先，其次网页后退，再次会话页/更多子页；审批卡与弹层仍各自拥有 B。
 
 ## 4. 测试结果
 
 逐文件跑（`packages/app` 下 `npx vitest run --project unit <path>`）：
 
-| 文件                                                    | 用例 | 结果                                                                                              |
-| ------------------------------------------------------- | ---- | ------------------------------------------------------------------------------------------------- |
-| `dual-screen/console/browser-address.test.ts`（新）     | 6    | PASS：补 scheme、拒绝空/带空格/`http://`/`mailto:`/`file:`/`javascript:`、最近去重与上限          |
-| `dual-screen/console/open-browser-target.test.ts`（新） | 4    | PASS：绑定聚焦 agent、退回工作区最近顶层 agent、非法地址不开、无工作区不开                        |
-| `dual-screen/console/browser-history.test.ts`（新）     | 1    | PASS：可见标签作答、退下的旧标签清理不夺走新挂接                                                  |
-| `dual-screen/keys/key-table.test.ts`                    | 33   | PASS（新增 1 条 B 优先级；穷举"B 永不退出应用"扩到 256 种状态并含 `browser-back`）                |
-| `dual-screen/keys/apply-intent.test.ts`                 | 20   | PASS（新增 `browser-back` 一行）                                                                  |
-| `dual-screen/console/console-shell.test.tsx`            | 28   | PASS（新增 2 条：菜单"打开网址"只开页面不开标签、URL 页顶替标签内容；4 条既有用例改为先展开菜单） |
-| `desktop/browser/store/state.test.ts`                   | 19   | PASS（新增 3 条标题回落：有标题、无标题用主机名、无法解析保留原串）                               |
-| `i18n/resources.test.ts`                                | —    | PASS（9 个语言的键集合仍一致）                                                                    |
+| 文件                                                    | 用例 | 结果                                                                                     |
+| ------------------------------------------------------- | ---- | ---------------------------------------------------------------------------------------- |
+| `dual-screen/console/browser-address.test.ts`（新）     | 6    | PASS：补 scheme、拒绝空/带空格/`http://`/`mailto:`/`file:`/`javascript:`、最近去重与上限 |
+| `dual-screen/console/open-browser-target.test.ts`（新） | 4    | PASS：绑定聚焦 agent、退回工作区最近顶层 agent、非法地址不开、无工作区不开               |
+| `dual-screen/console/browser-history.test.ts`（新）     | 1    | PASS：可见标签作答、退下的旧标签清理不夺走新挂接                                         |
+| `dual-screen/keys/key-table.test.ts`                    | 33   | PASS（新增 1 条 B 优先级；穷举"B 永不退出应用"扩到 256 种状态并含 `browser-back`）       |
+| `dual-screen/keys/apply-intent.test.ts`                 | 20   | PASS（新增 `browser-back` 一行）                                                         |
+| `dual-screen/console/console-shell.test.tsx`            | 27   | PASS（新增 1 条：URL 页顶替标签内容；4 条"+"用例已改回基线写法）                         |
+| `dual-screen/console/tabs/more-tab.test.tsx`            | 15   | PASS（新增 1 条："打开网址"只开页面不开标签；列表/64dp/角标三条用例加进第八块）          |
+| `workspace-tabs/launcher/internal/catalog.test.ts`      | 5    | PASS（新增 3 条：插在 anchor 之后、没有 anchor 落末尾、无 extra 不动）                   |
+| `desktop/browser/store/state.test.ts`                   | 19   | PASS（新增 3 条标题回落：有标题、无标题用主机名、无法解析保留原串）                      |
+| `i18n/resources.test.ts`                                | —    | PASS（9 个语言的键集合仍一致）                                                           |
 
 回归：`--project unit` 跑了 `src/dual-screen`、`src/desktop/browser`、`src/command-center`、`src/i18n`、
 `src/workspace-tabs`、`src/stores/workspace-layout-store.test.ts`、`src/screens/workspace`、`src/dual-overlays.test.ts`
-——**127 个文件 / 1263 用例全通过**（含 `assembly.test.tsx` 的"开关关闭时不求值 `src/dual-screen/`"守护）。
+——**127 个文件 / 1266 用例全通过**（含 `assembly.test.tsx` 的"开关关闭时不求值 `src/dual-screen/`"守护）。
 `dual-overlays.test.ts` 需要给新桥补一个同形的桩（开关打开时该文件会同时要求所有双屏模块），第二个提交补上。
 
 检查：
@@ -99,7 +105,8 @@
 
 ## 5. 真机验收步骤清单（下一轮统一做）
 
-1. 编包后在设备上开双屏；下屏底栏点"+"→`打开网址`，输入 `devbox.example.ts.net:3000` 回车。
+1. 编包后在设备上开双屏；三个入口任选一个（上屏标签栏"+"菜单的"打开网址"、命令面板搜"网址"、下屏"更多"列表的"打开网址"），
+   输入 `devbox.example.ts.net:3000` 回车。
    期望：上屏新开浏览器标签，标题是页面标题（无标题时是主机名），地址行只显示地址。
 2. 在下屏输入框打字：占位应是"回复 <当时上屏那个 agent>"，发送后该 agent 收到消息（D2）。
    同一个流程改从上屏聚焦终端再开一次：占位应是该工作区最近活动的顶层 agent。
@@ -112,13 +119,13 @@
 8. 重启应用：最近地址仍在，下拉/列表里是最近 5 条且新的在前。
 9. 更多 → 文件：有可达地址的服务行时点它，应打开浏览器标签（需 daemon 侧能提供非 `.localhost`、
    非 `127.0.0.1` 的地址；关口 D 的待补测项）。
-10. 命令面板搜"网址/URL"：有"打开网址"，选中后下屏弹出同一页。
+10. 下屏"+"仍是一步开草稿（不该出现菜单）；上屏标签栏"+"菜单里能看到"打开网址"。
 
 ## 6. 没做的事 / 未验证
 
 1. **浏览器页本身没有渲染级测试**：仓库的 node 单测环境没有 `react-native-webview`，所以 WebView 的
    标题回写、错误行、`injectJavaScript` 滚动、外链分流**只有类型和静态检查覆盖**，行为要在真机看（第 5 节）。
-2. **未编包、未上真机**（卡的要求）。所以"上屏真的能开网页"、"下屏菜单在 538dp 宽下排版正确"、
+2. **未编包、未上真机**（卡的要求）。所以"上屏真的能开网页"、"下屏'更多'第八块在 538dp 宽下排版正确"、
    "URL 页里 `EditingTextInput` 自动弹键盘"都**未验证**。
 3. **`browser` 面板的 favicon 在 Android 上没有**（`BrowserRecord.faviconUrl` 没被原生页写），标签图标是
    `Globe`；卡没要求，未补。

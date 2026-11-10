@@ -46,7 +46,6 @@ export const ptBR: TranslationResources = {
       status: "Status",
       usage: "Uso",
       more: "Mais",
-      add: "Adicionar",
       files: "Arquivos",
       newAgent: "Novo agente",
       git: "Git",

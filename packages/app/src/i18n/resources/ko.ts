@@ -45,7 +45,6 @@ export const ko: TranslationResources = {
       status: "상태",
       usage: "사용량",
       more: "더 보기",
-      add: "추가",
       files: "파일",
       newAgent: "새 에이전트",
       git: "Git",

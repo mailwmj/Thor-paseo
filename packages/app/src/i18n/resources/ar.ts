@@ -45,7 +45,6 @@ export const ar: TranslationResources = {
       status: "الحالة",
       usage: "الاستخدام",
       more: "المزيد",
-      add: "إضافة",
       files: "الملفات",
       newAgent: "وكيل جديد",
       git: "Git",

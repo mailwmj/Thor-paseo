@@ -46,7 +46,6 @@ export const fr: TranslationResources = {
       status: "État",
       usage: "Utilisation",
       more: "Plus",
-      add: "Ajouter",
       files: "Fichiers",
       newAgent: "Nouvel agent",
       git: "Git",

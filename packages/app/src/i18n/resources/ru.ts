@@ -46,7 +46,6 @@ export const ru: TranslationResources = {
       status: "Статус",
       usage: "Использование",
       more: "Ещё",
-      add: "Добавить",
       files: "Файлы",
       newAgent: "Новый агент",
       git: "Git",
