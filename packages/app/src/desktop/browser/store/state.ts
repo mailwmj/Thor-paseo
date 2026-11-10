@@ -104,6 +104,27 @@ export function normalizeBrowserUrl(value: string | null | undefined): string {
   return `https://${trimmed}`;
 }
 
+/**
+ * The name a browser tab shows in the tab strip: the page's own title, or the host it was loaded
+ * from when the page has none (a blank title is common until the document arrives).
+ *
+ * THOR(browser): moved here from the pane descriptor so the native pane, which reports the page's
+ * title back into the record, names it the same way.
+ */
+export function browserTabLabel(input: { title: string; url: string }): string {
+  const title = input.title.trim();
+  if (title) {
+    return title;
+  }
+
+  try {
+    const parsed = new URL(input.url);
+    return parsed.hostname || input.url;
+  } catch {
+    return input.url;
+  }
+}
+
 export function createBrowserRecord(input: {
   browserId: string;
   initialUrl: string | null | undefined;

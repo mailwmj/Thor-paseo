@@ -45,6 +45,7 @@ export const zhCN: TranslationResources = {
       status: "状态",
       usage: "用量",
       more: "更多",
+      add: "添加",
       files: "文件",
       newAgent: "新建 agent",
       git: "Git",
@@ -53,6 +54,11 @@ export const zhCN: TranslationResources = {
       commitsToPush: "{{count}} 个提交",
       filesChanged: "{{count}} 个文件有改动",
       commitMessageAuto: "提交信息自动生成",
+    },
+    browser: {
+      openUrl: "打开网址",
+      addressPlaceholder: "devbox.example.ts.net:3000",
+      invalidAddress: "这不是一个网址",
     },
     newAgent: {
       chooseWorkspace: "选择工作区",

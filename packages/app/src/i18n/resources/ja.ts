@@ -46,6 +46,7 @@ export const ja: TranslationResources = {
       status: "ステータス",
       usage: "使用量",
       more: "その他",
+      add: "追加",
       files: "ファイル",
       newAgent: "新規エージェント",
       git: "Git",
@@ -54,6 +55,11 @@ export const ja: TranslationResources = {
       commitsToPush: "{{count}} 件のコミット",
       filesChanged: "{{count}} 件のファイルを変更",
       commitMessageAuto: "コミットメッセージは自動生成されます",
+    },
+    browser: {
+      openUrl: "URL を開く",
+      addressPlaceholder: "devbox.example.ts.net:3000",
+      invalidAddress: "URL として認識できません",
     },
     newAgent: {
       chooseWorkspace: "ワークスペースを選択",

@@ -27,6 +27,8 @@ export interface ThorKeyHandlers {
   dismissOverlay(): void;
   closeConversation(): void;
   closeMoreSubpage(): void;
+  /** THOR(browser): the upper browser tab goes back one page in its own history. */
+  browserBack(): void;
   approvalAllow(): void;
   approvalDeny(): void;
   /** The lower screen's focus cursor, one step in a direction (UX-v2 card T-04). */
@@ -72,6 +74,9 @@ export function applyThorKeyIntent(intent: ThorKeyIntent, handlers: ThorKeyHandl
       return;
     case "close-more-subpage":
       handlers.closeMoreSubpage();
+      return;
+    case "browser-back":
+      handlers.browserBack();
       return;
     case "approval-allow":
       handlers.approvalAllow();

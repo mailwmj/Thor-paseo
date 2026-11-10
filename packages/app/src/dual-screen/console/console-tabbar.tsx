@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
@@ -6,13 +6,17 @@ import {
   Activity,
   CircleGauge,
   Ellipsis,
+  Globe,
   Layers,
   MessageSquare,
   Plus,
+  UserRoundPlus,
   type LucideIcon,
 } from "lucide-react-native";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { SegmentedControl, type SegmentedControlOption } from "@/components/ui/segmented-control";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { ICON_SIZE } from "@/styles/theme";
 import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
 import {
   iconButtonChromeGlyphSize,
@@ -45,6 +49,14 @@ const CONSOLE_TABS: readonly TabDescriptor[] = [
 ] as const;
 
 const ThemedPlus = withUnistyles(Plus);
+const ThemedUserRoundPlus = withUnistyles(UserRoundPlus);
+const ThemedGlobe = withUnistyles(Globe);
+
+/** The two "+" menu rows' glyphs, muted like every other leading icon in a menu. */
+const NEW_AGENT_LEADING = (
+  <ThemedUserRoundPlus size={ICON_SIZE.lg} uniProps={mutedIconColorMapping} />
+);
+const OPEN_URL_LEADING = <ThemedGlobe size={ICON_SIZE.lg} uniProps={mutedIconColorMapping} />;
 
 interface ConsoleTabBarProps {
   alertCount?: number;
@@ -139,7 +151,7 @@ export function ConsoleTabBar({
         style={styles.segmentedOverride}
         testID="console-tabbar"
       />
-      <AddAgentButton />
+      <AddMenuButton />
     </View>
   );
 }
@@ -167,30 +179,58 @@ function ThorTabSegment({ id, select }: { id: string; select: () => void }) {
 }
 
 /**
- * The "+" at the end of the tab bar. A new agent is an upper-screen draft tab (P2-UX D5), so this
- * reuses the upstream "new agent" path and parks the lower screen on its input surface. With no
- * workspace on the upper screen there is nowhere to put the draft, so the lower screen asks which
- * one first (card step 1); the draft then opens from the picker's own answer.
+ * The "+" at the end of the tab bar: the two things it can open on the upper screen.
+ *
+ * A new agent is an upper-screen draft tab (P2-UX D5), so the first entry reuses the upstream "new
+ * agent" path and parks the lower screen on its input surface. The second is the browser tab's own
+ * entry (P2-15): the lower screen asks for an address and the upper screen opens it. With no
+ * workspace on the upper screen a draft has nowhere to go, and then the first entry asks which
+ * workspace first (card step 1); the draft then opens from the picker's own answer.
  */
-function AddAgentButton() {
+function AddMenuButton() {
   const { t } = useTranslation();
   const selection = useVisibleWorkspace().selection;
-  const label = t("console.tabs.newAgent");
+  const [open, setOpen] = useState(false);
+  const openUrlPrompt = useConsoleTabStore((state) => state.openUrlPrompt);
 
   // The same entry Start uses (P2-UX §4): the conversation page steps aside, then the draft or the
   // workspace picker.
-  const handlePress = useCallback(() => {
+  const handleNewAgent = useCallback(() => {
     startNewAgentFromConsole(selection);
   }, [selection]);
 
   return (
-    <ToolbarButton label={label} onPress={handlePress} round testID="console-tab-new-agent">
-      <ThemedPlus
-        size={iconButtonChromeGlyphSize("small")}
-        strokeWidth={1.5}
-        uniProps={mutedIconColorMapping}
-      />
-    </ToolbarButton>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
+      <ToolbarButton kind="menu" label={t("console.tabs.add")} round testID="console-tab-add">
+        <ThemedPlus
+          size={iconButtonChromeGlyphSize("small")}
+          strokeWidth={1.5}
+          uniProps={mutedIconColorMapping}
+        />
+      </ToolbarButton>
+      <DropdownMenuContent
+        side="bottom"
+        align="end"
+        offset={4}
+        width={220}
+        testID="console-tab-add-content"
+      >
+        <DropdownMenuItem
+          testID="console-tab-new-agent"
+          leading={NEW_AGENT_LEADING}
+          onSelect={handleNewAgent}
+        >
+          {t("console.tabs.newAgent")}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          testID="console-tab-open-url"
+          leading={OPEN_URL_LEADING}
+          onSelect={openUrlPrompt}
+        >
+          {t("console.browser.openUrl")}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

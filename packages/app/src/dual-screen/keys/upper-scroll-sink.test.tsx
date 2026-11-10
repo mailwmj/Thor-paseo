@@ -33,6 +33,7 @@ const FREE_SCREEN: ThorKeyContext = {
   terminal: null,
   terminalPassThrough: true,
   focusVisible: false,
+  browserCanGoBack: false,
 };
 
 const steps: string[] = [];

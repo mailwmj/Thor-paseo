@@ -45,6 +45,7 @@ export const ar: TranslationResources = {
       status: "الحالة",
       usage: "الاستخدام",
       more: "المزيد",
+      add: "إضافة",
       files: "الملفات",
       newAgent: "وكيل جديد",
       git: "Git",
@@ -53,6 +54,11 @@ export const ar: TranslationResources = {
       commitsToPush: "{{count}} commits",
       filesChanged: "{{count}} ملفات معدّلة",
       commitMessageAuto: "تُنشأ رسالة الـ commit تلقائيًا",
+    },
+    browser: {
+      openUrl: "فتح عنوان URL",
+      addressPlaceholder: "devbox.example.ts.net:3000",
+      invalidAddress: "هذا ليس عنوانًا",
     },
     newAgent: {
       chooseWorkspace: "اختيار مساحة العمل",

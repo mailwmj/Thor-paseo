@@ -86,6 +86,36 @@ export const useTopTabFlash: typeof import("./dual-screen/console/conversation/f
  */
 const useUpperScrollSinkOff = (): void => {};
 
+/**
+ * THOR(browser): the visible browser tab's own history, for the B key (card P2-15). The desktop
+ * pane has no phone equivalent, so this is the native one: it registers while the tab is on
+ * screen and detaches when it is not. With the switch off nothing registers, so B keeps its
+ * ordinary layers.
+ */
+const attachBrowserHistoryOff = (): (() => void) => () => {};
+
+export const attachThorBrowserHistory: typeof import("./dual-screen/console/browser-history").attachBrowserHistory =
+  THOR_DUAL_ENABLED
+    ? // oxlint-disable-next-line import/no-commonjs -- Conditional require keeps dual-screen out of ordinary builds.
+      (
+        require("./dual-screen/console/browser-history") as typeof import("./dual-screen/console/browser-history")
+      ).attachBrowserHistory
+    : attachBrowserHistoryOff;
+
+/**
+ * THOR(browser): the lower screen's "open URL" page, asked for from an upper-screen entry (the
+ * command palette's row). A no-op with the switch off, where the caller never offers the row.
+ */
+export function requestOpenBrowserUrl(): void {
+  if (!THOR_DUAL_ENABLED) return;
+  // oxlint-disable-next-line import/no-commonjs -- Conditional require keeps dual-screen out of ordinary builds.
+  (
+    require("./dual-screen/console/console-tab-store") as typeof import("./dual-screen/console/console-tab-store")
+  ).useConsoleTabStore
+    .getState()
+    .openUrlPrompt();
+}
+
 export const useUpperScrollSink: typeof import("./dual-screen/keys/upper-scroll-sink").useUpperScrollSink =
   THOR_DUAL_ENABLED
     ? // oxlint-disable-next-line import/no-commonjs -- Conditional require keeps dual-screen out of ordinary builds.

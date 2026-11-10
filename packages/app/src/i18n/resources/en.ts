@@ -41,6 +41,7 @@ export const en = {
       status: "Status",
       usage: "Usage",
       more: "More",
+      add: "Add",
       files: "Files",
       newAgent: "New agent",
       git: "Git",
@@ -49,6 +50,11 @@ export const en = {
       commitsToPush: "{{count}} commits",
       filesChanged: "{{count}} files changed",
       commitMessageAuto: "Commit message is generated automatically",
+    },
+    browser: {
+      openUrl: "Open URL",
+      addressPlaceholder: "devbox.example.ts.net:3000",
+      invalidAddress: "That is not an address",
     },
     newAgent: {
       chooseWorkspace: "Choose workspace",

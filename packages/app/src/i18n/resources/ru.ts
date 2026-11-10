@@ -46,6 +46,7 @@ export const ru: TranslationResources = {
       status: "Статус",
       usage: "Использование",
       more: "Ещё",
+      add: "Добавить",
       files: "Файлы",
       newAgent: "Новый агент",
       git: "Git",
@@ -54,6 +55,11 @@ export const ru: TranslationResources = {
       commitsToPush: "{{count}} коммитов",
       filesChanged: "Изменено файлов: {{count}}",
       commitMessageAuto: "Сообщение коммита создаётся автоматически",
+    },
+    browser: {
+      openUrl: "Открыть URL",
+      addressPlaceholder: "devbox.example.ts.net:3000",
+      invalidAddress: "Это не адрес",
     },
     newAgent: {
       chooseWorkspace: "Выбрать рабочее пространство",

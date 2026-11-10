@@ -46,6 +46,7 @@ export const ptBR: TranslationResources = {
       status: "Status",
       usage: "Uso",
       more: "Mais",
+      add: "Adicionar",
       files: "Arquivos",
       newAgent: "Novo agente",
       git: "Git",
@@ -54,6 +55,11 @@ export const ptBR: TranslationResources = {
       commitsToPush: "{{count}} commits",
       filesChanged: "{{count}} arquivos alterados",
       commitMessageAuto: "A mensagem do commit é gerada automaticamente",
+    },
+    browser: {
+      openUrl: "Abrir URL",
+      addressPlaceholder: "devbox.example.ts.net:3000",
+      invalidAddress: "Isso não é um endereço",
     },
     newAgent: {
       chooseWorkspace: "Escolher espaço de trabalho",

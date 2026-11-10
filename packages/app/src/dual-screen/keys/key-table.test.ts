@@ -21,6 +21,7 @@ const FREE: ThorKeyContext = {
   terminal: null,
   terminalPassThrough: true,
   focusVisible: false,
+  browserCanGoBack: false,
 };
 
 function press(keyName: string, context: Partial<ThorKeyContext> = {}): ThorKeyIntent | null {
@@ -357,6 +358,30 @@ describe("B walks back one layer at a time and never leaves the app", () => {
     expect(press("BUTTON_B")).toEqual({ kind: "none" });
   });
 
+  // THOR(browser): a browser tab's own history is the first layer inside that tab (card P2-15).
+  it("goes back inside the browser page before it touches any layer of the app", () => {
+    const browser = { browserCanGoBack: true };
+    expect(press("BUTTON_B", browser)).toEqual({ kind: "browser-back" });
+    expect(
+      press("BUTTON_B", { ...browser, conversationOpen: true, moreSubpageOpen: true }),
+    ).toEqual({ kind: "browser-back" });
+    // Typing is the one thing B still answers first: the hand on the keyboard is asking for it.
+    expect(press("BUTTON_B", { ...browser, keyboardVisible: true })).toEqual({
+      kind: "dismiss-keyboard",
+    });
+    // An approval card and an overlay keep their own B, as they do everywhere else.
+    expect(press("BUTTON_B", { ...browser, approvalVisible: true })).toEqual({
+      kind: "approval-deny",
+    });
+    expect(press("BUTTON_B", { ...browser, overlayVisible: true })).toEqual({
+      kind: "dismiss-overlay",
+    });
+    // No history left: the ordinary rules, unchanged.
+    expect(press("BUTTON_B", { browserCanGoBack: false, conversationOpen: true })).toEqual({
+      kind: "close-conversation",
+    });
+  });
+
   it("has no intent that exits: every state B can be in is a dismissal", () => {
     // One state per combination of the five facts the lower screen can report — with and without a
     // terminal holding the editor, and with pass-through on and off.
@@ -367,7 +392,7 @@ describe("B walks back one layer at a time and never leaves the app", () => {
     ];
     const states: ThorKeyContext[] = [];
     for (const extra of facts) {
-      for (let index = 0; index < 128; index += 1) {
+      for (let index = 0; index < 256; index += 1) {
         states.push({
           keyboardVisible: (index & 1) !== 0,
           approvalVisible: (index & 2) !== 0,
@@ -378,6 +403,7 @@ describe("B walks back one layer at a time and never leaves the app", () => {
           // The card that holds the cross is a separate fact from the request being pending: a
           // lower screen can show a card the cursor never entered.
           focusTrapActive: (index & 64) !== 0,
+          browserCanGoBack: (index & 128) !== 0,
           ...extra,
         });
       }
@@ -388,6 +414,7 @@ describe("B walks back one layer at a time and never leaves the app", () => {
       "dismiss-overlay",
       "close-conversation",
       "close-more-subpage",
+      "browser-back",
       "approval-deny",
       "terminal-key",
     ]);

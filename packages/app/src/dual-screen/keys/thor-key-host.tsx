@@ -13,6 +13,7 @@ import {
 import { cancelBottomEditorFocusRetry, focusBottomEditor } from "../composer/editor-focus";
 import { dualLog } from "../dual-screen-connection";
 import { approvalKeyActions } from "../console/approval/approval-key-actions";
+import { browserHistoryGoBack } from "../console/browser-history";
 import { useConsoleTabStore } from "../console/console-tab-store";
 import { startNewAgentFromConsole } from "../console/open-new-agent-draft";
 import { useConsoleWorkspacesModel } from "../console/workspaces-model";
@@ -132,6 +133,11 @@ export function ThorKeyHost() {
       },
       closeMoreSubpage: () => {
         useConsoleTabStore.getState().setMoreSubpage(null);
+      },
+      browserBack: () => {
+        // THOR(browser): B inside a browser tab is the page's own Back until it has no history left
+        // (P2-15); the tab itself stays open, which is what makes it a layer, not a closure.
+        browserHistoryGoBack();
       },
       approvalAllow: () => {
         approvalKeyActions.respond("allow");

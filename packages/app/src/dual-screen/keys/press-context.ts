@@ -4,6 +4,7 @@ import { buildWorkspaceTabPersistenceKey } from "@/workspace-tabs/model";
 import { resolveBottomComposerTarget } from "@/workspace-tabs/bottom-composer-target";
 import type { TerminalSurfaceTarget } from "@/terminal/runtime/terminal-surface-input";
 import { useBottomApprovalStore } from "../console/approval/bottom-approval-store";
+import { browserHistoryCanGoBack } from "../console/browser-history";
 import { useConsoleTabStore } from "../console/console-tab-store";
 import { useDualScreenStore } from "../dual-screen-store";
 import { thorFocus } from "../focus/focus-store";
@@ -31,6 +32,7 @@ export function readThorKeyContext(): ThorKeyContext {
     terminalPassThrough: terminalPassThroughMode.getEnabled(),
     focusVisible: thorFocus.getSnapshot().visible,
     focusTrapActive: thorFocus.hasTrap(),
+    browserCanGoBack: browserHistoryCanGoBack(),
   };
 }
 
