@@ -79,6 +79,22 @@ export const useTopTabFlash: typeof import("./dual-screen/console/conversation/f
     : () => false;
 
 /**
+ * THOR(right-stick): the upper screen's right stick scrolls the surface that calls this — the
+ * timeline and the read-only file preview do (card P2-14b). A hook, not a bare attach, because it
+ * has to read which surface the calling tree belongs to before attaching; with the switch off it
+ * attaches nothing, so an ordinary build behaves as it always did.
+ */
+const useUpperScrollSinkOff = (): void => {};
+
+export const useUpperScrollSink: typeof import("./dual-screen/keys/upper-scroll-sink").useUpperScrollSink =
+  THOR_DUAL_ENABLED
+    ? // oxlint-disable-next-line import/no-commonjs -- Conditional require keeps dual-screen out of ordinary builds.
+      (
+        require("./dual-screen/keys/upper-scroll-sink") as typeof import("./dual-screen/keys/upper-scroll-sink")
+      ).useUpperScrollSink
+    : useUpperScrollSinkOff;
+
+/**
  * THOR(ux-v2) U-03: the top tab rail's right end names the focused workspace. `null` with the
  * switch off, where the tab strip is one of several ways to orient and the rail has room to spare.
  */

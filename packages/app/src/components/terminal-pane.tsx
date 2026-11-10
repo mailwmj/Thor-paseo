@@ -3,6 +3,9 @@ import type { TerminalFindResult } from "@/terminal/runtime/terminal-emulator-ru
 import type { TerminalCharacterWidths } from "@/terminal/character-widths";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { useRetainedPanelActive } from "@/components/retained-panel";
+// THOR(right-stick): the upper screen's right stick scrolls this terminal's scrollback while its tab
+// is the visible one (card P2-14b).
+import { useUpperScrollSink } from "@/dual-overlays";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as Clipboard from "expo-clipboard";
 import {
@@ -378,6 +381,16 @@ export function TerminalPane({
   const isLocalHost = useIsLocalDaemon(serverId);
   useBlockMobilePanelOpenGestures(isMobile && isWorkspaceFocused && isPaneFocused && hasSelection);
   const emulatorRef = useRef<TerminalEmulatorHandle>(null);
+  // THOR(right-stick): the terminal tab's scrollback answers the right stick while it is the visible
+  // tab (card P2-14b). The emulator already owns the motion for a finger drag over the grid — the
+  // same `applyScroll` moves it here — so the stick only has to hand it steps.
+  useUpperScrollSink(
+    useMemo(
+      () => ({ scrollBy: (deltaDp: number) => emulatorRef.current?.scrollBy?.(deltaDp) }),
+      [],
+    ),
+    retainedPanelActive,
+  );
   const findRef = useRef<TerminalPaneFindHandle>(null);
   const handleFindRequest = useCallback(() => findRef.current?.open(), []);
   const handleFindResult = useCallback(

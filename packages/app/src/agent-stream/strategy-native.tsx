@@ -395,6 +395,44 @@ function NativeStreamViewport(props: StreamRenderInput & { strategy: StreamStrat
     };
   }, [clearPendingUserScrollEnd, evaluateHistoryStart]);
 
+  // THOR(right-stick): the upper screen's right stick scrolls this list while this tab is the
+  // visible one (card P2-14b). A stick scroll is the user's scroll, not the end pin's: the gesture
+  // takes the viewport from following at its first step, exactly as `onScrollBeginDrag` does, so
+  // rows that stream in while the stick is held grow below the viewport instead of pulling the list
+  // back to the end. It hands the viewport back on its last step, and following then resumes only
+  // from the end — the same terms a release on the finger gets.
+  const stickScrollActiveRef = useRef(false);
+  const beginStickScroll = useStableEvent(() => {
+    if (stickScrollActiveRef.current) return;
+    stickScrollActiveRef.current = true;
+    disclosureHold.cancel();
+    bottomAnchorController.beginUserScroll();
+  });
+  const stickScrollBy = useStableEvent((deltaDp: number) => {
+    const metrics = streamViewportMetricsRef.current;
+    if (metrics.viewportHeight <= 0 || metrics.contentHeight <= 0) return;
+    const maxOffsetY = Math.max(0, metrics.contentHeight - metrics.viewportHeight);
+    const nextOffsetY = Math.min(maxOffsetY, Math.max(0, metrics.offsetY + deltaDp));
+    if (nextOffsetY === metrics.offsetY) return;
+    const list = listRef.current;
+    list?.cancelScroll();
+    // The object `scrollToBottom` drives too: LegendList's own JS-side aiming runs ahead of what the
+    // list has mounted, and one frame's offset does not need it.
+    (list?.getNativeScrollRef() as ScrollView | undefined)?.scrollTo({
+      y: nextOffsetY,
+      animated: false,
+    });
+    // The step is the offset until the list reports the scroll it produced; a step clamped at an
+    // edge produces no event at all, and the next one must not be measured from the stale offset.
+    scrollOffsetYRef.current = nextOffsetY;
+    streamViewportMetricsRef.current = { ...metrics, offsetY: nextOffsetY };
+  });
+  const endStickScroll = useStableEvent(() => {
+    if (!stickScrollActiveRef.current) return;
+    stickScrollActiveRef.current = false;
+    bottomAnchorController.endUserScroll({ isAtEnd: isAtEnd() });
+  });
+
   useEffect(() => {
     const handle: StreamViewportHandle = {
       scrollToBottom: (reason = "jump-to-bottom") => {
@@ -407,6 +445,9 @@ function NativeStreamViewport(props: StreamRenderInput & { strategy: StreamStrat
         bottomAnchorController.prepareForStickyViewportChange();
       },
       holdRow,
+      scrollBy: (deltaDp) => stickScrollBy(deltaDp),
+      stickScrollBegin: () => beginStickScroll(),
+      stickScrollEnd: () => endStickScroll(),
     };
     viewportRef.current = handle;
     return () => {
@@ -414,7 +455,15 @@ function NativeStreamViewport(props: StreamRenderInput & { strategy: StreamStrat
         viewportRef.current = null;
       }
     };
-  }, [agentId, bottomAnchorController, holdRow, viewportRef]);
+  }, [
+    agentId,
+    beginStickScroll,
+    bottomAnchorController,
+    endStickScroll,
+    holdRow,
+    stickScrollBy,
+    viewportRef,
+  ]);
 
   // The scroll-to-bottom button shows whenever following would not resume on its own. A detached
   // list resumes only from the end, so the button shows anywhere short of it. While following, the

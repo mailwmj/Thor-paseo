@@ -1,8 +1,19 @@
-import { memo, useEffect, useRef, useState } from "react";
-import { FlatList, Text, View, type ListRenderItem } from "react-native";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  FlatList,
+  Text,
+  View,
+  type ListRenderItem,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import type { HighlightToken } from "@getpaseo/highlight";
 import { syntaxTokenStyleFor } from "@/styles/syntax-token-styles";
+import { useRetainedPanelActive } from "@/components/retained-panel";
+// THOR(right-stick): the upper screen's right stick scrolls this preview while its tab is the
+// visible one (card P2-14b).
+import { useUpperScrollSink } from "@/dual-overlays";
 import type { WorkspaceFileLocation } from "@/workspace/file-open";
 import type { EditorVisualTheme } from "../editor/extensions.web";
 import { FilePanelLoading } from "../../loading";
@@ -34,6 +45,24 @@ export function FileSourceView({
   presentation,
 }: FileSourceViewProps) {
   const listRef = useRef<FlatList<HighlightToken[]>>(null);
+  // THOR(right-stick): the preview scrolls by offset, and a preview that follows nothing needs no
+  // more than the offset its own scroll events last reported.
+  const offsetYRef = useRef(0);
+  const isActive = useRetainedPanelActive();
+  const stickScrollSink = useMemo(
+    () => ({
+      scrollBy: (deltaDp: number) => {
+        const nextOffsetY = Math.max(0, offsetYRef.current + deltaDp);
+        offsetYRef.current = nextOffsetY;
+        listRef.current?.scrollToOffset({ offset: nextOffsetY, animated: false });
+      },
+    }),
+    [],
+  );
+  useUpperScrollSink(stickScrollSink, isActive);
+  const handleScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    offsetYRef.current = event.nativeEvent.contentOffset.y;
+  }, []);
   const [lines, setLines] = useState<HighlightToken[][] | null>(null);
   // Navigating within the file does not rebuild its lines; a new build starts at the latest line.
   const openingLine = useRef(location.lineStart);
@@ -63,6 +92,8 @@ export function FileSourceView({
       windowSize={9}
       getItemLayout={sourceLineLayout}
       renderItem={renderSourceLine}
+      onScroll={handleScroll}
+      scrollEventThrottle={16}
     />
   );
 }

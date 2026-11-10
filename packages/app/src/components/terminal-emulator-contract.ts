@@ -26,6 +26,10 @@ export interface TerminalEmulatorHandle {
   claimSize: () => void;
   showKeyboard: () => void;
   blur: () => void;
+  // THOR(right-stick): the upper screen's right stick scrolls the scrollback while its tab is the
+  // visible one (card P2-14b). Positive `deltaDp` scrolls towards newer lines; the emulator already
+  // owns that motion for the finger (`TerminalScreenModel.scrollUp/scrollDown`).
+  scrollBy?: (deltaDp: number) => void;
 }
 
 export interface TerminalEmulatorProps {

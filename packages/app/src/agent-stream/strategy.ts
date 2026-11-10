@@ -57,6 +57,13 @@ export interface StreamViewportHandle {
    */
   holdRow: (rowId: string, apply: () => void) => void;
   scrollToMessage?: (messageId: string, occurrence?: ScrollToMessageOccurrence) => void;
+  // THOR(right-stick): the upper screen's right stick drives this surface while its tab is the
+  // visible one (card P2-14b). Positive `deltaDp` scrolls towards newer content. A surface that
+  // follows its end takes `stickScrollBegin` as a drag start and `stickScrollEnd` as a release, so
+  // the stick leaves the list exactly where a finger would.
+  scrollBy?: (deltaDp: number) => void;
+  stickScrollBegin?: () => void;
+  stickScrollEnd?: () => void;
 }
 
 export interface StreamSegmentRenderers {
