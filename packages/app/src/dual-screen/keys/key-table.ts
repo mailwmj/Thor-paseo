@@ -85,6 +85,8 @@ export type ThorKeyIntent =
   | { kind: "dismiss-overlay" }
   | { kind: "close-conversation" }
   | { kind: "close-more-subpage" }
+  // THOR(browser): B walks the page's own history before any layer of the app (P2-15).
+  | { kind: "browser-back" }
   | { kind: "approval-allow" }
   | { kind: "approval-deny" }
   | { kind: "focus-move"; direction: ThorFocusDirection }
@@ -125,6 +127,12 @@ export interface ThorKeyContext {
    * declare their own stops, so the cross belongs to the card.
    */
   focusTrapActive: boolean;
+  /**
+   * THOR(browser): the upper screen's browser tab can go back inside its page (P2-15). B is "one
+   * layer back" everywhere, and inside a browser the page itself is the first layer: a link the
+   * user followed is undone before B reaches the keyboard, the page or the app.
+   */
+  browserCanGoBack: boolean;
 }
 
 export interface ThorKeyPress extends ThorKeyContext {
@@ -154,9 +162,14 @@ function overlayIntent(key: ThorKeyId, press: ThorKeyPress): ThorKeyIntent {
 /**
  * B walks back one layer at a time — keyboard, overlay, page — and has no layer that leaves the
  * app: there is no "exit" intent for it to reach.
+ *
+ * THOR(browser): a browser tab that has history puts the page above those layers (P2-15). The
+ * keyboard still comes first: while someone is typing, B means "put the keyboard away", and a
+ * page's history is not what the hand that just pressed B is asking for.
  */
 function backIntent(press: ThorKeyPress): ThorKeyIntent {
   if (press.keyboardVisible) return { kind: "dismiss-keyboard" };
+  if (press.browserCanGoBack) return { kind: "browser-back" };
   if (press.conversationOpen) return { kind: "close-conversation" };
   if (press.moreSubpageOpen) return { kind: "close-more-subpage" };
   return NONE;

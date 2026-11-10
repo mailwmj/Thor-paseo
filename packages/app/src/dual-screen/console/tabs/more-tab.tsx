@@ -7,6 +7,7 @@ import {
   CalendarClock,
   FolderTree,
   GitBranch,
+  Globe,
   History,
   Search,
   Server,
@@ -49,7 +50,13 @@ type MoreEntry =
   /** Opens a page under this list. */
   | (MoreEntryBase & { id: LowerMorePage; opens: "subpage" })
   /** Opens an upstream surface on the upper screen, which owns its route and its layout. */
-  | (MoreEntryBase & { id: "search" | "settings"; opens: "upper" });
+  | (MoreEntryBase & { id: "search" | "settings"; opens: "upper" })
+  /**
+   * THOR(browser): asks for an address on this screen and opens a browser tab with it (card
+   * P2-15). It is a row of this list like "主机" and "历史", and it keeps the screen it was
+   * entered from.
+   */
+  | (MoreEntryBase & { id: "browserUrl"; opens: "ask" });
 
 /**
  * P2-UX 3b: the lower screen's "More" tab. Entries reuse the upstream i18n labels so the wording
@@ -57,6 +64,8 @@ type MoreEntry =
  *
  * UX-v2 card S-04: read row-first, two tiles per row — Git, 文件 / 历史, 搜索 / 计划, 主机 / 设置 —
  * so the seven tiles fit one screen without scrolling and "设置" lands in the bottom-left corner.
+ * THOR(browser): "打开网址" is the eighth tile and starts the next row (card P2-15); the list is a
+ * `ScrollView`, so the extra row scrolls rather than squeezing the tiles.
  */
 const MORE_ENTRIES: readonly MoreEntry[] = [
   { id: "git", labelKey: "console.tabs.git", icon: GitBranch, opens: "subpage" },
@@ -71,6 +80,7 @@ const MORE_ENTRIES: readonly MoreEntry[] = [
   },
   { id: "hosts", labelKey: "sidebar.actions.hosts", icon: Server, opens: "subpage" },
   { id: "settings", labelKey: "sidebar.actions.settings", icon: Settings, opens: "upper" },
+  { id: "browserUrl", labelKey: "console.browser.openUrl", icon: Globe, opens: "ask" },
 ] as const;
 
 function entryFor(page: LowerMorePage): MoreEntryBase {
@@ -109,6 +119,10 @@ export function ConsoleMoreTab() {
       }
       if (entry.id === "search") {
         setCommandCenterOpen(true);
+        return;
+      }
+      if (entry.id === "browserUrl") {
+        useConsoleTabStore.getState().openUrlPrompt();
         return;
       }
       openSettingsRoot();

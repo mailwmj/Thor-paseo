@@ -59,6 +59,11 @@ export const en = {
       filesChanged: "{{count}} files changed",
       commitMessageAuto: "Commit message is generated automatically",
     },
+    browser: {
+      openUrl: "Open URL",
+      addressPlaceholder: "devbox.example.ts.net:3000",
+      invalidAddress: "That is not an address",
+    },
     newAgent: {
       chooseWorkspace: "Choose workspace",
     },

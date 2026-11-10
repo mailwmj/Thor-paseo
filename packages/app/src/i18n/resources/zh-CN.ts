@@ -63,6 +63,11 @@ export const zhCN: TranslationResources = {
       filesChanged: "{{count}} 个文件有改动",
       commitMessageAuto: "提交信息自动生成",
     },
+    browser: {
+      openUrl: "打开网址",
+      addressPlaceholder: "devbox.example.ts.net:3000",
+      invalidAddress: "这不是一个网址",
+    },
     newAgent: {
       chooseWorkspace: "选择工作区",
     },

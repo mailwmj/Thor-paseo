@@ -172,6 +172,8 @@ describe("upstream overlay imports", () => {
       if (specifier.includes("top/draft-mirror")) return "mock-draft-mirror";
       // THOR(right-stick): the upper screen's stick scroll sink (card P2-14b).
       if (specifier.includes("keys/upper-scroll-sink")) return "mock-upper-scroll-sink";
+      // THOR(browser): the browser tab's own history, for the B key (card P2-15).
+      if (specifier.includes("console/browser-history")) return "mock-browser-history";
       return origResolve(...args);
     };
 
@@ -212,6 +214,8 @@ describe("upstream overlay imports", () => {
               activeTab = "more";
               moreSubpage = subpage;
             },
+            // THOR(browser): the palette's "open URL" row opens this page (card P2-15).
+            openUrlPrompt: vi.fn(),
           }),
         },
       },
@@ -262,6 +266,13 @@ describe("upstream overlay imports", () => {
       loaded: true,
     };
 
+    const attachBrowserHistory = vi.fn(() => () => {});
+    cache["mock-browser-history"] = {
+      id: "mock-browser-history",
+      exports: { attachBrowserHistory },
+      loaded: true,
+    };
+
     try {
       const overlays = await import("@/dual-overlays");
       expect(overlays.resolveOverlayCompactLayout(true)).toBe(true);
@@ -274,6 +285,8 @@ describe("upstream overlay imports", () => {
       expect(overlays.ThorTopDraftMirror).toBe(ThorTopDraftMirrorStub);
       // THOR(right-stick): the stick reaches the stream's scroll sink through the same bridge.
       expect(overlays.useUpperScrollSink).toBe(useUpperScrollSink);
+      // THOR(browser): B's browser history reaches the same module through the same bridge.
+      expect(overlays.attachThorBrowserHistory).toBe(attachBrowserHistory);
       const selection = { providerLabel: "p", modelLabel: null, thinkingLabel: null };
       overlays.publishDraftMirrorSelection("draft:host:draft_1", selection);
       expect(publishDraftMirrorSelection).toHaveBeenCalledWith("draft:host:draft_1", selection);
@@ -301,6 +314,7 @@ describe("upstream overlay imports", () => {
       delete cache["mock-draft-mirror-store"];
       delete cache["mock-draft-mirror"];
       delete cache["mock-upper-scroll-sink"];
+      delete cache["mock-browser-history"];
       vi.resetModules();
     }
   });

@@ -63,6 +63,11 @@ export const ko: TranslationResources = {
       filesChanged: "변경된 파일 {{count}}개",
       commitMessageAuto: "커밋 메시지는 자동으로 생성됩니다",
     },
+    browser: {
+      openUrl: "URL 열기",
+      addressPlaceholder: "devbox.example.ts.net:3000",
+      invalidAddress: "주소로 인식할 수 없습니다",
+    },
     newAgent: {
       chooseWorkspace: "워크스페이스 선택",
     },

@@ -63,6 +63,11 @@ export const ar: TranslationResources = {
       filesChanged: "{{count}} ملفات معدّلة",
       commitMessageAuto: "تُنشأ رسالة الـ commit تلقائيًا",
     },
+    browser: {
+      openUrl: "فتح عنوان URL",
+      addressPlaceholder: "devbox.example.ts.net:3000",
+      invalidAddress: "هذا ليس عنوانًا",
+    },
     newAgent: {
       chooseWorkspace: "اختيار مساحة العمل",
     },

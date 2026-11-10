@@ -27,6 +27,7 @@ import {
 } from "lucide-react-native";
 import { getIsElectron } from "@/constants/platform";
 import { supportsDesktopPaneSplits, useIsCompactFormFactor } from "@/constants/layout";
+import { useIsThorDualActive } from "@/dual-top-clean";
 import { GIT_ACTION_ICONS } from "@/git/action-icons";
 import { useGitActionRunner, useGitActions } from "@/git/use-actions";
 import { useKeyboardShortcutOverrides } from "@/hooks/use-keyboard-shortcut-overrides";
@@ -196,6 +197,8 @@ export function useWorkspaceCommandCenterActions(): void {
   const currentBranch = fields?.currentBranch ?? null;
   const isPinned = fields?.pinnedAt != null;
   const isCompact = useIsCompactFormFactor();
+  // THOR(browser): in dual-screen mode the lower screen can ask for an address (card P2-15).
+  const isThorDualActive = useIsThorDualActive();
   const canPin = useHostFeature(serverId, "workspacePinning");
   const supportsSetupObservation = useHostFeature(serverId, "workspaceSetupObservation");
   const canShowSetup = shouldShowWorkspaceSetup(
@@ -240,6 +243,8 @@ export function useWorkspaceCommandCenterActions(): void {
           newAgent: t("workspace.tabs.actions.newAgent"),
           newTerminal: t("workspace.tabs.actions.newTerminal"),
           newBrowser: t("workspace.tabs.actions.newBrowser"),
+          // THOR(browser): the address question is the lower screen's, so its wording is the console's.
+          openBrowserUrl: t("console.browser.openUrl"),
           splitRight: t("workspace.tabs.actions.splitRight"),
           splitDown: t("workspace.tabs.actions.splitDown"),
           changes: t("workspace.tabs.actions.changes"),
@@ -286,6 +291,7 @@ export function useWorkspaceCommandCenterActions(): void {
         capabilities: {
           canSplitPanes: supportsDesktopPaneSplits() && !isCompact,
           canOpenBrowserTabs: getIsElectron(),
+          canOpenBrowserUrl: isThorDualActive,
           isGit,
           canPin,
           canShowSetup,
@@ -318,6 +324,7 @@ export function useWorkspaceCommandCenterActions(): void {
       isCompact,
       isGit,
       isPinned,
+      isThorDualActive,
       keyboardActionDispatcher,
       labelCatalog,
       overrides,

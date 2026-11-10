@@ -64,6 +64,11 @@ export const ja: TranslationResources = {
       filesChanged: "{{count}} 件のファイルを変更",
       commitMessageAuto: "コミットメッセージは自動生成されます",
     },
+    browser: {
+      openUrl: "URL を開く",
+      addressPlaceholder: "devbox.example.ts.net:3000",
+      invalidAddress: "URL として認識できません",
+    },
     newAgent: {
       chooseWorkspace: "ワークスペースを選択",
     },

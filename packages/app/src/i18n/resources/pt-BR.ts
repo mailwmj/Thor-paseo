@@ -64,6 +64,11 @@ export const ptBR: TranslationResources = {
       filesChanged: "{{count}} arquivos alterados",
       commitMessageAuto: "A mensagem do commit é gerada automaticamente",
     },
+    browser: {
+      openUrl: "Abrir URL",
+      addressPlaceholder: "devbox.example.ts.net:3000",
+      invalidAddress: "Isso não é um endereço",
+    },
     newAgent: {
       chooseWorkspace: "Escolher espaço de trabalho",
     },

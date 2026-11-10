@@ -64,6 +64,11 @@ export const ru: TranslationResources = {
       filesChanged: "Изменено файлов: {{count}}",
       commitMessageAuto: "Сообщение коммита создаётся автоматически",
     },
+    browser: {
+      openUrl: "Открыть URL",
+      addressPlaceholder: "devbox.example.ts.net:3000",
+      invalidAddress: "Это не адрес",
+    },
     newAgent: {
       chooseWorkspace: "Выбрать рабочее пространство",
     },

@@ -1,4 +1,6 @@
 import { actionsWithoutPrimary, type GitAction, type GitActions } from "@/git/policy";
+// THOR(browser): the lower screen owns the address question, so the palette asks it (card P2-15).
+import { requestOpenBrowserUrl } from "@/dual-overlays";
 import type { KeyboardActionDefinition } from "@/keyboard/keyboard-action-dispatcher";
 import type {
   WorkspacePanelPlacement,
@@ -20,6 +22,8 @@ export interface WorkspaceCommandCenterLabels {
   newAgent: string;
   newTerminal: string;
   newBrowser: string;
+  /** THOR(browser): the palette row that asks the lower screen for an address. */
+  openBrowserUrl: string;
   splitRight: string;
   splitDown: string;
   changes: string;
@@ -112,6 +116,8 @@ export interface WorkspaceCommandCenterSource {
   capabilities: {
     canSplitPanes: boolean;
     canOpenBrowserTabs: boolean;
+    /** THOR(browser): the lower screen can ask for an address and open a browser tab (P2-15). */
+    canOpenBrowserUrl: boolean;
     isGit: boolean;
     /** Host supports the `workspacePinning` feature. */
     canPin: boolean;
@@ -567,6 +573,25 @@ function buildCreationContributions(
         action: { id: "workspace.browser.new", scope: "workspace" },
       }),
     );
+  }
+  // THOR(browser): the same browser tab, opened on an address the lower screen asks for. Only the
+  // dual-screen build offers it: a phone has no other screen to ask on.
+  if (source.capabilities.canOpenBrowserUrl) {
+    contributions.push({
+      id: "tab:open-url",
+      group: "workspace",
+      groupRank: -1,
+      rank: 3.5,
+      keywords: ["url", "browser", "web", "open", "address"],
+      visibility: "query",
+      run: () => requestOpenBrowserUrl(),
+      presentation: {
+        kind: "action",
+        title: source.labels.openBrowserUrl,
+        sectionTitle: source.labels.section,
+        icon: source.icons.newBrowser,
+      },
+    });
   }
   return contributions;
 }

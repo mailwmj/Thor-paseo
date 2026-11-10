@@ -14,6 +14,8 @@ const LABELS: Record<string, string> = {
   "sidebar.sections.schedules": "定时任务",
   "sidebar.actions.settings": "设置",
   "common.actions.back": "返回",
+  // THOR(browser): the browser tab's own entry (card P2-15).
+  "console.browser.openUrl": "打开网址",
 };
 
 const HOSTS = [
@@ -139,7 +141,7 @@ function expectEntryList() {
 }
 
 describe("ConsoleMoreTab entry list", () => {
-  it("lists the seven entries row-first: Git, 文件 / 历史, 搜索 / 定时任务, 主机 / 设置", () => {
+  it("lists the entries row-first: Git, 文件 / 历史, 搜索 / 定时任务, 主机 / 设置, 打开网址", () => {
     render(<ConsoleMoreTab />);
     const rows = screen.getAllByRole("button");
     expect(rows.map((row) => row.textContent)).toEqual([
@@ -150,12 +152,23 @@ describe("ConsoleMoreTab entry list", () => {
       "定时任务",
       "主机",
       "设置",
+      // THOR(browser): the browser tab's own entry closes the grid (card P2-15).
+      "打开网址",
     ]);
   });
 
   it("draws every entry as a 64dp tile with no outline", () => {
     render(<ConsoleMoreTab />);
-    for (const id of ["git", "files", "history", "search", "schedules", "hosts", "settings"]) {
+    for (const id of [
+      "git",
+      "files",
+      "history",
+      "search",
+      "schedules",
+      "hosts",
+      "settings",
+      "browserUrl",
+    ]) {
       const tile = screen.getByTestId(`console-more-entry-${id}`);
       expect(parseFloat(tile.style.height)).toBe(THOR_BOTTOM.tileHeight);
       expect(tile.style.borderWidth).toBe("");
@@ -180,9 +193,19 @@ describe("ConsoleMoreTab entry list", () => {
     for (const id of ["search", "settings"]) {
       expect(screen.getByTestId(`console-more-entry-${id}-upper`)).toBeTruthy();
     }
-    for (const id of ["git", "files", "history", "schedules", "hosts"]) {
+    // THOR(browser): the address question stays on this screen, so it carries no corner arrow.
+    for (const id of ["git", "files", "history", "schedules", "hosts", "browserUrl"]) {
       expect(screen.queryByTestId(`console-more-entry-${id}-upper`)).toBeNull();
     }
+  });
+
+  it("asks for an address on this screen and opens no tab by itself (card P2-15)", () => {
+    render(<ConsoleMoreTab />);
+    press("console-more-entry-browserUrl");
+
+    expect(useConsoleTabStore.getState().urlPrompt).toBe(true);
+    expect(useConsoleTabStore.getState().moreSubpage).toBeNull();
+    expectEntryList();
   });
 
   it("opens search on the upper screen and stays on the entry list", () => {
