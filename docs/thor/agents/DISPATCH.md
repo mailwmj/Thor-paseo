@@ -120,3 +120,4 @@
 - Codex Terra（`codex/gpt-6.1-terra`，thinking high，**模式 `full-access`**）：DeepSeek 满 4 个时，多出来的任务给它；集成、审查、脚本这类任务也给它。创建时在 `settings.modeId` 设 `full-access`，后续提示用 `sessionMode: "full-access"`。
 - worktree 里的检查不要用 junction 借主工作区的 `node_modules`：上游同步后依赖版本可能不同，要在 worktree 里 `npm ci`。
 - 并行时，收尾只删本会话自己建的临时文件和目录，绝不删 `.thor-tmp` 本身或别的会话的 worktree。每张卡的【收尾】都写这一句。
+- Terra 对边界条款理解得很严，会在半路停下来：不敢用会清理仓库外缓存的构建脚本，看到"要求 PowerShell 7"就不动手。发给 Terra 的卡加一句：可以直接用 `scripts/thor/*.ps1`，它们清理 Metro/Gradle 缓存、用 JDK/SDK、写系统临时目录都算正常构建；家里只有 PowerShell 5.1，照现有脚本写；遇到疑问按最合理的做法推进，记进 SUMMARY，不要停下来问。
