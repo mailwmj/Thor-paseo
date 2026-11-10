@@ -131,3 +131,11 @@ export function useBottomSurfaceMetrics(): BottomSurface | null {
 export function useBottomImeInset(): number {
   return useDualScreenStore((state) => state.ime.bottomDp);
 }
+
+/**
+ * Epoch of the lower surface, bumped by native every time that window is rebuilt. Anything measured
+ * against the previous surface has to be re-read when this changes (UX-v2 card R2-01).
+ */
+export function useBottomSurfaceGeneration(): number {
+  return useDualScreenStore((state) => state.surface?.generation ?? 0);
+}

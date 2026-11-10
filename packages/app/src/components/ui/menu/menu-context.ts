@@ -2,10 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState } fro
 import { Platform, type View } from "react-native";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { isWeb } from "@/constants/platform";
-import {
-  BOTTOM_SURFACE_PORTAL_HOST,
-  useFloatingPanelPortalHostName,
-} from "@/components/ui/floating-panel-portal";
+import { useFloatingPanelLowerSurface } from "@/components/ui/floating-panel-portal";
 import { useDismissKeyboardOnOpen } from "@/components/ui/keyboard-dismiss";
 import {
   closeSubPage,
@@ -128,9 +125,13 @@ export function useMenuState({
   // opened there presents on the Activity's display, so the menu painted on the upper screen (at
   // the lower screen's coordinates) over a dim layer, and nothing appeared on the lower screen at
   // all. The sheet is drawn into this surface's own portal host, the same path the attachment menu
-  // already takes. The host name, not the window breakpoint, is what says which surface this is.
-  const portalHostName = useFloatingPanelPortalHostName();
-  const bottomSurface = !isWeb && portalHostName === BOTTOM_SURFACE_PORTAL_HOST;
+  // already takes.
+  // THOR(ux-v2 R2-02): the signal is the lower-surface flag, not the portal host name. Both screens
+  // have their own host, and a provider inside a surface may rename it (`screens/workspace` does),
+  // so a name comparison can sheet an upper-screen menu or leave a lower-screen one on the popover
+  // path — the two failures round 2 reported on the upper screen.
+  const lowerSurface = useFloatingPanelLowerSurface();
+  const bottomSurface = !isWeb && lowerSurface;
   const presentation: MenuPresentation =
     bottomSurface || (isCompact && compactMode === "sheet") ? "sheet" : "popover";
 

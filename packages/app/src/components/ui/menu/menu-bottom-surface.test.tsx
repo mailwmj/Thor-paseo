@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 afterEach(() => cleanup());
 
-const surface = vi.hoisted(() => ({ portalHostName: "content-floating-panels" }));
+const surface = vi.hoisted(() => ({ portalHostName: "content-floating-panels", lower: false }));
 
 // The lower surface is native: it is the second RN root of the Activity, which is why its menus
 // cannot use a `Modal` (that presents on the upper display).
@@ -19,6 +19,7 @@ vi.mock("@/components/ui/floating-panel-portal", async () => {
   return {
     ...actual,
     useFloatingPanelPortalHostName: () => surface.portalHostName,
+    useFloatingPanelLowerSurface: () => surface.lower,
   };
 });
 
@@ -41,6 +42,7 @@ function renderMenu(compactMode: "popover" | "sheet") {
 beforeEach(() => {
   vi.stubGlobal("React", React);
   surface.portalHostName = BOTTOM_SURFACE_PORTAL_HOST;
+  surface.lower = true;
 });
 
 describe("menu on the lower surface", () => {
@@ -54,8 +56,27 @@ describe("menu on the lower surface", () => {
     expect(screen.getByTestId("menu-presentation").textContent).toBe("sheet");
   });
 
-  it("leaves a wide surface with the default portal host on the popover", () => {
-    surface.portalHostName = "content-floating-panels";
+  it("sheets on the lower surface even when that surface renamed its portal host", () => {
+    // `screens/workspace` registers a host of its own inside whichever surface renders it. The
+    // surface, not the host name, decides the presentation (R2-02).
+    surface.portalHostName = "workspace-floating-panels:server:workspace";
+    renderMenu("popover");
+    expect(screen.getByTestId("menu-presentation").textContent).toBe("sheet");
+  });
+});
+
+describe("menu on the upper surface", () => {
+  it("keeps the popover, whatever portal host that screen registered", () => {
+    surface.lower = false;
+    renderMenu("popover");
+    expect(screen.getByTestId("menu-presentation").textContent).toBe("popover");
+  });
+
+  it("pops over even when the upper screen owns a named portal host", () => {
+    // The upper screen has its own floating-panel host (F-04) — the round-2 regression this card
+    // came from was a menu reading "not the default host" as "lower surface".
+    surface.lower = false;
+    surface.portalHostName = "workspace-floating-panels:server:workspace";
     renderMenu("popover");
     expect(screen.getByTestId("menu-presentation").textContent).toBe("popover");
   });

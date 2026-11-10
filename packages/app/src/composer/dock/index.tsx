@@ -23,6 +23,10 @@ interface ComposerDockProps {
    * lower screen asks for 8dp; the upper window leaves it to the upstream spacing.
    */
   bottomSpacing?: number;
+  /** Native-only: epoch of the lower window the dock measures against (no web window to rebuild). */
+  surfaceGeneration?: number;
+  /** Native-only: whether a closed keyboard keeps its reserve; see the native dock. */
+  retainKeyboardReserve?: boolean;
 }
 
 export function ComposerDock({
