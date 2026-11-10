@@ -20,6 +20,13 @@ vi.mock("@/workspace-tabs/open-beside", () => ({
   openPreferredWorkspaceTarget: (args: unknown) => openPreferredWorkspaceTargetMock(args),
 }));
 
+// THOR(p2-29): a workspace row opens the workspace's most recently active top-level agent; that
+// ranking is `latest-agent.ts`'s own suite, so this suite drives which id it answers.
+let latestTopLevelAgentId = "ag-7";
+vi.mock("@/workspace-tabs/latest-agent", () => ({
+  latestTopLevelAgentId: () => latestTopLevelAgentId,
+}));
+
 // P2-27: an agent row opens the lower conversation; where that lands is that module's suite.
 const openBottomConversationMock = vi.fn();
 vi.mock("@/dual-screen/console/conversation/open-conversation", () => ({
@@ -200,6 +207,7 @@ describe("ConsoleWorkspacesTab", () => {
     navigateToWorkspaceMock.mockClear();
     openPreferredWorkspaceTargetMock.mockClear();
     openBottomConversationMock.mockClear();
+    latestTopLevelAgentId = "ag-7";
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -401,6 +409,8 @@ describe("ConsoleWorkspacesTab", () => {
   });
 
   it("clicking workspace calls navigateToWorkspace with serverId and workspaceId", () => {
+    // THOR(p2-29): a workspace with no agent has no conversation to open, so the row keeps its old job.
+    latestTopLevelAgentId = null;
     const rawWs = mockWorkspaceDescriptor("ws-1", "feature");
     const wsEntry = createSidebarWorkspaceEntry({ serverId: "srv-1", workspace: rawWs });
 
@@ -507,6 +517,261 @@ describe("ConsoleWorkspacesTab", () => {
       workspaceId: "ws-1",
     });
     expect(navigateToAgentMock).not.toHaveBeenCalled();
+  });
+
+  it("clicking a workspace opens its most recently active top-level agent", () => {
+    // THOR(p2-29): the workspace row only switched the upper screen, so on the lower screen the press
+    // did nothing at all. It opens the agent a preview tab would bind to — the workspace's most
+    // recently active top-level agent — which is not necessarily the first row drawn below it.
+    latestTopLevelAgentId = "ag-8";
+    const rawWs = mockWorkspaceDescriptor("ws-1", "main");
+    const wsEntry = createSidebarWorkspaceEntry({ serverId: "srv-1", workspace: rawWs });
+
+    mockModelData.current = {
+      totalProjects: 1,
+      totalWorkspaces: 1,
+      totalAgents: 2,
+      focusedTarget: null,
+      projects: [
+        {
+          id: "proj-1",
+          displayName: "PaseoCore",
+          agentCount: 2,
+          bucket: "done",
+          workspaces: [
+            {
+              serverId: "srv-1",
+              workspaceKey: "srv-1:ws-1",
+              workspaceId: "ws-1",
+              workspace: wsEntry,
+              bucket: "done",
+              isSelected: false,
+              agents: [
+                {
+                  serverId: "srv-1",
+                  workspaceId: "ws-1",
+                  bucket: "done",
+                  isActive: false,
+                  agent: mockAgent("ag-7", "First Agent"),
+                  subagents: [],
+                },
+                {
+                  serverId: "srv-1",
+                  workspaceId: "ws-1",
+                  bucket: "done",
+                  isActive: false,
+                  agent: mockAgent("ag-8", "Second Agent"),
+                  subagents: [],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+
+    act(() => {
+      root?.render(<ConsoleWorkspacesTab />);
+    });
+
+    const workspaceRow = container?.querySelector(
+      '[data-testid="console-workspace-row-srv-1:ws-1"]',
+    );
+    expect(workspaceRow).not.toBeNull();
+
+    act(() => {
+      workspaceRow?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+
+    expect(openBottomConversationMock).toHaveBeenCalledTimes(1);
+    expect(openBottomConversationMock).toHaveBeenCalledWith({
+      serverId: "srv-1",
+      agentId: "ag-8",
+      workspaceId: "ws-1",
+    });
+    expect(navigateToWorkspaceMock).not.toHaveBeenCalled();
+  });
+
+  it("clicking agent opens its lower-screen conversation and leaves the upper screen alone", () => {
+    const rawWs = mockWorkspaceDescriptor("ws-1", "main");
+    const wsEntry = createSidebarWorkspaceEntry({ serverId: "srv-1", workspace: rawWs });
+
+    mockModelData.current = {
+      totalProjects: 1,
+      totalWorkspaces: 1,
+      totalAgents: 1,
+      focusedTarget: null,
+      projects: [
+        {
+          id: "proj-1",
+          displayName: "PaseoCore",
+          agentCount: 1,
+          bucket: "done",
+          workspaces: [
+            {
+              serverId: "srv-1",
+              workspaceKey: "srv-1:ws-1",
+              workspaceId: "ws-1",
+              workspace: wsEntry,
+              bucket: "done",
+              isSelected: false,
+              agents: [
+                {
+                  serverId: "srv-1",
+                  workspaceId: "ws-1",
+                  bucket: "done",
+                  isActive: false,
+                  agent: mockAgent("ag-42", "My Agent"),
+                  subagents: [],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+
+    act(() => {
+      root?.render(<ConsoleWorkspacesTab />);
+    });
+
+    const agentRow = container?.querySelector('[data-testid="console-agent-row-ag-42"]');
+    expect(agentRow).not.toBeNull();
+
+    act(() => {
+      agentRow?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+
+    expect(openBottomConversationMock).toHaveBeenCalledTimes(1);
+    expect(openBottomConversationMock).toHaveBeenCalledWith({
+      serverId: "srv-1",
+      agentId: "ag-42",
+      workspaceId: "ws-1",
+    });
+    expect(navigateToAgentMock).not.toHaveBeenCalled();
+  });
+
+  it("clicking a workspace opens its most recently active top-level agent", () => {
+    // THOR(p2-29): the workspace row only switched the upper screen, so on the lower screen the press
+    // did nothing at all. It opens the agent a preview tab would bind to — the workspace's most
+    // recently active top-level agent — which is not necessarily the first row drawn below it.
+    latestTopLevelAgentId = "ag-8";
+    const rawWs = mockWorkspaceDescriptor("ws-1", "main");
+    const wsEntry = createSidebarWorkspaceEntry({ serverId: "srv-1", workspace: rawWs });
+
+    mockModelData.current = {
+      totalProjects: 1,
+      totalWorkspaces: 1,
+      totalAgents: 2,
+      focusedTarget: null,
+      projects: [
+        {
+          id: "proj-1",
+          displayName: "PaseoCore",
+          agentCount: 2,
+          bucket: "done",
+          workspaces: [
+            {
+              serverId: "srv-1",
+              workspaceKey: "srv-1:ws-1",
+              workspaceId: "ws-1",
+              workspace: wsEntry,
+              bucket: "done",
+              isSelected: false,
+              agents: [
+                {
+                  serverId: "srv-1",
+                  workspaceId: "ws-1",
+                  bucket: "done",
+                  isActive: false,
+                  agent: mockAgent("ag-7", "First Agent"),
+                  subagents: [],
+                },
+                {
+                  serverId: "srv-1",
+                  workspaceId: "ws-1",
+                  bucket: "done",
+                  isActive: false,
+                  agent: mockAgent("ag-8", "Second Agent"),
+                  subagents: [],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+
+    act(() => {
+      root?.render(<ConsoleWorkspacesTab />);
+    });
+
+    const workspaceRow = container?.querySelector(
+      '[data-testid="console-workspace-row-srv-1:ws-1"]',
+    );
+    expect(workspaceRow).not.toBeNull();
+
+    act(() => {
+      workspaceRow?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+
+    expect(openBottomConversationMock).toHaveBeenCalledTimes(1);
+    expect(openBottomConversationMock).toHaveBeenCalledWith({
+      serverId: "srv-1",
+      agentId: "ag-8",
+      workspaceId: "ws-1",
+    });
+    expect(navigateToWorkspaceMock).not.toHaveBeenCalled();
+  });
+
+  it("clicking a workspace with no agent only switches the upper screen", () => {
+    // THOR(p2-29): with nothing to open, the row keeps its old job — it is a label for the rows below.
+    latestTopLevelAgentId = null;
+    const rawWs = mockWorkspaceDescriptor("ws-1", "main");
+    const wsEntry = createSidebarWorkspaceEntry({ serverId: "srv-1", workspace: rawWs });
+
+    mockModelData.current = {
+      totalProjects: 1,
+      totalWorkspaces: 1,
+      totalAgents: 0,
+      focusedTarget: null,
+      projects: [
+        {
+          id: "proj-1",
+          displayName: "PaseoCore",
+          agentCount: 0,
+          bucket: "done",
+          workspaces: [
+            {
+              serverId: "srv-1",
+              workspaceKey: "srv-1:ws-1",
+              workspaceId: "ws-1",
+              workspace: wsEntry,
+              bucket: "done",
+              isSelected: false,
+              agents: [],
+            },
+          ],
+        },
+      ],
+    };
+
+    act(() => {
+      root?.render(<ConsoleWorkspacesTab />);
+    });
+
+    const workspaceRow = container?.querySelector(
+      '[data-testid="console-workspace-row-srv-1:ws-1"]',
+    );
+    act(() => {
+      workspaceRow?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+
+    expect(openBottomConversationMock).not.toHaveBeenCalled();
+    expect(navigateToWorkspaceMock).toHaveBeenCalledWith({
+      serverId: "srv-1",
+      workspaceId: "ws-1",
+    });
   });
 
   it("clicking Paseo subagent calls navigateToAgent", () => {

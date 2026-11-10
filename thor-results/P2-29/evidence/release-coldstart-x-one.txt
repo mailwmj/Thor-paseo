@@ -1,0 +1,17 @@
+### release 冷启动后第一次按 X（logcat 已清空后采集）
+11-10 20:54:20.684 I/PaseoDual(29599): surface mounted id=1 generation=1 live=1 displayId=4 1240x1080px @369dpi
+11-10 20:54:40.424 I/PaseoDual(29599): key BUTTON_X action=down window=bottom device=Virtual repeat=0 synthetic=false
+11-10 20:54:40.425 I/PaseoDual(29599): key BUTTON_X action=up window=bottom device=Virtual repeat=0 synthetic=false
+### IME 服务状态（X 之后）
+  mCurClient=ClientState{3a67c5a uid=10128 pid=29599 displayId=0} mCurSeq=81
+  mCurTokenDisplayId=0
+  mShowRequested=false mShowExplicitlyRequested=false mShowForced=false mInputShown=false
+  mFallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@eb187ec finished=false mParentInputMethodManager.isActive()=true mServedView=null}
+  mServedView=DecorView@7a6cb26[MainActivity]
+  mIsInputViewShown=false mStatusIcon=0
+### 被拒绝的显示请求
+### 下屏 focus
+  FocusedWindows:
+    displayId=0, name='7a5d0bb sh.paseo.debug/sh.paseo.debug.MainActivity'
+    displayId=4, name='43c7be4 sh.paseo.debug'
+  FocusRequests:

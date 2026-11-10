@@ -1,0 +1,11 @@
+﻿baseline list hash=869D2BFF9034DC49DFAA024784BF9F70
+row=313 attempt=1 opened=True hash=0C36B40B6B8071BAF3B8F38015727645 shot=release-row313-1
+row=313 attempt=2 opened=True hash=EB8C3A23DB97CB53B1FC9395E7037B32 shot=release-row313-2
+row=313 attempt=3 opened=True hash=EB8C3A23DB97CB53B1FC9395E7037B32 shot=release-row313-3
+row=450 attempt=1 opened=True hash=E73F6358B501B4AB43DC39BD1EDD7046 shot=release-row450-1
+row=450 attempt=2 opened=True hash=0C36B40B6B8071BAF3B8F38015727645 shot=release-row450-2
+row=450 attempt=3 opened=True hash=E73F6358B501B4AB43DC39BD1EDD7046 shot=release-row450-3
+row=590 attempt=1 opened=True hash=0C36B40B6B8071BAF3B8F38015727645 shot=release-row590-1
+row=590 attempt=2 opened=True hash=7F575A52241276A34D4C81313DA0025E shot=release-row590-2
+row=590 attempt=3 opened=True hash=7F575A52241276A34D4C81313DA0025E shot=release-row590-3
+RESULT pass=9 fail=0

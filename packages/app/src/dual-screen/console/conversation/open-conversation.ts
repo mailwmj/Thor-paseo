@@ -37,19 +37,18 @@ function readAgentWorkspaceId(serverId: string, agentId: string): string | null 
 
 /**
  * P2-UX §3c entry: an agent row on the lower screen opens that agent's conversation on the lower
- * screen and leaves the upper screen alone. The one exception is an agent the upper screen already
- * shows: a second copy would only compete with it, so its tab flashes instead.
+ * screen and leaves the upper screen alone.
  *
  * THOR(smallfix-1): two of the three outcomes leave this screen unchanged — the flash is drawn on
  * the other one — so a press that opens nothing used to be indistinguishable from a press that
  * never arrived. One line per outcome is what a device log needs to tell them apart.
+ *
+ * THOR(p2-29): an agent the upper screen already shows used to be declined here (only its upper tab
+ * flashed), which left this screen exactly as it was — the report "项目页点行打不开". A press is the
+ * user asking for this agent's conversation *on this screen*, so it opens either way; the flash
+ * stays as the signal on the other screen.
  */
 export function openBottomConversation(entry: BottomConversationEntry): void {
-  if (isAgentShownOnTop(entry)) {
-    dualLog(`conversation declined: upper tab flashes agent=${entry.agentId}`);
-    requestTopTabFlash({ serverId: entry.serverId, agentId: entry.agentId });
-    return;
-  }
   const workspaceId = entry.workspaceId ?? readAgentWorkspaceId(entry.serverId, entry.agentId);
   if (!workspaceId) {
     dualLog(
@@ -57,8 +56,13 @@ export function openBottomConversation(entry: BottomConversationEntry): void {
     );
     return;
   }
+  const shownOnTop = isAgentShownOnTop(entry);
+  if (shownOnTop) {
+    requestTopTabFlash({ serverId: entry.serverId, agentId: entry.agentId });
+  }
   dualLog(
-    `conversation open server=${entry.serverId} workspace=${workspaceId} agent=${entry.agentId}`,
+    `conversation open server=${entry.serverId} workspace=${workspaceId} agent=${entry.agentId}` +
+      (shownOnTop ? " upper=flash" : ""),
   );
   useConsoleTabStore.getState().openConversation({
     serverId: entry.serverId,
