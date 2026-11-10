@@ -1505,12 +1505,6 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
       (text: string, caret: number) => replaceText(text, { start: caret, end: caret }),
       [replaceText],
     );
-    const systemSpeech = useSystemSpeech({
-      bottomSurface: props.isBottomSurface,
-      readOnly,
-      read: readSpeechText,
-      write: writeSpeechText,
-    });
 
     useLayoutEffect(
       () =>
@@ -1670,6 +1664,16 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
       voiceServerId,
       voiceAgentId,
     );
+    // THOR(speech): the mic's owner is decided here, once. A realtime call already holds the
+    // microphone, so the press stays the app's own (mute/stop) and the recognizer is not asked at
+    // all; elsewhere on the lower screen the words come from the phone.
+    const systemSpeech = useSystemSpeech({
+      bottomSurface: props.isBottomSurface,
+      readOnly,
+      disabled: isRealtimeVoiceForCurrentAgent,
+      read: readSpeechText,
+      write: writeSpeechText,
+    });
     // THOR(speech): the mic shows the app's recording state for either source of words, so the disc
     // and the "stop" label are the same whether the phone or the daemon is listening.
     const isMicRecording = resolveMicRecording(isDictating, systemSpeech);

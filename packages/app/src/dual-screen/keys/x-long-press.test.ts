@@ -87,26 +87,37 @@ describe("X held is push-to-talk", () => {
     expect(rig.hold.handle(key("up", "DPAD_UP")).kind).toBe("pass");
   });
 
-  it("does not start while an approval card is on the lower screen", () => {
+  it("passes the press straight through while an approval card is on the lower screen", () => {
     const rig = createRig(() => ({ ...FREE_SCREEN, approvalVisible: true }));
-    rig.hold.handle(key("down"));
-    rig.fire();
+    // The card owns X on the way down, exactly as before this card: no clock, no speech.
+    expect(rig.hold.handle(key("down")).kind).toBe("pass");
+    expect(rig.scheduled).toStrictEqual([]);
+    expect(rig.hold.handle(key("up")).kind).toBe("pass");
     expect(rig.speech.start).not.toHaveBeenCalled();
-    expect(rig.hold.handle(key("up")).kind).toBe("tap");
   });
 
-  it("does not start while a popup is on either screen", () => {
+  it("passes the press through while a popup is on either screen", () => {
     const rig = createRig(() => ({ ...FREE_SCREEN, overlayVisible: true }));
-    rig.hold.handle(key("down"));
-    rig.fire();
+    expect(rig.hold.handle(key("down")).kind).toBe("pass");
+    expect(rig.hold.handle(key("up")).kind).toBe("pass");
     expect(rig.speech.start).not.toHaveBeenCalled();
   });
 
-  it("does not start while a card holds the focus cursor", () => {
+  it("passes the press through while a card holds the focus cursor", () => {
     const rig = createRig(() => ({ ...FREE_SCREEN, focusTrapActive: true }));
-    rig.hold.handle(key("down"));
+    expect(rig.hold.handle(key("down")).kind).toBe("pass");
+    expect(rig.speech.start).not.toHaveBeenCalled();
+  });
+
+  it("does not start when a card appears while the key is already held", () => {
+    let context = FREE_SCREEN;
+    const rig = createRig(() => context);
+    expect(rig.hold.handle(key("down")).kind).toBe("consume");
+    context = { ...FREE_SCREEN, approvalVisible: true };
     rig.fire();
     expect(rig.speech.start).not.toHaveBeenCalled();
+    // The press was already the hold's, so letting go runs the tap the card would have swallowed.
+    expect(rig.hold.handle(key("up")).kind).toBe("tap");
   });
 
   it("becomes a tap when there is no box to talk into", () => {

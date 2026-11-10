@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { advanceSpeechAnchor, composeSpeechText, createSpeechAnchor } from "./speech-insertion";
+import {
+  advanceSpeechAnchor,
+  composeSpeechText,
+  createSpeechAnchor,
+  resolveSpeechAnchor,
+} from "./speech-insertion";
 
 /**
  * The rule the card fixes: the words go where the caret was, after what was already typed there, and
@@ -45,5 +50,27 @@ describe("speech insertion", () => {
     const anchor = createSpeechAnchor("A", 1);
     const next = advanceSpeechAnchor(anchor, " B");
     expect(composeSpeechText(next, " C")).toStrictEqual({ text: "A B C", caret: 5 });
+  });
+
+  describe("with the box in front of it", () => {
+    const anchor = createSpeechAnchor("> ", 2);
+
+    it("replaces its own words in place while nothing else changed", () => {
+      const next = resolveSpeechAnchor({ anchor, spoken: "打开" }, { text: "> 打开", caret: 4 });
+      expect(next).toStrictEqual(anchor);
+    });
+
+    it("keeps text the user typed after its words", () => {
+      const next = resolveSpeechAnchor(
+        { anchor, spoken: "打开" },
+        { text: "> 打开文件", caret: 6 },
+      );
+      expect(next).toStrictEqual({ prefix: "> ", suffix: "文件" });
+    });
+
+    it("inserts at the caret and deletes nothing once its words were edited", () => {
+      const next = resolveSpeechAnchor({ anchor, spoken: "打开" }, { text: "> 打X开", caret: 4 });
+      expect(next).toStrictEqual({ prefix: "> 打X", suffix: "开" });
+    });
   });
 });

@@ -478,6 +478,14 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     sendEvent("onSpeechError", mapOf("code" to code, "detail" to detail))
   }
 
+  /** Main thread only: reads the same facts the snapshot reports. */
+  private fun cancelSpeechWhenHidden() {
+    if (speech?.isListening != true) return
+    if (foreground && bottomDisplayOn()) return
+    Log.i(LOG_TAG, "speech cancel reason=hidden foreground=$foreground")
+    speech?.cancel()
+  }
+
   private val speechHandlers = object : SpeechRecognition.Handlers {
     override fun partial(text: String) {
       sendEvent("onSpeechPartial", mapOf("text" to text))
@@ -706,6 +714,10 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
    * make the snapshot's other fields look old (P2-02 review, blocker).
    */
   private fun publishSnapshot(reason: String) {
+    // A session talks into a box the user can see. Backgrounding the app or closing the Thor panel
+    // takes that box away, and the engine would hold the microphone for a screen nobody is looking
+    // at — so the session ends here instead of waiting for a callback that may never come.
+    cancelSpeechWhenHidden()
     val sequence = nextSequence()
     val mounted = host?.isMounted == true
     val visible = host?.isVisible == true

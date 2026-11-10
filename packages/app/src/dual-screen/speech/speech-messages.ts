@@ -6,7 +6,7 @@
  */
 import type { SpeechErrorCode } from "../native-contract";
 
-const KEY_BY_CODE: Record<SpeechErrorCode, string> = {
+const KEY_BY_CODE: Partial<Record<SpeechErrorCode, string>> = {
   "no-service": "message.speech.unavailable",
   "permission-denied": "message.speech.permissionDenied",
   "no-speech": "message.speech.noSpeech",

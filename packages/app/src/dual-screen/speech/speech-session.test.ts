@@ -7,6 +7,8 @@ import type { SpeechErrorCode, SpeechHandlers } from "../native-contract";
  */
 const mocks = vi.hoisted(() => ({
   supported: true,
+  /** What native answers `startSpeech` with: `false` means nothing started. */
+  startResult: true,
   handlers: null as SpeechHandlers | null,
   start: 0,
   stop: 0,
@@ -23,7 +25,7 @@ vi.mock("../native", () => ({
   },
   startSpeech: () => {
     mocks.start += 1;
-    return Promise.resolve(true);
+    return Promise.resolve(mocks.startResult);
   },
   stopSpeech: () => {
     mocks.stop += 1;
@@ -61,21 +63,37 @@ function createBox(text: string, caret = text.length) {
     },
     (code) => errors.push(code),
   );
+  boxes.push(unregister);
   return {
     read: () => state,
     errors,
     unregister,
+    /** The user typing in the box: the session has to treat this text as theirs. */
+    type: (nextText: string, nextCaret: number) => {
+      state = { text: nextText, caret: nextCaret };
+    },
   };
 }
 
+/** Every box a test registered, so a test that fails mid-way cannot leave a sink behind. */
+const boxes: Array<() => void> = [];
+
 afterEach(() => {
+  boxes.splice(0).forEach((unregister) => unregister());
   // A test that fails mid-session must not leave the next one listening.
   cancelSpeechSession();
   mocks.supported = true;
+  mocks.startResult = true;
   mocks.start = 0;
   mocks.stop = 0;
   mocks.cancel = 0;
 });
+
+/** Lets the promise a start returns settle. */
+async function settle(): Promise<void> {
+  await Promise.resolve();
+  await Promise.resolve();
+}
 
 describe("speech session", () => {
   it("writes partial results and replaces them with the final one", () => {
@@ -123,13 +141,14 @@ describe("speech session", () => {
     box.unregister();
   });
 
-  it("puts the box back when the session is cancelled", () => {
+  it("keeps the words a cancelled session already wrote, and adds nothing", () => {
     const box = createBox("keep me", 7);
     startSpeechSession();
     engine().onPartial({ text: " and this" });
     expect(box.read().text).toBe("keep me and this");
     cancelSpeechSession();
-    expect(box.read()).toStrictEqual({ text: "keep me", caret: 7 });
+    // What was said is the user's text now; cancelling ends the session, it does not edit the box.
+    expect(box.read()).toStrictEqual({ text: "keep me and this", caret: 16 });
     expect(mocks.cancel).toBe(1);
     expect(isSpeechListening()).toBe(false);
     box.unregister();
@@ -144,7 +163,85 @@ describe("speech session", () => {
     const box = createBox("", 0);
     mocks.supported = false;
     expect(startSpeechSession()).toBe(false);
-    expect(box.errors).toStrictEqual(["no-service"]);
+    // A build without the recognizer is not a failure to read about: the mic falls back to the app's
+    // own dictation, which is what the caller does with `false`.
+    expect(box.errors).toStrictEqual([]);
+    expect(isSpeechListening()).toBe(false);
+    box.unregister();
+  });
+
+  it("ends a session native refused to start, instead of leaving the mic on", async () => {
+    const box = createBox("", 0);
+    mocks.startResult = false;
+    expect(startSpeechSession()).toBe(true);
+    await settle();
+    expect(isSpeechListening()).toBe(false);
+    expect(box.errors).toStrictEqual(["unknown"]);
+    // The next press starts a fresh session: the refusal did not lock the session up.
+    mocks.startResult = true;
+    expect(startSpeechSession()).toBe(true);
+    engine().onEnd();
+    box.unregister();
+  });
+
+  it("does not hijack the session while the last sentence is still finishing", () => {
+    const box = createBox("", 0);
+    startSpeechSession();
+    stopSpeechSession();
+    // The engine has not sent its final result yet; a second press must not start on top of it.
+    expect(startSpeechSession()).toBe(false);
+    expect(mocks.start).toBe(1);
+    engine().onResult({ text: "第一句" });
+    engine().onEnd();
+    expect(box.read()).toStrictEqual({ text: "第一句", caret: 3 });
+    // Once the sentence is over, the next press talks again.
+    expect(startSpeechSession()).toBe(true);
+    engine().onEnd();
+    box.unregister();
+  });
+
+  it("keeps the words when the box is unregistered after a result", () => {
+    const box = createBox("", 0);
+    startSpeechSession();
+    engine().onResult({ text: "说了话" });
+    // The composer goes away before the engine's end arrives (a tab switch, the panel closing).
+    box.unregister();
+    expect(box.read()).toStrictEqual({ text: "说了话", caret: 3 });
+  });
+
+  it("keeps what the user typed after its own words while it was listening", () => {
+    const box = createBox("", 0);
+    startSpeechSession();
+    engine().onPartial({ text: "打开" });
+    expect(box.read()).toStrictEqual({ text: "打开", caret: 2 });
+    // The user typed after the partial. The session may only ever replace its own words, so the
+    // typed text survives the next partial instead of being swallowed.
+    box.type("打开文件", 4);
+    engine().onPartial({ text: "打开文档" });
+    expect(box.read()).toStrictEqual({ text: "打开文档文件", caret: 4 });
+    engine().onEnd();
+    box.unregister();
+  });
+
+  it("stops rewriting in place once the user edited inside its words", () => {
+    const box = createBox("", 0);
+    startSpeechSession();
+    engine().onPartial({ text: "打开" });
+    // Edited inside the run: nothing there is safely ours any more, so the next partial goes in at
+    // the caret and deletes nothing.
+    box.type("打X开", 2);
+    engine().onPartial({ text: "打开文档" });
+    expect(box.read()).toStrictEqual({ text: "打X打开文档开", caret: 6 });
+    engine().onEnd();
+    box.unregister();
+  });
+
+  it("ends silently when the session was interrupted from outside", () => {
+    const box = createBox("", 0);
+    startSpeechSession();
+    engine().onError({ code: "interrupted" });
+    // Being backgrounded or losing the microphone is not a failure the user reads about.
+    expect(box.errors).toStrictEqual([]);
     expect(isSpeechListening()).toBe(false);
     box.unregister();
   });

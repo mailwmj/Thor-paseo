@@ -60,6 +60,15 @@ vi.mock("@/composer/bottom-surface-focus", () => ({
 
 /** Subscriptions the composer must not make any more (P2-13b). */
 const padHandlers = vi.hoisted(() => ({ current: [] as ((event: GamepadKeyEvent) => void)[] }));
+/** THOR(speech) P2-16: the recognizer the composer's editor is the sink for. */
+const speech = vi.hoisted(() => ({
+  handlers: null as null | {
+    onPartial: (event: { text: string }) => void;
+    onResult: (event: { text: string }) => void;
+    onError: (event: { code: string }) => void;
+    onEnd: () => void;
+  },
+}));
 vi.mock("@/dual-screen/native", () => ({
   subscribeGamepadKey: (handler: (event: GamepadKeyEvent) => void) => {
     padHandlers.current.push(handler);
@@ -67,9 +76,20 @@ vi.mock("@/dual-screen/native", () => ({
       padHandlers.current = padHandlers.current.filter((entry) => entry !== handler);
     };
   },
+  isSpeechSupported: () => true,
+  subscribeSpeech: (handlers: typeof speech.handlers) => {
+    speech.handlers = handlers;
+    return () => {
+      speech.handlers = null;
+    };
+  },
+  startSpeech: () => Promise.resolve(true),
+  stopSpeech: () => {},
+  cancelSpeech: () => {},
 }));
 
 import { terminalPassThroughMode } from "../keys/terminal-pass-through-mode";
+import { startSpeechSession } from "../speech/speech-session";
 import { TerminalComposer } from "./terminal-composer";
 
 interface Sent {
@@ -179,6 +199,35 @@ describe("lower terminal composer", () => {
     });
     expect(editor.text).toBe("c");
     expect(sent.map(terminalData)).toEqual(["\x03"]);
+    await act(async () => root.unmount());
+  });
+
+  it("takes the spoken words into the line and sends nothing", async () => {
+    const node = document.createElement("div");
+    const root = createRoot(node);
+    await render(node, root);
+    await act(async () => {
+      editor.text = "cd ";
+      editor.props!.onChangeText!("cd ");
+    });
+    // THOR(speech) P2-16: a held X starts the recognizer, and this line editor is where the words go.
+    await act(async () => {
+      expect(startSpeechSession()).toBe(true);
+    });
+    if (!speech.handlers) throw new Error("the line editor did not register with the session");
+    await act(async () => {
+      speech.handlers!.onPartial({ text: "proj" });
+    });
+    expect(editor.text).toBe("cd proj");
+    await act(async () => {
+      speech.handlers!.onResult({ text: "projects" });
+    });
+    expect(editor.text).toBe("cd projects");
+    // Nothing was sent: recognition fills the line, Enter is still the user's decision.
+    expect(sent).toEqual([]);
+    await act(async () => {
+      speech.handlers!.onEnd();
+    });
     await act(async () => root.unmount());
   });
 

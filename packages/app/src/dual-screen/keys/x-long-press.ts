@@ -7,8 +7,9 @@
  * table's own action when it comes back up.
  *
  * What the lower screen is showing decides whether talking is allowed at all: an approval or
- * question card, a popup, or a card holding the focus cursor owns the attention, and a hold there
- * falls back to the tap (which is "nothing" in those states, exactly as before).
+ * question card, a popup, or a card holding the focus cursor owns the attention. There the press is
+ * passed through untouched, so a card's own X still acts on the way down instead of waiting for the
+ * hand to come up.
  */
 import type { GamepadKeyEvent } from "../native-contract";
 import { findThorKeyId, type ThorKeyContext } from "./key-table";
@@ -70,6 +71,7 @@ export function createXHold({ speech, readContext, schedule = defaultSchedule }:
   function fire(): void {
     cancelTimer = null;
     if (phase !== "held") return;
+    // The screen can change under a held key: a card that appeared during the press still owns it.
     if (blocksSpeechHold(readContext())) return;
     if (speech.start()) {
       phase = "talking";
@@ -83,6 +85,9 @@ export function createXHold({ speech, readContext, schedule = defaultSchedule }:
       if (findThorKeyId(event.keyName) !== "x") return { kind: "pass" };
       if (event.repeatCount > 0) return { kind: "consume" };
       if (event.action === "down") {
+        // A card or a popup owns X: no clock is armed, and the key table gets the press on the way
+        // down exactly as it did before this card.
+        if (blocksSpeechHold(readContext())) return { kind: "pass" };
         // A second down without an up is the same press still going: start the clock once.
         if (phase === "idle") {
           phase = "held";

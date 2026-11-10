@@ -23,6 +23,9 @@ internal object SpeechRecognitionSupport {
   /** The engine could not reach its online service. */
   const val NETWORK = "network"
 
+  /** The engine was cancelled from outside; JS ends the session without a message. */
+  const val INTERRUPTED = "interrupted"
+
   /** The recording itself failed. */
   const val AUDIO = "audio"
 
@@ -45,6 +48,9 @@ internal object SpeechRecognitionSupport {
 
   /** Android's `SpeechRecognizer.ERROR_*` as the one code JS shows a toast for. */
   fun errorCode(error: Int): String = when (error) {
+    // The app or another app ended the session from outside (backgrounding, another recorder taking
+    // the microphone). That is not a failure the user has to read about.
+    SpeechRecognizer.ERROR_CLIENT -> INTERRUPTED
     SpeechRecognizer.ERROR_SPEECH_TIMEOUT, SpeechRecognizer.ERROR_NO_MATCH -> NO_SPEECH
     SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> NETWORK
     SpeechRecognizer.ERROR_AUDIO -> AUDIO

@@ -42,3 +42,34 @@ export function composeSpeechText(anchor: SpeechAnchor, spoken: string): SpeechI
 export function advanceSpeechAnchor(anchor: SpeechAnchor, spoken: string): SpeechAnchor {
   return { prefix: `${anchor.prefix}${spoken}`, suffix: anchor.suffix };
 }
+
+/** What one session has already put in the box: the anchor it used, and the words it wrote there. */
+export interface SpeechInsertionState {
+  anchor: SpeechAnchor;
+  /** The text this session last wrote; `""` before the first partial result. */
+  spoken: string;
+}
+
+/**
+ * Where the next partial result goes, given what the box holds now.
+ *
+ * While the session is the only one writing, the answer is a range: the words it wrote last time,
+ * which the engine's next partial replaces in place. Everything around that range stays, so text the
+ * user typed while the session was listening survives the replacement.
+ *
+ * A box that no longer holds those words at that place has been edited inside them, and there is
+ * nothing there that is safely the session's to replace. Then the words go in at the caret instead
+ * and nothing is deleted.
+ */
+export function resolveSpeechAnchor(
+  state: SpeechInsertionState,
+  current: { text: string; caret: number },
+): SpeechAnchor {
+  if (state.spoken === "") return state.anchor;
+  const start = state.anchor.prefix.length;
+  const end = start + state.spoken.length;
+  if (current.text.slice(start, end) !== state.spoken) {
+    return createSpeechAnchor(current.text, current.caret);
+  }
+  return { prefix: current.text.slice(0, start), suffix: current.text.slice(end) };
+}

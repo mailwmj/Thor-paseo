@@ -62,6 +62,14 @@ class SpeechRecognitionSupportTest {
   }
 
   @Test
+  fun `an interrupted session has its own code so JS can stay quiet`() {
+    assertEquals(
+      SpeechRecognitionSupport.INTERRUPTED,
+      SpeechRecognitionSupport.errorCode(SpeechRecognizer.ERROR_CLIENT),
+    )
+  }
+
+  @Test
   fun `a second start while listening is busy`() {
     assertEquals(
       SpeechRecognitionSupport.BUSY,

@@ -21,7 +21,8 @@ import {
   advanceSpeechAnchor,
   composeSpeechText,
   createSpeechAnchor,
-  type SpeechAnchor,
+  resolveSpeechAnchor,
+  type SpeechInsertionState,
 } from "./speech-insertion";
 
 /** The box the words land in. Read at press time, so it is always the box on screen. */
@@ -43,10 +44,8 @@ interface Registration {
 /** One running session: the box it belongs to, and where its words are being inserted. */
 interface SpeechRun {
   sink: SpeechTextSink;
-  /** Moves as results arrive; partial results always replace what came before the caret. */
-  insertAt: SpeechAnchor;
-  /** Where the text was when the press started, so a cancel can put it back. */
-  origin: SpeechAnchor;
+  /** Where the words go, and what this session has already written there. */
+  insertion: SpeechInsertionState;
   reportError: SpeechErrorReporter;
 }
 
@@ -55,6 +54,8 @@ const listeners = new Set<() => void>();
 let registration: Registration | null = null;
 let run: SpeechRun | null = null;
 let listening = false;
+/** The press is over but the engine has not sent its final result yet. */
+let stopping = false;
 let unsubscribeNative: (() => void) | null = null;
 
 function notify(): void {
@@ -65,6 +66,13 @@ function setListening(next: boolean): void {
   if (listening === next) return;
   listening = next;
   notify();
+}
+
+/** Ends the bookkeeping of one session, leaving whatever it wrote in the box alone. */
+function dropRun(): void {
+  run = null;
+  stopping = false;
+  setListening(false);
 }
 
 /** `useSyncExternalStore` subscriber: the mic's recording state follows this. */
@@ -92,92 +100,114 @@ export function registerSpeechSink(
   return () => {
     if (registration !== registered) return;
     registration = null;
-    // The box is gone; a session that was still talking has nothing left to insert into.
+    // The box is gone; a session that was still talking has nothing left to insert into. Its words
+    // stay in the box it wrote them into: an insertion is not undone by the box being unregistered.
     cancelSpeechSession();
   };
 }
 
 /**
  * Starts a session, or reports that it cannot: `false` means nothing will be heard, and the caller
- * falls back to what the press would have done without speech. An error code is reported as well
- * when there is a box to report it to.
+ * falls back to what the press would have done without speech.
+ *
+ * A build whose native module predates the recognizer answers `false` without a message: that is not
+ * a failure the user can act on, it is a build without the feature, and the mic keeps working the
+ * way it always did.
  */
 export function startSpeechSession(): boolean {
-  if (listening) return true;
+  if (listening) {
+    // Pressing again while the last sentence is still being finished would start a second session on
+    // top of a result that is about to arrive. Say no, so the caller falls back instead of talking
+    // into a session that is not there.
+    return !stopping;
+  }
   const current = registration;
   if (!current) return false;
-  if (!isSpeechSupported()) {
-    current.reportError("no-service");
-    return false;
-  }
+  if (!isSpeechSupported()) return false;
   const text = current.sink.read();
   const origin = createSpeechAnchor(text.text, text.caret);
-  run = {
+  const started: SpeechRun = {
     sink: current.sink,
-    insertAt: origin,
-    origin,
+    insertion: { anchor: origin, spoken: "" },
     reportError: current.reportError,
   };
+  run = started;
+  stopping = false;
   setListening(true);
   subscribeNativeOnce();
-  // A rejected start is a session that never happened; native reports its reason as an event, so
-  // this only catches the bridge itself failing.
-  void startSpeech().catch(() => {
-    if (!run) return;
-    run.reportError("unknown");
-    run = null;
-    setListening(false);
-  });
+  const failed = () => {
+    // Native answered "nothing started" without an error event. Without this the mic would stay on
+    // its recording state for a session that does not exist, and every later press would be refused.
+    if (run !== started || stopping) return;
+    dropRun();
+    started.reportError("unknown");
+  };
+  void (async () => {
+    try {
+      // A rejected start is a session that never happened; native reports its own reason as an
+      // event, so this only catches the bridge failing or answering "nothing started".
+      if (!(await startSpeech())) failed();
+    } catch {
+      failed();
+    }
+  })();
   return true;
 }
 
 /** Ends the press. The session stays up until the engine's final result arrives. */
 export function stopSpeechSession(): void {
-  if (!listening) return;
+  if (!listening || stopping) return;
+  stopping = true;
   stopSpeech();
 }
 
-/** Drops the words and puts the box back the way it was. */
+/**
+ * Drops the words and ends the session now. Whatever the session already wrote stays where it is: it
+ * is what the user said, and a session ending is not a reason to take it back — not when the engine
+ * is cancelled, and not when the box is unregistered because the composer went away.
+ */
 export function cancelSpeechSession(): void {
-  const active = run;
-  if (!active) {
-    setListening(false);
-    return;
-  }
   cancelSpeech();
-  active.sink.write(`${active.origin.prefix}${active.origin.suffix}`, active.origin.prefix.length);
-  run = null;
-  setListening(false);
+  dropRun();
+}
+
+/** Writes what the engine has for this point of the session. */
+function write(spoken: string): void {
+  const active = run;
+  if (!active) return;
+  const anchor = resolveSpeechAnchor(active.insertion, active.sink.read());
+  const insertion = composeSpeechText(anchor, spoken);
+  active.sink.write(insertion.text, insertion.caret);
+  active.insertion = { anchor, spoken };
 }
 
 function subscribeNativeOnce(): void {
   if (unsubscribeNative) return;
   unsubscribeNative = subscribeSpeech({
     onPartial({ text }) {
-      const active = run;
-      if (!active) return;
-      const insertion = composeSpeechText(active.insertAt, text);
-      active.sink.write(insertion.text, insertion.caret);
+      write(text);
     },
     onResult({ text }) {
       const active = run;
+      write(text);
       if (!active) return;
-      const insertion = composeSpeechText(active.insertAt, text);
-      active.sink.write(insertion.text, insertion.caret);
       // A second result in one session continues after what was just said instead of replacing it.
-      active.insertAt = advanceSpeechAnchor(active.insertAt, text);
+      active.insertion = {
+        anchor: advanceSpeechAnchor(active.insertion.anchor, text),
+        spoken: "",
+      };
     },
     onError({ code }) {
       // The words already in the box stay where they are: the box never loses what it held before
       // the press, and it does not lose a half-heard sentence either.
       const active = run;
-      run = null;
-      setListening(false);
-      active?.reportError(code);
+      dropRun();
+      // Being interrupted (the app left the foreground, another app took the microphone) is not a
+      // failure the user has to read about; the session simply ends.
+      if (code !== "interrupted") active?.reportError(code);
     },
     onEnd() {
-      run = null;
-      setListening(false);
+      dropRun();
     },
   });
 }

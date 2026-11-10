@@ -124,6 +124,11 @@ export type SpeechErrorCode =
   | "audio"
   /** A session was already listening. */
   | "busy"
+  /**
+   * The session was cut short from outside — the app left the foreground, another app took the
+   * microphone, the engine was cancelled. The session just ends; the user reads nothing.
+   */
+  | "interrupted"
   /** Anything with no message of its own; `detail` keeps Android's word for it. */
   | "unknown";
 

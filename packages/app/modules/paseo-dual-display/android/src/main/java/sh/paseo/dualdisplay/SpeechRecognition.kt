@@ -3,6 +3,8 @@ package sh.paseo.dualdisplay
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -39,6 +41,10 @@ internal class SpeechRecognition(
   }
 
   private var recognizer: SpeechRecognizer? = null
+  /** Main thread, like everything `SpeechRecognizer` touches. */
+  private val mainHandler = Handler(Looper.getMainLooper())
+  /** Deadline armed by [stop]; an engine that never answers would keep the microphone. */
+  private var stopDeadline: Runnable? = null
 
   /** A session is running: something was asked of the engine and it has not finished yet. */
   val isListening: Boolean get() = recognizer != null
@@ -54,8 +60,10 @@ internal class SpeechRecognition(
       try {
         SpeechRecognizer.createSpeechRecognizer(context)
       } catch (error: RuntimeException) {
-        // Some vendor builds claim a service and then throw while binding to it.
+        // Some vendor builds claim a service and then throw while binding to it. JS hears why, so the
+        // mic does not sit on its recording state waiting for a session that does not exist.
         Log.w(LOG_TAG, "speech start failed reason=create", error)
+        handlers.error(SpeechRecognitionSupport.UNKNOWN, "create-failed")
         return false
       }
     created.setRecognitionListener(this)
@@ -85,7 +93,12 @@ internal class SpeechRecognition(
     } catch (error: RuntimeException) {
       Log.w(LOG_TAG, "speech stop failed", error)
       finish()
+      return
     }
+    // Some engines never answer a stop: a vendor build that was interrupted mid-utterance, or one
+    // that decided the session was over without telling anyone. Without a deadline the session would
+    // keep the microphone for the rest of the app's life and refuse every later start.
+    armStopDeadline()
   }
 
   /** Drops whatever was said and ends the session now. */
@@ -137,13 +150,14 @@ internal class SpeechRecognition(
   override fun onEvent(eventType: Int, params: Bundle?) = Unit
 
   /**
-   * Ends the session once, whoever ends it: the engine's own result, an error, a cancel or a failed
-   * start. The recognizer is destroyed here, so a session leaves no listener and no microphone
-   * behind.
+   * Ends the session once, whoever ends it: the engine's own result, an error, a cancel, a failed
+   * start or the stop deadline. The recognizer is destroyed here, so a session leaves no listener and
+   * no microphone behind.
    */
   private fun finish() {
     val current = recognizer ?: return
     recognizer = null
+    clearStopDeadline()
     try {
       current.destroy()
     } catch (error: RuntimeException) {
@@ -151,6 +165,22 @@ internal class SpeechRecognition(
     }
     Log.i(LOG_TAG, "speech end")
     handlers.end()
+  }
+
+  private fun armStopDeadline() {
+    clearStopDeadline()
+    val deadline = Runnable {
+      stopDeadline = null
+      Log.w(LOG_TAG, "speech stop timeout after ${STOP_TIMEOUT_MS}ms")
+      finish()
+    }
+    stopDeadline = deadline
+    mainHandler.postDelayed(deadline, STOP_TIMEOUT_MS)
+  }
+
+  private fun clearStopDeadline() {
+    stopDeadline?.let(mainHandler::removeCallbacks)
+    stopDeadline = null
   }
 
   private fun intent(language: String): Intent =
@@ -185,5 +215,8 @@ internal class SpeechRecognition(
 
     /** A press shorter than this is a slip, not a word. */
     const val MIN_UTTERANCE_MS = 500L
+
+    /** How long the engine gets to answer a stop before the session is ended without it. */
+    const val STOP_TIMEOUT_MS = 4_000L
   }
 }
