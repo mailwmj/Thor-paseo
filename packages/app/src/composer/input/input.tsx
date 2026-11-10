@@ -2431,10 +2431,11 @@ const styles = StyleSheet.create((theme: Theme) => ({
   // editor: it focuses, shows the keyboard, and places the caret. Reserved whether
   // or not the glyph shows, so text never reflows when it appears.
   compactTextInput: { paddingRight: 36 },
-  // THOR(compact-actions): the dock while a request card owns the page — the terminal editor's
-  // one-line frame (card R1-12) with the send disc inside it, 52dp tall.
+  // THOR(compact-actions, ux-v2 R-01): the one-line dock — the terminal editor's one-line frame
+  // (card R1-12) with the send disc inside it. R-01 states 56dp for the resting dock; a request
+  // card that owns the page takes the same frame, so there is one one-line shape, not two.
   singleLineWrapper: {
-    height: 52,
+    height: 56,
     flexDirection: "row",
     alignItems: "center",
     gap: theme.spacing[2],

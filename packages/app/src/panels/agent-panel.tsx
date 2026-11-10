@@ -1677,6 +1677,7 @@ export function ActiveAgentComposer({
   onSendStart,
   surfaceHeight,
   singleLine = false,
+  collapseWhenIdle = false,
 }: {
   agentId: string;
   serverId: string;
@@ -1696,6 +1697,8 @@ export function ActiveAgentComposer({
   surfaceHeight?: number;
   /** THOR(compact-actions): one line while a request card owns the lower screen's page. */
   singleLine?: boolean;
+  /** THOR(ux-v2 R-01): one line while the lower screen's dock rests untouched. */
+  collapseWhenIdle?: boolean;
 }) {
   const isCompactFormFactor = useIsCompactFormFactor();
   const { onLayout: onInputAreaLayout, isBelow: isCompactComposerLayout } = useContainerWidthBelow(
@@ -1802,6 +1805,7 @@ export function ActiveAgentComposer({
         onClientSlashCommand={handleClientSlashCommand}
         isCompactLayout={compactLayout ?? isCompactComposerLayout}
         singleLine={singleLine}
+        collapseWhenIdle={collapseWhenIdle}
       />
     </View>
   );
