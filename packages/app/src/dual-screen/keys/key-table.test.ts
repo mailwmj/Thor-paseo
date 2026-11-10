@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   THOR_KEY_TABLE,
+  canScrollUpperScreen,
   findThorKeyId,
   resolveThorKeyIntent,
   type ThorKeyContext,
@@ -318,6 +319,25 @@ describe("an overlay on the lower screen", () => {
       kind: "dismiss-keyboard",
     });
     expect(press("BUTTON_B", overlay)).toEqual({ kind: "dismiss-overlay" });
+  });
+});
+
+describe("the right stick on the upper screen", () => {
+  it("scrolls a free screen, whatever the lower screen is showing", () => {
+    expect(canScrollUpperScreen(FREE)).toBe(true);
+    expect(canScrollUpperScreen({ ...FREE, conversationOpen: true })).toBe(true);
+    expect(canScrollUpperScreen({ ...FREE, moreSubpageOpen: true })).toBe(true);
+    expect(canScrollUpperScreen({ ...FREE, keyboardVisible: true })).toBe(true);
+    // A terminal keeps the keys, but the stick is still the upper screen's: rollback is exactly
+    // what a stick is for.
+    expect(canScrollUpperScreen({ ...FREE, terminal: TERMINAL })).toBe(true);
+  });
+
+  it("does not move the upper screen behind a card or an overlay", () => {
+    expect(canScrollUpperScreen({ ...FREE, approvalVisible: true })).toBe(false);
+    expect(canScrollUpperScreen({ ...FREE, overlayVisible: true })).toBe(false);
+    // A question card or a sheet holding the cross is a card as well.
+    expect(canScrollUpperScreen({ ...FREE, focusTrapActive: true })).toBe(false);
   });
 });
 

@@ -5,6 +5,7 @@ import {
   type DisplayInfo,
   type DualSnapshot,
   type GamepadKeyEvent,
+  type GamepadStickEvent,
 } from "./native-contract";
 
 /** Callers import the contract from `./native`, so both platform modules re-export it. */
@@ -21,6 +22,11 @@ interface PaseoDualDisplayNativeModule {
     handler: (payload: { displays: DisplayInfo[] }) => void,
   ): { remove(): void };
   addListener(event: "onGamepadKey", handler: (event: GamepadKeyEvent) => void): { remove(): void };
+  /**
+   * Declared by native together with the key event. Absent on a build that predates the stick
+   * (see `subscribeGamepadStick`), so it is optional here.
+   */
+  onGamepadStick?(handler: (event: GamepadStickEvent) => void): { remove(): void };
   addListener(event: "onKeepAliveTick", handler: () => void): { remove(): void };
   addListener(
     event: "onDualSnapshot",
@@ -61,6 +67,17 @@ export function subscribeDisplays(handler: (displays: DisplayInfo[]) => void): (
 
 export function subscribeGamepadKey(handler: (event: GamepadKeyEvent) => void): () => void {
   const subscription = module.addListener("onGamepadKey", handler);
+  return () => subscription.remove();
+}
+
+/**
+ * The right stick. Registering a listener for an event native does not declare throws, so a build
+ * whose native module predates the stick answers "no stick" instead of crashing at startup.
+ */
+export function subscribeGamepadStick(handler: (event: GamepadStickEvent) => void): () => void {
+  const subscribe = module.onGamepadStick;
+  if (!subscribe) return () => {};
+  const subscription = subscribe.call(module, handler);
   return () => subscription.remove();
 }
 

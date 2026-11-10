@@ -282,6 +282,23 @@ function terminalIntent(
 }
 
 /**
+ * Whether the right stick may scroll the upper screen right now (P2-UX §4, card P2-14).
+ *
+ * The stick is not a key and never reaches the terminal, so the priority is only about what the
+ * player is being asked: a card or an overlay on the lower screen owns the attention, and moving the
+ * upper screen behind an unanswered question is exactly what the key table refuses to do there. A
+ * trap counts as a card — it is a card or a sheet that holds the cross.
+ *
+ * Read once per frame of a held stick, never from a render: the lower screen can change under it.
+ */
+export function canScrollUpperScreen(context: ThorKeyContext): boolean {
+  if (context.focusTrapActive) return false;
+  if (context.approvalVisible) return false;
+  if (context.overlayVisible) return false;
+  return true;
+}
+
+/**
  * The priority, in the order the cards fix it: approval card, then overlay, then the terminal
  * pass-through, then the free screen. A key this table does not hold returns `null` and is left
  * alone.

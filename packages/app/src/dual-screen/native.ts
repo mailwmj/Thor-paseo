@@ -12,6 +12,7 @@ import {
   type DisplayInfo,
   type DualSnapshot,
   type GamepadKeyEvent,
+  type GamepadStickEvent,
 } from "./native-contract";
 
 export * from "./native-contract";
@@ -37,6 +38,11 @@ export function subscribeDisplays(_handler: (displays: DisplayInfo[]) => void): 
 }
 
 export function subscribeGamepadKey(_handler: (event: GamepadKeyEvent) => void): () => void {
+  return () => {};
+}
+
+/** No stick outside Android: nothing publishes an axis here, so the upper screen never scrolls. */
+export function subscribeGamepadStick(_handler: (event: GamepadStickEvent) => void): () => void {
   return () => {};
 }
 

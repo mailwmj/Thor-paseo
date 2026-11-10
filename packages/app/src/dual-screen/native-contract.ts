@@ -34,6 +34,22 @@ export interface GamepadKeyEvent {
 }
 
 /**
+ * One reading of the right stick, as native published it (P2-UX §4, card P2-14).
+ *
+ * A stick is not a key: it has a value, it is held, and it says nothing at all while it is at rest.
+ * Native therefore repeats the current value while the stick is off centre and publishes 0 when it
+ * is let go, so JS can tell "held still" from "released" (`keys/upper-scroll.ts` stops on silence).
+ */
+export interface GamepadStickEvent {
+  /**
+   * Vertical axis in `[-1, 1]`: **+1 is the stick pushed down, towards the user**, −1 is pushed up,
+   * 0 is centred. A vendor whose axis runs the other way is negated native-side, so this sign is
+   * the one the scroll follows.
+   */
+  axisY: number;
+}
+
+/**
  * Everything about the bottom screen at one moment, as native published it.
  *
  * Native sends one of these per change instead of per-field events: a partial payload would have to

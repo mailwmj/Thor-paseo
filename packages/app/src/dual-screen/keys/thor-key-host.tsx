@@ -1,32 +1,27 @@
 import { useEffect, useMemo, useRef } from "react";
 import { Keyboard } from "react-native";
-import { dispatchTopOverlayKeyDown, hasActiveOverlay, type KeyboardInputEvent } from "@/keyboard";
+import { dispatchTopOverlayKeyDown, type KeyboardInputEvent } from "@/keyboard";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
 import { findPaneById, useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
 import { buildWorkspaceTabPersistenceKey } from "@/workspace-tabs/model";
-import { resolveBottomComposerTarget } from "@/workspace-tabs/bottom-composer-target";
 import { revealWorkspaceTab } from "@/workspace-tabs/navigation";
-import {
-  terminalSurfaceInput,
-  type TerminalSurfaceTarget,
-} from "@/terminal/runtime/terminal-surface-input";
+import { terminalSurfaceInput } from "@/terminal/runtime/terminal-surface-input";
 import {
   getRelativeSidebarShortcutTarget,
   type SidebarShortcutWorkspaceTarget,
 } from "@/utils/sidebar-shortcuts";
 import { bottomSurfaceFocus } from "@/composer/bottom-surface-focus";
 import { approvalKeyActions } from "../console/approval/approval-key-actions";
-import { useBottomApprovalStore } from "../console/approval/bottom-approval-store";
 import { useConsoleTabStore } from "../console/console-tab-store";
 import { startNewAgentFromConsole } from "../console/open-new-agent-draft";
 import { useConsoleWorkspacesModel } from "../console/workspaces-model";
-import { useDualScreenStore } from "../dual-screen-store";
 import { thorFocus } from "../focus/focus-store";
 import { subscribeGamepadKey } from "../native";
 import { sharedRootInstances } from "../shared/instances";
 import { visibleWorkspaceStore } from "../shared/visible-workspace";
 import { applyThorKeyIntent, type ThorKeyHandlers } from "./apply-intent";
-import { resolveThorKeyIntent, type ThorKeyContext } from "./key-table";
+import { resolveThorKeyIntent } from "./key-table";
+import { readTerminalTarget, readThorKeyContext } from "./press-context";
 import { terminalPassThroughMode } from "./terminal-pass-through-mode";
 import { topTabHistory, firstLiveTopTabEntry, type TopTabEntry } from "./top-tab-history";
 
@@ -148,7 +143,7 @@ export function ThorKeyHost() {
     };
 
     return subscribeGamepadKey((event) => {
-      const intent = resolveThorKeyIntent({ ...event, ...readContext() });
+      const intent = resolveThorKeyIntent({ ...event, ...readThorKeyContext() });
       if (!intent) return;
       applyThorKeyIntent(intent, handlers);
     });
@@ -166,48 +161,10 @@ function readVisibleSelection(): SidebarShortcutWorkspaceTarget | null {
   return { serverId: visible.selection.serverId, workspaceId: visible.selection.workspaceId };
 }
 
-/**
- * The terminal the lower editor types into, or null. It is the upper screen's focused tab unless the
- * lower conversation page has taken the editor over, which is why the conversation page wins here
- * exactly as it does in `BottomComposerScreen`.
- */
-function readTerminalTarget(): TerminalSurfaceTarget | null {
-  const visible = visibleWorkspaceStore.getSnapshot();
-  if (!visible.ready || !visible.selection) return null;
-  if (useConsoleTabStore.getState().conversation !== null) return null;
-  const workspaceKey = buildWorkspaceTabPersistenceKey(visible.selection);
-  if (!workspaceKey) return null;
-  const layout = useWorkspaceLayoutStore.getState().layoutByWorkspace[workspaceKey];
-  const target = resolveBottomComposerTarget(layout);
-  return target?.kind === "terminal"
-    ? { serverId: visible.selection.serverId, terminalId: target.terminalId }
-    : null;
-}
-
 /** A stable identity for that terminal, so a change is visible as one string or null. */
 function readTerminalTargetKey(): string | null {
   const target = readTerminalTarget();
   return target ? JSON.stringify([target.serverId, target.terminalId]) : null;
-}
-
-function readContext(): ThorKeyContext {
-  const tabs = useConsoleTabStore.getState();
-  return {
-    keyboardVisible: useDualScreenStore.getState().ime.bottomPx > 0,
-    approvalVisible: useBottomApprovalStore.getState().current !== null,
-    overlayVisible: hasOverlay(),
-    conversationOpen: tabs.conversation !== null,
-    moreSubpageOpen: tabs.moreSubpage !== null,
-    terminal: readTerminalTarget(),
-    terminalPassThrough: terminalPassThroughMode.getEnabled(),
-    focusVisible: thorFocus.getSnapshot().visible,
-    focusTrapActive: thorFocus.hasTrap(),
-  };
-}
-
-/** Escape reaches the overlay registry, so "an overlay is up" and "Escape closes it" agree. */
-function hasOverlay(): boolean {
-  return hasActiveOverlay();
 }
 
 function readFocusedTopTab(): TopTabEntry | null {
