@@ -199,6 +199,7 @@ function mockWorkspace(
   status: "failed" | "running" | "done",
   statusEnteredAt: Date | null = null,
   projectDisplayName = "PaseoCore",
+  currentBranch: string | null = null,
 ) {
   const descriptor: WorkspaceDescriptor = {
     id,
@@ -216,6 +217,7 @@ function mockWorkspace(
     scripts: [],
     createdAt: null,
     lastUserMessageAt: null,
+    gitRuntime: currentBranch === null ? undefined : { currentBranch },
   };
   return createSidebarWorkspaceEntry({ serverId: "srv-1", workspace: descriptor });
 }
@@ -334,10 +336,16 @@ describe("ConsoleStatusTab", () => {
     ).not.toBeNull();
   });
 
-  it("writes the project and a relative time on the row's second line", () => {
+  it("titles the row with the project and puts the branch on the second line", () => {
+    // R2-07: three rows on the same screen were all titled "main", because the title was the
+    // branch. The project is the title now; the branch moved down and is still readable there.
     const entered = new Date(Date.now() - 15 * 60_000);
     mockModel.current = baseModel({
-      groups: [failedGroup(mockWorkspace("ws-failed", "broken", "failed", entered))],
+      groups: [
+        failedGroup(
+          mockWorkspace("ws-failed", "PaseoCore", "failed", entered, "PaseoCore", "main"),
+        ),
+      ],
     });
 
     act(() => {
@@ -345,14 +353,45 @@ describe("ConsoleStatusTab", () => {
     });
 
     const row = container?.querySelector('[data-testid="console-status-row-srv-1:ws-failed"]');
-    expect(row?.textContent).toContain("broken");
     expect(row?.textContent).toContain("PaseoCore");
-    expect(row?.textContent).toContain("15 分钟前");
+    expect(row?.textContent).toContain("main · 15 分钟前");
   });
 
-  it("does not say the project twice when the row's title already is it", () => {
-    // R1-14: the main workspace's name and its project's name are the same, and the old row printed
-    // both ("harbor-web / harbor-web · 刚刚").
+  it("tells two workspaces of the same project apart by their branch", () => {
+    const entered = new Date(Date.now() - 2 * 60_000);
+    mockModel.current = baseModel({
+      groups: [
+        failedGroup(
+          mockWorkspace("ws-main", "beacon-api", "failed", entered, "beacon-api", "main"),
+          mockWorkspace(
+            "ws-feature",
+            "beacon-api",
+            "failed",
+            entered,
+            "beacon-api",
+            "feature-login",
+          ),
+        ),
+      ],
+    });
+
+    act(() => {
+      root?.render(<ConsoleStatusTab />);
+    });
+
+    const mainRow = container?.querySelector('[data-testid="console-status-row-srv-1:ws-main"]');
+    const featureRow = container?.querySelector(
+      '[data-testid="console-status-row-srv-1:ws-feature"]',
+    );
+    expect(mainRow?.textContent).toContain("beacon-api");
+    expect(mainRow?.textContent).toContain("main · 2 分钟前");
+    expect(featureRow?.textContent).toContain("beacon-api");
+    expect(featureRow?.textContent).toContain("feature-login · 2 分钟前");
+  });
+
+  it("does not say the project twice when the row has no branch to show", () => {
+    // R1-14/R2-07: the main workspace's name, its project's name and its branch are the same
+    // string often enough that the second line has to drop the repeat.
     const entered = new Date(Date.now() - 15 * 60_000);
     mockModel.current = baseModel({
       groups: [failedGroup(mockWorkspace("ws-main", "PaseoCore", "failed", entered, "PaseoCore"))],
@@ -385,7 +424,7 @@ describe("ConsoleStatusTab", () => {
     });
 
     const row = container?.querySelector('[data-testid="console-status-row-srv-1:ws-failed"]');
-    expect(row?.textContent).toContain("home · PaseoCore");
+    expect(row?.textContent).toContain("home · broken");
 
     mockHosts.hosts = [];
     mockHosts.statuses = new Map();

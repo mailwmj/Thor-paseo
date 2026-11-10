@@ -8,8 +8,6 @@ import { ProjectStatusIndicator } from "@/components/sidebar/project-leading-vis
 import { SidebarModelProvider } from "@/components/sidebar/sidebar-model";
 import { SidebarFilterEmptyState } from "@/components/sidebar/empty-states";
 import type { SidebarWorkspaceGroup } from "@/components/sidebar/sidebar-labels";
-import { resolveSidebarWorkspacePrimaryLabel } from "@/components/sidebar/sidebar-workspace-title";
-import { useAppSettings } from "@/hooks/use-settings";
 import type { SidebarWorkspaceEntry } from "@/hooks/sidebar-workspaces-view-model";
 import { useSessionStore } from "@/stores/session-store";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
@@ -208,17 +206,17 @@ function ConsoleStatusRow({
   /** UX-v2 card R1-14: non-null only when more than one host is connected. */
   hostLabels: ReadonlyMap<string, string> | null;
 }) {
-  const { settings } = useAppSettings();
   const timeAgo = useThorTimeAgo(workspace.statusEnteredAt);
-  const label = resolveSidebarWorkspacePrimaryLabel({
-    workspace,
-    workspaceTitleSource: settings.workspaceTitleSource,
-  });
-  // UX-v2 card R1-14: the second line says "host · project · time", and drops the project name
-  // when the row's title already is it (the main workspace usually is).
+  // UX-v2 card R2-07: the title is the project, so a group of rows on the same project is still
+  // readable — every main workspace's branch name is "main", which said nothing as a title. The
+  // branch moves to the second line and is what tells two workspaces of one project apart.
+  const title = workspace.projectName;
+  const branchLabel = workspace.currentBranch ?? workspace.name;
+  // UX-v2 card R1-14: the second line says "host · branch · time", and drops the branch when it
+  // reads the same as the title (a project that names itself after its only branch).
   const hostLabel = hostLabels?.get(workspace.serverId ?? "") ?? null;
-  const projectName = label === workspace.projectName ? null : workspace.projectName;
-  const meta = [hostLabel, projectName, timeAgo].filter(Boolean).join(" · ");
+  const branch = branchLabel === title ? null : branchLabel;
+  const meta = [hostLabel, branch, timeAgo].filter(Boolean).join(" · ");
   const handlePress = useCallback(() => onPress(workspace), [onPress, workspace]);
   const focusId = statusRowFocusId(workspace.workspaceKey);
   // UX-v2 card S-12: a row is one stop; A opens its agent's conversation like a tap does.
@@ -251,7 +249,7 @@ function ConsoleStatusRow({
       />
       <View style={styles.rowColumn}>
         <Text style={styles.rowTitle} numberOfLines={1}>
-          {label}
+          {title}
         </Text>
         <Text style={styles.rowMeta} numberOfLines={1}>
           {meta}
