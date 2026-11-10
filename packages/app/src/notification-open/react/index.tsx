@@ -6,6 +6,9 @@ import {
   useIsLastWorkspaceSelectionHydrated,
 } from "@/stores/navigation-active-workspace-store";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
+// THOR(notifications): the lower screen follows a notification tap too; a no-op when the dual
+// feature is off, because that module resolves the whole dual tree behind the build flag.
+import { openThorNotificationAgent } from "@/dual-build-mount";
 import { createNotificationOpenRouter } from "../model";
 import { createNotificationOpenSource } from "../source";
 
@@ -13,7 +16,11 @@ let ready = false;
 const waiters = new Set<() => void>();
 const notificationRouter = createNotificationOpenRouter({
   source: createNotificationOpenSource(),
-  openAgent: (target) => navigateToAgent({ ...target, pin: true }),
+  openAgent: (target) => {
+    navigateToAgent({ ...target, pin: true });
+    // THOR(notifications): the lower screen opens the same agent the upper screen just switched to.
+    openThorNotificationAgent(target);
+  },
   openTerminal: ({ serverId, workspaceId, terminalId }) =>
     navigateToWorkspace({
       serverId,
