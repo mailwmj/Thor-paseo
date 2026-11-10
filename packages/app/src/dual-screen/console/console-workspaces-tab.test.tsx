@@ -22,7 +22,7 @@ vi.mock("@/workspace-tabs/open-beside", () => ({
 
 // THOR(p2-29): a workspace row opens the workspace's most recently active top-level agent; that
 // ranking is `latest-agent.ts`'s own suite, so this suite drives which id it answers.
-let latestTopLevelAgentId = "ag-7";
+let latestTopLevelAgentId: string | null = "ag-7";
 vi.mock("@/workspace-tabs/latest-agent", () => ({
   latestTopLevelAgentId: () => latestTopLevelAgentId,
 }));
