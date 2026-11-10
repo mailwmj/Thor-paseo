@@ -27,6 +27,17 @@ export function thorNotificationIdentifier(serverId: string, agentId: string): s
   return `thor-agent:${serverId}:${agentId}`;
 }
 
+/**
+ * One posted notification, as opposed to the per-agent slot `thorNotificationIdentifier` names.
+ *
+ * The identifier repeats for every update of the same agent (that is what makes Android replace the
+ * earlier notification), but `@/notification-open` dedupes taps by it — so without a fresh id per
+ * post, the second tap on an agent looks like a replay of the first and is dropped.
+ */
+export function thorNotificationDeliveryId(now: number, sequence: number): string {
+  return `thor-delivery:${now}:${sequence}`;
+}
+
 export function reminderKey(reminder: ConsoleReminder): string {
   return `${reminder.serverId}:${reminder.agentId}`;
 }

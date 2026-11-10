@@ -8,14 +8,17 @@ import {
 import { navigateToAgent } from "@/utils/navigate-to-agent";
 // THOR(notifications): the lower screen follows a notification tap too; a no-op when the dual
 // feature is off, because that module resolves the whole dual tree behind the build flag.
-import { openThorNotificationAgent } from "@/dual-build-mount";
+import { openThorNotificationAgent, thorNotificationOpenSource } from "@/dual-build-mount";
 import { createNotificationOpenRouter } from "../model";
 import { createNotificationOpenSource } from "../source";
 
 let ready = false;
 const waiters = new Set<() => void>();
 const notificationRouter = createNotificationOpenRouter({
-  source: createNotificationOpenSource(),
+  // THOR(notifications): Thor keeps one notification per agent and replaces it on every update, so
+  // the identifier repeats; this makes each delivery its own id for the dedupe below. It returns
+  // the source unchanged in an ordinary build.
+  source: thorNotificationOpenSource(createNotificationOpenSource()),
   openAgent: (target) => {
     navigateToAgent({ ...target, pin: true });
     // THOR(notifications): the lower screen opens the same agent the upper screen just switched to.

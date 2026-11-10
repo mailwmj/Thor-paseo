@@ -1,6 +1,6 @@
 import * as Notifications from "expo-notifications";
 import { dualLog } from "../dual-screen-connection";
-import type { ThorNotificationContent } from "./model";
+import { thorNotificationDeliveryId, type ThorNotificationContent } from "./model";
 
 /**
  * Native delivery for the agent-state notifications (P2-18).
@@ -11,6 +11,9 @@ import type { ThorNotificationContent } from "./model";
  */
 
 let permission: Promise<boolean> | null = null;
+
+/** Per process; the delivery id only has to differ between the posts one JS context can tap. */
+let deliverySequence = 0;
 
 /**
  * The notification permission is asked for on the first notification that needs it, not at
@@ -42,12 +45,18 @@ export async function postThorNotification(content: ThorNotificationContent): Pr
       dualLog(`notify skip reason=${reason} agent=${agentId} permission=denied`);
       return;
     }
+    // THOR(notifications): the id a tap is deduped by; see `tap-delivery` for why it is not the
+    // identifier. It travels in `data`, so a replayed response keeps it.
+    const data = {
+      ...content.data,
+      thorDeliveryId: thorNotificationDeliveryId(Date.now(), deliverySequence++),
+    };
     await Notifications.scheduleNotificationAsync({
       identifier: content.identifier,
-      content: { title: content.title, body: content.body, data: content.data },
+      content: { title: content.title, body: content.body, data },
       trigger: null,
     });
-    dualLog(`notify posted reason=${reason} agent=${agentId}`);
+    dualLog(`notify posted reason=${reason} agent=${agentId} delivery=${data.thorDeliveryId}`);
   } catch (error) {
     dualLog(`notify failed reason=${reason} agent=${agentId} ${describeError(error)}`);
   }
