@@ -53,7 +53,7 @@ agent=684a12cf-…`）。这是日常最容易点的一行。
 清理：`stay_on_while_plugged_in` 临时 7、结束回 0；`dual_screen_display_mode` 未改（仍未设置）；输入法未改（Gboard）；
 `adb reverse` 已清空、本会话起的 Metro 已停；只删了本会话自己的 `.tmp` 与带用户主机名/桌面的截图，`.thor-tmp` 没动。
 
-交付：`scripts/thor/build-poc.ps1` 完整 release 编译（6m12s），`artifacts/paseo-dogfood-arm64.apk` sha256
+交付：代码提交 `ff5a598f9`（`artifacts/` 由这棵树的 release 编译产出）；`scripts/thor/build-poc.ps1` 完整 release 编译（6m12s），`artifacts/paseo-dogfood-arm64.apk` sha256
 `f7241ee370d19d9abdcc3f607dd63a9d30f2e628a6be9b898666b7f1b6ba1ba2`，与本卡提交的树一致，设备上装的就是它
 （`sha256sum $(pm path sh.paseo.debug …)` 相同）；收尾冷启动停在“输入”，crash 0 行。
 
