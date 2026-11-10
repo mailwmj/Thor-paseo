@@ -58,6 +58,7 @@ import {
   resolveThorCleanSidebarPresentation,
   shouldPreventSidebarToggle,
   useIsThorDualActive,
+  useThorCleanSidebarCollapseOnDualExit,
 } from "@/dual-top-clean";
 import { AppearanceStyleBoundary } from "@/components/appearance-style-boundary";
 import { LeftSidebar } from "@/components/left-sidebar";
@@ -437,6 +438,11 @@ function AppContainer({ children, chromeEnabled: chromeEnabledOverride }: AppCon
   const isWorkspaceFocusModeEnabled = isWorkspaceRoute && isFocusModeEnabled;
   // THOR(top-clean): Reactive indicator for Thor active dual-screen mode
   const isThorDualActive = useIsThorDualActive();
+  // THOR(ux-v2): R-03 The bottom screen switching off leaves the left sidebar collapsed.
+  useThorCleanSidebarCollapseOnDualExit({
+    isDualActive: isThorDualActive,
+    isCompact: isCompactLayout,
+  });
   const chromeEnabled = chromeEnabledOverride ?? daemons.length > 0;
   const hasMountedDesktopSidebar = useLatchedBoolean(chromeEnabled);
   const rawToggleAgentList = isCompactLayout ? toggleMobileAgentList : toggleDesktopAgentList;
