@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => ({
     tabs: new Set<() => void>(),
   },
   focusBottomInput: vi.fn(),
+  cancelFocusRetry: vi.fn(),
   dismissKeyboard: vi.fn(),
   dismissOverlay: vi.fn(),
   respondApproval: vi.fn(),
@@ -158,6 +159,13 @@ vi.mock("@/composer/bottom-surface-focus", () => ({
   bottomSurfaceFocus: { focus: () => mocks.focusBottomInput() },
 }));
 
+// THOR(smallfix-1): X goes through the editor's retrying entry point, which is what keeps a press
+// from being dropped by the IME on a cold session.
+vi.mock("../composer/editor-focus", () => ({
+  focusBottomEditor: () => mocks.focusBottomInput(),
+  cancelBottomEditorFocusRetry: () => mocks.cancelFocusRetry(),
+}));
+
 vi.mock("@/keyboard", () => ({
   hasActiveOverlay: () => mocks.overlay,
   dispatchTopOverlayKeyDown: () => mocks.dismissOverlay(),
@@ -226,6 +234,7 @@ function resetCalls() {
     mocks.startNewAgent,
     mocks.sendTerminalKey,
     mocks.focusBottomInput,
+    mocks.cancelFocusRetry,
     mocks.dismissKeyboard,
     mocks.dismissOverlay,
     mocks.respondApproval,
@@ -341,6 +350,7 @@ describe("gamepad key host", () => {
     mocks.imeBottomPx = 120;
     press("BUTTON_B");
     expect(mocks.dismissKeyboard).toHaveBeenCalledTimes(1);
+    expect(mocks.cancelFocusRetry).toHaveBeenCalledTimes(1);
     expect(mocks.dismissOverlay).not.toHaveBeenCalled();
   });
 
@@ -353,9 +363,14 @@ describe("gamepad key host", () => {
 
   it("walks back a page at a time with B", () => {
     mocks.tabs.conversation = { agentId: "agt_1" };
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
     press("BUTTON_B");
     expect(mocks.closeConversation).toHaveBeenCalledTimes(1);
     expect(mocks.tabs.conversation).toBeNull();
+    // THOR(smallfix-1): the one-frame flash on the device happened on this press, so the close has
+    // to leave a timestamp to line up with the snapshot and IME lines.
+    expect(log).toHaveBeenCalledWith("PaseoDual: conversation close from bottom back key");
+    log.mockRestore();
 
     mocks.tabs.moreSubpage = "git";
     press("BUTTON_B");

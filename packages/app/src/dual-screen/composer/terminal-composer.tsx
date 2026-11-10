@@ -64,7 +64,16 @@ export function TerminalComposer({ serverId, terminalId }: TerminalComposerProps
   );
 
   // X, and A on the input area, reach this line through the shared hook the chat composer uses.
-  useEffect(() => bottomSurfaceFocus.register(() => inputRef.current?.focus()), []);
+  // THOR(smallfix-1): the line editor reports its own focus, so the callers can retry a show
+  // request the IME dropped on the first press of a cold session.
+  useEffect(
+    () =>
+      bottomSurfaceFocus.register(
+        () => inputRef.current?.focus(),
+        () => inputRef.current?.isFocused() ?? false,
+      ),
+    [],
+  );
 
   // The submit path clears the editor before it hands the line over, so the line is captured here.
   const submitLine = useCallback(async (line: string) => {

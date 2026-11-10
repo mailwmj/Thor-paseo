@@ -1597,9 +1597,14 @@ function ComposerContentImpl({
 
   // THOR(bottom-keys): the one composer on the lower surface is what X focuses; the upper root's
   // composers never register here.
+  // THOR(smallfix-1): the second argument is what lets a caller retry a show request the IME
+  // dropped, without guessing whether the press even reached an editor.
   useEffect(() => {
     if (!isBottomSurface || readOnly) return;
-    return bottomSurfaceFocus.register(() => messageInputRef.current?.focus());
+    return bottomSurfaceFocus.register(
+      () => messageInputRef.current?.focus(),
+      () => messageInputRef.current?.isFocused() ?? false,
+    );
   }, [isBottomSurface, readOnly]);
 
   const submitMessage = useCallback(

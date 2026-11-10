@@ -249,6 +249,11 @@ export interface MessageInputProps {
 export interface MessageInputRef {
   focus: () => void;
   blur: () => void;
+  /**
+   * THOR(smallfix-1): whether the editor itself holds focus. A caller that has to retry an IME show
+   * request needs to tell "focused, keyboard dropped" apart from "nothing was focused".
+   */
+  isFocused: () => boolean;
   getText: () => string;
   getInputSnapshot: () => ComposerInputSnapshot;
   replaceText: (text: string, selection?: { start: number; end: number }) => void;
@@ -1505,6 +1510,9 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
       blur: () => {
         textInputRef.current?.blur();
       },
+      // THOR(smallfix-1): the native editor's own answer, because the state this has to catch is
+      // exactly the one where JS asked for focus and the field has it while the keyboard does not.
+      isFocused: () => textInputRef.current?.isFocused() ?? isInputFocusedRef.current,
       getText: () => textInputRef.current?.getText() ?? valueRef.current,
       getInputSnapshot: () =>
         getComposerInputSnapshot(textInputRef.current, valueRef.current, selectionRef.current),
