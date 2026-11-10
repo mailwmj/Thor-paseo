@@ -129,6 +129,10 @@ R-01 把静止态收成一行之后，"展开"和"弹键盘"合并成同一次�
   （新测试文件格式化过一次）；`git diff --check` 干净。
 - **没跑的**：`*.browser.test.*`（本机没有 Playwright 浏览器）、e2e、全量测试、Gradle/APK、
   任何设备操作。三个问题的真机复核都没做（本会话不碰设备）。
+- 一次环境订正，记下来免得被当成代码问题：pre-commit 第一次跑根 typecheck 时 `packages/cli` 报了
+  commander/chalk 的类型错。原因是这个工作树只给根目录和 `packages/app` 建了 `node_modules`
+  junction，其余 workspace 自己的 `node_modules` 缺失；把主工作区那几份按同样方式 junction 过来后，
+  同一条命令（`npm run typecheck`）全部通过。代码一行没为此改动。
 
 ## 5. 需要别人做/定的
 
