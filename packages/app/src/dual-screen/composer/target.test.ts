@@ -197,6 +197,40 @@ it("binds a preview opened without a focused agent to the workspace's latest one
   expect(bindPreviewToFocusedAgent(terminalFocused, file, undefined, null)).toBeUndefined();
 });
 
+// R2 session R hit this on the device: the lower editor kept the terminal's key bar after the last
+// terminal tab closed, and only came back when an upper tab was switched. The target is derived from
+// the focused tab, so closing the terminal has to hand the editor back in the same render.
+it("closing the last terminal tab hands the lower editor back to an agent", async () => {
+  const { __setThorDualActiveForTest } = await import("@/dual-top-clean");
+  const { createWorkspaceLayoutStore } = await import("@/stores/workspace-layout-store");
+  const store = createWorkspaceLayoutStore();
+  const workspaceKey = "host:workspace";
+  __setThorDualActiveForTest(true);
+  try {
+    store
+      .getState()
+      .openTab({ workspaceKey, target: { kind: "agent", agentId: "a" }, intent: "reveal" });
+    const terminal = store.getState().openTab({
+      workspaceKey,
+      target: { kind: "terminal", terminalId: "t" },
+      intent: "reveal",
+    });
+    if (!terminal) throw new Error("the terminal tab did not open");
+    expect(resolveBottomComposerTarget(store.getState().layoutByWorkspace[workspaceKey])).toEqual({
+      kind: "terminal",
+      tabId: terminal,
+      terminalId: "t",
+    });
+
+    store.getState().closeTab(workspaceKey, terminal);
+
+    const target = resolveBottomComposerTarget(store.getState().layoutByWorkspace[workspaceKey]);
+    expect(target?.kind).toBe("agent");
+  } finally {
+    __setThorDualActiveForTest(null);
+  }
+}, 30000);
+
 it("closing the focused draft tab lands on real content, not the neighbouring draft", async () => {
   const { __setThorDualActiveForTest } = await import("@/dual-top-clean");
   const { createWorkspaceLayoutStore, collectAllTabs, findPaneById } =
