@@ -112,6 +112,21 @@ V2 的"关下屏 → 开下屏"可以直接用命令做，不用手按：`adb.ps
 
 `build-fast.ps1` 判断"要不要重新 prebuild"看的是内容哈希：`package-lock.json`、`packages/app/app.config.js`、`packages/app/metro.config.cjs`、`packages/app/plugins/**`，以及 `packages/app/modules/*/` 下的 `expo-module.config.json`、`app.plugin.js`、`package.json`。Kotlin/C++ 源码不算在内——改它们由 Gradle 增量处理，不需要重新 prebuild（脚本会打印"跳过 build:app-deps 和 expo prebuild"）。`-Full` 可以强制全部重跑。
 
+```powershell
+.\scripts\thor\smoke.ps1 shots -Name sample -Out thor-results/shots
+.\scripts\thor\smoke.ps1 crash
+.\scripts\thor\smoke.ps1 crash -Clear
+.\scripts\thor\smoke.ps1 cold
+.\scripts\thor\smoke.ps1 keys "X,DPAD_DOWN,A,B"
+.\scripts\thor\smoke.ps1 wait-log "PaseoDual" -Timeout 60
+.\scripts\thor\smoke.ps1 ime-en
+.\scripts\thor\smoke.ps1 ime-restore
+.\scripts\thor\smoke.ps1 settings-save
+.\scripts\thor\smoke.ps1 settings-restore
+.\scripts\thor\smoke.ps1 apk-sha -Apk artifacts/paseo-dogfood-arm64.apk
+.\scripts\thor\smoke.ps1 cold -DryRun
+```
+
 ### 快速迭代的实测时间（2026-11-08，同一台电脑）
 
 用记录开始/结束时间的方式计时，四次都跑在同一天的同一份代码上：
