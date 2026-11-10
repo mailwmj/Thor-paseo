@@ -76,6 +76,39 @@ describe("lower dock keyboard placement", () => {
     expect(resolveBottomImeShift(0, 24)).toBe(0);
   });
 
+  it("places the dock by the re-attached surface's inset, not the one it had before", () => {
+    // THOR(ux-v2 R2-01): same surface size, different window inset. Only the new reading counts, so
+    // the frame's bottom edge follows it and the tool row stays on screen.
+    const before = resolveBottomComposerGeometry({
+      surfaceHeight: 468.3,
+      imeHeight: 0,
+      safeAreaBottom: 0,
+      contentSpacing: spacing,
+    });
+    const after = resolveBottomComposerGeometry({
+      surfaceHeight: 468.3,
+      imeHeight: 0,
+      safeAreaBottom: 29.5,
+      contentSpacing: spacing,
+    });
+    expect(before.composerBottom).toBeCloseTo(468.3 - spacing);
+    expect(after.composerBottom).toBeCloseTo(468.3 - 29.5);
+    expect(after.lift).toBe(0);
+  });
+
+  it("never moves the dock below its resting place, whatever inset the window reports", () => {
+    // THOR(ux-v2 R2-01): a stale window can report a negative bottom inset, which used to feed a
+    // negative gap into the lift and push the whole dock off the bottom edge.
+    const g = resolveBottomComposerGeometry({
+      surfaceHeight: 468.3,
+      imeHeight: 0,
+      safeAreaBottom: -29.5,
+      contentSpacing: spacing,
+    });
+    expect(g.lift).toBe(0);
+    expect(g.composerBottom).toBeCloseTo(468.3 - spacing);
+  });
+
   // The dock applies the whole IME displacement, so the window must not also pan or resize. The
   // Kotlin side cannot be built or run on this machine; this keeps the flag from being dropped.
   it("keeps the lower window from panning or resizing on its own", () => {

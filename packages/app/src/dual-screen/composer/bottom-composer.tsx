@@ -196,6 +196,8 @@ export function BottomComposerScreen() {
         // THOR(ux-v2) R1-07: the input area's frame sits 8dp above the bottom edge, not the
         // upstream 16dp, so every page gains 8dp of content.
         bottomSpacing={THOR_BOTTOM.dockBottomSpacing}
+        // THOR(ux-v2 R2-01): measurements are per surface, so the dock is told which one it is in.
+        surfaceGeneration={surface?.generation}
         // THOR(terminal-composer): the terminal's key bar plus line editor are fixed-height and
         // have no conversation above to keep room for; 60% of the capacity clips them off-screen.
         capacityFraction={target?.kind === "terminal" ? 1 : undefined}
