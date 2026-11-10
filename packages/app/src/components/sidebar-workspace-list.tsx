@@ -12,6 +12,8 @@ import {
 import {
   memo,
   useCallback,
+  useContext,
+  createContext,
   useMemo,
   useState,
   useEffect,
@@ -68,12 +70,7 @@ import {
   ContextMenuTrigger,
   useContextMenu,
 } from "@/components/ui/context-menu";
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { ProjectLeadingVisual } from "@/components/sidebar/project-leading-visual";
 import { useToast } from "@/contexts/toast-context";
 import { getForgePresentation, normalizeForge } from "@/git/forge";
@@ -102,6 +99,12 @@ import {
   SidebarWorkspaceTrailingActionSlot,
 } from "@/components/sidebar/sidebar-workspace-row-content";
 import { useOpenKebabMenuVisibility } from "@/components/sidebar/use-open-kebab-menu-visibility";
+import {
+  SidebarMenuTrigger,
+  sidebarRowFocusId,
+  useSidebarRowFocus,
+  type SidebarRowFocusHook,
+} from "@/components/sidebar/sidebar-row-focus";
 import {
   SidebarFilterEmptyState,
   SidebarProjectEmptyState,
@@ -146,6 +149,27 @@ import { PullRequestStateIcon } from "@/git/pull-request-state-icon";
 import { bySizing } from "@/components/ui/control-geometry";
 
 const workspaceKeyExtractor = (workspace: SidebarWorkspacePlacement) => workspace.workspaceKey;
+
+/**
+ * THOR(ux-11): what a surface wants the shared rows to do differently. The sidebar itself passes
+ * neither, so its rows keep navigating the upper screen and register no cursor.
+ */
+interface SidebarRowInteraction {
+  /** Where a pressed workspace row goes. `null`: the row navigates the upper screen itself. */
+  workspacePress: ((workspace: SidebarWorkspaceEntry) => void) | null;
+  /** The surface's cursor. `undefined`: no cursor, nothing to register. */
+  useRowFocus: SidebarRowFocusHook | undefined;
+}
+
+const EMPTY_ROW_INTERACTION: SidebarRowInteraction = {
+  workspacePress: null,
+  useRowFocus: undefined,
+};
+const SidebarRowInteractionContext = createContext<SidebarRowInteraction>(EMPTY_ROW_INTERACTION);
+
+function useSidebarRowInteraction(): SidebarRowInteraction {
+  return useContext(SidebarRowInteractionContext);
+}
 
 const projectViewKeyExtractor = (project: SidebarProjectEntry) => project.viewKey;
 
@@ -231,6 +255,11 @@ interface SidebarWorkspaceListProps {
   /** Gesture ref for coordinating with parent gestures (e.g., sidebar close) */
   parentGestureRef?: MutableRefObject<GestureType | undefined>;
   dragGestureHostActive?: boolean;
+  // THOR(ux-11): the lower screen's "项目" tab draws this list. Its rows open the lower screen's
+  // conversation instead of navigating the upper one, and take part in that screen's cursor. Both
+  // are absent on the sidebar, which keeps the rows exactly as they were.
+  workspacePressOverride?: (workspace: SidebarWorkspaceEntry) => void;
+  useRowFocus?: SidebarRowFocusHook;
 }
 
 interface ProjectHeaderRowProps {
@@ -428,6 +457,7 @@ function ProjectRowTrailingActions({
           onPress={onBeginWorkspaceSetup}
           visible={actionsVisible}
           showShortcutHint={isProjectActive}
+          projectViewKey={projectViewKey}
           testID={`sidebar-project-new-worktree-${projectViewKey}`}
         />
       ) : null}
@@ -478,17 +508,21 @@ function ProjectKebabMenu({
   removeProjectStatus: "idle" | "pending" | "success";
 }) {
   const { t } = useTranslation();
+  // THOR(ux-11): the project kebab is a cursor stop on a surface that has one.
+  const { useRowFocus } = useSidebarRowInteraction();
   return (
     <DropdownMenu compactMode="sheet">
-      <DropdownMenuTrigger
+      <SidebarMenuTrigger
         hitSlop={8}
         style={projectKebabStyle}
         accessibilityRole={platformIsWeb ? undefined : "button"}
         accessibilityLabel={t("sidebar.project.actions.menu")}
         testID={`sidebar-project-kebab-${projectViewKey}`}
+        useRowFocus={useRowFocus}
+        focusId={sidebarRowFocusId.projectMenu(projectViewKey)}
       >
         {renderKebabTriggerIcon}
-      </DropdownMenuTrigger>
+      </SidebarMenuTrigger>
       <DropdownMenuContent align="end" width={220} sheetTitle={t("sidebar.project.actions.menu")}>
         <ProjectMenuItems
           surface="dropdown"
@@ -653,6 +687,7 @@ function WorkspaceRowRightGroup({
     showShortcut,
   });
   const kebab = useOpenKebabMenuVisibility(showKebabInSlot);
+  const { useRowFocus } = useSidebarRowInteraction();
 
   return (
     <>
@@ -690,6 +725,9 @@ function WorkspaceRowRightGroup({
                 isPinned={isPinned}
                 onTogglePin={onTogglePin}
                 openInFileManagerPath={workspacePath}
+                // THOR(ux-11): the kebab is a stop of a surface that has a cursor.
+                useRowFocus={useRowFocus}
+                focusId={sidebarRowFocusId.workspaceMenu(workspace.workspaceKey)}
               />
             ) : null}
           </SidebarWorkspaceTrailingActionOverlay>
@@ -706,6 +744,7 @@ function NewWorktreeButton({
   loading = false,
   testID,
   showShortcutHint = false,
+  projectViewKey,
 }: {
   displayName: string;
   onPress: () => void;
@@ -713,6 +752,7 @@ function NewWorktreeButton({
   loading?: boolean;
   testID: string;
   showShortcutHint?: boolean;
+  projectViewKey: string;
 }) {
   const { t } = useTranslation();
   const newWorktreeKeys = useShortcutKeys("new-worktree");
@@ -733,12 +773,21 @@ function NewWorktreeButton({
     },
     [onPress],
   );
+  // THOR(ux-11): a cursor stop on a surface that has one; A runs the same "new workspace" press.
+  const { useRowFocus } = useSidebarRowInteraction();
+  const focus = useSidebarRowFocus(useRowFocus, {
+    id: sidebarRowFocusId.projectNewWorkspace(projectViewKey),
+    onActivate: onPress,
+    radius: 8,
+  });
 
   return (
     <View style={styles.projectTrailingControlSlot} pointerEvents={visible ? "auto" : "none"}>
       <Tooltip delayDuration={0} enabledOnDesktop enabledOnMobile={false}>
         <TooltipTrigger asChild disabled={!visible}>
           <Pressable
+            ref={focus.ref}
+            onLayout={focus.onLayout}
             style={pressableStyle}
             onPress={handlePress}
             disabled={loading}
@@ -906,6 +955,15 @@ function ProjectHeaderRow({
     onPress();
   }, [interaction.didLongPressRef, onPress]);
 
+  // THOR(ux-11): the project row is a cursor stop on a surface that has one; A collapses and
+  // expands the project exactly like a tap does.
+  const { useRowFocus } = useSidebarRowInteraction();
+  const focus = useSidebarRowFocus(useRowFocus, {
+    id: sidebarRowFocusId.projectRow(project.viewKey),
+    onActivate: handlePress,
+    radius: 8,
+  });
+
   const handlePointerEnter = useCallback(() => {
     if (!contextMenuOpen) setIsHovered(true);
   }, [contextMenuOpen]);
@@ -988,6 +1046,8 @@ function ProjectHeaderRow({
         onPointerLeave={handlePointerLeave}
       >
         <PressHighlight
+          ref={focus.ref}
+          onLayout={focus.onLayout}
           accessibilityRole="button"
           style={projectRowStyle}
           highlightStyle={styles.projectRowPressed}
@@ -1014,6 +1074,8 @@ function ProjectHeaderRow({
       >
         <ContextMenuTrigger
           enabledOnMobile={false}
+          triggerRef={focus.ref}
+          onLayout={focus.onLayout}
           accessibilityRole="button"
           style={projectRowStyle}
           highlightStyle={styles.projectRowPressed}
@@ -1107,6 +1169,13 @@ function WorkspaceRowInner({
   }, [interaction]);
 
   const accessibilityState = useMemo(() => ({ selected }), [selected]);
+  // THOR(ux-11): the row is a cursor stop on a surface that has one, and A presses the row.
+  const { useRowFocus } = useSidebarRowInteraction();
+  const focus = useSidebarRowFocus(useRowFocus, {
+    id: sidebarRowFocusId.workspaceRow(workspace.workspaceKey),
+    onActivate: handlePress,
+    radius: 8,
+  });
 
   return (
     <SidebarWorkspaceRowFrame workspace={workspace} isDragging={isDragging}>
@@ -1152,6 +1221,8 @@ function WorkspaceRowInner({
               aria-selected={selected}
               accessibilityRole="button"
               accessibilityState={accessibilityState}
+              triggerRef={focus.ref}
+              onLayout={focus.onLayout}
               style={workspaceRowStyle}
               highlightStyle={styles.workspaceRowPressed}
               onPressIn={handleWorkspacePressIn}
@@ -1401,12 +1472,19 @@ function WorkspaceRowItem({
   isDragging = false,
   dragHandleProps,
 }: WorkspaceRowItemProps) {
+  const { workspacePress } = useSidebarRowInteraction();
   const handlePress = useCallback(() => {
+    // THOR(ux-11): a surface with its own conversation (the lower screen) answers the press there
+    // instead of moving the upper screen to this workspace.
+    if (workspacePress && workspaceEntry) {
+      workspacePress(workspaceEntry);
+      return;
+    }
     if (!workspace.serverId) {
       return;
     }
     navigateToWorkspace({ serverId: workspace.serverId, workspaceId: workspace.workspaceId });
-  }, [workspace.serverId, workspace.workspaceId]);
+  }, [workspace, workspaceEntry, workspacePress]);
 
   return (
     <WorkspaceRow
@@ -1955,6 +2033,8 @@ export function SidebarWorkspaceList({
   listHeaderComponent,
   parentGestureRef,
   dragGestureHostActive,
+  workspacePressOverride,
+  useRowFocus,
 }: SidebarWorkspaceListProps) {
   const pathname = usePathname();
   // THOR(status-tab): 行级输入由 `useSidebarRowInputs` 统一提供，和下方下屏“状态”标签共用一份。
@@ -1995,6 +2075,8 @@ export function SidebarWorkspaceList({
         sidebarFilterEmpty={sidebarFilterEmpty}
         parentGestureRef={parentGestureRef}
         dragGestureHostActive={dragGestureHostActive}
+        workspacePressOverride={workspacePressOverride}
+        useRowFocus={useRowFocus}
       />
     ) : (
       <ProjectModeList
@@ -2023,7 +2105,18 @@ export function SidebarWorkspaceList({
       />
     );
 
-  return content;
+  // THOR(ux-11): one provider for the whole list, so a row, a "+" and a "⋮" deep inside it read the
+  // surface's behaviour without every level threading the same two values.
+  const interaction = useMemo<SidebarRowInteraction>(
+    () => ({ workspacePress: workspacePressOverride ?? null, useRowFocus }),
+    [workspacePressOverride, useRowFocus],
+  );
+
+  return (
+    <SidebarRowInteractionContext.Provider value={interaction}>
+      {content}
+    </SidebarRowInteractionContext.Provider>
+  );
 }
 
 /**
@@ -2046,6 +2139,8 @@ function SidebarGroupedModeList({
   sidebarFilterEmpty,
   parentGestureRef,
   dragGestureHostActive,
+  workspacePressOverride,
+  useRowFocus,
 }: {
   workspaceGroups: SidebarWorkspaceGroup[];
   pinnedWorkspaces: SidebarWorkspaceEntry[];
@@ -2060,6 +2155,8 @@ function SidebarGroupedModeList({
   sidebarFilterEmpty: boolean;
   parentGestureRef?: MutableRefObject<GestureType | undefined>;
   dragGestureHostActive?: boolean;
+  workspacePressOverride?: (workspace: SidebarWorkspaceEntry) => void;
+  useRowFocus?: SidebarRowFocusHook;
 }) {
   const showShortcutBadges = useShowShortcutBadges();
 
@@ -2079,6 +2176,8 @@ function SidebarGroupedModeList({
       sidebarFilterEmpty={sidebarFilterEmpty}
       parentGestureRef={parentGestureRef}
       dragGestureHostActive={dragGestureHostActive}
+      workspacePressOverride={workspacePressOverride}
+      useRowFocus={useRowFocus}
     />
   );
 }
