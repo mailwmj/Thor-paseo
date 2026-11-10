@@ -34,7 +34,11 @@ function installModule() {
   // The platform module captures this object at import time, so the fake is mutated in place
   // instead of being replaced: a replaced object would leave the module pointing at the old one.
   for (const key of Object.keys(mocks.module)) delete mocks.module[key];
-  Object.assign(mocks.module, { addListener, startSpeech: vi.fn(async () => true) });
+  Object.assign(mocks.module, {
+    addListener,
+    startSpeech: vi.fn(async () => true),
+    isSpeechAvailable: () => true,
+  });
 }
 
 function createHandlers() {
@@ -90,7 +94,19 @@ describe("speech native contract", () => {
     expect(mocks.module.startSpeech).toHaveBeenCalledWith({ locale: "zh-CN" });
   });
 
-  it("answers no speech at all on a native module that predates it", async () => {
+  it("answers no speech on a phone that has no recognizer", async () => {
+    // GATE-G: the build declares the recognizer, the device has none. Starting a session there would
+    // only produce a `no-service` toast, so the mic keeps the behaviour it had before the card.
+    installModule();
+    mocks.module.isSpeechAvailable = () => false;
+    const native = await loadNative();
+
+    expect(native.isSpeechSupported()).toBe(false);
+    expect(native.subscribeSpeech(createHandlers())).toBeInstanceOf(Function);
+    expect(mocks.added).toStrictEqual([]);
+  });
+
+  it("answers no speech on a native module that predates it", async () => {
     installModule();
     delete mocks.module.startSpeech;
     const native = await loadNative();

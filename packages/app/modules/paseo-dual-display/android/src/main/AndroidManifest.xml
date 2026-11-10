@@ -8,6 +8,15 @@
   <!-- THOR(speech) P2-16: the lower screen's mic records through the system recognizer. The app's
        own config declares this too; declaring it here keeps the module usable on its own. -->
   <uses-permission android:name="android.permission.RECORD_AUDIO" />
+  <!-- THOR(speech) GATE-G: `SpeechRecognizer.isRecognitionAvailable` asks the package manager for a
+       `RecognitionService`, and since Android 11 that query only sees services this app declares.
+       Without it the check answers false on a phone that has a recognizer, and the mic would fall
+       back to dictation there. -->
+  <queries>
+    <intent>
+      <action android:name="android.speech.RecognitionService" />
+    </intent>
+  </queries>
   <application>
     <service
       android:name="sh.paseo.dualdisplay.KeepAliveService"

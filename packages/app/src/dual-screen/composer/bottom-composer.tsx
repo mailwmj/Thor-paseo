@@ -152,7 +152,11 @@ export function BottomComposerScreen() {
     dualLog(`bottom tree engaged=${engaged}`);
   }, [engaged]);
   const moreSubpage = useConsoleTabStore((state) => state.moreSubpage);
-  const pageHidesDock = subpageHidesDock(moreSubpage);
+  const urlPrompt = useConsoleTabStore((state) => state.urlPrompt);
+  // THOR(browser) GATE-G: the address page has its own field, so an empty dock under it only pushes
+  // that field further from the keyboard. Hiding the dock puts the field directly above the
+  // keyboard, where this screen's own input frame sits while typing.
+  const pageHidesDock = pageHidesDockFor(moreSubpage, urlPrompt);
   const imeInset = useBottomImeInset();
   // UX-v2 card R-02: a "more" subpage gives the whole screen to its content, so the dock is not
   // rendered at all; X brings it back on demand, and the keyboard closing puts it away again.
@@ -160,7 +164,7 @@ export function BottomComposerScreen() {
   // Entering a page always starts without the dock; leaving it restores the ordinary dock.
   useEffect(() => {
     setDockRevealed(false);
-  }, [moreSubpage]);
+  }, [moreSubpage, urlPrompt]);
   // While the dock is unmounted nothing registers with `bottomSurfaceFocus`, so X's "focus input"
   // would do nothing. This side takes that slot and brings the dock back; once it mounts, the
   // composer's own registration replaces this one and focuses the editor.
@@ -305,6 +309,14 @@ const SUBPAGES_WITHOUT_DOCK: ReadonlySet<ConsoleMoreSubpage> = new Set([
 
 export function subpageHidesDock(subpage: ConsoleMoreSubpage | null): boolean {
   return subpage !== null && SUBPAGES_WITHOUT_DOCK.has(subpage);
+}
+
+/**
+ * GATE-G: the same rule for the pages that are not "more" subpages — the address prompt types into a
+ * field of its own, so the dock is not drawn behind the keyboard it raises.
+ */
+function pageHidesDockFor(subpage: ConsoleMoreSubpage | null, urlPrompt: boolean): boolean {
+  return subpageHidesDock(subpage) || urlPrompt === true;
 }
 
 /**

@@ -46,6 +46,8 @@ interface PaseoDualDisplayNativeModule {
   startSpeech?(options: SpeechStartOptions): Promise<boolean>;
   stopSpeech?(): void;
   cancelSpeech?(): void;
+  /** Whether the phone has a recognizer; absent on a build that predates the question. */
+  isSpeechAvailable?(): boolean;
   addListener(
     event: "onSpeechPartial",
     handler: (event: SpeechPartialEvent) => void,
@@ -133,9 +135,18 @@ export function subscribeKeepAliveTick(handler: () => void): () => void {
   return () => subscription.remove();
 }
 
-/** Whether this build declares the recognizer at all; a stale native module answers no. */
+/**
+ * Whether the mic can record at all: this build declares the recognizer **and** the phone has one.
+ *
+ * The second half is asked of native: `SpeechRecognizer.isRecognitionAvailable` is false on a phone
+ * with no recognizer, and from `P2-16` the mic and a held X would otherwise start a session that can
+ * only answer `no-service`. Answering no keeps the mic's pre-P2-16 behaviour on such a phone.
+ */
 export function isSpeechSupported(): boolean {
-  return typeof module.startSpeech === "function";
+  if (typeof module.startSpeech !== "function") return false;
+  const available = module.isSpeechAvailable;
+  if (typeof available !== "function") return false;
+  return available.call(module);
 }
 
 /**

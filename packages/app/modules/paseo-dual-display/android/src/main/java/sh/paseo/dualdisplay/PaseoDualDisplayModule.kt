@@ -175,6 +175,13 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
       }
       Unit
     }
+    // THOR(speech): whether this device has a recognizer at all, asked before the mic or a held X
+    // starts anything. Without it the first press after install is the only way to learn that the
+    // phone has none, and the mic looks broken instead of absent. Reading the package manager
+    // touches no window, so it runs on the calling thread like the other fact reads.
+    Function("isSpeechAvailable") {
+      reactContext()?.let(SpeechRecognitionSupport::isAvailable) ?: false
+    }
     // Nothing is registered on creation: the build switch lives in JS, so the activity callbacks,
     // the display listener and the window key wrappers start only when JS calls enable(). That is
     // what keeps an ordinary build free of PaseoDual logging and of key interception.

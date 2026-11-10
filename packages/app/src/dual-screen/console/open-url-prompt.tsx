@@ -54,6 +54,25 @@ export function OpenUrlPrompt({ onClose }: { onClose: () => void }) {
         backTestID="console-open-url-back"
       />
       <View style={styles.body}>
+        {/* GATE-G: the field is the last thing on the page, so it sits above the dock the keyboard
+            lifts — typing an address keeps it in view instead of scrolling off the surface. */}
+        {recent.length > 0 ? (
+          <ScrollView
+            style={styles.recentList}
+            contentContainerStyle={styles.recentContent}
+            keyboardShouldPersistTaps="handled"
+            testID="console-open-url-recent"
+          >
+            {recent.map((address) => (
+              <RecentAddressRow key={address} address={address} onPress={open} />
+            ))}
+          </ScrollView>
+        ) : null}
+        {rejected ? (
+          <Text style={styles.error} testID="console-open-url-invalid">
+            {t("console.browser.invalidAddress")}
+          </Text>
+        ) : null}
         <View style={styles.field}>
           <EditingTextInput
             autoFocus
@@ -76,23 +95,6 @@ export function OpenUrlPrompt({ onClose }: { onClose: () => void }) {
             strokeWidth={1.5}
           />
         </View>
-        {rejected ? (
-          <Text style={styles.error} testID="console-open-url-invalid">
-            {t("console.browser.invalidAddress")}
-          </Text>
-        ) : null}
-        {recent.length > 0 ? (
-          <ScrollView
-            style={styles.recentList}
-            contentContainerStyle={styles.recentContent}
-            keyboardShouldPersistTaps="handled"
-            testID="console-open-url-recent"
-          >
-            {recent.map((address) => (
-              <RecentAddressRow key={address} address={address} onPress={open} />
-            ))}
-          </ScrollView>
-        ) : null}
       </View>
     </View>
   );
@@ -131,7 +133,11 @@ const styles = StyleSheet.create((theme) => ({
     flex: 1,
     minHeight: 0,
     paddingTop: theme.spacing[3],
+    paddingBottom: theme.spacing[2],
     gap: theme.spacing[2],
+    // The keyboard lifts the dock and this page with it; anchoring the block to its bottom edge keeps
+    // the field on screen right above the dock, like the lower screen's own input frame.
+    justifyContent: "flex-end",
   },
   // The same bordered surface and one-line height as the terminal's line editor.
   field: {
@@ -169,7 +175,9 @@ const styles = StyleSheet.create((theme) => ({
     color: theme.colors.palette.red[500],
   },
   recentList: {
-    flex: 1,
+    // Grows upward as far as the space the field and the keyboard leave, and scrolls inside it.
+    flexGrow: 0,
+    flexShrink: 1,
     minHeight: 0,
   },
   recentContent: {
