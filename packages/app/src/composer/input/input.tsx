@@ -59,6 +59,8 @@ import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { useSessionStore } from "@/stores/session-store";
 import { useVoiceOptional } from "@/contexts/voice-context";
 import { useToast } from "@/contexts/toast-context";
+// THOR(speech): the lower screen's mic asks the phone for words; a no-op in an ordinary build.
+import { resolveMicRecording, useSystemSpeech } from "@/dual-overlays";
 import { resolveVoiceUnavailableMessage } from "@/utils/server-info-capabilities";
 import {
   collectImageFilesFromClipboardData,
@@ -1499,6 +1501,17 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
       [onChangeText, updateComposerHeightForText, updateLiveTextPresence],
     );
 
+    // THOR(speech): on the lower screen the mic speaks to the phone's own recognizer, and the words
+    // land at the caret of this box — after what is already there, never instead of it.
+    const readSpeechText = useCallback(
+      () => ({ text: valueRef.current, caret: selectionRef.current.start }),
+      [],
+    );
+    const writeSpeechText = useCallback(
+      (text: string, caret: number) => replaceText(text, { start: caret, end: caret }),
+      [replaceText],
+    );
+
     useLayoutEffect(
       () =>
         editingSession.attachEditor({
@@ -1664,6 +1677,19 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
       voiceServerId,
       voiceAgentId,
     );
+    // THOR(speech): the mic's owner is decided here, once. A realtime call already holds the
+    // microphone, so the press stays the app's own (mute/stop) and the recognizer is not asked at
+    // all; elsewhere on the lower screen the words come from the phone.
+    const systemSpeech = useSystemSpeech({
+      bottomSurface: props.isBottomSurface,
+      readOnly,
+      disabled: isRealtimeVoiceForCurrentAgent,
+      read: readSpeechText,
+      write: writeSpeechText,
+    });
+    // THOR(speech): the mic shows the app's recording state for either source of words, so the disc
+    // and the "stop" label are the same whether the phone or the daemon is listening.
+    const isMicRecording = resolveMicRecording(isDictating, systemSpeech);
     const showDictationOverlay = computeShouldShowDictationOverlay(
       isDictating,
       isDictationProcessing,
@@ -1692,23 +1718,28 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
       [canStartDictation, dictationUnavailableMessage, startDictation, toast, exitFullscreen],
     );
 
-    const handleVoicePress = useCallback(
-      () =>
-        handleVoicePressImpl({
-          isRealtimeVoiceForCurrentAgent,
-          voice,
-          isDictating,
-          cancelDictation,
-          startDictationIfAvailable,
-        }),
-      [
-        cancelDictation,
-        isDictating,
+    // THOR(speech): one press of the mic, whichever pipeline this surface uses.
+    const pressMic = systemSpeech.press;
+
+    const handleVoicePress = useCallback(() => {
+      // THOR(speech): on the lower screen the mic starts the phone's recognizer instead of the
+      // daemon's dictation; a second press stops it.
+      if (pressMic()) return;
+      handleVoicePressImpl({
         isRealtimeVoiceForCurrentAgent,
-        startDictationIfAvailable,
         voice,
-      ],
-    );
+        isDictating,
+        cancelDictation,
+        startDictationIfAvailable,
+      });
+    }, [
+      cancelDictation,
+      isDictating,
+      isRealtimeVoiceForCurrentAgent,
+      pressMic,
+      startDictationIfAvailable,
+      voice,
+    ]);
 
     const handleCancelRecording = useCallback(async () => {
       await cancelDictation();
@@ -1959,7 +1990,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
     const voiceButtonAccessibilityLabel = resolveVoiceAccessibilityLabel({
       isRealtimeVoiceForCurrentAgent,
       isMuted: Boolean(voice?.isMuted),
-      isDictating,
+      isDictating: isMicRecording,
       t,
     });
 
@@ -2020,11 +2051,11 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
     const voiceButtonStyle = useCallback(
       ({ hovered, pressed }: { hovered?: boolean; pressed?: boolean }) => [
         styles.voiceButton,
-        Boolean(hovered || pressed) && !isDictating && styles.iconButtonHovered,
-        Boolean(pressed) && isDictating && styles.discPressed,
-        !isDictationStartEnabled && styles.buttonDisabled,
+        Boolean(hovered || pressed) && !isMicRecording && styles.iconButtonHovered,
+        Boolean(pressed) && isMicRecording && styles.discPressed,
+        !isDictationStartEnabled && !systemSpeech.enabled && styles.buttonDisabled,
       ],
-      [isDictating, isDictationStartEnabled],
+      [isDictationStartEnabled, isMicRecording, systemSpeech.enabled],
     );
 
     const handleRealtimeVoiceStop = useCallback(() => {
@@ -2116,13 +2147,13 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
       ({ hovered }: { hovered?: boolean }) => (
         <VoiceButtonIcon
           hovered={Boolean(hovered)}
-          isDictating={isDictating}
+          isDictating={isMicRecording}
           isMutedRealtime={Boolean(isRealtimeVoiceForCurrentAgent && voice?.isMuted)}
           glyph={toolbarGlyph}
           discGlyphSize={discGlyphSize}
         />
       ),
-      [isDictating, isRealtimeVoiceForCurrentAgent, voice?.isMuted, toolbarGlyph, discGlyphSize],
+      [isMicRecording, isRealtimeVoiceForCurrentAgent, voice?.isMuted, toolbarGlyph, discGlyphSize],
     );
 
     const sendButton = useMemo(
@@ -2292,7 +2323,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
               <VoiceButtonTooltip
                 visible={mode.showVoice}
                 onVoicePress={handleVoicePress}
-                isDictationStartEnabled={isDictationStartEnabled}
+                isDictationStartEnabled={isDictationStartEnabled || systemSpeech.enabled}
                 voiceButtonAccessibilityLabel={voiceButtonAccessibilityLabel}
                 voiceButtonStyle={voiceButtonStyle}
                 renderVoiceButtonIcon={renderVoiceButtonIcon}
@@ -2321,6 +2352,8 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
         mode.showVoice,
         handleVoicePress,
         isDictationStartEnabled,
+        // THOR(speech): the mic stays pressable while the phone's recognizer owns it.
+        systemSpeech.enabled,
         voiceButtonAccessibilityLabel,
         voiceButtonStyle,
         renderVoiceButtonIcon,

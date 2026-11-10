@@ -6,6 +6,11 @@ import {
   type DualSnapshot,
   type GamepadKeyEvent,
   type GamepadStickEvent,
+  type SpeechErrorEvent,
+  type SpeechHandlers,
+  type SpeechPartialEvent,
+  type SpeechResultEvent,
+  type SpeechStartOptions,
 } from "./native-contract";
 
 /** Callers import the contract from `./native`, so both platform modules re-export it. */
@@ -34,6 +39,27 @@ interface PaseoDualDisplayNativeModule {
   ): {
     remove(): void;
   };
+  /**
+   * THOR(speech) P2-16: the phone's recognizer behind the lower screen's mic. All three are declared
+   * together with the four speech events, so a build that predates them has none of them (see
+   * `subscribeSpeech`).
+   */
+  startSpeech?(options: SpeechStartOptions): Promise<boolean>;
+  stopSpeech?(): void;
+  cancelSpeech?(): void;
+  addListener(
+    event: "onSpeechPartial",
+    handler: (event: SpeechPartialEvent) => void,
+  ): { remove(): void };
+  addListener(
+    event: "onSpeechResult",
+    handler: (event: SpeechResultEvent) => void,
+  ): { remove(): void };
+  addListener(
+    event: "onSpeechError",
+    handler: (event: SpeechErrorEvent) => void,
+  ): { remove(): void };
+  addListener(event: "onSpeechEnd", handler: () => void): { remove(): void };
 }
 
 const module = requireNativeModule<PaseoDualDisplayNativeModule>("PaseoDualDisplay");
@@ -107,4 +133,44 @@ export function stopKeepAlive(): void {
 export function subscribeKeepAliveTick(handler: () => void): () => void {
   const subscription = module.addListener("onKeepAliveTick", handler);
   return () => subscription.remove();
+}
+
+/** Whether this build declares the recognizer at all; a stale native module answers no. */
+export function isSpeechSupported(): boolean {
+  return typeof module.startSpeech === "function";
+}
+
+/**
+ * The four speech callbacks, or an empty subscription on a build that predates them. Registering a
+ * listener for an event native does not declare throws, so the probe is the declared method rather
+ * than the listener (`subscribeGamepadStick` does the same for the stick).
+ */
+export function subscribeSpeech(handlers: SpeechHandlers): () => void {
+  if (!isSpeechSupported()) return () => {};
+  const subscriptions = [
+    module.addListener("onSpeechPartial", handlers.onPartial),
+    module.addListener("onSpeechResult", handlers.onResult),
+    module.addListener("onSpeechError", handlers.onError),
+    module.addListener("onSpeechEnd", handlers.onEnd),
+  ];
+  return () => {
+    subscriptions.forEach((subscription) => subscription.remove());
+  };
+}
+
+/** Resolves whether a session started; failures arrive as `onSpeechError`, not as a rejection. */
+export function startSpeech(options: SpeechStartOptions = {}): Promise<boolean> {
+  const start = module.startSpeech;
+  if (!start) return Promise.resolve(false);
+  return start.call(module, options);
+}
+
+/** Ends the press but keeps the session: the engine still delivers what it already heard. */
+export function stopSpeech(): void {
+  module.stopSpeech?.();
+}
+
+/** Drops what was said and ends the session now. */
+export function cancelSpeech(): void {
+  module.cancelSpeech?.();
 }

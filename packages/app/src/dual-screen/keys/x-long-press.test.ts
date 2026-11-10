@@ -1,0 +1,139 @@
+import { describe, expect, it, vi } from "vitest";
+import type { GamepadKeyEvent } from "../native-contract";
+import type { ThorKeyContext } from "./key-table";
+import { createXHold, X_HOLD_MS } from "./x-long-press";
+
+/**
+ * X is one key with two jobs (P2-16): a tap is the key table's focus-input, a hold is push-to-talk.
+ * The timer is injected so a test can hold the key as long as it likes.
+ */
+const FREE_SCREEN: ThorKeyContext = {
+  keyboardVisible: false,
+  approvalVisible: false,
+  overlayVisible: false,
+  conversationOpen: false,
+  moreSubpageOpen: false,
+  terminal: null,
+  terminalPassThrough: false,
+  focusVisible: false,
+  focusTrapActive: false,
+};
+
+function createRig(context: () => ThorKeyContext = () => FREE_SCREEN) {
+  const pending: Array<() => void> = [];
+  const scheduled: number[] = [];
+  const speech = { start: vi.fn(() => true), stop: vi.fn() };
+  const hold = createXHold({
+    speech,
+    readContext: context,
+    schedule: (run, delayMs) => {
+      scheduled.push(delayMs);
+      pending.push(run);
+      return () => {
+        const index = pending.indexOf(run);
+        if (index >= 0) pending.splice(index, 1);
+      };
+    },
+  });
+  const fire = () => {
+    const due = [...pending];
+    pending.length = 0;
+    due.forEach((run) => run());
+  };
+  return { hold, speech, fire, scheduled, pending };
+}
+
+function key(action: "down" | "up", keyName = "BUTTON_X", repeatCount = 0): GamepadKeyEvent {
+  return {
+    keyCode: 0,
+    keyName,
+    action,
+    repeatCount,
+    window: "bottom",
+    deviceName: "gamepad",
+    synthetic: false,
+  };
+}
+
+describe("X held is push-to-talk", () => {
+  it("a tap stays the key table's press", () => {
+    const rig = createRig();
+    expect(rig.hold.handle(key("down")).kind).toBe("consume");
+    expect(rig.hold.handle(key("up")).kind).toBe("tap");
+    expect(rig.speech.start).not.toHaveBeenCalled();
+  });
+
+  it("starts recognizing once the hold is long enough and stops on release", () => {
+    const rig = createRig();
+    rig.hold.handle(key("down"));
+    expect(rig.scheduled).toStrictEqual([X_HOLD_MS]);
+    expect(rig.speech.start).not.toHaveBeenCalled();
+    rig.fire();
+    expect(rig.speech.start).toHaveBeenCalledTimes(1);
+    expect(rig.hold.handle(key("up")).kind).toBe("consume");
+    expect(rig.speech.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it("owns the repeat events of the same press", () => {
+    const rig = createRig();
+    rig.hold.handle(key("down"));
+    expect(rig.hold.handle(key("down", "BUTTON_X", 3)).kind).toBe("consume");
+    expect(rig.scheduled).toHaveLength(1);
+  });
+
+  it("leaves every other key to the key table", () => {
+    const rig = createRig();
+    expect(rig.hold.handle(key("down", "BUTTON_A")).kind).toBe("pass");
+    expect(rig.hold.handle(key("up", "DPAD_UP")).kind).toBe("pass");
+  });
+
+  it("passes the press straight through while an approval card is on the lower screen", () => {
+    const rig = createRig(() => ({ ...FREE_SCREEN, approvalVisible: true }));
+    // The card owns X on the way down, exactly as before this card: no clock, no speech.
+    expect(rig.hold.handle(key("down")).kind).toBe("pass");
+    expect(rig.scheduled).toStrictEqual([]);
+    expect(rig.hold.handle(key("up")).kind).toBe("pass");
+    expect(rig.speech.start).not.toHaveBeenCalled();
+  });
+
+  it("passes the press through while a popup is on either screen", () => {
+    const rig = createRig(() => ({ ...FREE_SCREEN, overlayVisible: true }));
+    expect(rig.hold.handle(key("down")).kind).toBe("pass");
+    expect(rig.hold.handle(key("up")).kind).toBe("pass");
+    expect(rig.speech.start).not.toHaveBeenCalled();
+  });
+
+  it("passes the press through while a card holds the focus cursor", () => {
+    const rig = createRig(() => ({ ...FREE_SCREEN, focusTrapActive: true }));
+    expect(rig.hold.handle(key("down")).kind).toBe("pass");
+    expect(rig.speech.start).not.toHaveBeenCalled();
+  });
+
+  it("does not start when a card appears while the key is already held", () => {
+    let context = FREE_SCREEN;
+    const rig = createRig(() => context);
+    expect(rig.hold.handle(key("down")).kind).toBe("consume");
+    context = { ...FREE_SCREEN, approvalVisible: true };
+    rig.fire();
+    expect(rig.speech.start).not.toHaveBeenCalled();
+    // The press was already the hold's, so letting go runs the tap the card would have swallowed.
+    expect(rig.hold.handle(key("up")).kind).toBe("tap");
+  });
+
+  it("becomes a tap when there is no box to talk into", () => {
+    const rig = createRig();
+    rig.speech.start.mockReturnValue(false);
+    rig.hold.handle(key("down"));
+    rig.fire();
+    expect(rig.hold.handle(key("up")).kind).toBe("tap");
+    expect(rig.speech.stop).not.toHaveBeenCalled();
+  });
+
+  it("stops a running session when the host goes away", () => {
+    const rig = createRig();
+    rig.hold.handle(key("down"));
+    rig.fire();
+    rig.hold.dispose();
+    expect(rig.speech.stop).toHaveBeenCalledTimes(1);
+  });
+});

@@ -451,6 +451,12 @@ export const zhCN: TranslationResources = {
       failed: "听写失败：{{error}}",
       failedRetry: "听写失败。点按重试。",
     },
+    speech: {
+      unavailable: "语音识别不可用",
+      permissionDenied: "语音识别需要麦克风权限",
+      noSpeech: "没有听到声音",
+      network: "语音识别需要网络",
+    },
     question: {
       responseFailed: "未能发送你的回复，请重试。",
       submit: "提交",

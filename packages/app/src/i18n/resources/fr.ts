@@ -456,6 +456,12 @@ export const fr: TranslationResources = {
       failed: "Échec de la dictée : {{error}}",
       failedRetry: "La dictée a échoué. Appuyez sur Réessayer.",
     },
+    speech: {
+      unavailable: "La reconnaissance vocale n’est pas disponible",
+      permissionDenied: "L’autorisation du microphone est nécessaire pour la reconnaissance vocale",
+      noSpeech: "Rien n’a été entendu",
+      network: "La reconnaissance vocale nécessite une connexion réseau",
+    },
     question: {
       responseFailed: "Impossible d’envoyer votre réponse. Réessayez.",
       submit: "Envoyer",

@@ -451,6 +451,12 @@ export const ar: TranslationResources = {
       failed: "فشل الإملاء:{{error}}",
       failedRetry: "فشل الإملاء. اضغط على إعادة المحاولة.",
     },
+    speech: {
+      unavailable: "التعرف على الكلام غير متاح",
+      permissionDenied: "يلزم إذن الميكروفون للتعرف على الكلام",
+      noSpeech: "لم يتم سماع أي صوت",
+      network: "يحتاج التعرف على الكلام إلى اتصال بالشبكة",
+    },
     question: {
       responseFailed: "تعذر إرسال ردك. حاول مرة أخرى.",
       submit: "يُقدِّم",

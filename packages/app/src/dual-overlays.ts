@@ -184,3 +184,35 @@ export const ThorTopDraftMirror: (props: DraftMirrorProps) => ReactElement | nul
       (require("./dual-screen/top/draft-mirror") as typeof import("./dual-screen/top/draft-mirror"))
         .ThorTopDraftMirror
     : () => null;
+
+/**
+ * THOR(speech) P2-16: the lower screen's mic asks the phone's own recognizer instead of the daemon's
+ * dictation. With the switch off there is no recognizer to ask and no second screen to type into, so
+ * the press stays the caller's own dictation (`press` answers `false`).
+ */
+type SystemSpeechOptions = Parameters<
+  typeof import("./dual-screen/speech/use-system-speech").useSystemSpeech
+>[0];
+
+const useNoSystemSpeech = (_options: SystemSpeechOptions) => ({
+  enabled: false,
+  listening: false,
+  press: () => false,
+});
+
+export const useSystemSpeech: typeof import("./dual-screen/speech/use-system-speech").useSystemSpeech =
+  THOR_DUAL_ENABLED
+    ? // oxlint-disable-next-line import/no-commonjs -- Conditional require keeps dual-screen out of ordinary builds.
+      (
+        require("./dual-screen/speech/use-system-speech") as typeof import("./dual-screen/speech/use-system-speech")
+      ).useSystemSpeech
+    : useNoSystemSpeech;
+
+/** The mic's recording state for either pipeline; with the switch off only dictation can listen. */
+export const resolveMicRecording: typeof import("./dual-screen/speech/use-system-speech").resolveMicRecording =
+  THOR_DUAL_ENABLED
+    ? // oxlint-disable-next-line import/no-commonjs -- Conditional require keeps dual-screen out of ordinary builds.
+      (
+        require("./dual-screen/speech/use-system-speech") as typeof import("./dual-screen/speech/use-system-speech")
+      ).resolveMicRecording
+    : (dictating) => dictating;

@@ -31,6 +31,7 @@ import {
 } from "./terminal-input-model";
 import { THOR_BOTTOM } from "../shared/thor-ui";
 import { terminalPassThroughMode } from "../keys/terminal-pass-through-mode";
+import { useSystemSpeech } from "../speech/use-system-speech";
 
 /** The line editor's frame and the return disc inside it (UX-v2 card R1-12). */
 const EDITOR_FRAME_HEIGHT = 52;
@@ -117,6 +118,27 @@ export function TerminalComposer({ serverId, terminalId }: TerminalComposerProps
     setCtrlActive(result.state.ctrl);
     if (result.input) terminalSurfaceInput.sendKey(targetRef.current, result.input);
   }, []);
+
+  // THOR(speech) P2-16: a held X talks into this line instead of the chat box. The words land after
+  // what is already typed, no key follows them, and a sticky Ctrl is spent by the typing.
+  const readSpeechText = useCallback(() => {
+    const text = textRef.current;
+    return { text, caret: text.length };
+  }, []);
+  const writeSpeechText = useCallback((text: string) => {
+    keyBarRef.current = IDLE_TERMINAL_KEY_BAR_STATE;
+    setCtrlActive(false);
+    textRef.current = text;
+    inputRef.current?.replaceText(text);
+    commit();
+  }, []);
+  // The terminal line is always the lower screen's own input, and it is never read-only.
+  useSystemSpeech({
+    bottomSurface: true,
+    readOnly: false,
+    read: readSpeechText,
+    write: writeSpeechText,
+  });
 
   const handleSubmitEditing = useCallback<NonNullable<TextInputProps["onSubmitEditing"]>>(
     () => submit(),
