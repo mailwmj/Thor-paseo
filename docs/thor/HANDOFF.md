@@ -94,6 +94,8 @@
 
 **v0.3.0（11-10）**：关口 E 通过，`ux-v2` 快进合回 `thor`（`0c64165c0`），打标签 `thor-v0.3.0`，APK 存为家里 `artifacts/thor-v0.3.0.apk`（sha256 `76225c86…15c4b1bf2`），已装在 Thor 上。遗留：R2-03 提交确认的手柄焦点（修复中，分支 `r2-03-fix`）；审批卡（工具权限）真机未验证，codex 不发审批请求。
 
+**v0.3.1（11-10）**：关口 F 通过，`thor` = `0252790cd`，标签 `thor-v0.3.1`，APK `artifacts/thor-v0.3.1.apk`（sha256 `c6f9a1fd…6e5e6`），已装在 Thor 上。含 R-01～R-03、R2-03。待办小问题：冷启动后第一次按 X 只展开不弹键盘；"项目"页 agent 行偶发点不开；按 B 关对话页闪一帧黑屏；审批卡（工具权限）真机仍未验证。
+
 **发布与回滚（用户 11-09 夜）**：关口 D 通过后，在 `thor` 上打标签 `thor-v0.2.0` 并 push（家里把对应 APK 存为 `artifacts/thor-v0.2.0.apk`，记 sha256）。随后从这个标签新建集成分支 `ux-v2`，UX 优化的所有卡片都合进 `ux-v2`，**不合进 `thor`**；`ux-v2` 真机验收通过、用户确认后再合回 `thor`。要回滚就装回 `thor-v0.2.0` 的 APK。
 
 1. **用户充值 Codex 后**：Sol 核对 P2-06；Terra 核对 P2-05（对照 `docs/thor/reviews/P2-05-check.md`）、P2-07、P2-12。有问题退回修（P2-06 退给 Terra；P2-05/07/12 退给公司 DeepSeek），修好由你对照核对，合进 `thor`。合并顺序：P2-06 → P2-07；P2-05 和 P2-06 都改了 `subagents/track.tsx`，后合并的解决冲突。
