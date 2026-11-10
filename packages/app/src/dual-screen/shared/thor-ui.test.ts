@@ -17,6 +17,8 @@ describe("THOR_BOTTOM", () => {
       tileHeight: 64,
       actionBarHeight: 44,
       actionButtonHeight: 32,
+      actionHitSlopVertical: 6,
+      actionHitSlopHorizontal: 8,
       minTarget: 48,
       focusRingWidth: 2,
       focusRingOffset: 2,
@@ -32,6 +34,11 @@ describe("THOR_BOTTOM", () => {
     expect(THOR_BOTTOM.tabBarHeight).toBe(THOR_BOTTOM.tabSegmentHeight + 4 * 2);
     // 操作条 = 按钮 + 上下各 spacing[1.5]（UX-v2 紧凑操作条）。
     expect(THOR_BOTTOM.actionBarHeight).toBe(THOR_BOTTOM.actionButtonHeight + 6 * 2);
+    // 卡 R2-03：32dp 按钮的命中区用它上下各 6dp 撑满 44dp 的条高。
+    expect(THOR_BOTTOM.actionHitSlopVertical * 2 + THOR_BOTTOM.actionButtonHeight).toBe(
+      THOR_BOTTOM.actionBarHeight,
+    );
+    expect(THOR_BOTTOM.actionHitSlopHorizontal).toBe(THOR_BOTTOM.actionHitSlopVertical + 2);
     // 轨道栏 = 胶囊 32 + 上下各 spacing[1]。
     expect(THOR_BOTTOM.trackRailHeightFilled).toBe(32 + 4 * 2);
     // 两行行高必须容下单行行高，提醒行比列表行还高（卡片 R1-08）。

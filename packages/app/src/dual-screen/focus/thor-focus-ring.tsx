@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   Animated,
   View,
@@ -12,14 +12,15 @@ import { useReducedMotion } from "react-native-reanimated";
 import { THOR_BOTTOM } from "../shared/thor-ui";
 import type { ThorFocusRect } from "./focus-geometry";
 import { thorFocus } from "./focus-store";
+import { measureRectUntilSettled } from "./measure-settled";
 
 /**
  * THOR(ux-v2): the cursor's ring, drawn from an element's own measured rect (cards T-04, R1-02).
  *
- * A layer is a box the rings are positioned against: it measures itself once and every ring inside
- * it is drawn at the focused element's rect minus that origin. The root scope covers the whole
- * lower screen; a sheet presented above that screen draws its own layer, because the root's would
- * land behind the sheet (R1-02).
+ * A layer is a box the rings are positioned against: it measures itself and every ring inside it
+ * is drawn at the focused element's rect minus that origin. The root scope covers the whole lower
+ * screen; a sheet presented above that screen draws its own layer, because the root's would land
+ * behind the sheet (R1-02).
  *
  * A layer with an `id` draws only the rings of the elements inside a region that clips them (card
  * R1-03 — the question card's scrolling body): the region's own box cuts the ring off at the action
@@ -45,11 +46,40 @@ export function ThorFocusRingLayer({
 }) {
   const layerRef = useRef<View | null>(null);
   const [origin, setOrigin] = useState<ThorFocusRect>(ZERO_ORIGIN);
-  const handleLayout = useRef((_event: LayoutChangeEvent) => {
-    layerRef.current?.measureInWindow((x, y) => {
-      setOrigin((current) => (current.x === x && current.y === y ? current : { ...current, x, y }));
-    });
-  }).current;
+  const stopMeasuring = useRef<(() => void) | null>(null);
+
+  // Card R2-03: the layer draws its rings at `rect − origin`, so its own corner has to come from the
+  // same instant as the element's rect. A sheet's panel rises after the layer laid out, so both read
+  // until they stop moving; a reading run is restarted whenever the store asks the stops to
+  // re-measure (every press).
+  const measureOrigin = useCallback(() => {
+    stopMeasuring.current?.();
+    stopMeasuring.current = measureRectUntilSettled(
+      (report) =>
+        layerRef.current?.measureInWindow((x, y) => report({ x, y, width: 0, height: 0 })),
+      (rect) =>
+        setOrigin((current) =>
+          current.x === rect.x && current.y === rect.y
+            ? current
+            : { ...current, x: rect.x, y: rect.y },
+        ),
+    );
+  }, []);
+
+  const handleLayout = useCallback(
+    (_event: LayoutChangeEvent) => {
+      measureOrigin();
+    },
+    [measureOrigin],
+  );
+
+  useEffect(() => {
+    const unsubscribe = thorFocus.subscribeRemeasure(measureOrigin);
+    return () => {
+      unsubscribe();
+      stopMeasuring.current?.();
+    };
+  }, [measureOrigin]);
 
   return (
     <View

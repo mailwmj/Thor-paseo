@@ -423,6 +423,12 @@ function PermissionRequestCardBody({
 export const TAKEOVER_PREVIEW_MAX_HEIGHT = 6 * 18 + 24;
 
 /**
+ * THOR(compact-actions) 卡 R2-03: 32dp 按钮的命中区上下各 6dp，撑满 44dp 的条高，左右各 8dp。
+ * 上游文件不 import `@/dual-screen/`，所以这四个数字写在这里（与 `THOR_BOTTOM` 的同名常量一致）。
+ */
+const TAKEOVER_ACTION_HIT_SLOP = { top: 6, bottom: 6, left: 8, right: 8 } as const;
+
+/**
  * THOR(ux-v2/F-03): the tool's arguments as the provider passed them, printed as text. A tool with
  * no arguments has nothing to preview, and neither does an empty object.
  */
@@ -653,6 +659,7 @@ function TakeoverActionButton({
       // provider's primary action keeps the accent.
       variant={button.isPrimary ? "default" : "ghost"}
       leftIcon={button.badge}
+      hitSlop={TAKEOVER_ACTION_HIT_SLOP}
       onPress={handlePress}
       disabled={isResponding}
       loading={respondingActionId === action.id}

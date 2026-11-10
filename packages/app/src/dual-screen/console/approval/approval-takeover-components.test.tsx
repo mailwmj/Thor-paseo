@@ -54,6 +54,22 @@ vi.mock("@/components/markdown/renderer", () => ({
   MarkdownRenderer: ({ text }: { text: string }) => <span>{text}</span>,
 }));
 
+/** The props that never reach the DOM: a button's hit slop (card R2-03). */
+const buttonHitSlops = vi.hoisted(() => new Map<string, unknown>());
+
+vi.mock("@/components/ui/button", async () => {
+  const actual =
+    await vi.importActual<typeof import("@/components/ui/button")>("@/components/ui/button");
+  const { createElement } = await import("react");
+  return {
+    ...actual,
+    Button: (props: React.ComponentProps<typeof actual.Button>) => {
+      if (props.testID) buttonHitSlops.set(props.testID, props.hitSlop);
+      return createElement(actual.Button, props);
+    },
+  };
+});
+
 const TOOL_PERMISSION: PendingPermission = {
   key: "perm-tool-1",
   agentId: "agent-1",
@@ -137,6 +153,7 @@ describe("approval takeover cards", () => {
     document.body.appendChild(container);
     root = createRoot(container);
     queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    buttonHitSlops.clear();
   });
 
   afterEach(() => {
@@ -254,6 +271,10 @@ describe("approval takeover cards", () => {
     // The allow side is the filled one: the accent, not the lighter dismiss surface.
     expect(allow.style.backgroundColor).toBe("rgb(37, 99, 235)");
     expect(deny.style.backgroundColor).not.toBe(allow.style.backgroundColor);
+    // 卡 R2-03：32dp 按钮的命中区撑满 44dp 的条高，左右各 8dp。
+    for (const id of ["permission-request-deny", "permission-request-action-allow"]) {
+      expect(buttonHitSlops.get(id)).toEqual({ top: 6, bottom: 6, left: 8, right: 8 });
+    }
   });
 
   it("gives a third action its own row instead of squeezing the labels", () => {
@@ -422,6 +443,10 @@ describe("approval takeover cards", () => {
     // Ⓑ on the dismiss-shaped action, Ⓐ on the one the pad's A triggers.
     expect(dismiss.querySelector('[data-testid="key-hint-B"]')).not.toBeNull();
     expect(submit.querySelector('[data-testid="key-hint-A"]')).not.toBeNull();
+    // 卡 R2-03：两个 32dp 按钮的命中区都撑满 44dp 的条高，左右各 8dp。
+    for (const id of ["question-form-dismiss", "question-form-primary-action"]) {
+      expect(buttonHitSlops.get(id)).toEqual({ top: 6, bottom: 6, left: 8, right: 8 });
+    }
   });
 
   it("fills the page instead of taking a share of it", () => {

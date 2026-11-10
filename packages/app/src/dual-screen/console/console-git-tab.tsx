@@ -43,6 +43,15 @@ export function gitActionFocusId(id: ConsoleGitActionId): string {
 
 /** `theme.borderRadius.md`; a stylesheet value cannot be read outside one. For a non-pill. */
 const GIT_ACTION_RADIUS = 8;
+/**
+ * 卡 R2-03：32dp 按钮的命中区上下各 6dp 撑满 44dp 的条高，左右各 8dp（与按钮间距一致）。
+ */
+const ACTION_HIT_SLOP = {
+  top: THOR_BOTTOM.actionHitSlopVertical,
+  bottom: THOR_BOTTOM.actionHitSlopVertical,
+  left: THOR_BOTTOM.actionHitSlopHorizontal,
+  right: THOR_BOTTOM.actionHitSlopHorizontal,
+} as const;
 
 const ThemedGitCommitHorizontal = withUnistyles(GitCommitHorizontal);
 const accentForegroundMapping = (theme: Theme) => ({ color: theme.colors.accentForeground });
@@ -324,6 +333,7 @@ function GitActionButton({
         testID={`console-git-${id}`}
         variant={id === "commit" ? "default" : "secondary"}
         style={styles.actionButtonInner}
+        hitSlop={ACTION_HIT_SLOP}
         leftIcon={action?.icon}
         loading={action?.status === "pending"}
         disabled={disabled}
