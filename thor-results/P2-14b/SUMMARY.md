@@ -14,12 +14,12 @@
 
 ## 1. 每个滚动面的状态
 
-| 上屏滚动面           | 状态   | 做法                                                                                                                                                          |
-| -------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| 会话时间线（native） | 已接上 | `StreamViewportHandle.scrollBy/stickScrollBegin/stickScrollEnd`，native 策略用原生 scroll ref 的 `scrollTo({y: 当前偏移 + delta, animated: false})`，不带动画 |
-| 会话时间线（web）    | 不需要 | 卡里允许留空；`scrollBy` 是可选成员，web 策略没有实现，调用处 `?.()` 直接跳过                                                                                 |
-| 文件预览（只读）     | 已接上 | 预览是虚拟化 `FlatList`（不是 `ScrollView`），`scrollToOffset({offset, animated: false})`，偏移取自它自己的 `onScroll`                                        |
-| 终端回滚区           | 已接上 | 原生渲染器已有 `applyScroll("up"                                                                                                                              | "down", rows)`（手指拖动走的那条），本轮把它作为 `TerminalEmulatorHandle.scrollBy`开出来；dp → 行的换算带进位，见`terminal-stick-scroll.ts` |
+| 上屏滚动面           | 状态   | 做法                                                                                                                                                                           |
+| -------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 会话时间线（native） | 已接上 | `StreamViewportHandle.scrollBy/stickScrollBegin/stickScrollEnd`，native 策略用原生 scroll ref 的 `scrollTo({y: 当前偏移 + delta, animated: false})`，不带动画                  |
+| 会话时间线（web）    | 不需要 | 卡里允许留空；`scrollBy` 是可选成员，web 策略没有实现，调用处 `?.()` 直接跳过                                                                                                  |
+| 文件预览（只读）     | 已接上 | 预览是虚拟化 `FlatList`（不是 `ScrollView`），`scrollToOffset({offset, animated: false})`，偏移取自它自己的 `onScroll`                                                         |
+| 终端回滚区           | 已接上 | 原生渲染器已有 `applyScroll("up" / "down", rows)`（手指拖动走的那条），本轮把它作为 `TerminalEmulatorHandle.scrollBy`开出来；dp → 行的换算带进位，见`terminal-stick-scroll.ts` |
 
 ## 2. 改动列表
 
