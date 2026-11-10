@@ -1,6 +1,6 @@
 # P2-29：冷启动第一次按 X 不弹键盘；项目页点行打不开
 
-> 作者：总设计师（2026-11-10）。发给家里 Terra（新会话，真机）。基线：`origin/p2-14c-stick-native`（`dfb451399`，= thor + P2-14c）。
+> 作者：总设计师（2026-11-10）。发给家里 DeepSeek（新会话，真机）。基线：`origin/p2-14c-stick-native`（`dfb451399`，= thor + P2-14c）。
 > 依据：`origin/p2-14c-stick-native` 的 `thor-results/P2-14c/SUMMARY.md` 第 4.1、4.2 节和 `evidence/`；`thor-results/thor-smallfix-1/SUMMARY.md` 第 1、2 节。
 
 【隐私和边界】只在仓库目录内工作，不扫描仓库以外的目录，不使用桌面或屏幕操控工具；回复和文件里不写 IP、网络配置、用户名、仓库以外的路径（包括盘符路径）、环境变量的值、adb 地址；截图里的主机名、邮箱、用户名、真实项目名涂黑或用造的数据替代。用户不在家，不问用户。改过的设备设置结束时恢复原值（包括输入法）。绝不重启用户的 daemon，不改 daemon 配置，不跑 CLI 的 onboarding。不要覆盖或删除 `artifacts/thor-v*.apk`。
