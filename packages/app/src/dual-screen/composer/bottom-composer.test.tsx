@@ -219,7 +219,8 @@ vi.mock("@/panels/agent-panel", () => ({
   },
 }));
 
-import { BottomComposerScreen } from "./bottom-composer";
+import { BottomComposerScreen, subpageHidesDock } from "./bottom-composer";
+import { bottomSurfaceFocus } from "@/composer/bottom-surface-focus";
 import { usePaneContext } from "@/panels/pane-context";
 import { useConsoleTabStore } from "@/dual-screen/console/console-tab-store";
 import { useBottomApprovalStore } from "@/dual-screen/console/approval/bottom-approval-store";
@@ -528,6 +529,11 @@ describe("bottom composer screen", () => {
       useConsoleTabStore.getState().openMoreSubpage("git");
     });
     await render();
+    // R-02 keeps the whole dock off this page; X brings it back and the rail stays away for R1-11.
+    expect(node.querySelector('[data-testid="editor"]')).toBeNull();
+    await act(async () => {
+      bottomSurfaceFocus.focus();
+    });
     expect(node.querySelector('[data-testid="track-rail"]')).toBeNull();
     expect(node.querySelector('[data-testid="editor"]')).not.toBeNull();
 
@@ -536,8 +542,71 @@ describe("bottom composer screen", () => {
       useConsoleTabStore.getState().setMoreSubpage("files");
     });
     await render();
+    await act(async () => {
+      bottomSurfaceFocus.focus();
+    });
     expect(node.querySelector('[data-testid="track-rail"]')).not.toBeNull();
     await act(async () => root.unmount());
+  });
+
+  // Card R-02: a "more" subpage is a full page. The dock and its rail are not rendered at all, X
+  // brings them back from the bottom, and B's keyboard close puts them away again.
+  it("gives a more subpage the whole screen and takes the dock back on X", async () => {
+    const sessions = new ComposerEditingSessions();
+    const node = document.createElement("div");
+    const root = createRoot(node);
+    const render = async () =>
+      act(async () => {
+        root.render(
+          <ComposerEditingSessionsProvider sessions={sessions}>
+            <BottomComposerScreen />
+          </ComposerEditingSessionsProvider>,
+        );
+      });
+    state.active = true;
+    state.mounted = true;
+    state.imeDp = 0;
+    state.shellMounts = 0;
+    useConsoleTabStore.getState().reset();
+    state.layout = layout("agent", "a");
+    await render();
+    expect(node.querySelector('[data-testid="editor"]')).not.toBeNull();
+
+    act(() => useConsoleTabStore.getState().openMoreSubpage("files"));
+    await render();
+    expect(node.querySelector('[data-testid="editor"]')).toBeNull();
+    expect(node.querySelector('[data-testid="track-rail"]')).toBeNull();
+    // The page above it keeps its place: the shell is not remounted by the dock leaving.
+    expect(state.shellMounts).toBe(1);
+
+    // X, through the key table's own "focus input" entry point.
+    await act(async () => {
+      bottomSurfaceFocus.focus();
+    });
+    expect(node.querySelector('[data-testid="editor"]')).not.toBeNull();
+
+    // The keyboard comes up on that focus, and B closes it: the dock steps aside again.
+    state.imeDp = 261.5;
+    await render();
+    expect(node.querySelector('[data-testid="editor"]')).not.toBeNull();
+    state.imeDp = 0;
+    await render();
+    expect(node.querySelector('[data-testid="editor"]')).toBeNull();
+
+    // Leaving the page restores the dock for every other page.
+    act(() => useConsoleTabStore.getState().setMoreSubpage(null));
+    await render();
+    expect(node.querySelector('[data-testid="editor"]')).not.toBeNull();
+    await act(async () => root.unmount());
+  });
+
+  it("names exactly the pages more-tab draws as the dockerless ones", () => {
+    for (const page of ["files", "git", "hosts", "history", "schedules"] as const) {
+      expect(subpageHidesDock(page)).toBe(true);
+    }
+    for (const page of [null, "search", "settings"] as const) {
+      expect(subpageHidesDock(page)).toBe(false);
+    }
   });
 
   // THOR(compact-actions): a request card owns the page, so the dock is one line tall — no rail,

@@ -238,6 +238,19 @@ describe("permission mode control", () => {
   });
 });
 
+/**
+ * Card R-01: the resting dock is one line, and focusing the editor is what expands it again. The
+ * test roots never enter the document, so jsdom's `focus()` cannot move focus; the focus event
+ * itself is what the composer listens for.
+ */
+async function focusDockEditor(node: HTMLElement) {
+  const editor = node.querySelector<HTMLElement>("textarea, input, [contenteditable='true']");
+  if (!editor) throw new Error("the dock has no editor to focus");
+  await act(async () => {
+    editor.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+  });
+}
+
 describe("bottom composer assembly", () => {
   it("does not bind preview tabs while dual mode is off", () => {
     const store = createWorkspaceLayoutStore();
@@ -747,7 +760,9 @@ describe("bottom composer assembly", () => {
       // UX-v2 card F-05: the "+" stays on the lower composer. It was withheld for a while on the
       // belief that its sheet could not draw in that window; the device shows the sheet drawing
       // (the press dismisses the keyboard and the attachment rows come up from the bottom), so the
-      // control is back and this test fails if it is dropped again.
+      // control is back and this test fails if it is dropped again. Card R-01 puts it on the
+      // expanded dock, so the editor is focused first.
+      await focusDockEditor(node);
       expect(node.querySelector('[data-testid="message-input-attach-button"]')).not.toBeNull();
     } finally {
       await act(async () => root.unmount());

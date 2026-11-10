@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Text, View } from "react-native";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { useTranslation } from "react-i18next";
@@ -35,7 +35,10 @@ import { ConsoleShell } from "@/dual-screen/console";
 // THOR(compact-actions): a request card on the page takes the dock down to one line.
 import { useRequestCardShowing } from "@/dual-screen/console/approval/bottom-approval-store";
 import { dualLog } from "@/dual-screen/dual-screen-connection";
-import { useConsoleTabStore } from "@/dual-screen/console/console-tab-store";
+import {
+  useConsoleTabStore,
+  type ConsoleMoreSubpage,
+} from "@/dual-screen/console/console-tab-store";
 import { buildConversationTabId } from "@/dual-screen/console/conversation/conversation-model";
 import {
   useBottomImeInset,
@@ -147,6 +150,41 @@ export function BottomComposerScreen() {
   useEffect(() => {
     dualLog(`bottom tree engaged=${engaged}`);
   }, [engaged]);
+  const moreSubpage = useConsoleTabStore((state) => state.moreSubpage);
+  const pageHidesDock = subpageHidesDock(moreSubpage);
+  const imeInset = useBottomImeInset();
+  // UX-v2 card R-02: a "more" subpage gives the whole screen to its content, so the dock is not
+  // rendered at all; X brings it back on demand, and the keyboard closing puts it away again.
+  const [dockRevealed, setDockRevealed] = useState(false);
+  // Entering a page always starts without the dock; leaving it restores the ordinary dock.
+  useEffect(() => {
+    setDockRevealed(false);
+  }, [moreSubpage]);
+  // While the dock is unmounted nothing registers with `bottomSurfaceFocus`, so X's "focus input"
+  // would do nothing. This side takes that slot and brings the dock back; once it mounts, the
+  // composer's own registration replaces this one and focuses the editor.
+  useEffect(() => {
+    if (!pageHidesDock || dockRevealed) return;
+    return bottomSurfaceFocus.register(() => setDockRevealed(true));
+  }, [pageHidesDock, dockRevealed]);
+  // Child effects run before this one, so the composer that just mounted has already registered.
+  useEffect(() => {
+    if (!dockRevealed) return;
+    bottomSurfaceFocus.focus();
+  }, [dockRevealed]);
+  // B on a shown dock closes the keyboard; the dock goes with it, and the page stays open.
+  const keyboardWasUp = useRef(false);
+  useEffect(() => {
+    if (!dockRevealed) {
+      keyboardWasUp.current = false;
+      return;
+    }
+    if (imeInset > 0) {
+      keyboardWasUp.current = true;
+      return;
+    }
+    if (keyboardWasUp.current) setDockRevealed(false);
+  }, [dockRevealed, imeInset]);
   if (!engaged) return null;
   const targetKey = target ? resolveComposerTargetKey(target) : null;
   const content =
@@ -210,7 +248,7 @@ export function BottomComposerScreen() {
         capacityFraction={1}
       >
         <ConsoleShell />
-        {composerFocus}
+        {pageHidesDock && !dockRevealed ? null : composerFocus}
       </ComposerDock>
     </BottomKeyboardShiftProvider>
   );
@@ -249,6 +287,23 @@ function DisabledComposer({
       />
     </View>
   );
+}
+
+/**
+ * UX-v2 card R-02: the five "more" subpages are read-and-act pages with nothing to type into, and
+ * the dock cost them the bottom strip they scroll in. They are the pages `more-tab.tsx` draws
+ * itself; "search" and "settings" leave this screen and are never one of them.
+ */
+const SUBPAGES_WITHOUT_DOCK: ReadonlySet<ConsoleMoreSubpage> = new Set([
+  "files",
+  "git",
+  "hosts",
+  "history",
+  "schedules",
+]);
+
+export function subpageHidesDock(subpage: ConsoleMoreSubpage | null): boolean {
+  return subpage !== null && SUBPAGES_WITHOUT_DOCK.has(subpage);
 }
 
 /**

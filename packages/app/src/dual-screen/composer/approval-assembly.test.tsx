@@ -360,6 +360,19 @@ function cardIn(node: HTMLElement) {
   );
 }
 
+/**
+ * Card R-01: the resting dock is one line, and focusing the editor is what expands it again. The
+ * test roots never enter the document, so jsdom's `focus()` cannot move focus; the focus event
+ * itself is what the composer listens for.
+ */
+async function focusDockEditor(node: HTMLElement) {
+  const editor = node.querySelector<HTMLElement>("textarea, input, [contenteditable='true']");
+  if (!editor) throw new Error("the dock has no editor to focus");
+  await act(async () => {
+    editor.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+  });
+}
+
 describe("approval in the lower conversation page", () => {
   it("walks consecutive requests through their pages and returns to the tab", async () => {
     const { node, root, release } = setup();
@@ -547,6 +560,8 @@ describe("approval in the lower conversation page", () => {
           </BottomScreenProviders>,
         ),
       );
+      // Card R-01: the resting dock is one line, so the model chip is the focused dock's.
+      await focusDockEditor(node);
       await act(async () =>
         node.querySelector<HTMLElement>('[data-testid="combined-model-selector"]')!.click(),
       );
