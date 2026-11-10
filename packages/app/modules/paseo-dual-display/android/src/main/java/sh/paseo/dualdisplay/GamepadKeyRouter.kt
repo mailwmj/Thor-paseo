@@ -2,6 +2,7 @@ package sh.paseo.dualdisplay
 
 import android.util.Log
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.Window
 import java.util.IdentityHashMap
 
@@ -13,6 +14,7 @@ import java.util.IdentityHashMap
 internal class GamepadKeyRouter(
   private val emit: (KeyEvent, String, Boolean) -> Unit,
   private val onBottomBack: () -> Boolean,
+  private val stick: GamepadStickRepeat,
 ) {
   private val observed = ObservedWindows<Window, RoutedWindowCallback>()
   private val keySequence = GamepadKeySequence()
@@ -23,7 +25,7 @@ internal class GamepadKeyRouter(
   fun observe(window: Window, screen: String) {
     if (observed.installedFor(window) != null) return
     val previous = window.callback
-    val callback = RoutedWindowCallback(previous, screen, emit, onBottomBack, keySequence)
+    val callback = RoutedWindowCallback(previous, screen, emit, onBottomBack, keySequence, stick)
     window.callback = callback
     observed.install(window, callback)
     Log.i(
@@ -106,6 +108,9 @@ internal class KeyRoutingGate<W : Any>(
 internal class RoutedKeyGate(private val keySequence: GamepadKeySequence) {
   private var live = true
 
+  /** A released window emits nothing of its own, stick readings included. */
+  val isLive: Boolean get() = live
+
   fun invalidate() {
     live = false
     keySequence.clear()
@@ -130,12 +135,40 @@ internal class RoutedWindowCallback(
   private val emit: (KeyEvent, String, Boolean) -> Unit,
   private val onBottomBack: () -> Boolean,
   private val keySequence: GamepadKeySequence,
+  private val stick: GamepadStickRepeat,
 ) : Window.Callback by previous {
   private val backPress = BackPressPolicy()
   private val gate = RoutedKeyGate(keySequence)
 
   /** Stops this callback from emitting or swallowing keys even if something still holds it. */
-  fun invalidate() = gate.invalidate()
+  fun invalidate() {
+    gate.invalidate()
+    // A released window must not keep repeating a reading it will never correct (card P2-14 §5
+    // item 2): the rhythm ends with the window that was feeding it.
+    stick.onReleased(screen)
+  }
+
+  /**
+   * The stick is an axis, not a key: it arrives as a generic motion event, from the window that has
+   * focus. Only the vertical axis of a pad is claimed; everything else (mouse wheel, hover, a
+   * keyboard) goes back to the previous callback untouched.
+   */
+  override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+    if (!gate.isLive) return previous.dispatchGenericMotionEvent(event)
+    if (event.action != MotionEvent.ACTION_MOVE) return previous.dispatchGenericMotionEvent(event)
+    if (!GamepadKeys.isGamepadSource(event.source)) {
+      return previous.dispatchGenericMotionEvent(event)
+    }
+    val device = event.device ?: return previous.dispatchGenericMotionEvent(event)
+    // A device's axis set decides which candidates exist; reading an absent axis always answers 0,
+    // and a trigger pull must not look like the stick returning to the centre.
+    val values = GamepadStick.VERTICAL_AXES
+      .filter { axis -> device.getMotionRange(axis) != null }
+      .map { axis -> event.getAxisValue(axis) }
+    if (values.isEmpty()) return previous.dispatchGenericMotionEvent(event)
+    stick.onReading(screen, GamepadStick.verticalReading(values.toFloatArray()))
+    return true
+  }
 
   override fun dispatchKeyEvent(event: KeyEvent): Boolean {
     if (event.flags and KeyEvent.FLAG_SOFT_KEYBOARD != 0) return previous.dispatchKeyEvent(event)

@@ -22,11 +22,10 @@ interface PaseoDualDisplayNativeModule {
     handler: (payload: { displays: DisplayInfo[] }) => void,
   ): { remove(): void };
   addListener(event: "onGamepadKey", handler: (event: GamepadKeyEvent) => void): { remove(): void };
-  /**
-   * Declared by native together with the key event. Absent on a build that predates the stick
-   * (see `subscribeGamepadStick`), so it is optional here.
-   */
-  onGamepadStick?(handler: (event: GamepadStickEvent) => void): { remove(): void };
+  addListener(
+    event: "onGamepadStick",
+    handler: (event: GamepadStickEvent) => void,
+  ): { remove(): void };
   addListener(event: "onKeepAliveTick", handler: () => void): { remove(): void };
   addListener(
     event: "onDualSnapshot",
@@ -71,13 +70,12 @@ export function subscribeGamepadKey(handler: (event: GamepadKeyEvent) => void): 
 }
 
 /**
- * The right stick. Registering a listener for an event native does not declare throws, so a build
- * whose native module predates the stick answers "no stick" instead of crashing at startup.
+ * The right stick, published by native while it is off centre (card P2-14). Events reach JS through
+ * the module's event emitter like every other one here, not as a `module.onXxx` method: that form
+ * only exists on the bridge proxy, and the module is loaded as a JSI host object (card P2-14c).
  */
 export function subscribeGamepadStick(handler: (event: GamepadStickEvent) => void): () => void {
-  const subscribe = module.onGamepadStick;
-  if (!subscribe) return () => {};
-  const subscription = subscribe.call(module, handler);
+  const subscription = module.addListener("onGamepadStick", handler);
   return () => subscription.remove();
 }
 
@@ -99,6 +97,7 @@ export function startKeepAlive(): boolean {
 export function stopKeepAlive(): void {
   module.stopKeepAlive();
 }
+
 
 /**
  * Native nudge while the app is backgrounded. JS timers do not fire once the host is paused, so the

@@ -18,7 +18,7 @@ internal object GamepadKeys {
 
   // SOURCE_KEYBOARD, SOURCE_DPAD and SOURCE_GAMEPAD all share the SOURCE_CLASS_BUTTON bit, so the
   // whole constant is matched instead of the shared class bit.
-  private fun isGamepadSource(source: Int): Boolean =
+  fun isGamepadSource(source: Int): Boolean =
     (source and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD ||
       (source and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
 

@@ -1,0 +1,38 @@
+# 冷启动第一次按 X：release 包 3 次（P2-14c 第 4 条）
+
+包：`artifacts/paseo-dogfood-arm64.apk`（release，`sh.paseo.debug`）。
+每次：`am force-stop` → `am start` → 等 13 秒 → 清 crash/main 缓冲 → 注入一次 X（手柄 `BTN_WEST`，
+Android 映射为 `KEYCODE_BUTTON_X`）→ 等 2 秒 → 取原生日志 + 下屏截图。
+
+## 日志（三次都只有按键，没有 IME 变化）
+
+```
+run 1: I/PaseoDual: key BUTTON_X action=down window=top ... repeat=0 synthetic=false
+        I/PaseoDual: key BUTTON_X action=up   window=top ...
+run 2: I/PaseoDual: key BUTTON_X action=down window=top ...
+        I/PaseoDual: key BUTTON_X action=up   window=top ...
+run 3: I/PaseoDual: key BUTTON_X action=down window=top ...
+        I/PaseoDual: key BUTTON_X action=up   window=top ...
+```
+
+`ime inset` 一次都没有出现（该行是 IME 高度变化的唯一原生证据，点一下输入区就会打出
+`ime inset generation=1 bottom=603`）。
+
+## 截图
+
+`coldstart-x-no-keyboard.png`（第 3 次的当下）：下屏停在"输入"页，输入区仍是静止的单行占位文案，
+键盘没有弹起。
+
+## 结论
+
+**未修好**：X 到了（按键路由正常），但下屏键盘没有起来，与该卡 smallfix-1 描述的现象一致。
+
+本次还试过一次"原生补一遍 IME"（在 JS 里 X 之后调一个新增的原生方法：找到下屏当前聚焦的
+`EditText`，`restartInput` + `showSoftInput`，与点按路径同一段修复）。原生确实执行了
+（`ime client claimed by key field=…`），但键盘依然没起来，随后该方法已从代码里删除。
+
+原因判断（未进一步验证）：按键是从**上屏窗口**派发的（`window=top`），而下屏 Presentation 窗口
+在冷启动时没有 window focus；IME 是按窗口挂 client 的，没有 window focus 就没有 client，
+`restartInput`/`showSoftInput` 都会被丢弃。点按之所以能修，是因为那一次触摸本身把焦点给了下屏窗口
+（`BottomScreenHost.kt:206-296` 的注释与实现）。也就是说这不是 JS 能补的一步，需要让下屏窗口在
+需要键盘时先拿到 window focus，属原生/交互设计层面的改动，本卡不改。
