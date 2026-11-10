@@ -220,6 +220,7 @@ function setSessionStoreState(agents: Agent[], workspaces: WorkspaceDescriptor[]
     focusedAgentId: null,
     focusedTerminalId: null,
     agentStreamTail: new Map(),
+    agentTimelineUnsettledTurn: new Map(),
     agentStreamHead: new Map(),
     agentTasks: new Map(),
     messageSubmissions: new Map(),

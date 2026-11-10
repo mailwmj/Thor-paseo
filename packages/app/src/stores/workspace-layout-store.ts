@@ -114,6 +114,8 @@ export interface OpenWorkspaceTabInput {
   /** Keeps an explicitly opened agent visible even when it is archived. */
   pin?: boolean;
   placement?: WorkspaceTabPlacement;
+  /** Opens a tab where a compact layout would otherwise use a sheet. */
+  asTab?: boolean;
   insertionPosition?: WorkspaceTabInsertionPosition;
   parentTabId?: string;
   state?: JsonValue;
@@ -428,6 +430,24 @@ function migrateWorkspaceLayoutPersistedState(
     explorerPaneIdByWorkspace,
     sidePaneIdByWorkspace,
   };
+}
+
+// THOR(bottom-composer): split out of `openTab`, whose complexity the upstream merge pushed to the
+// limit. A preview opened from the lower screen binds to the agent the upper screen is looking at.
+function resolveOpenedPreviewState(input: {
+  dualActive: boolean;
+  layout: WorkspaceLayout | undefined;
+  target: WorkspaceTabTarget;
+  state: JsonValue | undefined;
+  workspaceKey: string;
+}): JsonValue | undefined {
+  if (!input.dualActive) return input.state;
+  return bindPreviewToFocusedAgent(
+    input.layout,
+    input.target,
+    input.state,
+    latestTopLevelAgentId(input.workspaceKey),
+  );
 }
 
 function trimNonEmpty(value: string | null | undefined): string | null {
@@ -1115,21 +1135,20 @@ export function createWorkspaceLayoutStore(
           // a focused agent (the upper screen shows a terminal) the workspace's latest agent
           // answers for it; only a workspace with no agent leaves the lower editor disabled.
           const previousLayout = get().layoutByWorkspace[normalizedWorkspaceKey];
-          const previewState = getIsThorDualActive()
-            ? bindPreviewToFocusedAgent(
-                previousLayout,
-                normalizedTarget,
-                input.state,
-                latestTopLevelAgentId(normalizedWorkspaceKey),
-              )
-            : input.state;
+          const previewState = resolveOpenedPreviewState({
+            dualActive: getIsThorDualActive(),
+            layout: previousLayout,
+            target: normalizedTarget,
+            state: input.state,
+            workspaceKey: normalizedWorkspaceKey,
+          });
           const parentTabId = resolveOpenParentTabId(
             get(),
             normalizedWorkspaceKey,
             input.parentTabId,
           );
           const sheetPlacement =
-            input.placement?.mode === "pane"
+            input.placement?.mode === "pane" || input.asTab
               ? null
               : resolveSheetPlacement(
                   get(),

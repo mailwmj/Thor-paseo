@@ -52,7 +52,8 @@ export function toConversationStreamAgent(agent: Agent, serverId: string): Agent
     model: agent.model,
     thinkingOptionId: agent.thinkingOptionId,
     runtimeInfo: agent.runtimeInfo,
-    features: agent.features,
+    options: agent.options,
+    controls: agent.controls,
     lastError: agent.lastError ?? null,
     projectPlacement: agent.projectPlacement ?? null,
   };

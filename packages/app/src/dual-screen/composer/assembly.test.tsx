@@ -357,6 +357,7 @@ describe("bottom composer assembly", () => {
       agentTimelineHasOlder: empty(),
       agentTimelineHasNewer: empty(),
       agentTimelineOlderFetchInFlight: empty(),
+      agentTimelineUnsettledTurn: empty(),
       agentHistorySyncGeneration: empty(),
       agentAuthoritativeHistoryApplied: empty(),
       initializingAgents: empty(),

@@ -57,7 +57,6 @@ const AGENT: Agent = {
   cwd: "/repo/ledger-core",
   workspaceId: "ws-1",
   model: null,
-  features: undefined,
   thinkingOptionId: undefined,
   requiresAttention: false,
   attentionReason: null,

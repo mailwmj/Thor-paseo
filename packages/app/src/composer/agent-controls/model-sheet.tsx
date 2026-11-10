@@ -12,6 +12,7 @@ import { StyleSheet } from "react-native-unistyles";
 import type { AgentProvider } from "@getpaseo/protocol/agent-types";
 import type { AgentProfilePicker, AgentProfileSeed } from "@/agent-profiles";
 import { AdaptiveModalSheet } from "@/components/adaptive-modal-sheet";
+import type { ContextBridge } from "@/components/ui/isolated-bottom-sheet-modal";
 import { ComboboxTrigger } from "@/components/ui/combobox-trigger";
 import { TailEllipsisText } from "@/components/ui/tail-ellipsis-text";
 import { useProviderIcon } from "@/components/provider-icons";
@@ -26,7 +27,6 @@ import { useIsCompactFormFactor } from "@/constants/layout";
 import { isNative, isWeb } from "@/constants/platform";
 import { readMeasuredWidth } from "@/hooks/use-container-width";
 import {
-  TOUCH_ICON_SIZE,
   toolbarContentSlot,
   toolbarSlot,
   type ToolbarGlyphs,
@@ -63,6 +63,8 @@ interface CompactModelSheetProps {
   canSwitchProvider: boolean;
   /** Form factor of the surface that opened the sheet; defaults to the window breakpoint. */
   isCompactLayout?: boolean;
+  /** Carries the composer's contexts into the sheets, which draw away from it. */
+  contextBridge?: ContextBridge | null;
   children: ReactNode;
 }
 
@@ -154,6 +156,7 @@ export function CompactModelSheet({
   showLabels,
   canSwitchProvider,
   isCompactLayout,
+  contextBridge = null,
   children,
 }: CompactModelSheetProps) {
   const { t } = useTranslation();
@@ -336,6 +339,7 @@ export function CompactModelSheet({
         scrollable={false}
         contentStyle={styles.sheetBody}
         isCompactLayout={usesBottomSheet}
+        contextBridge={contextBridge}
         testID="agent-controls-model-sheet"
       >
         <View
@@ -385,6 +389,7 @@ export function CompactModelSheet({
           presentation="push"
           contentStyle={styles.sheetBody}
           isCompactLayout={usesBottomSheet}
+          contextBridge={contextBridge}
           testID="agent-controls-model-browser-sheet"
         >
           <View
@@ -535,12 +540,12 @@ const styles = StyleSheet.create((theme) => ({
     flexDirection: "row",
     alignItems: "center",
     gap: theme.spacing[1],
-    ...toolbarContentSlot(theme.spacing[2]),
+    ...toolbarContentSlot(),
     borderRadius: theme.borderRadius.full,
     backgroundColor: "transparent",
   },
   triggerIconOnly: {
-    ...toolbarSlot(TOUCH_ICON_SIZE.md),
+    ...toolbarSlot(),
     flexShrink: 0,
     paddingHorizontal: 0,
     justifyContent: "center",

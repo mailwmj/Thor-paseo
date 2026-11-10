@@ -36,6 +36,7 @@ import {
   measureFloatingPanelPortalHost,
   useFloatingPanelPortalHostName,
 } from "@/components/ui/floating-panel-portal";
+import { holdSurfaceEdge, surfaceFrameStyles, type SurfacePosition } from "./anchor";
 
 type Side = "top" | "bottom" | "left" | "right";
 type Align = "start" | "center" | "end";
@@ -548,7 +549,7 @@ export function TooltipContent({
   const ctx = useTooltipContext("TooltipContent");
   const [triggerRect, setTriggerRect] = useState<Rect | null>(null);
   const [contentSize, setContentSize] = useState<{ width: number; height: number } | null>(null);
-  const [position, setPosition] = useState<{ x: number; y: number } | null>(null);
+  const [position, setPosition] = useState<SurfacePosition | null>(null);
   const [surfaceRect, setSurfaceRect] = useState<Rect | null>(null);
   const portalHostName = useFloatingPanelPortalHostName();
   // THOR(ux-v2 F-04): a native `Modal` opened on the lower surface lands on the Activity's upper
@@ -595,9 +596,15 @@ export function TooltipContent({
     if (!triggerRect || !contentSize) return;
     if (bottomSurface) {
       if (!surfaceRect) return;
-      setPosition(
-        computeBottomTooltipFrame({ triggerRect, contentSize, surfaceRect, side, align, offset }),
-      );
+      const frame = computeBottomTooltipFrame({
+        triggerRect,
+        contentSize,
+        surfaceRect,
+        side,
+        align,
+        offset,
+      });
+      setPosition({ left: frame.x, top: frame.y });
       return;
     }
     const { width: screenWidth, height: screenHeight } = Dimensions.get("window");
@@ -610,7 +617,12 @@ export function TooltipContent({
       align,
       offset,
     });
-    setPosition({ x: result.x, y: result.y });
+    setPosition(
+      holdSurfaceEdge(
+        { x: result.x, y: result.y, actualPlacement: result.actualSide },
+        contentSize.height,
+      ),
+    );
   }, [triggerRect, contentSize, side, align, offset, bottomSurface, surfaceRect]);
 
   const handleLayout = useCallback(
@@ -621,17 +633,15 @@ export function TooltipContent({
     [],
   );
 
+  const frame = useMemo(() => surfaceFrameStyles(position), [position]);
   const frameStyle = useMemo(
     () => [
-      {
-        position: "absolute" as const,
-        top: position?.y ?? -9999,
-        left: position?.x ?? -9999,
-        maxWidth: bottomSurface ? Math.min(maxWidth, BOTTOM_TOOLTIP_MAX_WIDTH) : maxWidth,
-      },
+      frame.surface,
+      { maxWidth: bottomSurface ? Math.min(maxWidth, BOTTOM_TOOLTIP_MAX_WIDTH) : maxWidth },
     ],
-    [bottomSurface, maxWidth, position?.x, position?.y],
+    [bottomSurface, frame.surface, maxWidth],
   );
+
   const contentStyle = useMemo(() => [styles.content, style], [style]);
 
   const handleDismiss = useCallback(() => ctx.setOpen(false), [ctx]);
@@ -644,19 +654,21 @@ export function TooltipContent({
   if (isWeb) {
     return createPortal(
       <View pointerEvents="none" style={styles.portalOverlay}>
-        <FloatingSurface
-          pointerEvents="none"
-          entering={FadeIn.duration(80)}
-          exiting={FadeOut.duration(80)}
-          collapsable={false}
-          role="tooltip"
-          testID={testID}
-          onLayout={handleLayout}
-          style={contentStyle}
-          frameStyle={frameStyle}
-        >
-          {children}
-        </FloatingSurface>
+        <View pointerEvents="box-none" style={frame.holder}>
+          <FloatingSurface
+            pointerEvents="none"
+            entering={FadeIn.duration(80)}
+            exiting={FadeOut.duration(80)}
+            collapsable={false}
+            role="tooltip"
+            testID={testID}
+            onLayout={handleLayout}
+            style={contentStyle}
+            frameStyle={frameStyle}
+          >
+            {children}
+          </FloatingSurface>
+        </View>
       </View>,
       getOverlayRoot(),
     );
@@ -698,19 +710,21 @@ export function TooltipContent({
       onRequestClose={handleDismiss}
     >
       <Pressable testID="tooltip-dismiss" style={styles.overlay} onPress={handleDismiss}>
-        <FloatingSurface
-          pointerEvents="none"
-          entering={FadeIn.duration(80)}
-          exiting={FadeOut.duration(80)}
-          collapsable={false}
-          role="tooltip"
-          testID={testID}
-          onLayout={handleLayout}
-          style={contentStyle}
-          frameStyle={frameStyle}
-        >
-          {children}
-        </FloatingSurface>
+        <View pointerEvents="box-none" style={frame.holder}>
+          <FloatingSurface
+            pointerEvents="none"
+            entering={FadeIn.duration(80)}
+            exiting={FadeOut.duration(80)}
+            collapsable={false}
+            role="tooltip"
+            testID={testID}
+            onLayout={handleLayout}
+            style={contentStyle}
+            frameStyle={frameStyle}
+          >
+            {children}
+          </FloatingSurface>
+        </View>
       </Pressable>
     </Modal>
   );

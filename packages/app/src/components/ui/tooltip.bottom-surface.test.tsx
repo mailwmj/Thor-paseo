@@ -123,11 +123,11 @@ async function renderTooltip(maxWidth = 300): Promise<void> {
 }
 
 function readFrame(): Record<string, number> {
-  const style = surfaceFrame.style as
-    | [{ top: number; left: number; maxWidth?: number }]
-    | undefined;
+  // `surfaceFrameStyles` splits the frame into the holder and the surface; the surface's own style
+  // comes first, the caller's width cap second.
+  const style = surfaceFrame.style as [Record<string, number>, { maxWidth?: number }] | undefined;
   expect(style).toBeDefined();
-  return style![0];
+  return { ...style![0], ...style![1] } as Record<string, number>;
 }
 
 describe("computeBottomTooltipFrame", () => {

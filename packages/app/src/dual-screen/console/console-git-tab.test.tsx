@@ -104,6 +104,7 @@ vi.mock("@/git/use-working-diff", () => ({
     selectBase: () => {},
     selectAll: () => {},
     files: state.files,
+    treeFiles: state.files,
     diffPayloadError: null,
     diffTooLarge: false,
     isDiffLoading: state.diffLoading,
