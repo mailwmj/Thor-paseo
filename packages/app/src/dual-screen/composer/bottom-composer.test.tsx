@@ -157,12 +157,14 @@ vi.mock("@/panels/agent-panel", () => ({
     editingSession,
     onSendStart,
     singleLine,
+    collapseWhenIdle,
   }: {
     agentId: string;
     placeholder: string;
     onSendStart: import("@/composer/submit").ComposerSendFeedback;
     editingSession: import("@/composer/editing-session").ComposerEditingSession;
     singleLine?: boolean;
+    collapseWhenIdle?: boolean;
   }) => {
     useEffect(
       () =>
@@ -183,6 +185,7 @@ vi.mock("@/panels/agent-panel", () => ({
         data-testid="editor"
         data-placeholder={placeholder}
         data-single-line={singleLine ? "yes" : "no"}
+        data-collapse-idle={collapseWhenIdle ? "yes" : "no"}
         onClick={send}
       >
         {agentId}
@@ -585,6 +588,38 @@ describe("bottom composer screen", () => {
       "no",
     );
     expect(node.querySelector('[data-testid="track-rail"]')).not.toBeNull();
+    await act(async () => root.unmount());
+  });
+
+  // Card R-01: an untouched dock rests as one line; the editor decides the rest (focus, text,
+  // attachment), so what this surface owes is asking for the resting shape.
+  it("asks the agent editor to rest as one line, and the terminal's own editor to nothing", async () => {
+    const sessions = new ComposerEditingSessions();
+    const node = document.createElement("div");
+    const root = createRoot(node);
+    const render = async () =>
+      act(async () => {
+        root.render(
+          <ComposerEditingSessionsProvider sessions={sessions}>
+            <BottomComposerScreen />
+          </ComposerEditingSessionsProvider>,
+        );
+      });
+    state.active = true;
+    state.mounted = true;
+    state.imeDp = 0;
+    useConsoleTabStore.getState().reset();
+    state.layout = layout("agent", "a");
+    await render();
+    expect(node.querySelector('[data-testid="editor"]')?.getAttribute("data-collapse-idle")).toBe(
+      "yes",
+    );
+    // The terminal editor is already one line of its own (card R1-12); it does not take the chat
+    // composer's shape on top of that.
+    state.layout = layout("terminal", "t");
+    await render();
+    expect(node.querySelector('[data-testid="editor"]')).toBeNull();
+    expect(node.querySelector('[data-testid="terminal-line-input"]')).not.toBeNull();
     await act(async () => root.unmount());
   });
 

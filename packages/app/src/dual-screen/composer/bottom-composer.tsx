@@ -509,6 +509,8 @@ function AgentComposer({
         surfaceHeight={surfaceHeight}
         placeholder={t("composer.bottom.reply", { agent: truncateReplyTitle(recipientName) })}
         singleLine={cardShowing}
+        // UX-v2 card R-01: untouched, the dock rests as one line.
+        collapseWhenIdle
       />
     </View>
   );

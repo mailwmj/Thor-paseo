@@ -44,6 +44,7 @@ import {
   toolbarSlot,
 } from "@/components/ui/control-geometry";
 import { COMPOSER_TOOLBAR_SHAPES } from "@/composer/input/toolbar-rails";
+import { resolveOneLineDock } from "@/composer/input/single-line";
 import { usePanelStore } from "@/stores/panel-store";
 import { usePointerCapabilities } from "@/hooks/pointer-capabilities";
 import { useShallow } from "zustand/shallow";
@@ -1027,6 +1028,12 @@ interface ComposerProps {
    * screen passes it, so the upper screen and the desktop keep their own composer.
    */
   singleLine?: boolean;
+  /**
+   * THOR(ux-v2 R-01): rest in the one-line shape while the editor is unfocused and holds neither
+   * text nor an attachment, and take the full shape on focus, text or attachment. Only the lower
+   * screen's dock passes it; everywhere else the composer keeps its own height.
+   */
+  collapseWhenIdle?: boolean;
 }
 
 const EMPTY_ARRAY: readonly QueuedMessage[] = [];
@@ -1319,6 +1326,7 @@ function ComposerContentImpl({
   submitLabel,
   placeholder,
   singleLine = false,
+  collapseWhenIdle = false,
 }: ComposerContentProps) {
   const mode = resolveComposerInputMode(inputMode);
   const { t } = useTranslation();
@@ -2073,6 +2081,15 @@ function ComposerContentImpl({
   );
 
   const hasSendableContent = hasText || selectedAttachments.length > 0;
+  // THOR(ux-v2 R-01): the lower screen's resting dock is the same one-line shape a request card
+  // forces; the only difference is what decides it.
+  const oneLineDock = resolveOneLineDock({
+    forced: singleLine,
+    collapseWhenIdle,
+    inputFocused: isMessageInputFocused,
+    hasText,
+    attachmentCount: selectedAttachments.length,
+  });
 
   // An open autocomplete owns the arrows; otherwise they may recall sent messages.
   const handleCommandKeyPress = useCallback(
@@ -2398,12 +2415,12 @@ function ComposerContentImpl({
       styles.inputAreaContainer,
       isComposerLocked && styles.inputAreaLocked,
       isFullscreen && styles.inputAreaFullscreen,
-      // THOR(compact-actions): a one-line dock is 52dp tall, but the footer floor below is the
+      // THOR(compact-actions): a one-line dock is one row tall, but the footer floor below is the
       // toolbar row's height. Left in place it put 23dp of empty box under the frame, so the lower
       // screen's input area looked like it hovered 30dp above the screen edge (card R2-05).
-      singleLine && !isFullscreen && styles.inputAreaSingleLine,
+      oneLineDock && !isFullscreen && styles.inputAreaSingleLine,
     ],
-    [isComposerLocked, isFullscreen, singleLine],
+    [isComposerLocked, isFullscreen, oneLineDock],
   );
   const inputAreaContentStyle = useMemo(
     () => [styles.inputAreaContent, isFullscreen && styles.fullscreenFill],
@@ -2609,7 +2626,7 @@ function ComposerContentImpl({
                   isBottomSurface={isBottomSurface}
                   textReplacement={textReplacement}
                   submitLabel={submitLabel}
-                  singleLine={singleLine}
+                  singleLine={oneLineDock}
                 />
               </RenderProfile>
               <Combobox
