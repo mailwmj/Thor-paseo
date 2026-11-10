@@ -17,5 +17,20 @@ if ($args.Count -eq 0) {
   throw "用法: .\scripts\thor\adb.ps1 <adb 参数>，例如 devices 或 shell dumpsys window"
 }
 
+if ($args[0] -eq "--thor-screenshot") {
+  if ($args.Count -ne 3 -or $args[2] -notmatch '^\d+$') { throw "Invalid screenshot arguments" }
+  $info = New-Object System.Diagnostics.ProcessStartInfo
+  $info.FileName = (Get-Command adb -CommandType Application).Source
+  $info.Arguments = "exec-out screencap -p -d $($args[2])"
+  $info.UseShellExecute = $false
+  $info.RedirectStandardOutput = $true
+  $info.CreateNoWindow = $true
+  $process = [Diagnostics.Process]::Start($info)
+  $stream = [IO.File]::Create($args[1])
+  try { $process.StandardOutput.BaseStream.CopyTo($stream) } finally { $stream.Dispose() }
+  $process.WaitForExit()
+  exit $process.ExitCode
+}
+
 & adb @args
 exit $LASTEXITCODE
