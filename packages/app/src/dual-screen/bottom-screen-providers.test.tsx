@@ -28,7 +28,9 @@ import {
   WorkspaceComposerEditingSessionsProvider,
   useComposerEditingSession,
 } from "@/composer/editing-session";
+import { useSheetContentBridge } from "@/components/ui/sheet-content-bridge";
 import { BottomScreenProviders } from "./bottom-screen-providers";
+import { thorMenuSheetContentBridge } from "./console/menu-sheet-focus";
 import { sharedRootInstances } from "./shared/instances";
 
 describe("BottomScreenProviders", () => {
@@ -65,5 +67,23 @@ describe("BottomScreenProviders", () => {
     expect(capturedSession).toBe(
       sharedRootInstances.sessions.get("host:workspace", "tab-1", "agent:a", "chat"),
     );
+  });
+
+  it("hands this screen's sheets the menu cursor bridge (ux-11 C)", () => {
+    // The menu engine renders a sheet's content through `@gorhom/portal`, so the only way the
+    // cursor reaches it is a bridge registered above the page.
+    let captured: unknown = null;
+    function TestChild() {
+      captured = useSheetContentBridge();
+      return null;
+    }
+
+    renderToStaticMarkup(
+      <BottomScreenProviders>
+        <TestChild />
+      </BottomScreenProviders>,
+    );
+
+    expect(captured).toBe(thorMenuSheetContentBridge);
   });
 });

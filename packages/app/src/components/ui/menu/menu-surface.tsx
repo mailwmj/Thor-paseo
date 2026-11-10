@@ -19,6 +19,7 @@ import {
   useIsolatedBottomSheetVisibility,
   type ContextBridge,
 } from "@/components/ui/isolated-bottom-sheet-modal";
+import { useSheetContentBridge } from "@/components/ui/sheet-content-bridge";
 import {
   FULL_SHEET_SNAP_POINTS,
   SheetBackground,
@@ -387,13 +388,21 @@ function MenuSheetSurface({
   // The sheet's content is teleported out of this subtree, so both menu contexts have to be
   // rebuilt on the other side. Providing them around the modal instead would put them on the
   // wrong side of the portal and every item inside would throw. See `ContextBridge`.
+  //
+  // THOR(ux-11): the surface's caller may have one more thing for that side — the lower screen
+  // hands the sheet's rows to its gamepad cursor here, because nothing it provides around the
+  // page reaches across the portal either.
+  const sheetContentBridge = useSheetContentBridge();
   const contextBridge = useCallback<ContextBridge>(
-    (content) => (
-      <MenuContextProvider value={menu}>
-        <MenuSurfaceContext.Provider value={surfaceValue}>{content}</MenuSurfaceContext.Provider>
-      </MenuContextProvider>
-    ),
-    [menu, surfaceValue],
+    (content) => {
+      const withMenus = (
+        <MenuContextProvider value={menu}>
+          <MenuSurfaceContext.Provider value={surfaceValue}>{content}</MenuSurfaceContext.Provider>
+        </MenuContextProvider>
+      );
+      return sheetContentBridge ? sheetContentBridge(menu.open, withMenus) : withMenus;
+    },
+    [menu, sheetContentBridge, surfaceValue],
   );
 
   return (

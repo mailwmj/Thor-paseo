@@ -17,10 +17,12 @@ import { KeyboardActionDispatcherProvider } from "@/keyboard/keyboard-action-dis
 import { CommandCenterProvider } from "@/command-center/provider";
 import { ComposerEditingSessionsProvider } from "@/composer/editing-session";
 import { SheetHostScope } from "@/components/ui/isolated-bottom-sheet-modal";
+import { SheetContentBridgeProvider } from "@/components/ui/sheet-content-bridge";
 import { AddHostProvider } from "@/hosts/add-host";
 import { ApprovalPreemptionProvider } from "./overlays/approval-preemption";
 import { BottomConfirmDialogHost } from "./overlays/bottom-confirm-dialog-host";
 import { sharedRootInstances } from "./shared/instances";
+import { thorMenuSheetContentBridge } from "./console/menu-sheet-focus";
 
 /**
  * Portal host name owned by the bottom screen. The top root registers the default
@@ -91,15 +93,27 @@ function OverlayProviders({ children }: { children: ReactNode }) {
                 stack, never the upper screen's. The host spans the whole lower surface so a sheet
                 sizes to this window; content reads the providers above this scope. */}
             <SheetHostScope>
-              <ApprovalPreemptionProvider>
-                <BottomPortalHost>{children}</BottomPortalHost>
-                <BottomConfirmDialogHost />
-              </ApprovalPreemptionProvider>
+              {/* THOR(ux-11): menu sheets opened on this screen join its gamepad cursor: the
+                  content is rendered on the far side of gorhom's portal, so the trap and the row
+                  slot are handed over here rather than provided around the page. */}
+              <SheetContentBridgeProvider bridge={thorMenuSheetContentBridge}>
+                <ApprovalLayer>{children}</ApprovalLayer>
+              </SheetContentBridgeProvider>
             </SheetHostScope>
           </FloatingPanelPortalHostNameProvider>
         </BottomSheetModalProvider>
       </PortalProvider>
     </ToastProvider>
+  );
+}
+
+/** The approval takeover and the lower screen's confirmation sheet, above the page they cover. */
+function ApprovalLayer({ children }: { children: ReactNode }) {
+  return (
+    <ApprovalPreemptionProvider>
+      <BottomPortalHost>{children}</BottomPortalHost>
+      <BottomConfirmDialogHost />
+    </ApprovalPreemptionProvider>
   );
 }
 
