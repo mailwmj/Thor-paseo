@@ -509,6 +509,77 @@ describe("ConsoleWorkspacesTab", () => {
     expect(navigateToAgentMock).not.toHaveBeenCalled();
   });
 
+  it("clicking a workspace with an agent opens that agent's conversation", () => {
+    // THOR(p2-29): the workspace row only switched the upper screen, so on the lower screen the press
+    // did nothing at all. It opens the conversation of the first agent the block lists below it.
+    const rawWs = mockWorkspaceDescriptor("ws-1", "main");
+    const wsEntry = createSidebarWorkspaceEntry({ serverId: "srv-1", workspace: rawWs });
+
+    mockModelData.current = {
+      totalProjects: 1,
+      totalWorkspaces: 1,
+      totalAgents: 2,
+      focusedTarget: null,
+      projects: [
+        {
+          id: "proj-1",
+          displayName: "PaseoCore",
+          agentCount: 2,
+          bucket: "done",
+          workspaces: [
+            {
+              serverId: "srv-1",
+              workspaceKey: "srv-1:ws-1",
+              workspaceId: "ws-1",
+              workspace: wsEntry,
+              bucket: "done",
+              isSelected: false,
+              agents: [
+                {
+                  serverId: "srv-1",
+                  workspaceId: "ws-1",
+                  bucket: "done",
+                  isActive: false,
+                  agent: mockAgent("ag-7", "First Agent"),
+                  subagents: [],
+                },
+                {
+                  serverId: "srv-1",
+                  workspaceId: "ws-1",
+                  bucket: "done",
+                  isActive: false,
+                  agent: mockAgent("ag-8", "Second Agent"),
+                  subagents: [],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+
+    act(() => {
+      root?.render(<ConsoleWorkspacesTab />);
+    });
+
+    const workspaceRow = container?.querySelector(
+      '[data-testid="console-workspace-row-srv-1:ws-1"]',
+    );
+    expect(workspaceRow).not.toBeNull();
+
+    act(() => {
+      workspaceRow?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+
+    expect(openBottomConversationMock).toHaveBeenCalledTimes(1);
+    expect(openBottomConversationMock).toHaveBeenCalledWith({
+      serverId: "srv-1",
+      agentId: "ag-7",
+      workspaceId: "ws-1",
+    });
+    expect(navigateToWorkspaceMock).not.toHaveBeenCalled();
+  });
+
   it("clicking Paseo subagent calls navigateToAgent", () => {
     const rawWs = mockWorkspaceDescriptor("ws-1", "main");
     const wsEntry = createSidebarWorkspaceEntry({ serverId: "srv-1", workspace: rawWs });

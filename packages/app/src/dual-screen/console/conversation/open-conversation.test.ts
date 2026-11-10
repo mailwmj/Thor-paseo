@@ -82,22 +82,30 @@ describe("openBottomConversation", () => {
     expect(useTopTabFlashStore.getState().request).toBeNull();
   });
 
-  it("flashes the upper tab instead of opening a second copy of the same agent", () => {
+  it("opens the same agent the upper screen shows and flashes that tab", () => {
+    // THOR(p2-29): declining here left the lower screen exactly as it was, which read as a row that
+    // does not open (the "项目页点行打不开" report). The press opens the conversation; the flash on the
+    // other screen stays as the second signal.
     publishUpperWorkspace(AGENT_ID);
     expect(isAgentShownOnTop({ serverId: SERVER_ID, agentId: AGENT_ID })).toBe(true);
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
 
     openBottomConversation({ serverId: SERVER_ID, agentId: AGENT_ID, workspaceId: WORKSPACE_ID });
 
-    expect(useConsoleTabStore.getState().conversation).toBeNull();
+    expect(useConsoleTabStore.getState().conversation).toEqual({
+      serverId: SERVER_ID,
+      workspaceId: WORKSPACE_ID,
+      agentId: AGENT_ID,
+    });
     expect(useTopTabFlashStore.getState().request).toMatchObject({
       serverId: SERVER_ID,
       agentId: AGENT_ID,
     });
     // THOR(smallfix-1): the flash is drawn on the other screen, so the lower screen's own record of
-    // "this press went to the upper tab" is this line.
+    // which exit this press took is this line.
     expect(log).toHaveBeenCalledWith(
-      `PaseoDual: conversation declined: upper tab flashes agent=${AGENT_ID}`,
+      `PaseoDual: conversation open server=${SERVER_ID} workspace=${WORKSPACE_ID} ` +
+        `agent=${AGENT_ID} upper=flash`,
     );
     log.mockRestore();
   });

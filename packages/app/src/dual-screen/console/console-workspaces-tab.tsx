@@ -171,12 +171,26 @@ function ConsoleWorkspaceBlock({
   // One agent is the common case: its own row carries the branch, so the workspace line would only
   // repeat what the agent row already says.
   const showWorkspaceRow = agents.length !== 1;
+  // THOR(p2-29): a workspace row on this page used to only switch the upper screen, which left the
+  // lower screen unchanged (the report "项目页点行打不开"). It now opens this workspace's conversation
+  // like every other pressable row here, using the first agent the block lists below it; a workspace
+  // with no agent has no conversation to open, so it keeps navigating the upper screen.
   const handleWorkspacePress = useCallback(() => {
+    // The first agent row under the header: the press lands where the block already starts.
+    const agentId = agents[0]?.agent.id;
+    if (agentId) {
+      openBottomConversation({
+        serverId: workspaceItem.serverId,
+        agentId,
+        workspaceId: workspaceItem.workspaceId,
+      });
+      return;
+    }
     navigateToWorkspace({
       serverId: workspaceItem.serverId,
       workspaceId: workspaceItem.workspaceId,
     });
-  }, [workspaceItem.serverId, workspaceItem.workspaceId]);
+  }, [agents, workspaceItem.serverId, workspaceItem.workspaceId]);
 
   const workspaceFocusId = workspaceRowFocusId(workspaceItem.workspaceKey);
   const workspaceFocusable = useThorFocusable({
