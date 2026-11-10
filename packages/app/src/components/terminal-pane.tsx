@@ -383,13 +383,15 @@ export function TerminalPane({
   const emulatorRef = useRef<TerminalEmulatorHandle>(null);
   // THOR(right-stick): the terminal tab's scrollback answers the right stick while it is the visible
   // tab (card P2-14b). The emulator already owns the motion for a finger drag over the grid — the
-  // same `applyScroll` moves it here — so the stick only has to hand it steps.
+  // same `applyScroll` moves it here — so the stick only has to hand it steps. A retained pane of a
+  // workspace that is not the focused one is still mounted but not presented, so it must not take
+  // the stick from the tab the user is looking at (card P2-14c, review).
   useUpperScrollSink(
     useMemo(
       () => ({ scrollBy: (deltaDp: number) => emulatorRef.current?.scrollBy?.(deltaDp) }),
       [],
     ),
-    retainedPanelActive,
+    isTerminalPresented,
   );
   const findRef = useRef<TerminalPaneFindHandle>(null);
   const handleFindRequest = useCallback(() => findRef.current?.open(), []);

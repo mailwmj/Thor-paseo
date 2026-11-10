@@ -1,0 +1,44 @@
+# 右摇杆：轴号与符号（P2-14c 第 1 条）
+
+## 1. 手柄报告的轴（`getevent -pl`，手柄设备）
+
+```
+ABS_X     : value 0, min -32767, max 32767
+ABS_Y     : value 0, min -32767, max 32767
+ABS_Z     : value 0, min -32767, max 32767
+ABS_RZ    : value 0, min -32767, max 32767
+ABS_GAS   : value 0, min 0, max 32767
+ABS_BRAKE : value 0, min 0, max 32767
+ABS_HAT0X : value 0, min -1, max 1
+ABS_HAT0Y : value 0, min -1, max 1
+```
+
+- 左摇杆竖直 = `ABS_Y`（Android `AXIS_Y`）。
+- 右摇杆水平 = `ABS_Z`（Android `AXIS_Z`），**右摇杆竖直 = `ABS_RZ`（Android `AXIS_RZ`）**。
+- 扳机是 `ABS_GAS` / `ABS_BRAKE`，与摇杆不共用轴，所以"拉扳机"不会被误判成摇杆读数。
+
+## 2. 实现读的是哪一条
+
+`GamepadStick.VERTICAL_AXES = [AXIS_RZ, AXIS_Z, AXIS_Y]`，取设备**实际具备**且**第一个超出死区**的那一条。
+按上面的设备轴表，本机取的是 `AXIS_RZ`；`AXIS_Z`（水平）与 `AXIS_Y`（左摇杆）只是厂商映射的兜底，
+在 `AXIS_RZ` 有读数时不会被选中（斜推时竖直轴优先）。
+
+## 3. 设备上的实测
+
+本次会话没有物理推杆条件（用户不在家），所以用 `sendevent` 向手柄设备写轴值注入读数，
+证明"哪一条轴被读到"和"整条链路通到 JS"：
+
+```
+# sendevent <手柄设备> 3 5 20000  (3 = EV_ABS, 5 = ABS_RZ, 20000/32767 ≈ 0.61)
+PaseoDual: stick axisY=0.61037016
+# 回中
+PaseoDual: stick axisY=0.0
+```
+
+- `ABS_RZ` 被读到 → 轴号确定。
+- 原生日志只在该值变化时打一行，按住期间的 50ms 重复读数不发日志（JS 侧收到的是连续读数，
+  见第 2 条的滚动证据：按住 1.5 秒仍持续滚动，而 JS 的静默阈值是 250ms）。
+
+**符号待补测**：代码没有取负（`+1` = 推下 = 朝用户方向），这是 Android 的常规约定（Y/Rz 向下为正），
+但本次无法物理推杆，**"推下时轴读数为正"这一点没有实测证据**，记为待补测。若真机上方向相反，
+改 `GamepadStick.verticalReading` 一处取负即可（JS 映射不动）。

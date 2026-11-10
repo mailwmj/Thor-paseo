@@ -3,6 +3,7 @@ import {
   FlatList,
   Text,
   View,
+  type LayoutChangeEvent,
   type ListRenderItem,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -19,6 +20,7 @@ import type { EditorVisualTheme } from "../editor/extensions.web";
 import { FilePanelLoading } from "../../loading";
 import type { SourcePresentation } from "./presentation";
 import { buildSourceLines } from "./source-lines";
+import { nextStickOffset } from "./stick-offset";
 
 interface FileSourceViewProps {
   content: string;
@@ -45,14 +47,26 @@ export function FileSourceView({
   presentation,
 }: FileSourceViewProps) {
   const listRef = useRef<FlatList<HighlightToken[]>>(null);
-  // THOR(right-stick): the preview scrolls by offset, and a preview that follows nothing needs no
-  // more than the offset its own scroll events last reported.
+  // THOR(right-stick): the preview scrolls by offset, so a stick step needs the offset the list last
+  // reported and both sizes: clamping only at 0 would bank offset past the end of a short file, and
+  // the first reverse push would be spent walking it back (card P2-14c, review).
   const offsetYRef = useRef(0);
+  const viewportHeightRef = useRef(0);
+  const contentHeightRef = useRef(0);
   const isActive = useRetainedPanelActive();
   const stickScrollSink = useMemo(
     () => ({
       scrollBy: (deltaDp: number) => {
-        const nextOffsetY = Math.max(0, offsetYRef.current + deltaDp);
+        const offsetY = offsetYRef.current;
+        const nextOffsetY = nextStickOffset(
+          {
+            offsetY,
+            viewportHeight: viewportHeightRef.current,
+            contentHeight: contentHeightRef.current,
+          },
+          deltaDp,
+        );
+        if (nextOffsetY === offsetY) return;
         offsetYRef.current = nextOffsetY;
         listRef.current?.scrollToOffset({ offset: nextOffsetY, animated: false });
       },
@@ -62,6 +76,12 @@ export function FileSourceView({
   useUpperScrollSink(stickScrollSink, isActive);
   const handleScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     offsetYRef.current = event.nativeEvent.contentOffset.y;
+  }, []);
+  const handleLayout = useCallback((event: LayoutChangeEvent) => {
+    viewportHeightRef.current = event.nativeEvent.layout.height;
+  }, []);
+  const handleContentSizeChange = useCallback((_width: number, height: number) => {
+    contentHeightRef.current = height;
   }, []);
   const [lines, setLines] = useState<HighlightToken[][] | null>(null);
   // Navigating within the file does not rebuild its lines; a new build starts at the latest line.
@@ -93,6 +113,8 @@ export function FileSourceView({
       getItemLayout={sourceLineLayout}
       renderItem={renderSourceLine}
       onScroll={handleScroll}
+      onLayout={handleLayout}
+      onContentSizeChange={handleContentSizeChange}
       scrollEventThrottle={16}
     />
   );

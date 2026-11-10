@@ -87,7 +87,16 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   private var imeGeneration = 0
   /** Sequence of the last IME payload, so the snapshot carries the same ordering key. */
   private var imeSequence = 0L
-  private val keyRouter = GamepadKeyRouter(::publishKey, ::dispatchBackToTop)
+  /**
+   * The right stick's repeat rhythm. One for the whole module: both windows are wrapped, but only
+   * the focused one receives motion events, so a second rhythm would only duplicate readings.
+   */
+  private val stickRepeat = GamepadStickRepeat(
+    emit = ::publishStick,
+    post = { delayMs, action -> mainHandler.postDelayed(action, delayMs) },
+    cancel = { action -> mainHandler.removeCallbacks(action) },
+  )
+  private val keyRouter = GamepadKeyRouter(::publishKey, ::dispatchBackToTop, stickRepeat)
   /**
    * Installs the top window's key wrapper only while the second screen is actually in use. A
    * single-screen app must behave like upstream, and an installed wrapper consumes gamepad keys
@@ -110,6 +119,8 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     Events(
       "onDisplaysChanged",
       "onGamepadKey",
+      // The right stick's vertical axis while it is off centre; see GamepadStickRepeat.
+      "onGamepadStick",
       // One complete snapshot per change: JS keeps the highest sequence and never has to merge
       // partial payloads from different fields (P2-02 review, blocker).
       "onDualSnapshot",
@@ -682,6 +693,19 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
         "synthetic" to synthetic,
       ),
     )
+  }
+
+  /** The last stick value JS was told about, so a held reading is logged once and not per repeat. */
+  private var publishedStick: Float? = null
+
+  private fun publishStick(axisY: Float) {
+    // A held reading is repeated on purpose; only the change is worth a log line, but every repeat
+    // has to reach JS or the scroll stops as soon as the pad goes quiet.
+    if (publishedStick != axisY) {
+      publishedStick = axisY
+      Log.i(LOG_TAG, "stick axisY=$axisY")
+    }
+    sendEvent("onGamepadStick", mapOf("axisY" to axisY.toDouble()))
   }
 
   private inline fun onMain(crossinline block: () -> Unit) {
