@@ -1,5 +1,6 @@
+import { useEffect, useRef } from "react";
 import { THOR_DUAL_ENABLED } from "./dual-build-flag";
-import type { LeftSidebarPresentation } from "@/stores/panel-store";
+import { usePanelStore, type LeftSidebarPresentation } from "@/stores/panel-store";
 
 /**
  * Hook returning whether Thor dual-screen mode is currently active.
@@ -49,6 +50,48 @@ export function getIsThorDualActive(): boolean {
   const storeModule =
     require("./dual-screen/dual-screen-store") as typeof import("./dual-screen/dual-screen-store");
   return storeModule.computeDualActive(storeModule.useDualScreenStore.getState().dual);
+}
+
+/**
+ * THOR(ux-v2): R-03 — whether a dual-screen session that just ended should collapse the left
+ * sidebar. Dual-screen mode hides the sidebar without touching the user's open/dock preference, so
+ * without this the sidebar pops back open the moment the bottom screen goes away. The collapse is
+ * one store write at the end of the session; afterwards the ordinary single-screen controls own the
+ * sidebar again, so the user can open it and it stays open.
+ */
+export function resolveThorCleanSidebarCollapseOnDualExit(input: {
+  isDualActive: boolean;
+  wasDualActive: boolean;
+}): boolean {
+  return input.wasDualActive && !input.isDualActive;
+}
+
+/**
+ * THOR(ux-v2): R-03 — collapses the top screen's left sidebar when the bottom screen switches off.
+ *
+ * Only runs on the dual-active to single-screen edge, which an ordinary build never reaches
+ * (`useIsThorDualActive()` is statically false there), so single-screen users keep upstream
+ * behavior. Re-entering dual-screen mode is not a transition this hook acts on: the sidebar is
+ * already hidden for as long as dual-screen mode lasts, whatever the collapse left behind.
+ */
+export function useThorCleanSidebarCollapseOnDualExit(input: {
+  isDualActive: boolean;
+  isCompact: boolean;
+}): void {
+  const wasDualActiveRef = useRef(input.isDualActive);
+  useEffect(() => {
+    const wasDualActive = wasDualActiveRef.current;
+    wasDualActiveRef.current = input.isDualActive;
+    if (
+      !resolveThorCleanSidebarCollapseOnDualExit({
+        isDualActive: input.isDualActive,
+        wasDualActive,
+      })
+    ) {
+      return;
+    }
+    usePanelStore.getState().closeAgentListForLayout({ isCompact: input.isCompact });
+  }, [input.isCompact, input.isDualActive]);
 }
 
 /**
