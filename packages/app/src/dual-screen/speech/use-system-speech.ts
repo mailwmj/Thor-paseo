@@ -6,12 +6,13 @@
  * caller when speech is not this surface's job — so an ordinary composer keeps its dictation and a
  * realtime voice call keeps its mute button.
  */
-import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+import { useCallback, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { useToastOptional } from "@/contexts/toast-api-context";
 import { speechErrorMessageKey } from "./speech-messages";
 import {
   isSpeechListening,
+  isSpeechInputLocked,
   registerSpeechSink,
   startSpeechSession,
   stopSpeechSession,
@@ -31,6 +32,7 @@ export function useSystemSpeech({
   bottomSurface,
   readOnly,
   disabled,
+  inputDisabled,
   read,
   write,
 }: {
@@ -40,6 +42,7 @@ export function useSystemSpeech({
   readOnly: boolean;
   /** Something else already owns the microphone — a realtime voice call — so this press is not ours. */
   disabled?: boolean;
+  inputDisabled?: boolean;
   read: () => { text: string; caret: number };
   write: (text: string, caret: number) => void;
 }): SystemSpeech {
@@ -47,7 +50,7 @@ export function useSystemSpeech({
   // A lower-screen input can be rendered without the app's toast host (a single panel, a test), and
   // a missing toast must not cost the user their typing — the press still works there.
   const toast = useToastOptional();
-  const enabled = bottomSurface === true && !readOnly && !disabled;
+  const enabled = bottomSurface === true && !readOnly && !disabled && !inputDisabled;
   const listening = useSyncExternalStore(
     subscribeSpeechListening,
     isSpeechListening,
@@ -63,7 +66,7 @@ export function useSystemSpeech({
   const reportRef = useRef<(code: Parameters<typeof speechErrorMessageKey>[0]) => void>(() => {});
   reportRef.current = (code) => toast?.error(t(speechErrorMessageKey(code)));
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!enabled) return;
     return registerSpeechSink(
       {
@@ -75,6 +78,7 @@ export function useSystemSpeech({
   }, [enabled]);
 
   const press = useCallback(() => {
+    if (bottomSurface && (readOnly || inputDisabled || isSpeechInputLocked())) return true;
     if (!enabled) return false;
     if (isSpeechListening()) {
       stopSpeechSession();
@@ -83,7 +87,7 @@ export function useSystemSpeech({
     // A press the session could not start (a build without the recognizer) belongs to the caller,
     // so the mic falls back to what it did before this card.
     return startSpeechSession();
-  }, [enabled]);
+  }, [bottomSurface, enabled, inputDisabled, readOnly]);
 
   return { enabled, listening, press };
 }

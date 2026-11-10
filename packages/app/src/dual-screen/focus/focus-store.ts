@@ -112,6 +112,7 @@ export function createThorFocusStore() {
    * a sheet is holding the cross (S-12 opens the limit T-04 left here).
    */
   const traps = new Set<string>();
+  const trapListeners = new Set<() => void>();
   /**
    * Whether the cursor should be showing, independent of whether the element has been measured yet.
    * A row that mounts before its first layout pass would otherwise show up only after the next
@@ -412,12 +413,23 @@ export function createThorFocusStore() {
 
     /** A trap scope mounted; `move` reads it, and so does the key table. */
     openTrap(trapId: string) {
+      const hadTrap = traps.size > 0;
       traps.add(trapId);
+      if (!hadTrap && traps.size > 0) trapListeners.forEach((listener) => listener());
     },
 
     /** The trap scope unmounted, so the cross may leave the card again. */
     closeTrap(trapId: string) {
+      const hadTrap = traps.size > 0;
       traps.delete(trapId);
+      if (hadTrap && traps.size === 0) trapListeners.forEach((listener) => listener());
+    },
+
+    subscribeTrap(listener: () => void) {
+      trapListeners.add(listener);
+      return () => {
+        trapListeners.delete(listener);
+      };
     },
 
     /** Whether a card or a sheet holds the cross right now. Read at press time, never from a render. */
@@ -437,7 +449,9 @@ export function createThorFocusStore() {
 
     reset() {
       registrations.clear();
+      const hadTrap = traps.size > 0;
       traps.clear();
+      if (hadTrap) trapListeners.forEach((listener) => listener());
       remeasureListeners.clear();
       pageKey = null;
       showing = false;

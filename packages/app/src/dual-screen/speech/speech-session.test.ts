@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SpeechErrorCode, SpeechHandlers } from "../native-contract";
+import { thorFocus } from "../focus/focus-store";
+import { useBottomApprovalStore } from "../console/approval/bottom-approval-store";
 
 /**
  * The session is a wire between native and one text box: native says what was heard, the box shows
@@ -79,6 +81,8 @@ function createBox(text: string, caret = text.length) {
 const boxes: Array<() => void> = [];
 
 afterEach(() => {
+  thorFocus.reset();
+  useBottomApprovalStore.getState().publish(null);
   boxes.splice(0).forEach((unregister) => unregister());
   // A test that fails mid-session must not leave the next one listening.
   cancelSpeechSession();
@@ -96,6 +100,47 @@ async function settle(): Promise<void> {
 }
 
 describe("speech session", () => {
+  it("cancels immediately on a focus trap and ignores late recognition", () => {
+    const box = createBox("before");
+    expect(startSpeechSession()).toBe(true);
+    thorFocus.openTrap("card");
+    expect(mocks.cancel).toBe(1);
+    expect(isSpeechListening()).toBe(false);
+    engine().onPartial({ text: "late" });
+    expect(box.read().text).toBe("before");
+    expect(startSpeechSession()).toBe(false);
+    thorFocus.closeTrap("card");
+    expect(startSpeechSession()).toBe(true);
+  });
+
+  it("cancels when an approval becomes visible", () => {
+    createBox("before");
+    expect(startSpeechSession()).toBe(true);
+    useBottomApprovalStore.setState({ current: { item: {} as never, position: 1, total: 1 } });
+    expect(mocks.cancel).toBe(1);
+    expect(isSpeechListening()).toBe(false);
+    expect(startSpeechSession()).toBe(false);
+  });
+
+  it("cancels the old session when the active editor changes", () => {
+    const oldBox = createBox("old");
+    expect(startSpeechSession()).toBe(true);
+    const newBox = createBox("new");
+    engine().onResult({ text: "late" });
+    expect(oldBox.read().text).toBe("old");
+    expect(newBox.read().text).toBe("new");
+    expect(isSpeechListening()).toBe(false);
+  });
+
+  it("cancels and ignores late results when the editor unmounts", () => {
+    const box = createBox("before");
+    expect(startSpeechSession()).toBe(true);
+    box.unregister();
+    engine().onResult({ text: "late" });
+    expect(box.read().text).toBe("before");
+    expect(isSpeechListening()).toBe(false);
+    expect(startSpeechSession()).toBe(false);
+  });
   it("writes partial results and replaces them with the final one", () => {
     const box = createBox("reply: ", 7);
     expect(startSpeechSession()).toBe(true);

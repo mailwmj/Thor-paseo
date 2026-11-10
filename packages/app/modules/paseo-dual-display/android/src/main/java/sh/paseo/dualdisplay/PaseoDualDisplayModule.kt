@@ -47,6 +47,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   private var keepAliveServiceRunning = false
   /** The phone's recognizer behind the lower screen's mic; created on the first press (P2-16). */
   private var speech: SpeechRecognition? = null
+  private var speechGeneration = 0
   /** Whether the keep-alive tick is currently posted; see updateKeepAliveTick(). */
   private var keepAliveTicking = false
   /**
@@ -157,7 +158,10 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
       Unit
     }
     Function("cancelSpeech") {
-      onMain { speech?.cancel() }
+      onMain {
+        speechGeneration++
+        speech?.cancel()
+      }
       Unit
     }
     // Nothing is registered on creation: the build switch lives in JS, so the activity callbacks,
@@ -422,6 +426,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
    * permission is asked for here the first time and remembered by the system afterwards.
    */
   private fun startSpeech(locale: String?, promise: Promise) {
+    val generation = ++speechGeneration
     val context = appContext.reactContext
     if (context == null) {
       Log.w(LOG_TAG, "speech start refused reason=no-context")
@@ -449,6 +454,10 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     permissions.askForPermissions(
       { result ->
         onMain {
+          if (generation != speechGeneration) {
+            promise.resolve(false)
+            return@onMain
+          }
           val granted =
             result[Manifest.permission.RECORD_AUDIO]?.status == PermissionsStatus.GRANTED
           Log.i(LOG_TAG, "speech permission granted=$granted")

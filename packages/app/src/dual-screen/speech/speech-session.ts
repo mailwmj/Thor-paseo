@@ -17,6 +17,8 @@ import {
   subscribeSpeech,
 } from "../native";
 import type { SpeechErrorCode } from "../native-contract";
+import { thorFocus } from "../focus/focus-store";
+import { useBottomApprovalStore } from "../console/approval/bottom-approval-store";
 import {
   advanceSpeechAnchor,
   composeSpeechText,
@@ -57,6 +59,11 @@ let listening = false;
 /** The press is over but the engine has not sent its final result yet. */
 let stopping = false;
 let unsubscribeNative: (() => void) | null = null;
+let unsubscribeLocks: (() => void) | null = null;
+
+export function isSpeechInputLocked(): boolean {
+  return thorFocus.hasTrap() || useBottomApprovalStore.getState().current !== null;
+}
 
 function notify(): void {
   listeners.forEach((listener) => listener());
@@ -70,6 +77,8 @@ function setListening(next: boolean): void {
 
 /** Ends the bookkeeping of one session, leaving whatever it wrote in the box alone. */
 function dropRun(): void {
+  unsubscribeLocks?.();
+  unsubscribeLocks = null;
   run = null;
   stopping = false;
   setListening(false);
@@ -95,6 +104,7 @@ export function registerSpeechSink(
   sink: SpeechTextSink,
   reportError: SpeechErrorReporter,
 ): () => void {
+  if (run) cancelSpeechSession();
   const registered: Registration = { sink, reportError };
   registration = registered;
   return () => {
@@ -115,6 +125,7 @@ export function registerSpeechSink(
  * way it always did.
  */
 export function startSpeechSession(): boolean {
+  if (isSpeechInputLocked()) return false;
   if (listening) {
     // Pressing again while the last sentence is still being finished would start a second session on
     // top of a result that is about to arrive. Say no, so the caller falls back instead of talking
@@ -132,6 +143,15 @@ export function startSpeechSession(): boolean {
     reportError: current.reportError,
   };
   run = started;
+  const cancelIfLocked = () => {
+    if (isSpeechInputLocked()) cancelSpeechSession();
+  };
+  const unsubscribeTrap = thorFocus.subscribeTrap(cancelIfLocked);
+  const unsubscribeApproval = useBottomApprovalStore.subscribe(cancelIfLocked);
+  unsubscribeLocks = () => {
+    unsubscribeTrap();
+    unsubscribeApproval();
+  };
   stopping = false;
   setListening(true);
   subscribeNativeOnce();

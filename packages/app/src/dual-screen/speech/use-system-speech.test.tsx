@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   startResult: true,
   startCalls: 0,
   stopCalls: 0,
+  locked: false,
+  unregisterCalls: 0,
   sink: null as {
     read: () => { text: string; caret: number };
     write: (text: string, caret: number) => void;
@@ -24,6 +26,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("./speech-session", () => ({
   isSpeechListening: () => mocks.listening,
+  isSpeechInputLocked: () => mocks.locked,
   subscribeSpeechListening: () => () => {},
   registerSpeechSink: (
     sink: { read: () => { text: string; caret: number }; write: (text: string) => void },
@@ -31,6 +34,7 @@ vi.mock("./speech-session", () => ({
   ) => {
     mocks.sink = { ...sink, reportError };
     return () => {
+      mocks.unregisterCalls += 1;
       mocks.sink = null;
     };
   },
@@ -58,12 +62,18 @@ vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 const read = () => ({ text: "hi", caret: 2 });
 const write = () => {};
 
-function mic(options: { bottomSurface?: boolean; readOnly?: boolean; disabled?: boolean }) {
+function mic(options: {
+  bottomSurface?: boolean;
+  readOnly?: boolean;
+  disabled?: boolean;
+  inputDisabled?: boolean;
+}) {
   return renderHook(() =>
     useSystemSpeech({
       bottomSurface: options.bottomSurface ?? true,
       readOnly: options.readOnly ?? false,
       disabled: options.disabled,
+      inputDisabled: options.inputDisabled,
       read,
       write,
     }),
@@ -75,6 +85,8 @@ afterEach(() => {
   mocks.startResult = true;
   mocks.startCalls = 0;
   mocks.stopCalls = 0;
+  mocks.locked = false;
+  mocks.unregisterCalls = 0;
   mocks.sink = null;
   mocks.toastError.mockClear();
 });
@@ -114,6 +126,36 @@ describe("system speech on the lower screen's mic", () => {
   it("stays out of the way on a read-only or upper box", () => {
     expect(mic({ readOnly: true }).result.current.enabled).toBe(false);
     expect(mic({ bottomSurface: false }).result.current.enabled).toBe(false);
+  });
+
+  it("unregisters on input lock and consumes locked presses", () => {
+    const options = { inputDisabled: false };
+    const { result, rerender } = mic(options);
+    expect(mocks.sink).not.toBeNull();
+    options.inputDisabled = true;
+    rerender();
+    expect(mocks.sink).toBeNull();
+    expect(mocks.unregisterCalls).toBe(1);
+    expect(result.current.press()).toBe(true);
+    expect(mocks.startCalls).toBe(0);
+  });
+
+  it("unregisters and consumes presses when the editor becomes read-only", () => {
+    const options = { readOnly: false };
+    const { result, rerender } = mic(options);
+    options.readOnly = true;
+    rerender();
+    expect(mocks.sink).toBeNull();
+    expect(mocks.unregisterCalls).toBe(1);
+    expect(result.current.press()).toBe(true);
+    expect(mocks.startCalls).toBe(0);
+  });
+
+  it("consumes a press while a card holds the cursor", () => {
+    const { result } = mic({});
+    mocks.locked = true;
+    expect(result.current.press()).toBe(true);
+    expect(mocks.startCalls).toBe(0);
   });
 
   it("reports one toast per failed session", () => {

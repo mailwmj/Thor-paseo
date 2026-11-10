@@ -1684,6 +1684,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
       bottomSurface: props.isBottomSurface,
       readOnly,
       disabled: isRealtimeVoiceForCurrentAgent,
+      inputDisabled: disabled,
       read: readSpeechText,
       write: writeSpeechText,
     });
