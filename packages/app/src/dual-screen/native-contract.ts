@@ -104,6 +104,59 @@ export interface BottomImeInset {
 /** Shape of the event payload as well as of `getState()`. */
 export type DualSnapshotPayload = DualSnapshot;
 
+/**
+ * Why the phone's recognizer could not deliver words (P2-16).
+ *
+ * One code per message the lower screen shows: the engine's own errors, the missing service and the
+ * refused permission all have to reach the same toast, and JS must not have to read Android numbers
+ * to decide which sentence that is.
+ */
+export type SpeechErrorCode =
+  /** No recognition service on this device. */
+  | "no-service"
+  /** `RECORD_AUDIO` was refused. */
+  | "permission-denied"
+  /** The engine heard nothing. */
+  | "no-speech"
+  /** The engine could not reach its online service. */
+  | "network"
+  /** The recording itself failed. */
+  | "audio"
+  /** A session was already listening. */
+  | "busy"
+  /** Anything with no message of its own; `detail` keeps Android's word for it. */
+  | "unknown";
+
+/** Options of one press: no language means the system's own, which is what a Chinese UI expects. */
+export interface SpeechStartOptions {
+  locale?: string;
+}
+
+/** What the engine has heard so far. It replaces the previous partial, it does not extend it. */
+export interface SpeechPartialEvent {
+  text: string;
+}
+
+/** The session's final words. They replace the partial results of the same session. */
+export interface SpeechResultEvent {
+  text: string;
+}
+
+/** One failed session. Every failure is delivered here, including the ones decided before a start. */
+export interface SpeechErrorEvent {
+  code: SpeechErrorCode;
+  detail?: string;
+}
+
+/** The four things a speech session reports, in the order native sends them. */
+export interface SpeechHandlers {
+  onPartial(event: SpeechPartialEvent): void;
+  onResult(event: SpeechResultEvent): void;
+  onError(event: SpeechErrorEvent): void;
+  /** Always last: the session is over, whether it produced words or an error. */
+  onEnd(): void;
+}
+
 export const IDLE_DUAL_STATE: DualState = {
   surfaceMounted: false,
   surfaceVisible: false,

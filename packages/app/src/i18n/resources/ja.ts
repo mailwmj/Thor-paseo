@@ -442,6 +442,12 @@ export const ja: TranslationResources = {
       failed: "音声入力に失敗しました: {{error}}",
       failedRetry: "音声入力に失敗しました。再試行をタップしてください。",
     },
+    speech: {
+      unavailable: "音声認識を利用できません",
+      permissionDenied: "音声認識にはマイクの権限が必要です",
+      noSpeech: "音声が聞き取れませんでした",
+      network: "音声認識にはネットワーク接続が必要です",
+    },
     question: {
       responseFailed: "回答を送信できませんでした。もう一度お試しください。",
       submit: "送信",

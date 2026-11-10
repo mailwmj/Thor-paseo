@@ -172,6 +172,8 @@ describe("upstream overlay imports", () => {
       if (specifier.includes("top/draft-mirror")) return "mock-draft-mirror";
       // THOR(right-stick): the upper screen's stick scroll sink (card P2-14b).
       if (specifier.includes("keys/upper-scroll-sink")) return "mock-upper-scroll-sink";
+      // THOR(speech): the lower screen's mic (card P2-16).
+      if (specifier.includes("speech/use-system-speech")) return "mock-use-system-speech";
       return origResolve(...args);
     };
 
@@ -262,6 +264,18 @@ describe("upstream overlay imports", () => {
       loaded: true,
     };
 
+    const useSystemSpeech = vi.fn(() => ({
+      enabled: true,
+      listening: false,
+      press: () => true,
+    }));
+    const resolveMicRecording = vi.fn((dictating: boolean) => dictating);
+    cache["mock-use-system-speech"] = {
+      id: "mock-use-system-speech",
+      exports: { useSystemSpeech, resolveMicRecording },
+      loaded: true,
+    };
+
     try {
       const overlays = await import("@/dual-overlays");
       expect(overlays.resolveOverlayCompactLayout(true)).toBe(true);
@@ -274,6 +288,9 @@ describe("upstream overlay imports", () => {
       expect(overlays.ThorTopDraftMirror).toBe(ThorTopDraftMirrorStub);
       // THOR(right-stick): the stick reaches the stream's scroll sink through the same bridge.
       expect(overlays.useUpperScrollSink).toBe(useUpperScrollSink);
+      // THOR(speech): the lower screen's mic reaches the system recognizer through the same bridge.
+      expect(overlays.useSystemSpeech).toBe(useSystemSpeech);
+      expect(overlays.resolveMicRecording).toBe(resolveMicRecording);
       const selection = { providerLabel: "p", modelLabel: null, thinkingLabel: null };
       overlays.publishDraftMirrorSelection("draft:host:draft_1", selection);
       expect(publishDraftMirrorSelection).toHaveBeenCalledWith("draft:host:draft_1", selection);
@@ -301,6 +318,7 @@ describe("upstream overlay imports", () => {
       delete cache["mock-draft-mirror-store"];
       delete cache["mock-draft-mirror"];
       delete cache["mock-upper-scroll-sink"];
+      delete cache["mock-use-system-speech"];
       vi.resetModules();
     }
   });

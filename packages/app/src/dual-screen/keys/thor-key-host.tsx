@@ -24,6 +24,8 @@ import { applyThorKeyIntent, type ThorKeyHandlers } from "./apply-intent";
 import { resolveThorKeyIntent } from "./key-table";
 import { readTerminalTarget, readThorKeyContext } from "./press-context";
 import { terminalPassThroughMode } from "./terminal-pass-through-mode";
+import { createXHold } from "./x-long-press";
+import { startSpeechSession, stopSpeechSession } from "../speech/speech-session";
 import { topTabHistory, firstLiveTopTabEntry, type TopTabEntry } from "./top-tab-history";
 
 /** The overlays' own close key: the registry already routes Escape to the topmost entry. */
@@ -153,11 +155,29 @@ export function ThorKeyHost() {
       },
     };
 
-    return subscribeGamepadKey((event) => {
-      const intent = resolveThorKeyIntent({ ...event, ...readThorKeyContext() });
+    // THOR(speech) P2-16: X's hold is push-to-talk. It is created with the subscriber, so a pressed
+    // X cannot outlive the host that tracks it.
+    const pressHold = createXHold({
+      speech: { start: startSpeechSession, stop: stopSpeechSession },
+      readContext: readThorKeyContext,
+    });
+
+    const unsubscribe = subscribeGamepadKey((event) => {
+      // THOR(speech) P2-16: a held X talks into the lower screen's input, a tap stays the table's
+      // focus-input. The hold owns the press from its first repeat onwards, so the editor never gets
+      // focused by a press that ends up talking.
+      const decision = pressHold.handle(event);
+      if (decision.kind === "consume") return;
+      const keyEvent =
+        decision.kind === "tap" ? { ...event, action: "down" as const, repeatCount: 0 } : event;
+      const intent = resolveThorKeyIntent({ ...keyEvent, ...readThorKeyContext() });
       if (!intent) return;
       applyThorKeyIntent(intent, handlers);
     });
+    return () => {
+      pressHold.dispose();
+      unsubscribe();
+    };
   }, []);
 
   useEffect(() => recordFocusedTopTab(), []);

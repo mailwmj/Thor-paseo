@@ -442,6 +442,12 @@ export const es: TranslationResources = {
       failed: "Fallo en el dictado:{{error}}",
       failedRetry: "El dictado falló. Toca reintentar.",
     },
+    speech: {
+      unavailable: "El reconocimiento de voz no está disponible",
+      permissionDenied: "Se necesita permiso de micrófono para el reconocimiento de voz",
+      noSpeech: "No se oyó nada",
+      network: "El reconocimiento de voz necesita conexión de red",
+    },
     question: {
       responseFailed: "No se pudo enviar tu respuesta. Inténtalo de nuevo.",
       submit: "Entregar",

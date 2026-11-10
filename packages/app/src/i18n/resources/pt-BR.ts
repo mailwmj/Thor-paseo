@@ -441,6 +441,12 @@ export const ptBR: TranslationResources = {
       failed: "Falha no ditado: {{error}}",
       failedRetry: "Falha no ditado. Toque para tentar novamente.",
     },
+    speech: {
+      unavailable: "O reconhecimento de voz não está disponível",
+      permissionDenied: "É preciso permissão do microfone para o reconhecimento de voz",
+      noSpeech: "Nada foi ouvido",
+      network: "O reconhecimento de voz precisa de conexão de rede",
+    },
     question: {
       responseFailed: "Não foi possível enviar sua resposta. Tente novamente.",
       submit: "Enviar",

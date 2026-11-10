@@ -28,6 +28,8 @@ const mocks = vi.hoisted(() => ({
   },
   focusBottomInput: vi.fn(),
   cancelFocusRetry: vi.fn(),
+  startSpeech: vi.fn(() => true),
+  stopSpeech: vi.fn(),
   dismissKeyboard: vi.fn(),
   dismissOverlay: vi.fn(),
   respondApproval: vi.fn(),
@@ -66,6 +68,13 @@ vi.mock("../native", () => ({
       mocks.keyHandler = null;
     };
   },
+}));
+
+// THOR(speech) P2-16: a held X talks. The session itself is asserted in `speech/speech-session`;
+// here it only has to be wired in.
+vi.mock("../speech/speech-session", () => ({
+  startSpeechSession: mocks.startSpeech,
+  stopSpeechSession: mocks.stopSpeech,
 }));
 
 vi.mock("../dual-screen-store", () => ({
@@ -227,6 +236,12 @@ function press(keyName: string, action: "down" | "up" = "down", repeatCount = 0)
   });
 }
 
+/** A whole press as a gamepad sends it: down then up. X acts on the up, so a tap needs both. */
+function tap(keyName: string) {
+  press(keyName, "down");
+  press(keyName, "up");
+}
+
 function resetCalls() {
   for (const spy of [
     mocks.navigateToWorkspace,
@@ -235,6 +250,8 @@ function resetCalls() {
     mocks.sendTerminalKey,
     mocks.focusBottomInput,
     mocks.cancelFocusRetry,
+    mocks.startSpeech,
+    mocks.stopSpeech,
     mocks.dismissKeyboard,
     mocks.dismissOverlay,
     mocks.respondApproval,
@@ -335,8 +352,43 @@ describe("gamepad key host", () => {
   });
 
   it("focuses the lower input with X", () => {
-    press("BUTTON_X");
+    tap("BUTTON_X");
     expect(mocks.focusBottomInput).toHaveBeenCalledTimes(1);
+    expect(mocks.startSpeech).not.toHaveBeenCalled();
+  });
+
+  it("holds X into the phone's recognizer once the press is long enough", () => {
+    vi.useFakeTimers();
+    try {
+      press("BUTTON_X", "down");
+      // Nothing happens while the press could still be a tap.
+      expect(mocks.startSpeech).not.toHaveBeenCalled();
+      act(() => {
+        vi.advanceTimersByTime(400);
+      });
+      expect(mocks.startSpeech).toHaveBeenCalledTimes(1);
+      expect(mocks.focusBottomInput).not.toHaveBeenCalled();
+      press("BUTTON_X", "up");
+      expect(mocks.stopSpeech).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not start talking with X held while an approval card is up", () => {
+    mocks.approval = { item: { key: "approval_1" } };
+    vi.useFakeTimers();
+    try {
+      press("BUTTON_X", "down");
+      act(() => {
+        vi.advanceTimersByTime(400);
+      });
+      expect(mocks.startSpeech).not.toHaveBeenCalled();
+      press("BUTTON_X", "up");
+      expect(mocks.stopSpeech).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("returns the lower screen to input with Y, closing the page it was on", () => {
@@ -409,7 +461,7 @@ describe("gamepad key host", () => {
     press("BUTTON_R2");
     press("BUTTON_SELECT");
     press("BUTTON_START");
-    press("BUTTON_X");
+    tap("BUTTON_X");
     press("BUTTON_Y");
     expect(mocks.dispatch).not.toHaveBeenCalled();
     expect(mocks.navigateToWorkspace).not.toHaveBeenCalled();

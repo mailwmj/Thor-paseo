@@ -13,6 +13,8 @@ import {
   type DualSnapshot,
   type GamepadKeyEvent,
   type GamepadStickEvent,
+  type SpeechHandlers,
+  type SpeechStartOptions,
 } from "./native-contract";
 
 export * from "./native-contract";
@@ -64,3 +66,20 @@ export function stopKeepAlive(): void {}
 export function subscribeKeepAliveTick(_handler: () => void): () => void {
   return () => {};
 }
+
+/** No phone recognizer outside Android, so the mic keeps whatever dictation the upstream offers. */
+export function isSpeechSupported(): boolean {
+  return false;
+}
+
+export function subscribeSpeech(_handlers: SpeechHandlers): () => void {
+  return () => {};
+}
+
+export function startSpeech(_options?: SpeechStartOptions): Promise<boolean> {
+  return Promise.resolve(false);
+}
+
+export function stopSpeech(): void {}
+
+export function cancelSpeech(): void {}
