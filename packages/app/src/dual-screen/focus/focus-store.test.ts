@@ -530,4 +530,122 @@ describe("the lower screen's focus cursor", () => {
     store.move("down");
     expect(listener).toHaveBeenCalledTimes(1);
   });
+
+  it("takes ↓ from the last option to the Ⓐ action, not to Ⓑ beside it (card R1-03)", () => {
+    // The question card: option rows the width of the card, then two buttons splitting the bar.
+    const store = createThorFocusStore();
+    const add = (id: string, area: ReturnType<typeof rect>, preferred = false) => {
+      store.register(id, {
+        group: "content",
+        trapId: "card",
+        radius: 8,
+        preferred,
+        onActivate: undefined,
+        onFocus: undefined,
+        scrollIntoView: undefined,
+      });
+      store.setRect(id, area);
+    };
+    for (const [index, id] of ["option-0", "option-1", "option-2"].entries()) {
+      add(id, rect(270, 120 + index * 56, 490));
+    }
+    add("dismiss", rect(150, 400, 240));
+    add("primary", rect(390, 400, 240), true);
+    store.openTrap("card");
+    store.declareInitial("content", "option-0");
+
+    store.move("down");
+    store.move("down");
+    store.move("down");
+    expect(store.getSnapshot().focusedId).toBe("option-2");
+    store.move("down");
+    expect(store.getSnapshot().focusedId).toBe("primary");
+    // ← moves between the two buttons, not out of the bar.
+    store.move("left");
+    expect(store.getSnapshot().focusedId).toBe("dismiss");
+    store.move("right");
+    expect(store.getSnapshot().focusedId).toBe("primary");
+  });
+
+  it("hands a scrolled row's own rect to the host and asks every stop to measure again", () => {
+    const store = createThorFocusStore();
+    const scrolled = vi.fn();
+    const remeasured = vi.fn();
+    store.subscribeRemeasure(remeasured);
+    store.register("row", {
+      group: "content",
+      trapId: null,
+      initial: true,
+      radius: 8,
+      onActivate: undefined,
+      onFocus: undefined,
+      scrollIntoView: scrolled,
+    });
+    const row = rect(270, 700, 490);
+    store.setRect("row", row);
+
+    store.move("down");
+    expect(scrolled).toHaveBeenCalledWith(row);
+    // A scroll moves the rows without a layout pass, so the cursor would otherwise keep drawing at
+    // the offset the row had before the scroll.
+    expect(remeasured).toHaveBeenCalledTimes(1);
+
+    // Moving within the list scrolls again; the ring on a still row asks for nothing.
+    store.register("stay", {
+      group: "content",
+      trapId: null,
+      radius: 8,
+      onActivate: undefined,
+      onFocus: undefined,
+      scrollIntoView: undefined,
+    });
+    store.setRect("stay", rect(270, 150, 490));
+    store.move("up");
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    expect(remeasured).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets go of a button that stops being pressable (card R1-03)", () => {
+    const store = createThorFocusStore();
+    store.register("primary", {
+      group: "content",
+      trapId: "card",
+      initial: true,
+      radius: 8,
+      preferred: true,
+      onActivate: undefined,
+      onFocus: undefined,
+      scrollIntoView: undefined,
+    });
+    store.setRect("primary", rect(270, 400, 240));
+    store.openTrap("card");
+    store.move("down");
+    expect(store.getSnapshot().focusedId).toBe("primary");
+
+    // Answering the question locked the action, or the response is on its way: the ring must not
+    // stay on a button A cannot press.
+    store.setDisabled("primary", true);
+    expect(store.getSnapshot().focusedId).toBeNull();
+    store.move("down");
+    expect(store.getSnapshot().focusedId).not.toBe("primary");
+  });
+
+  it("tags the ring with the layer that has to draw it (card R1-03)", () => {
+    const store = createThorFocusStore();
+    store.register("body-row", {
+      group: "content",
+      trapId: "card",
+      initial: true,
+      radius: 8,
+      ringLayer: "card-body",
+      onActivate: undefined,
+      onFocus: undefined,
+      scrollIntoView: undefined,
+    });
+    store.setRect("body-row", rect(270, 200, 490));
+    store.openTrap("card");
+
+    store.move("down");
+    expect(store.getSnapshot().ring?.layer).toBe("card-body");
+  });
 });

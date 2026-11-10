@@ -512,6 +512,8 @@ describe("approval takeover cards", () => {
       '[data-testid="question-form-question-nav-2"]',
     ) as HTMLElement;
     expect(pill.style.minHeight).toBe("32px");
+    // R1-03: a capsule, so the cursor's ring can be one too.
+    expect(pill.style.borderTopLeftRadius).toBe("9999px");
     const badge = container.querySelector('[data-testid="approval-takeover-queue-badge"]');
     expect(badge?.textContent).toBe("2/3");
     expect(badge?.parentElement?.getAttribute("data-testid")).toBe("question-form-nav-row");

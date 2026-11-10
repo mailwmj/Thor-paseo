@@ -1,6 +1,7 @@
 import { Alert } from "@/components/ui/alert";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { ScrollView } from "@/components/ui/scroll-view";
+import { useFocusScroll } from "@/components/ui/focus-scroll";
 import {
   useState,
   useCallback,
@@ -15,7 +16,6 @@ import {
   View,
   Text,
   Pressable,
-  ScrollView as NativeScrollView,
   type GestureResponderEvent,
   type LayoutChangeEvent,
   type NativeScrollEvent,
@@ -54,7 +54,7 @@ import {
   type QuestionFormQuestion,
   type QuestionOption,
 } from "./question-form-card-core";
-import { wrapFocusSlot, type FocusSlot } from "./ui/focus-slot";
+import { wrapFocusClip, wrapFocusSlot, type FocusSlot } from "./ui/focus-slot";
 
 // THOR(approval-takeover): Cache draft answers across container switches.
 export { clearQuestionFormDraft, getQuestionFormDraft } from "./question-form-card-draft-cache";
@@ -74,6 +74,18 @@ export const QUESTION_PRIMARY_FOCUS_ID = "question-form-primary";
 /** THOR(ux-v2) S-12: a pagination pill's id. */
 function questionNavFocusId(qIndex: number): string {
   return `question-form-nav-${qIndex}`;
+}
+
+/**
+ * THOR(ux-v2/R1-03): the cursor's slot for the card's scrolling body. Every element inside it is
+ * revealed whole before its ring is drawn, and its ring belongs to the body's clipped layer.
+ */
+function bodyFocusSlot(
+  focusSlot: FocusSlot | undefined,
+  reveal: (rect: { y: number; height: number }) => void,
+): FocusSlot | undefined {
+  if (!focusSlot) return undefined;
+  return (spec, node) => focusSlot({ ...spec, clipped: true, scrollIntoView: reveal }, node);
 }
 
 interface QuestionFormCardProps {
@@ -315,7 +327,13 @@ function QuestionNavButton({
 
   return wrapFocusSlot(
     focusSlot,
-    { id: questionNavFocusId(index), onActivate: handlePress },
+    {
+      id: questionNavFocusId(index),
+      onActivate: handlePress,
+      // R1-04 left this one out while the pill was still a rounded rectangle; R1-09's 32dp pill is
+      // a capsule, so the ring is one too.
+      shape: takeover ? "pill" : undefined,
+    },
     <Pressable
       accessibilityRole="tab"
       accessibilityLabel={`Question ${index + 1} of ${total}`}
@@ -952,13 +970,31 @@ function TakeoverQuestionCard({
   focusSlot?: FocusSlot;
 }) {
   const paginated = view.questions.length > 1;
-  const scrollRef = useRef<NativeScrollView>(null);
+  // THOR(ux-v2/R1-03): the body is the card's one scrolling region, so it is also what reveals the
+  // cursor's stop and what clips its ring.
+  const { scrollRef, scrollProps, reveal, scrollToTop } = useFocusScroll();
+  const scrolledBodySlot = useMemo(() => bodyFocusSlot(focusSlot, reveal), [focusSlot, reveal]);
   const { overflowing, onScroll, onLayout, onContentSizeChange } = useScrollOverflow();
+  const handleScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      scrollProps.onScroll?.(event);
+      onScroll(event);
+    },
+    [onScroll, scrollProps],
+  );
+  const handleBodyLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      // The body's box is both what the fade measures and what the cursor has to fit a row into.
+      scrollProps.onLayout?.(event);
+      onLayout(event);
+    },
+    [onLayout, scrollProps],
+  );
   // THOR(ux-v2/R1-09): a question opens at its own top line, and so does the next one after a
   // pagination jump: the body never starts mid-question.
   useEffect(() => {
-    scrollRef.current?.scrollTo({ y: 0, animated: false });
-  }, [view.activeIndex]);
+    scrollToTop();
+  }, [scrollToTop, view.activeIndex]);
   // THOR(ux-v2/F-02): the queue position replaces the card's own title row, which repeated the
   // agent name the page header already carries. With several questions it sits on the pagination
   // row; with one there is no such row, so it moves left of the action bar's dismiss button.
@@ -977,27 +1013,39 @@ function TakeoverQuestionCard({
         </View>
       ) : null}
 
-      <View style={styles.takeoverBodyWrap} onLayout={onLayout}>
-        <ScrollView
-          ref={scrollRef}
-          style={styles.takeoverBody}
-          contentContainerStyle={styles.takeoverBodyContent}
-          keyboardShouldPersistTaps="handled"
-          onScroll={onScroll}
-          onContentSizeChange={onContentSizeChange}
-          scrollEventThrottle={16}
-          testID="question-form-scroll"
-        >
-          <QuestionPrompt view={view} takeover />
-          <QuestionAnswers view={view} takeover focusSlot={focusSlot} />
-        </ScrollView>
-        {overflowing ? (
-          // THOR(ux-v2/R1-09): the body dissolves into the page where more rows wait below it.
-          <View pointerEvents="none" style={styles.takeoverFade} testID="question-form-scroll-fade">
-            <EdgeFade edge="bottom" backdrop="surface0" solidFraction={0} style={styles.fadeFill} />
-          </View>
-        ) : null}
-      </View>
+      {wrapFocusClip(
+        focusSlot,
+        <View style={styles.takeoverBodyWrap} onLayout={handleBodyLayout}>
+          <ScrollView
+            ref={scrollRef}
+            style={styles.takeoverBody}
+            contentContainerStyle={styles.takeoverBodyContent}
+            keyboardShouldPersistTaps="handled"
+            onScroll={handleScroll}
+            onContentSizeChange={onContentSizeChange}
+            scrollEventThrottle={16}
+            testID="question-form-scroll"
+          >
+            <QuestionPrompt view={view} takeover />
+            <QuestionAnswers view={view} takeover focusSlot={scrolledBodySlot} />
+          </ScrollView>
+          {overflowing ? (
+            // THOR(ux-v2/R1-09): the body dissolves into the page where more rows wait below it.
+            <View
+              pointerEvents="none"
+              style={styles.takeoverFade}
+              testID="question-form-scroll-fade"
+            >
+              <EdgeFade
+                edge="bottom"
+                backdrop="surface0"
+                solidFraction={0}
+                style={styles.fadeFill}
+              />
+            </View>
+          ) : null}
+        </View>,
+      )}
 
       {view.responseError ? (
         <Alert variant="error" description={view.responseError} size="sm" />
@@ -1013,6 +1061,8 @@ function TakeoverQuestionCard({
               onActivate: view.onDismiss,
               stretch: true,
               shape: "pill",
+              // Card R1-03: a button the pad cannot press is not a stop either.
+              disabled: view.pendingAction === "dismiss",
             },
             <Button
               variant="secondary"
@@ -1034,6 +1084,11 @@ function TakeoverQuestionCard({
               onActivate: view.onPrimaryAction,
               stretch: true,
               shape: "pill",
+              // Card R1-03: ↓ from the last option has to reach the Ⓐ action; it is the same
+              // distance from that option as Ⓑ, so it wins the tie. Unanswered it is a disabled
+              // stop instead, which leaves that press to Ⓑ.
+              preferred: true,
+              disabled: view.primaryDisabled,
             },
             <Button
               variant="default"
@@ -1280,9 +1335,11 @@ const styles = StyleSheet.create((theme) => ({
     borderRadius: theme.borderRadius.md,
     borderWidth: theme.borderWidth[1],
   },
-  // THOR(ux-v2/R1-09): the lower screen's pill.
+  // THOR(ux-v2/R1-09, R1-03): the lower screen's pill — 32dp tall and fully rounded, so the
+  // cursor's ring can be a pill too.
   questionNavButtonTakeover: {
     minHeight: 32,
+    borderRadius: theme.borderRadius.full,
   },
   questionNavText: {
     fontSize: theme.fontSize.base,

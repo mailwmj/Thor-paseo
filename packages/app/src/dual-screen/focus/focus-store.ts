@@ -47,12 +47,31 @@ interface ThorFocusRegistration {
   initial?: boolean;
   radius: number;
   shape: ThorFocusShape;
+  /**
+   * This element wins a tie in a move (card R1-03): the card's Ⓐ action shares its row with Ⓑ, so
+   * geometry alone would always send ↓ to whichever registered first.
+   */
+  preferred?: boolean;
+  /**
+   * The ring layer that draws this element's ring, for an element inside a region that clips
+   * (card R1-03). `null`/absent: the root layer, over the whole screen.
+   */
+  ringLayer?: string | null;
+  /**
+   * A button the pad cannot press right now (card R1-03): the cross skips it, and A never reaches
+   * it. It stays registered, so a button that becomes pressable again keeps its measured rect.
+   */
+  disabled?: boolean;
   rect: ThorFocusRect | null;
   onActivate: (() => void) | undefined;
   /** Runs when the cursor lands here; a tab segment uses it to switch tabs. */
   onFocus: (() => void) | undefined;
-  /** Brings the element into view when the cursor lands here (`ScrollView` hosts). */
-  scrollIntoView: (() => void) | undefined;
+  /**
+   * Brings the element into view when the cursor lands here (`ScrollView` hosts). It receives the
+   * element's own rect, so the host can reveal the whole thing rather than align a stored offset
+   * (card R1-03).
+   */
+  scrollIntoView: ((rect: ThorFocusRect) => void) | undefined;
 }
 
 /** A registration without the fields the store owns; `shape` falls back to the element's rect. */
@@ -66,7 +85,13 @@ export interface ThorFocusSnapshot {
   /** Whether the ring is drawn. A touch hides it without forgetting where it was. */
   visible: boolean;
   /** Surface-relative geometry of the focused element, for the ring. */
-  ring: { rect: ThorFocusRect; radius: number; shape: ThorFocusShape } | null;
+  ring: {
+    rect: ThorFocusRect;
+    radius: number;
+    shape: ThorFocusShape;
+    /** Which ring layer draws it (card R1-03); `null` for the root layer. */
+    layer: string | null;
+  } | null;
 }
 
 const EMPTY: ThorFocusSnapshot = { focusedId: null, visible: false, ring: null };
@@ -93,6 +118,11 @@ export function createThorFocusStore() {
    * press, because "unmeasured" and "hidden by a touch" would look the same.
    */
   let showing = false;
+  /**
+   * Elements re-measure when this fires (card R1-03): a scroll moves every row without a layout
+   * pass, so the rects the cursor holds would point at where the rows used to be.
+   */
+  const remeasureListeners = new Set<() => void>();
 
   function publish(next: ThorFocusSnapshot) {
     if (
@@ -110,7 +140,12 @@ export function createThorFocusStore() {
     if (!id) return null;
     const registration = registrations.get(id);
     if (!registration?.rect) return null;
-    return { rect: registration.rect, radius: registration.radius, shape: registration.shape };
+    return {
+      rect: registration.rect,
+      radius: registration.radius,
+      shape: registration.shape,
+      layer: registration.ringLayer ?? null,
+    };
   }
 
   function publishFocus(id: string | null, visible: boolean) {
@@ -129,6 +164,7 @@ export function createThorFocusStore() {
     let initialUnmeasured: string | null = null;
     let anyUnmeasured: string | null = null;
     for (const registration of registrations.values()) {
+      if (registration.disabled) continue;
       if (!matches(registration)) continue;
       const measured = registration.rect !== null;
       if (registration.initial) {
@@ -172,8 +208,13 @@ export function createThorFocusStore() {
       if (registration.id === from.id) continue;
       if (registration.group !== from.group) continue;
       if (registration.trapId !== from.trapId) continue;
+      if (registration.disabled) continue;
       if (!registration.rect) continue;
-      candidates.push({ key: registration.id, rect: registration.rect });
+      candidates.push({
+        key: registration.id,
+        rect: registration.rect,
+        preferred: registration.preferred,
+      });
     }
     return pickInDirection(from.rect, candidates, direction);
   }
@@ -182,8 +223,22 @@ export function createThorFocusStore() {
     const registration = registrations.get(id);
     if (!registration) return;
     publishFocus(id, visible);
-    registration.scrollIntoView?.();
+    if (registration.rect && registration.scrollIntoView) {
+      registration.scrollIntoView(registration.rect);
+      // The scroll has moved the rows under the cursor's rects; every stop re-measures so the ring
+      // lands on the element, not where it sat before the scroll (card R1-03).
+      requestRemeasure();
+    }
     registration.onFocus?.();
+  }
+
+  /**
+   * The scroll reaches the screen after the press that asked for it returns, so the listeners are
+   * told now and measure then. A host with no element to scroll has nothing subscribed.
+   */
+  function requestRemeasure() {
+    if (remeasureListeners.size === 0) return;
+    for (const listener of remeasureListeners) listener();
   }
 
   return {
@@ -193,6 +248,17 @@ export function createThorFocusStore() {
       listeners.add(listener);
       return () => {
         listeners.delete(listener);
+      };
+    },
+
+    /**
+     * An element wants to measure again once something scaled or scrolled it (card R1-03). The
+     * caller defers: the scroll reaches the screen after the press that asked for it.
+     */
+    subscribeRemeasure(listener: () => void) {
+      remeasureListeners.add(listener);
+      return () => {
+        remeasureListeners.delete(listener);
       };
     },
 
@@ -222,6 +288,19 @@ export function createThorFocusStore() {
       if (!registration || registration.rect === rect) return;
       registration.rect = rect;
       if (snapshot.focusedId === id) publishFocus(id, snapshot.visible);
+    },
+
+    /**
+     * A button that stopped being pressable, or started again (card R1-03). The registration stays,
+     * so the rect it measured is still there when it is a stop once more.
+     */
+    setDisabled(id: string, disabled: boolean) {
+      const registration = registrations.get(id);
+      if (!registration || registration.disabled === disabled) return;
+      registration.disabled = disabled;
+      // The cursor never stands on a button it cannot press; the next press starts at the page's
+      // first stop rather than at a dead one.
+      if (disabled && snapshot.focusedId === id) publishFocus(null, false);
     },
 
     /** The page's declared first button for a band; the first registered one is the fallback. */
@@ -335,6 +414,7 @@ export function createThorFocusStore() {
     reset() {
       registrations.clear();
       traps.clear();
+      remeasureListeners.clear();
       pageKey = null;
       showing = false;
       initialIdByGroup.tabbar = null;

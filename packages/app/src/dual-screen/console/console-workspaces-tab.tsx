@@ -1,8 +1,9 @@
 import { useCallback, useMemo } from "react";
-import { ScrollView, Text, View, type LayoutChangeEvent } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import { useSettings } from "@/hooks/use-settings";
+import { useFocusScroll, type FocusScrollRow } from "@/components/ui/focus-scroll";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { StatusBadge, type StatusBadgeVariant } from "@/components/ui/status-badge";
 import { ProjectIconView } from "@/components/project-icon-view";
@@ -16,7 +17,6 @@ import type { AgentAddress } from "@getpaseo/protocol/addresses";
 import type { SidebarStateBucket } from "@/utils/sidebar-agent-state";
 import { THOR_BOTTOM, thorBottomType } from "../shared/thor-ui";
 import { useThorTimeAgo } from "../shared/relative-time";
-import { useThorFocusList } from "../focus/thor-focus-list";
 import { useThorFocusable } from "../focus/thor-focus-scope";
 import { ConsoleWorkspaceMenuButton } from "./workspace-menu-button";
 import { openBottomConversation } from "./conversation/open-conversation";
@@ -53,7 +53,7 @@ function getBucketBadgeVariant(bucket: SidebarStateBucket): StatusBadgeVariant {
  */
 export function ConsoleWorkspacesTab() {
   const model = useConsoleWorkspacesModel();
-  const { scrollRef, trackRow, scrollTo } = useThorFocusList();
+  const { scrollRef, scrollProps, reveal } = useFocusScroll();
 
   if (model.projects.length === 0) {
     return <View style={styles.emptyContainer} testID="console-tab-content-workspaces" />;
@@ -69,6 +69,7 @@ export function ConsoleWorkspacesTab() {
       style={styles.scrollView}
       contentContainerStyle={styles.scrollContent}
       testID="console-workspaces-scroll"
+      {...scrollProps}
     >
       {model.projects.map((project) => (
         <ConsoleProjectSection
@@ -76,8 +77,7 @@ export function ConsoleWorkspacesTab() {
           project={project}
           focusedTarget={model.focusedTarget}
           initialAgentId={initialAgentId}
-          trackRow={trackRow}
-          scrollTo={scrollTo}
+          reveal={reveal}
         />
       ))}
     </ScrollView>
@@ -109,22 +109,19 @@ function firstAgentId(projects: readonly ConsoleProjectItem[]): string | null {
 
 /** What a row needs to keep the cursor's row in view; the page owns the scroll view. */
 interface RowList {
-  trackRow(id: string, event: LayoutChangeEvent): void;
-  scrollTo(id: string): void;
+  reveal(row: FocusScrollRow): void;
 }
 
 function ConsoleProjectSection({
   project,
   focusedTarget,
   initialAgentId,
-  trackRow,
-  scrollTo,
+  reveal,
 }: {
   project: ConsoleProjectItem;
   focusedTarget: ConsoleFocusedTarget | null;
   initialAgentId: string | null;
-  trackRow: RowList["trackRow"];
-  scrollTo: RowList["scrollTo"];
+  reveal: RowList["reveal"];
 }) {
   return (
     <View style={styles.projectSection} testID={`console-project-section-${project.id}`}>
@@ -151,8 +148,7 @@ function ConsoleProjectSection({
           workspaceItem={workspace}
           focusedTarget={focusedTarget}
           initialAgentId={initialAgentId}
-          trackRow={trackRow}
-          scrollTo={scrollTo}
+          reveal={reveal}
         />
       ))}
     </View>
@@ -163,14 +159,12 @@ function ConsoleWorkspaceBlock({
   workspaceItem,
   focusedTarget,
   initialAgentId,
-  trackRow,
-  scrollTo,
+  reveal,
 }: {
   workspaceItem: ConsoleWorkspaceItem;
   focusedTarget: ConsoleFocusedTarget | null;
   initialAgentId: string | null;
-  trackRow: RowList["trackRow"];
-  scrollTo: RowList["scrollTo"];
+  reveal: RowList["reveal"];
 }) {
   const { workspace, agents } = workspaceItem;
   const branchLabel = workspace.currentBranch ?? workspace.name;
@@ -189,8 +183,7 @@ function ConsoleWorkspaceBlock({
     id: workspaceFocusId,
     onActivate: handleWorkspacePress,
     radius: ROW_RADIUS,
-    scrollIntoView: () => scrollTo(workspaceFocusId),
-    onLayout: (event) => trackRow(workspaceFocusId, event),
+    scrollIntoView: reveal,
   });
 
   return (
@@ -221,8 +214,7 @@ function ConsoleWorkspaceBlock({
           secondaryLine={showWorkspaceRow ? null : branchLabel}
           focusedTarget={focusedTarget}
           initial={agentItem.agent.id === initialAgentId}
-          trackRow={trackRow}
-          scrollTo={scrollTo}
+          reveal={reveal}
         />
       ))}
     </View>
@@ -235,8 +227,7 @@ function ConsoleAgentBlock({
   secondaryLine,
   focusedTarget,
   initial,
-  trackRow,
-  scrollTo,
+  reveal,
 }: {
   agentItem: ConsoleWorkspaceAgent;
   workspace: ConsoleWorkspaceItem;
@@ -245,8 +236,7 @@ function ConsoleAgentBlock({
   focusedTarget: ConsoleFocusedTarget | null;
   /** UX-v2 card S-12: this is the page's first stop. */
   initial: boolean;
-  trackRow: RowList["trackRow"];
-  scrollTo: RowList["scrollTo"];
+  reveal: RowList["reveal"];
 }) {
   const { agent, serverId, bucket, isActive, subagents } = agentItem;
   const { t } = useTranslation();
@@ -295,8 +285,7 @@ function ConsoleAgentBlock({
     onActivate: handleAgentPress,
     radius: ROW_RADIUS,
     initial,
-    scrollIntoView: () => scrollTo(focusId),
-    onLayout: (event) => trackRow(focusId, event),
+    scrollIntoView: reveal,
   });
 
   return (

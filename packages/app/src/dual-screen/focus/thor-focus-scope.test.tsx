@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { thorFocus } from "./focus-store";
 import { ThorFocusScope, useThorFocusRegistration } from "./thor-focus-scope";
+import { ThorFocusRingLayer } from "./thor-focus-ring";
 
 vi.mock("react-native-reanimated", async () => ({
   useReducedMotion: () => false,
@@ -36,13 +37,24 @@ function FocusRow({
   top,
   onActivate,
   initial,
+  disabled,
+  ringLayer,
 }: {
   id: string;
   top: number;
   onActivate?: () => void;
   initial?: boolean;
+  disabled?: boolean;
+  ringLayer?: string;
 }) {
-  const { setRect } = useThorFocusRegistration({ id, radius: 6, onActivate, initial });
+  const { setRect } = useThorFocusRegistration({
+    id,
+    radius: 6,
+    onActivate,
+    initial,
+    disabled,
+    ringLayer,
+  });
   useEffect(() => {
     setRect({ x: 12, y: top, width: 500, height: 64 });
   }, [setRect, top]);
@@ -295,5 +307,44 @@ describe("the focus cursor on the lower screen", () => {
     act(() => thorFocus.move("down"));
     expect(thorFocus.getSnapshot().focusedId).toBe("tile-git");
     expect(screen.getByTestId("thor-focus-ring")).toBeTruthy();
+  });
+
+  it("skips a disabled button, so ↓ reaches the one that still works (card R1-03)", () => {
+    render(
+      <ThorFocusScope root>
+        <ThorFocusScope group="content" initialFocusId="option">
+          <FocusRow id="option" top={120} />
+          <FocusRow id="dismiss" top={200} onActivate={countActivation} />
+          {/* The card's Ⓐ action before its question is answered: the same tie as the live one, but
+              a press no longer lands on a button that does nothing. */}
+          <FocusRow id="primary" top={200} disabled />
+        </ThorFocusScope>
+      </ThorFocusScope>,
+    );
+
+    act(() => thorFocus.move("down"));
+    act(() => thorFocus.move("down"));
+    expect(thorFocus.getSnapshot().focusedId).toBe("dismiss");
+    act(() => thorFocus.activate());
+    expect(activations).toBe(1);
+  });
+
+  it("draws a clipped row's ring in the layer that clips it, and nowhere else (card R1-03)", () => {
+    // The question card's body: its own layer sits inside the box that cuts the ring off at the
+    // action bar, so the root layer must not draw this ring over the bar instead.
+    render(
+      <ThorFocusScope root>
+        <ThorFocusScope group="content" initialFocusId="body-row">
+          <FocusRow id="body-row" top={120} ringLayer="card-body" />
+          <ThorFocusRingLayer id="card-body" />
+        </ThorFocusScope>
+      </ThorFocusScope>,
+    );
+
+    act(() => thorFocus.move("down"));
+    expect(thorFocus.getSnapshot().ring?.layer).toBe("card-body");
+    // Two layers are mounted — the root's and the card body's — and only the second drew a ring.
+    expect(screen.getAllByTestId("thor-focus-ring-layer")).toHaveLength(2);
+    expect(screen.getAllByTestId("thor-focus-ring")).toHaveLength(1);
   });
 });

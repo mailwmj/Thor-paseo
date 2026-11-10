@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { ReactNode } from "react";
-import { Animated, Easing, Platform } from "react-native";
+import { Animated, Easing, Platform, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import { PermissionRequestCard } from "@/agent-stream/permission-request-card";
@@ -13,6 +13,7 @@ import type { FocusSlot } from "@/components/ui/focus-slot";
 import { KeyHint } from "../../shared/key-hint";
 import { ThorFocusScope } from "../../focus/thor-focus-scope";
 import { ThorFocusTarget } from "../../focus/thor-focus-target";
+import { ThorFocusRingLayer } from "../../focus/thor-focus-ring";
 import type { ApprovalQueueItem } from "./approval-takeover-model";
 import { resolveApprovalToolTitle } from "./approval-tool-title";
 
@@ -25,6 +26,12 @@ interface ApprovalTakeoverCardProps {
 
 /** The corner the cursor's ring takes around a card's rows and buttons (card S-12). */
 const FOCUS_RADIUS = 8;
+
+/**
+ * The ring layer of a card's scrolling body (card R1-03). It sits inside the box that clips the
+ * body, so a row's ring is cut off at the action bar it would otherwise be drawn over.
+ */
+const CARD_BODY_RING_LAYER = "approval-takeover-body";
 
 /** How far the card rises while it fades in (F-02). */
 const ENTER_OFFSET = 12;
@@ -78,22 +85,44 @@ export function ApprovalTakeoverCard({
   );
 }
 
-/** The slot the card draws its rows and buttons through; `useCallback` keeps it stable. */
+/**
+ * The slot the card draws its rows and buttons through; `useCallback` keeps it stable.
+ *
+ * Card R1-03: an element inside the card's scrolling body (`clipped`) has its ring drawn by the
+ * body's own layer, and is revealed whole when the cursor lands on it. `clipRegion` is that body's
+ * box: it clips, and it draws those rings above the body it scrolls.
+ */
 function useFocusSlot(): FocusSlot {
-  return useCallback<FocusSlot>(
+  const slot = useCallback<FocusSlot>(
     (spec, node: ReactNode) => (
       <ThorFocusTarget
         focusId={spec.id}
         onActivate={spec.onActivate}
         initial={spec.initial}
+        preferred={spec.preferred}
+        disabled={spec.disabled}
         radius={FOCUS_RADIUS}
         shape={spec.shape}
+        scrollIntoView={spec.scrollIntoView}
+        ringLayer={spec.clipped ? CARD_BODY_RING_LAYER : null}
         style={spec.stretch ? styles.stretch : undefined}
       >
         {node}
       </ThorFocusTarget>
     ),
     [],
+  );
+  return useMemo(
+    () =>
+      Object.assign(slot, {
+        clipRegion: (node: ReactNode) => (
+          <View style={styles.clipRegion}>
+            {node}
+            <ThorFocusRingLayer id={CARD_BODY_RING_LAYER} />
+          </View>
+        ),
+      }),
+    [slot],
   );
 }
 
@@ -148,6 +177,14 @@ const styles = StyleSheet.create((theme) => ({
     flexGrow: 1,
     flexBasis: 0,
     minWidth: 0,
+  },
+  // THOR(ux-v2/R1-03): the card's scrolling body keeps its rings inside its own box.
+  clipRegion: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 0,
+    minHeight: 0,
+    overflow: "hidden",
   },
   // THOR(ux-v2/F-02): no border and no fill of its own — the card is the page from the header down,
   // so it takes the page's own ground and the header's border is the only line above it.

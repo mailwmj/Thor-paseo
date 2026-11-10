@@ -20,6 +20,11 @@ export interface ThorFocusRect {
 export interface ThorFocusCandidate<T> {
   key: T;
   rect: ThorFocusRect;
+  /**
+   * Wins a tie against the other candidates on the same cost (card R1-03): the card's Ⓐ action
+   * sits beside its Ⓑ action, equally far from the option above them, and ↓ must reach Ⓐ.
+   */
+  preferred?: boolean;
 }
 
 function centerX(rect: ThorFocusRect): number {
@@ -57,7 +62,7 @@ function primaryDistance(
  * The element the cursor moves to, or `null` when nothing lies that way.
  *
  * A tie keeps the candidate seen first, so the same layout always moves the same way instead of
- * depending on object order.
+ * depending on object order — unless one of the tied candidates is `preferred`.
  */
 export function pickInDirection<T>(
   from: ThorFocusRect,
@@ -66,14 +71,18 @@ export function pickInDirection<T>(
 ): T | null {
   let bestKey: T | null = null;
   let bestCost = Number.POSITIVE_INFINITY;
+  let bestPreferred = false;
   for (const candidate of candidates) {
     const distance = primaryDistance(from, candidate.rect, direction);
     if (!distance) continue;
     const cost = distance.primary + 2 * distance.secondary;
-    if (cost < bestCost) {
-      bestCost = cost;
-      bestKey = candidate.key;
-    }
+    const preferred = candidate.preferred === true;
+    if (cost > bestCost) continue;
+    // Equal cost: the preferred candidate takes the press, and two preferred ones keep the first.
+    if (cost === bestCost && (bestPreferred || !preferred)) continue;
+    bestCost = cost;
+    bestKey = candidate.key;
+    bestPreferred = preferred;
   }
   return bestKey;
 }

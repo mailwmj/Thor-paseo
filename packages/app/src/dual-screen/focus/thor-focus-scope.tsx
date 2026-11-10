@@ -51,12 +51,21 @@ export interface ThorFocusableOptions {
    * its page comes back. Only one element per band should set it.
    */
   initial?: boolean;
-  /** Brings a scrolling host's element into view; `ScrollView` pages pass one. */
-  scrollIntoView?: () => void;
   /**
-   * Also runs on every layout pass. A scrolling list uses it to remember the row's offset, so the
-   * element keeps one `onLayout` instead of the page chaining two.
+   * Wins a tie in a move (card R1-03): the question card's Ⓐ action sits beside Ⓑ, so ↓ from the
+   * last option is the same distance from both.
    */
+  preferred?: boolean;
+  /** Not a cursor stop at all — a disabled button — so the cross skips it and A never presses it. */
+  disabled?: boolean;
+  /**
+   * The ring layer that draws this element's ring, for an element inside a region that clips (card
+   * R1-03). `null`/absent: the root layer.
+   */
+  ringLayer?: string | null;
+  /** Brings a scrolling host's element into view; `ScrollView` pages pass one. */
+  scrollIntoView?: (rect: ThorFocusRect) => void;
+  /** Also runs on every layout pass, for a host that measures its own rows. */
   onLayout?: (event: LayoutChangeEvent) => void;
 }
 
@@ -74,8 +83,10 @@ export function useThorFocusRegistration(options: ThorFocusableOptions): {
   setRect: (rect: ThorFocusRect | null) => void;
   focused: boolean;
 } {
-  const { id, radius = 0, initial = false } = options;
+  const { id, radius = 0, initial = false, disabled = false } = options;
   const shape = options.shape ?? "rect";
+  const preferred = options.preferred === true;
+  const ringLayer = options.ringLayer ?? null;
   const scope = useContext(ThorFocusScopeContext);
   const callbacksRef = useRef(options);
   callbacksRef.current = options;
@@ -92,12 +103,26 @@ export function useThorFocusRegistration(options: ThorFocusableOptions): {
       initial,
       radius,
       shape,
+      preferred,
+      ringLayer,
+      // Card R1-03: a disabled button is registered, so it keeps its geometry, but the cursor
+      // skips it — the card's Ⓐ action has nothing to submit until its question is answered. Read
+      // through the ref: a button that starts or stops being pressable is the same element, and
+      // re-registering it would forget the rect it measured (the effect below carries the change).
+      disabled: callbacksRef.current.disabled === true,
       onActivate: () => callbacksRef.current.onActivate?.(),
       onFocus: () => callbacksRef.current.onFocus?.(),
-      scrollIntoView: () => callbacksRef.current.scrollIntoView?.(),
+      scrollIntoView: (rect) => callbacksRef.current.scrollIntoView?.(rect),
     });
     return () => thorFocus.unregister(id);
-  }, [group, id, initial, radius, shape, trapId]);
+  }, [group, id, initial, preferred, radius, ringLayer, shape, trapId]);
+
+  // A button that starts or stops being pressable is the same element: only its flag changes, so a
+  // re-registration (which forgets the measured rect) is not what happens here.
+  useEffect(() => {
+    if (group === null) return;
+    thorFocus.setDisabled(id, disabled);
+  }, [disabled, group, id]);
 
   const setRect = useCallback(
     (rect: ThorFocusRect | null) => {
@@ -123,15 +148,36 @@ export function useThorFocusable(options: ThorFocusableOptions): ThorFocusablePr
   callbacksRef.current = options;
   const viewRef = useRef<View | null>(null);
 
+  const measure = useCallback(() => {
+    viewRef.current?.measureInWindow((x, y, width, height) => {
+      setRect({ x, y, width, height });
+    });
+  }, [setRect]);
+
   const onLayout = useCallback(
     (event: LayoutChangeEvent) => {
-      viewRef.current?.measureInWindow((x, y, width, height) => {
-        setRect({ x, y, width, height });
-      });
+      measure();
       callbacksRef.current.onLayout?.(event);
     },
-    [setRect],
+    [measure],
   );
+
+  // Card R1-03: a scroll moves this element without a layout pass, so the store asks every stop to
+  // measure again after it has scrolled one into view. The next frame is when the scroll has landed.
+  useEffect(() => {
+    let frame: number | null = null;
+    const unsubscribe = thorFocus.subscribeRemeasure(() => {
+      if (frame !== null) return;
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        measure();
+      });
+    });
+    return () => {
+      unsubscribe();
+      if (frame !== null) cancelAnimationFrame(frame);
+    };
+  }, [measure]);
 
   return { ref: viewRef, onLayout, focused };
 }

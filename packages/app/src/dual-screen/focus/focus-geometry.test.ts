@@ -52,4 +52,22 @@ describe("pickInDirection", () => {
     const candidates = [at("first", 60, 200), at("second", 140, 200)];
     expect(pickInDirection(at("from", 100, 100).rect, candidates, "down")).toBe("first");
   });
+
+  it("gives a tie to the preferred candidate (card R1-03)", () => {
+    // The question card's action bar: Ⓑ on the left, Ⓐ on the right, both under a full-width option
+    // row and the same distance from it. ↓ has to reach Ⓐ, so it is the one marked preferred.
+    const candidates = [
+      { ...at("dismiss", 60, 200), preferred: false },
+      { ...at("primary", 140, 200), preferred: true },
+    ];
+    expect(pickInDirection(at("last-option", 100, 100).rect, candidates, "down")).toBe("primary");
+    // A preferred candidate does not win a press that is not a tie.
+    expect(
+      pickInDirection(
+        at("from", 100, 100).rect,
+        [at("near", 100, 200), { ...at("far", 100, 300), preferred: true }],
+        "down",
+      ),
+    ).toBe("near");
+  });
 });

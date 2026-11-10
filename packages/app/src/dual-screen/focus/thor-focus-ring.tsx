@@ -21,6 +21,10 @@ import { thorFocus } from "./focus-store";
  * lower screen; a sheet presented above that screen draws its own layer, because the root's would
  * land behind the sheet (R1-02).
  *
+ * A layer with an `id` draws only the rings of the elements inside a region that clips them (card
+ * R1-03 — the question card's scrolling body): the region's own box cuts the ring off at the action
+ * bar the rows scroll under, which the root layer cannot do.
+ *
  * The layer stays mounted and only its contents appear and disappear: it has to be measured before
  * the first press, or the first ring would show up a frame late.
  */
@@ -31,7 +35,14 @@ const RING_INSET = THOR_BOTTOM.focusRingOffset;
 
 const ZERO_ORIGIN: ThorFocusRect = { x: 0, y: 0, width: 0, height: 0 };
 
-export function ThorFocusRingLayer({ style }: { style?: StyleProp<ViewStyle> }) {
+export function ThorFocusRingLayer({
+  id = null,
+  style,
+}: {
+  /** Draws only the rings tagged with this id; `null` draws the untagged ones. */
+  id?: string | null;
+  style?: StyleProp<ViewStyle>;
+}) {
   const layerRef = useRef<View | null>(null);
   const [origin, setOrigin] = useState<ThorFocusRect>(ZERO_ORIGIN);
   const handleLayout = useRef((_event: LayoutChangeEvent) => {
@@ -48,12 +59,12 @@ export function ThorFocusRingLayer({ style }: { style?: StyleProp<ViewStyle> }) 
       style={[styles.layer, style]}
       testID="thor-focus-ring-layer"
     >
-      <ThorFocusRing origin={origin} />
+      <ThorFocusRing origin={origin} layerId={id} />
     </View>
   );
 }
 
-function ThorFocusRing({ origin }: { origin: ThorFocusRect }) {
+function ThorFocusRing({ origin, layerId }: { origin: ThorFocusRect; layerId: string | null }) {
   const snapshot = useSyncExternalStore(
     thorFocus.subscribe,
     thorFocus.getSnapshot,
@@ -62,7 +73,8 @@ function ThorFocusRing({ origin }: { origin: ThorFocusRect }) {
   const reduceMotion = useReducedMotion();
   const appeared = useRef(false);
   const opacity = useRef(new Animated.Value(0)).current;
-  const ring = snapshot.visible ? snapshot.ring : null;
+  // A ring belongs to one layer only: the region that clips it draws it, everything else skips it.
+  const ring = snapshot.visible && snapshot.ring?.layer === layerId ? snapshot.ring : null;
 
   useEffect(() => {
     if (!ring) {

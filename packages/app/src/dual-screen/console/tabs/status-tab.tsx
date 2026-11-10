@@ -1,7 +1,8 @@
 import { useCallback, useMemo } from "react";
-import { ScrollView, Text, View, type LayoutChangeEvent } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
+import { useFocusScroll, type FocusScrollRow } from "@/components/ui/focus-scroll";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { ProjectStatusIndicator } from "@/components/sidebar/project-leading-visual";
 import { SidebarModelProvider } from "@/components/sidebar/sidebar-model";
@@ -16,7 +17,6 @@ import { useHosts, useHostRuntimeConnectionStatuses } from "@/runtime/host-runti
 import { useVisibleWorkspace } from "../../shared/visible-workspace";
 import { THOR_BOTTOM, thorBottomType } from "../../shared/thor-ui";
 import { useThorTimeAgo } from "../../shared/relative-time";
-import { useThorFocusList } from "../../focus/thor-focus-list";
 import { useThorFocusable } from "../../focus/thor-focus-scope";
 import { ConsoleWorkspaceMenuButton } from "../workspace-menu-button";
 import { openBottomConversation } from "../conversation/open-conversation";
@@ -77,7 +77,7 @@ function ConsoleStatusTabBody() {
   const model = useConsoleStatusModel();
   const visible = useVisibleWorkspace();
   const hostLabels = useStatusHostLabels();
-  const { scrollRef, trackRow, scrollTo } = useThorFocusList();
+  const { scrollRef, scrollProps, reveal } = useFocusScroll();
 
   // P2-UX §3c: a status row opens its agent's conversation on this screen. The workspace's agent
   // is the one the sidebar already derives for that workspace's status.
@@ -123,8 +123,7 @@ function ConsoleStatusTabBody() {
         visible.selection?.workspaceId === workspace.workspaceId
       }
       initial={workspace.workspaceKey === initialRowKey}
-      trackRow={trackRow}
-      scrollTo={scrollTo}
+      reveal={reveal}
       onPress={handleWorkspacePress}
       hostLabels={hostLabels}
     />
@@ -136,6 +135,7 @@ function ConsoleStatusTabBody() {
       style={styles.scrollView}
       contentContainerStyle={styles.scrollContent}
       testID="console-status-scroll"
+      {...scrollProps}
     >
       {model.pinnedWorkspaces.length > 0 ? (
         <View style={styles.group} testID="console-status-pinned">
@@ -193,8 +193,7 @@ function ConsoleStatusRow({
   iconDataUri,
   selected,
   initial,
-  trackRow,
-  scrollTo,
+  reveal,
   onPress,
   hostLabels,
 }: {
@@ -203,8 +202,8 @@ function ConsoleStatusRow({
   selected: boolean;
   /** UX-v2 card S-12: this is the page's first stop. */
   initial: boolean;
-  trackRow: (id: string, event: LayoutChangeEvent) => void;
-  scrollTo: (id: string) => void;
+  /** UX-v2 card R1-03: scrolls the whole row — with 16dp either side — into the page. */
+  reveal: (row: FocusScrollRow) => void;
   onPress: (workspace: SidebarWorkspaceEntry) => void;
   /** UX-v2 card R1-14: non-null only when more than one host is connected. */
   hostLabels: ReadonlyMap<string, string> | null;
@@ -228,9 +227,7 @@ function ConsoleStatusRow({
     onActivate: handlePress,
     radius: ROW_RADIUS,
     initial,
-    scrollIntoView: () => scrollTo(focusId),
-    // The row's own offset is what the list scrolls to, so the layout pass feeds both.
-    onLayout: (event) => trackRow(focusId, event),
+    scrollIntoView: reveal,
   });
 
   return (

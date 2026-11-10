@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { View, type StyleProp, type ViewStyle } from "react-native";
 
 import { useThorFocusable } from "./thor-focus-scope";
+import type { ThorFocusRect } from "./focus-geometry";
 import type { ThorFocusShape } from "./focus-store";
 
 /**
@@ -19,6 +20,9 @@ export function ThorFocusTarget({
   radius,
   shape,
   initial,
+  preferred,
+  disabled,
+  ringLayer,
   scrollIntoView,
   style,
   testID,
@@ -33,7 +37,13 @@ export function ThorFocusTarget({
   shape?: ThorFocusShape;
   /** The band's first stop (see `useThorFocusable`). */
   initial?: boolean;
-  scrollIntoView?: () => void;
+  /** Wins a tie in a move, for an action that shares its row (see `useThorFocusable`). */
+  preferred?: boolean;
+  /** Not a cursor stop at all (see `useThorFocusable`). */
+  disabled?: boolean;
+  /** The ring layer that draws this element's ring (see `useThorFocusable`). */
+  ringLayer?: string | null;
+  scrollIntoView?: (rect: ThorFocusRect) => void;
   style?: StyleProp<ViewStyle>;
   testID?: string;
   children: ReactNode;
@@ -45,6 +55,9 @@ export function ThorFocusTarget({
     radius,
     shape,
     initial,
+    preferred,
+    disabled,
+    ringLayer,
     scrollIntoView,
   });
   return (
