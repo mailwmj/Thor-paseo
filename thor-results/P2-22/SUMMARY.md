@@ -98,7 +98,13 @@
 
 ## 6. 本次产出
 
-- 合并提交 `28c25f3b4`（`sync-upstream-2026-11-10`）
+- 合并提交 `28c25f3b4`（`sync-upstream-2026-11-10`，已推到 origin）
 - `scripts/thor/upstream-report.mjs`（`git fetch` 后一条命令出盘点）
 - `docs/thor/UPSTREAM-SYNC.md`（节奏、步骤、冲突原则、检查清单、真机冒烟清单、合回条件、常见冲突点）
 - 本文件
+
+## 7. 环境备注
+
+- 开工时本仓库没有 `upstream` 远端（`HANDOFF.md` 里写了，实际缺），本次补上：fetch 地址指向原版仓库，push 地址设为无效值以防误推。
+- 本 worktree 的 `node_modules` 没有用整目录 junction，而是逐项 junction，`node_modules/@getpaseo/*` 指向本 worktree 的 `packages/*`，并在本 worktree `npm run build:server-deps` 重建了 protocol/client/highlight/plugin 的 dist。不这样做 typecheck 会读到主 worktree 的旧 dist，会报一批假错。下一个人重建 worktree 时要么照这份做法，要么用 `npm ci`。
+- 只推了 `origin/sync-upstream-2026-11-10`；`thor`、`main`、`ux-v2`、`upstream` 都没动。
