@@ -11,10 +11,25 @@ describe("useTrackRail", () => {
     expect(result.current.railHeight).toBe(0);
   });
 
-  it("reserves the filled height once the rail holds a pill", () => {
+  it("reserves the filled height for one row of pills", () => {
     const { result } = renderHook(() => useTrackRail());
     act(() => result.current.reportTrackContentHeight(32));
     expect(result.current.railHeight).toBe(THOR_BOTTOM.trackRailHeightFilled);
+  });
+
+  it("leaves the pill row's clearance towards the content above it (card R2-04)", () => {
+    const { result } = renderHook(() => useTrackRail());
+    act(() => result.current.reportTrackContentHeight(32));
+    // The rail's own bar hangs the pills `trackRailClearance` above its bottom edge, so the box has
+    // to be that much taller than the pills on top as well: the content ends above the pills, not on
+    // their upper edge.
+    expect(result.current.railHeight - 32).toBe(2 * THOR_BOTTOM.trackRailClearance);
+  });
+
+  it("grows with a taller pill row instead of clipping it", () => {
+    const { result } = renderHook(() => useTrackRail());
+    act(() => result.current.reportTrackContentHeight(64));
+    expect(result.current.railHeight).toBe(64 + 2 * THOR_BOTTOM.trackRailClearance);
   });
 
   it("collapses again when the last pill goes away", () => {

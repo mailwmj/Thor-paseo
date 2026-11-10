@@ -200,7 +200,7 @@ export function BottomComposerScreen() {
         // have no conversation above to keep room for; 60% of the capacity clips them off-screen.
         capacityFraction={target?.kind === "terminal" ? 1 : undefined}
       >
-        <ConsoleShell showReservedInputArea={false} />
+        <ConsoleShell />
         {composerFocus}
       </ComposerDock>
     </BottomKeyboardShiftProvider>

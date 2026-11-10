@@ -40,8 +40,15 @@ export const THOR_BOTTOM = {
   dockBottomSpacing: 8,
   /** 提醒行左侧状态圆直径。 */
   statusDiscSize: 28,
-  /** 轨道栏有胶囊时的高度：胶囊 32 + 上下各 4。 */
-  trackRailHeightFilled: 40,
+  /** 胶囊行上下各留的空隙（等于 `ComposerTrackBar` 给胶囊自己留的底部空隙）。 */
+  trackRailClearance: 8,
+  /**
+   * 一行 32dp 胶囊时轨道栏的高度：胶囊 + 上下各 `trackRailClearance`（卡片 R2-04）。
+   *
+   * 轨道栏的实际高度由胶囊行的实测高度算出来（`useTrackRail`），不是这个常量：胶囊行比
+   * 一行更高时，轨道栏跟着变高，内容区的下沿才不会被胶囊压住。
+   */
+  trackRailHeightFilled: 48,
 } as const;
 
 /**
