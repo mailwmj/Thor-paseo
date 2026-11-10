@@ -65,7 +65,16 @@ export function useHorizontalScrollBoundary() {
   const rightShadeStyle = useAnimatedStyle(() => ({
     opacity: Number(offset.value + viewportWidth.value < contentWidth.value - EDGE_EPSILON),
   }));
-  return { onLayout, onContentSizeChange, onScroll, leftShadeStyle, rightShadeStyle };
+  // THOR(ux-11): the rail's live geometry, so the upper tab rail can reveal its selected chip.
+  return {
+    onLayout,
+    onContentSizeChange,
+    onScroll,
+    offset,
+    viewportWidth,
+    leftShadeStyle,
+    rightShadeStyle,
+  };
 }
 
 export function HorizontalScrollBoundaryShades({

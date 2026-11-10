@@ -86,7 +86,7 @@ import { formatCompactTimeAgoAsProse } from "@/utils/time";
 import { buildWorkspaceKeyboardHandlerId } from "@/keyboard/handler-id";
 import type { KeyboardActionDefinition } from "@/keyboard/keyboard-action-dispatcher";
 import { WorkspaceNewTabMenuContent } from "@/screens/workspace/workspace-new-tab-menu";
-import { ThorTopWorkspaceIdentity, useTopTabFlash } from "@/dual-overlays";
+import { ThorTopWorkspaceIdentity, useTabRailReveal, useTopTabFlash } from "@/dual-overlays";
 import {
   paneContentToolbarIconSize,
   paneContentToolbarTrailingPadding,
@@ -1365,6 +1365,19 @@ function ResolvedWorkspaceDesktopTabsRow({
       tabsScrollRef.current?.scrollTo({ x: 0, animated: false });
     }
   }, [layout.requiresHorizontalScrollFallback]);
+
+  // THOR(ux-11) §A-1: "↑ 上屏打开" selects a tab on this rail, and a workspace with enough tabs to
+  // fill it leaves the selection half past the right edge — the content arrives, the chip does not.
+  const tabWidths = useMemo(() => layout.items.map((item) => item.width), [layout.items]);
+  useTabRailReveal({
+    enabled: isThorDualActive,
+    scrollRef: tabsScrollRef,
+    activeIndex: activeTabIndex,
+    tabWidths,
+    rowPadding: TAB_ROW_PADDING_HORIZONTAL,
+    gap: TAB_CHIP_GAP,
+    rail: tabScrollBoundary,
+  });
 
   const handleDragEnd = useCallback(
     (nextTabs: ResolvedWorkspaceDesktopTabRowItem[]) => {

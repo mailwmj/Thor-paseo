@@ -79,6 +79,24 @@ export const useTopTabFlash: typeof import("./dual-screen/console/conversation/f
     : () => false;
 
 /**
+ * THOR(ux-11) §A-1: the upper tab rail scrolls itself so the chip the lower screen just opened sits
+ * fully on it. A no-op with the switch off, where nothing moves the selection from another screen.
+ */
+type TabRailRevealOptions = Parameters<
+  typeof import("./dual-screen/top/tab-rail-reveal").useTabRailReveal
+>[0];
+
+const useTabRailRevealOff = (_options: TabRailRevealOptions): void => {};
+
+export const useTabRailReveal: typeof import("./dual-screen/top/tab-rail-reveal").useTabRailReveal =
+  THOR_DUAL_ENABLED
+    ? // oxlint-disable-next-line import/no-commonjs -- Conditional require keeps dual-screen out of ordinary builds.
+      (
+        require("./dual-screen/top/tab-rail-reveal") as typeof import("./dual-screen/top/tab-rail-reveal")
+      ).useTabRailReveal
+    : useTabRailRevealOff;
+
+/**
  * THOR(right-stick): the upper screen's right stick scrolls the surface that calls this — the
  * timeline and the read-only file preview do (card P2-14b). A hook, not a bare attach, because it
  * has to read which surface the calling tree belongs to before attaching; with the switch off it
