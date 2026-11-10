@@ -23,6 +23,17 @@ import { isStickScrollable, stickScrollStep } from "./right-stick";
 /** One frame of scrolling on the upper screen, in dp; positive scrolls towards newer content. */
 export interface ThorUpperScrollSink {
   scrollBy(deltaDp: number): void;
+  /**
+   * The stick took the viewport, before the gesture's first step. A surface that follows its end
+   * (`agent-stream`) has to stop following here, exactly as it does at the start of a drag; a
+   * surface that only scrolls has nothing to do.
+   */
+  begin?(): void;
+  /**
+   * The gesture is over: the stick was let go, the readings stopped, a card arrived, or the surface
+   * went away. `begin` before every gesture gets exactly one `end`.
+   */
+  end?(): void;
 }
 
 /** How often a held stick is turned into a scroll step — one step per frame. */
@@ -49,9 +60,18 @@ export function createUpperScrollDriver(deps: ThorUpperScrollDeps) {
   let axisY = 0;
   let lastReadingAt = 0;
   let lastTickAt = 0;
+  /** The sink this gesture is scrolling; it holds the gesture's one open `begin`. */
+  let gestureSink: ThorUpperScrollSink | null = null;
+
+  function endGesture() {
+    const sink = gestureSink;
+    gestureSink = null;
+    sink?.end?.();
+  }
 
   function stop() {
     axisY = 0;
+    endGesture();
     if (timer === null) return;
     clearInterval(timer);
     timer = null;
@@ -69,6 +89,13 @@ export function createUpperScrollDriver(deps: ThorUpperScrollDeps) {
     if (!sink) return;
     const deltaDp = stickScrollStep(axisY, elapsedMs);
     if (deltaDp === 0) return;
+    // The focused tab can change under a held stick; the previous surface's gesture ends where its
+    // scrolling does, and the new one starts its own.
+    if (gestureSink !== sink) {
+      endGesture();
+      gestureSink = sink;
+      sink.begin?.();
+    }
     sink.scrollBy(deltaDp);
   }
 
@@ -80,6 +107,8 @@ export function createUpperScrollDriver(deps: ThorUpperScrollDeps) {
     attach(sink: ThorUpperScrollSink): () => void {
       sinks.push(sink);
       return () => {
+        // A surface that scrolls away mid-gesture hands the gesture back before it goes.
+        if (gestureSink === sink) endGesture();
         const index = sinks.lastIndexOf(sink);
         if (index >= 0) sinks.splice(index, 1);
       };

@@ -93,6 +93,9 @@ import { useForkAgent } from "@/hooks/use-fork-agent";
 import { isWeb } from "@/constants/platform";
 import { recordRenderProfileReasons } from "@/utils/render-profiler";
 import { useRetainedPanelActive } from "@/components/retained-panel";
+// THOR(right-stick): the upper screen's right stick scrolls this timeline while its tab is the
+// visible one (card P2-14b).
+import { useUpperScrollSink } from "@/dual-overlays";
 import { useStreamHistoryWindow } from "./use-stream-history-window";
 import { PluginTimelineItemView, useInstalledTimelineTransform } from "@/plugins/timeline";
 
@@ -398,6 +401,19 @@ const AgentStreamViewComponent = forwardRef<AgentStreamViewHandle, AgentStreamVi
       : agentHistoryPagination;
 
     const isActive = useRetainedPanelActive();
+    // THOR(right-stick): every mounted tab keeps its timeline alive behind `RetainedPanel`, so the
+    // stick belongs to the visible tab only — it takes the stick when it becomes visible and gives
+    // it back when the tab switches away or the view unmounts. The lower screen's conversation page
+    // is this same view; it never attaches (the sink reads which surface it is on).
+    const stickScrollSink = useMemo(
+      () => ({
+        scrollBy: (deltaDp: number) => viewportRef.current?.scrollBy?.(deltaDp),
+        begin: () => viewportRef.current?.stickScrollBegin?.(),
+        end: () => viewportRef.current?.stickScrollEnd?.(),
+      }),
+      [],
+    );
+    useUpperScrollSink(stickScrollSink, isActive);
     const openInlineFile = useStableEvent(
       (location: WorkspaceFileLocation, disposition: OpenFileDisposition) => {
         if (onOpenWorkspaceFile) {

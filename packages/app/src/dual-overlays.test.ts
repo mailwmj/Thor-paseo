@@ -170,6 +170,8 @@ describe("upstream overlay imports", () => {
       if (specifier.includes("top/workspace-identity")) return "mock-top-workspace-identity";
       if (specifier.includes("top/draft-mirror-store")) return "mock-draft-mirror-store";
       if (specifier.includes("top/draft-mirror")) return "mock-draft-mirror";
+      // THOR(right-stick): the upper screen's stick scroll sink (card P2-14b).
+      if (specifier.includes("keys/upper-scroll-sink")) return "mock-upper-scroll-sink";
       return origResolve(...args);
     };
 
@@ -253,6 +255,13 @@ describe("upstream overlay imports", () => {
       loaded: true,
     };
 
+    const useUpperScrollSink = vi.fn();
+    cache["mock-upper-scroll-sink"] = {
+      id: "mock-upper-scroll-sink",
+      exports: { useUpperScrollSink },
+      loaded: true,
+    };
+
     try {
       const overlays = await import("@/dual-overlays");
       expect(overlays.resolveOverlayCompactLayout(true)).toBe(true);
@@ -263,6 +272,8 @@ describe("upstream overlay imports", () => {
       expect(overlays.ThorTopWorkspaceIdentity).toBe(TopWorkspaceIdentityStub);
       // THOR(ux-v2) U-04: the draft mirror reaches the same modules, through the same bridge.
       expect(overlays.ThorTopDraftMirror).toBe(ThorTopDraftMirrorStub);
+      // THOR(right-stick): the stick reaches the stream's scroll sink through the same bridge.
+      expect(overlays.useUpperScrollSink).toBe(useUpperScrollSink);
       const selection = { providerLabel: "p", modelLabel: null, thinkingLabel: null };
       overlays.publishDraftMirrorSelection("draft:host:draft_1", selection);
       expect(publishDraftMirrorSelection).toHaveBeenCalledWith("draft:host:draft_1", selection);
@@ -289,6 +300,7 @@ describe("upstream overlay imports", () => {
       delete cache["mock-top-workspace-identity"];
       delete cache["mock-draft-mirror-store"];
       delete cache["mock-draft-mirror"];
+      delete cache["mock-upper-scroll-sink"];
       vi.resetModules();
     }
   });
