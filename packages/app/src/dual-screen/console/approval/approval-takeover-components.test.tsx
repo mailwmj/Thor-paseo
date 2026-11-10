@@ -93,6 +93,47 @@ const QUESTION_PERMISSION: PendingPermission = {
   },
 };
 
+/**
+ * The state card R2-05 is measured on: four options, each with a two-line description. Its own
+ * key, so the shared draft cache does not carry answers between the tests.
+ */
+const QUESTION_WITH_DESCRIPTIONS: PendingPermission = {
+  ...QUESTION_PERMISSION,
+  key: "perm-question-descriptions",
+  request: {
+    ...QUESTION_PERMISSION.request,
+    id: "req-q1-descriptions",
+    input: {
+      questions: [
+        {
+          question: "How should the rounding work?",
+          header: "Rounding",
+          options: [
+            {
+              label: "Round half up",
+              description: "Round to the nearest cent, halves up. Matches the ledger service.",
+            },
+            {
+              label: "Round half even",
+              description: "Banker's rounding: halves go to the even digit.",
+            },
+            {
+              label: "Truncate",
+              description: "Drop everything past the cent.",
+            },
+            {
+              label: "Keep the fraction",
+              description: "Store the exact amount and format it at display time.",
+            },
+          ],
+          multiSelect: false,
+          allowOther: true,
+        },
+      ],
+    },
+  },
+};
+
 function createController(
   overrides: Partial<PermissionRequestController> = {},
 ): PermissionRequestController {
@@ -530,7 +571,7 @@ describe("approval takeover cards", () => {
     expect(container.querySelector('[data-testid="question-form-question-nav-2"]')).not.toBeNull();
   });
 
-  it("prints a question's options as plain text on back-to-back 48dp rows", () => {
+  it("prints a question's options as plain text on back-to-back rows", () => {
     render(
       <ApprovalTakeoverCard
         item={createItem(QUESTION_PERMISSION)}
@@ -545,17 +586,87 @@ describe("approval takeover cards", () => {
     expect(labels.map((label) => label.textContent)).toEqual(["Console", "Explorer", "Composer"]);
     // R1-09: the name is one `lg` foreground line, not the markdown renderer's output, which
     // turned file-shaped labels into file links the cursor could not open. (The test theme's `lg`
-    // is 18.)
+    // is 18.) R2-05 gives that line a 24dp line box.
     expect(labels[0].style.fontSize).toBe("18px");
+    expect(labels[0].style.lineHeight).toBe("24px");
     expect(labels[0].style.color).toBe("rgb(17, 17, 17)");
     expect(labels[0].querySelector("span")).toBeNull();
     expect(container.querySelector("a")).toBeNull();
-    // Rows keep their own 48dp minimum and sit back to back: react-native-web prints no gap
-    // declaration for a zero gap, where the timeline's card prints `4px`.
+    // Rows sit back to back: react-native-web prints no gap declaration for a zero gap, where the
+    // timeline's card prints `4px`.
     const rows = labels.map((label) => label.closest('[role="radio"]') as HTMLElement);
     expect(rows.every((row) => row !== null)).toBe(true);
-    expect(rows[0].style.minHeight).toBe("48px");
     expect(rows[0].parentElement?.style.gap).toBe("");
+  });
+
+  it("fits three options above the fold: 54dp rows, one description line, 8dp around the question", () => {
+    render(
+      <ApprovalTakeoverCard
+        item={createItem(QUESTION_WITH_DESCRIPTIONS)}
+        controller={createController()}
+        position={1}
+        total={1}
+      />,
+    );
+    const labels = Array.from(
+      container.querySelectorAll('[data-testid="question-form-option-label"]'),
+    ) as HTMLElement[];
+    expect(labels).toHaveLength(4);
+    const rows = labels.map((label) => label.closest('[role="radio"]') as HTMLElement);
+    // 6 + 24 (title) + 18 (description) + 6 = 54dp per option, back to back.
+    for (const row of rows) {
+      expect(row.style.minHeight).toBe("54px");
+      expect(row.style.paddingTop).toBe("6px");
+      expect(row.style.paddingBottom).toBe("6px");
+    }
+    expect(rows[0].parentElement?.style.gap).toBe("");
+
+    const descriptions = Array.from(
+      container.querySelectorAll('[data-testid="question-form-option-description"]'),
+    ) as HTMLElement[];
+    expect(descriptions).toHaveLength(4);
+    for (const description of descriptions) {
+      // The test theme's `sm` is 14 and its muted colour is #666; the line box is the card's own.
+      expect(description.style.fontSize).toBe("14px");
+      expect(description.style.lineHeight).toBe("18px");
+      expect(description.style.color).toBe("rgb(102, 102, 102)");
+      // One line, ellipsised: the pair react-native-web prints for `numberOfLines={1}`.
+      expect(getComputedStyle(description).whiteSpace).toBe("nowrap");
+      expect(getComputedStyle(description).textOverflow).toBe("ellipsis");
+    }
+
+    // The question keeps 8dp above and below itself instead of the body's old 12dp padding.
+    const prompt = container.querySelector(
+      '[data-testid="question-form-current-question"]',
+    ) as HTMLElement;
+    expect(prompt.style.paddingTop).toBe("8px");
+    expect(prompt.style.paddingBottom).toBe("8px");
+  });
+
+  it("expands only the picked option's description", () => {
+    render(
+      <ApprovalTakeoverCard
+        item={createItem(QUESTION_WITH_DESCRIPTIONS)}
+        controller={createController()}
+        position={1}
+        total={1}
+      />,
+    );
+    const descriptions = () =>
+      Array.from(
+        container.querySelectorAll('[data-testid="question-form-option-description"]'),
+      ) as HTMLElement[];
+    const expanded = () =>
+      descriptions().map((description) => getComputedStyle(description).whiteSpace !== "nowrap");
+
+    expect(expanded()).toEqual([false, false, false, false]);
+
+    const second = within(container).getByRole("radio", { name: "Round half even" });
+    act(() => second.click());
+
+    // Picking is the user's action, so it gets the whole description; the others keep one line.
+    expect(expanded()).toEqual([false, true, false, false]);
+    clearQuestionFormDraft(JSON.stringify(["", QUESTION_WITH_DESCRIPTIONS.key]));
   });
 
   it("pins question actions below a scrollable question body", () => {

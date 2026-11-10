@@ -10,6 +10,7 @@ import {
   useRef,
   useSyncExternalStore,
   type ReactElement,
+  type ReactNode,
   type RefObject,
 } from "react";
 import {
@@ -108,6 +109,11 @@ const IS_WEB = isWeb;
 // Native previews are uncapped: inside the option's Pressable, Android never hands a
 // drag to the preview's nested scroll, so lines past a cap would be unreachable.
 const OPTION_PREVIEW_MAX_HEIGHT = IS_WEB ? 240 : undefined;
+/**
+ * THOR(ux-v2/R2-05): the height of the body's bottom fade. It is also the part of the body's box
+ * a cursor stop must stay out of, so the ring is never drawn under the fade (card R2-06).
+ */
+const TAKEOVER_FADE_HEIGHT = 32;
 
 // Links are independent actions. Ignore repeat clicks so double-click text selection
 // toggles an option only once.
@@ -205,6 +211,28 @@ function QuestionOptionRow({
     [theme.colors.accent],
   );
 
+  // THOR(ux-v2/R2-05): one line keeps a third option above the fold, and only the option the user
+  // picked expands: picking is the action that asks for the whole description, moving the cursor
+  // around is not.
+  let description: ReactNode = null;
+  if (option.description && takeover) {
+    description = (
+      <Text
+        style={styles.optionDescriptionTakeover}
+        numberOfLines={isSelected ? undefined : 1}
+        testID="question-form-option-description"
+      >
+        {option.description}
+      </Text>
+    );
+  } else if (option.description) {
+    description = (
+      <View testID="question-form-option-description">
+        <MarkdownRenderer text={option.description} compact muted />
+      </View>
+    );
+  }
+
   return wrapFocusSlot(
     focusSlot,
     {
@@ -229,7 +257,7 @@ function QuestionOptionRow({
           ) : null}
           {isSelected && !multiSelect ? <View style={radioDotStyle} /> : null}
         </View>
-        <View style={styles.optionTextBlock}>
+        <View style={[styles.optionTextBlock, takeover && styles.optionTextBlockTakeover]}>
           {takeover ? (
             // THOR(ux-v2/R1-09): an option's name is plain text on the lower screen. The markdown
             // renderer turned file-shaped labels (`rounding.ts`) into green file links the cursor
@@ -240,11 +268,7 @@ function QuestionOptionRow({
           ) : (
             <MarkdownRenderer text={option.label} compact muted={!isSelected} selectable={false} />
           )}
-          {option.description ? (
-            <View testID="question-form-option-description">
-              <MarkdownRenderer text={option.description} compact muted />
-            </View>
-          ) : null}
+          {description}
           {option.preview ? (
             // Shown for every option at once so they can be compared before picking.
             // Long lines wrap, as in Claude Code, since most previews are prose.
@@ -833,7 +857,10 @@ function QuestionNavRow({
 
 function QuestionPrompt({ view, takeover }: { view: QuestionFormView; takeover: boolean }) {
   return (
-    <View testID="question-form-current-question" style={styles.questionText}>
+    <View
+      testID="question-form-current-question"
+      style={[styles.questionText, takeover && styles.questionTextTakeover]}
+    >
       {/* The lower screen has room for the regular step, not the compact one. */}
       <MarkdownRenderer text={view.questions[view.activeIndex].question} compact={!takeover} />
     </View>
@@ -1259,7 +1286,7 @@ const styles = StyleSheet.create((theme) => ({
     left: 0,
     right: 0,
     bottom: 0,
-    height: 24,
+    height: TAKEOVER_FADE_HEIGHT,
   },
   fadeFill: {
     flex: 1,
@@ -1269,9 +1296,12 @@ const styles = StyleSheet.create((theme) => ({
     minHeight: 0,
   },
   takeoverBodyContent: {
-    gap: theme.spacing[3],
+    // THOR(ux-v2/R2-05): the question owns its own 8dp above and below, so the body adds none at
+    // the top; the 8dp gap is the room between the question and its first option.
+    gap: theme.spacing[2],
     paddingHorizontal: theme.spacing[3],
-    paddingVertical: theme.spacing[3],
+    paddingTop: 0,
+    paddingBottom: theme.spacing[1],
   },
   // THOR(compact-actions): 32dp buttons on a 44dp bar, hung on the right instead of dividing it,
   // so the card's body keeps the height the full-width buttons used to take.
@@ -1317,10 +1347,15 @@ const styles = StyleSheet.create((theme) => ({
   questionText: {
     flex: 1,
   },
+  // THOR(ux-v2/R2-05): the question's own 8dp above and below; at `content` size one line is 22dp
+  // tall, so the block is 38dp.
+  questionTextTakeover: {
+    paddingVertical: theme.spacing[2],
+  },
   optionsWrap: {
     gap: theme.spacing[1],
   },
-  // THOR(ux-v2/R1-09): rows sit back to back, so the 48dp minimum is the whole row.
+  // THOR(ux-v2/R1-09): rows sit back to back, so the row's own height is the whole row.
   optionsWrapTakeover: {
     gap: 0,
   },
@@ -1358,10 +1393,15 @@ const styles = StyleSheet.create((theme) => ({
     paddingVertical: theme.spacing[2],
     borderRadius: theme.borderRadius.md,
   },
-  // THOR(ux-v2/F-02): the lower screen's option rows are at least one 48dp target tall.
+  // THOR(ux-v2/R2-05): 54dp per option — 6 + a 24dp title line + an 18dp description line + 6.
+  // Three of them fit above the fold; the row is still taller than the 48dp target.
   optionItemTakeover: {
-    minHeight: 48,
-    paddingVertical: theme.spacing[1.5],
+    minHeight: 54,
+    paddingVertical: 6,
+  },
+  // Title and description sit on their own lines with nothing between them (R2-05).
+  optionTextBlockTakeover: {
+    gap: 0,
   },
   optionItemPressed: {
     opacity: 0.9,
@@ -1379,7 +1419,15 @@ const styles = StyleSheet.create((theme) => ({
   // THOR(ux-v2/R1-09): the option's name, at the lower screen's own step.
   optionLabelTakeover: {
     fontSize: theme.fontSize.lg,
+    lineHeight: 24,
     color: theme.colors.foreground,
+  },
+  // THOR(ux-v2/R2-05): the description is the shared `sm`/muted step on one 18dp line; the picked
+  // option's own description is the only one allowed to wrap.
+  optionDescriptionTakeover: {
+    fontSize: theme.fontSize.sm,
+    lineHeight: 18,
+    color: theme.colors.foregroundMuted,
   },
   optionPreviewText: {
     lineHeight: 20,

@@ -2398,8 +2398,12 @@ function ComposerContentImpl({
       styles.inputAreaContainer,
       isComposerLocked && styles.inputAreaLocked,
       isFullscreen && styles.inputAreaFullscreen,
+      // THOR(compact-actions): a one-line dock is 52dp tall, but the footer floor below is the
+      // toolbar row's height. Left in place it put 23dp of empty box under the frame, so the lower
+      // screen's input area looked like it hovered 30dp above the screen edge (card R2-05).
+      singleLine && !isFullscreen && styles.inputAreaSingleLine,
     ],
-    [isComposerLocked, isFullscreen],
+    [isComposerLocked, isFullscreen, singleLine],
   );
   const inputAreaContentStyle = useMemo(
     () => [styles.inputAreaContent, isFullscreen && styles.fullscreenFill],
@@ -2676,6 +2680,10 @@ const styles = StyleSheet.create((theme: Theme) => ({
     minHeight: 0,
     alignItems: "stretch",
     paddingHorizontal: 0,
+  },
+  // THOR(compact-actions): the one-line dock is its own box; no toolbar row needs room under it.
+  inputAreaSingleLine: {
+    minHeight: 0,
   },
   fullscreenFill: {
     flex: 1,
