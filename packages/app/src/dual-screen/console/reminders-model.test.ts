@@ -363,6 +363,37 @@ describe("selectConsoleReminders", () => {
     expect(result.reminders[1]?.agentName).not.toContain("ag-untit");
   });
 
+  it("carries the agent's workspace in the sidebar row's own shape, for the row's menu", () => {
+    const agent = createMockAgent({
+      id: "ag-1",
+      workspaceId: "ws-1",
+      status: "idle",
+      requiresAttention: true,
+      attentionReason: "finished",
+    });
+    const session = createMockSession("srv-1", [agent], [ws]);
+    const result = selectConsoleReminders({ "srv-1": session }, mockT);
+
+    // THOR(ux-11 C): the row opens the sidebar's workspace menu, so it needs the same entry the
+    // sidebar row is built from — not a second description of the workspace written here.
+    expect(result.reminders[0]?.workspaceEntry?.workspaceKey).toBe("srv-1:ws-1");
+    expect(result.reminders[0]?.workspaceEntry?.workspaceDirectory).toBe(ws.workspaceDirectory);
+  });
+
+  it("has no workspace entry when the host knows no workspace for the agent", () => {
+    const agent = createMockAgent({
+      id: "ag-1",
+      workspaceId: "ws-unknown",
+      status: "idle",
+      requiresAttention: true,
+      attentionReason: "finished",
+    });
+    const session = createMockSession("srv-1", [agent], [ws]);
+    const result = selectConsoleReminders({ "srv-1": session }, mockT);
+
+    expect(result.reminders[0]?.workspaceEntry).toBeNull();
+  });
+
   it("tells a question apart from a tool approval", () => {
     const questionAgent = createMockAgent({
       id: "ag-question",
