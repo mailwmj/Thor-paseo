@@ -9,7 +9,11 @@ import {
   deriveSidebarStateBucket,
   type SidebarStateBucket,
 } from "@/utils/sidebar-agent-state";
-import { projectNameForWorkspace } from "@/hooks/sidebar-workspaces-view-model";
+import {
+  createSidebarWorkspaceEntry,
+  projectNameForWorkspace,
+  type SidebarWorkspaceEntry,
+} from "@/hooks/sidebar-workspaces-view-model";
 import { consoleNeedsInputKind, type ConsoleNeedsInputKind } from "./agent-status-word";
 
 export type ConsoleReminderBucket = "needs_input" | "failed" | "attention";
@@ -19,6 +23,12 @@ export interface ConsoleReminder {
   serverId: string;
   agentId: string;
   workspaceId?: string;
+  /**
+   * THOR(ux-11 C): the agent's workspace in the shape the sidebar's own row takes, so this row can
+   * open the sidebar's workspace menu instead of a second menu written for the lower screen. Absent
+   * when the agent is in no workspace this host knows, which is also when there is nothing to open.
+   */
+  workspaceEntry?: SidebarWorkspaceEntry | null;
   bucket: ConsoleReminderBucket;
   projectName: string;
   agentName: string;
@@ -112,6 +122,7 @@ function createConsoleReminder(
     serverId,
     agentId: agent.id,
     workspaceId: agent.workspaceId,
+    workspaceEntry: workspace ? createSidebarWorkspaceEntry({ serverId, workspace }) : null,
     bucket,
     projectName,
     agentName,

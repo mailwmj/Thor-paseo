@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 
 /**
  * THOR(ux-v2): how the lower screen wraps one element for its gamepad cursor (card S-12).
@@ -51,6 +51,31 @@ export interface FocusSlot {
    * the action bar the rows scroll under.
    */
   clipRegion?: (node: ReactNode) => ReactNode;
+}
+
+/**
+ * THOR(ux-11): the slot a surface provides for rows it does not draw itself.
+ *
+ * A menu sheet's rows are the engine's (`MenuItem`) and the lower screen still wraps them for its
+ * cursor. Threading a `focusSlot` prop through every menu page would mean touching every page; the
+ * surface that opens the sheet provides the slot here instead, and the rows pick it up. Without a
+ * provider every row is drawn exactly as it was.
+ */
+const FocusSlotContext = createContext<FocusSlot | null>(null);
+
+export function FocusSlotProvider({
+  slot,
+  children,
+}: {
+  slot: FocusSlot;
+  children: ReactNode;
+}): ReactNode {
+  return <FocusSlotContext.Provider value={slot}>{children}</FocusSlotContext.Provider>;
+}
+
+/** The slot registered around this row, if any. */
+export function useFocusSlot(): FocusSlot | undefined {
+  return useContext(FocusSlotContext) ?? undefined;
 }
 
 /** THOR(ux-v2) S-12: the slot without a slot draws exactly what it drew before. */

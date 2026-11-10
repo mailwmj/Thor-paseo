@@ -53,6 +53,41 @@ vi.mock("@/components/workspace-rename-modal", () => ({
   WorkspaceRenameModal: () => null,
 }));
 
+// THOR(ux-11 C): the row's menu is the sidebar's workspace menu, whose items are upstream's own
+// suite. This stand-in reports the two facts this page is responsible for: that the row hands the
+// menu the open state the pad's hold sets, and the one item this screen adds to its head.
+vi.mock("@/components/sidebar/sidebar-workspace-menu", async () => {
+  const { MenuRoot } = await import("@/components/ui/menu");
+  const { useCallback } = await import("react");
+  function SidebarWorkspaceMenu({
+    open,
+    onOpenChange,
+    extraItems,
+    triggerTestID,
+  }: {
+    open?: boolean;
+    onOpenChange?: (open: boolean) => void;
+    extraItems?: React.ReactNode;
+    triggerTestID?: string;
+  }) {
+    const handleClick = useCallback(() => onOpenChange?.(true), [onOpenChange]);
+    return (
+      <div
+        data-testid={triggerTestID}
+        aria-expanded={open ? "true" : "false"}
+        onClick={handleClick}
+      >
+        {open ? (
+          <div data-testid="stub-workspace-menu">
+            <MenuRoot>{extraItems}</MenuRoot>
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+  return { SidebarWorkspaceMenu };
+});
+
 vi.mock("react-native-draggable-flatlist", () => ({
   NestableScrollContainer: ({ children }: { children: React.ReactNode }) => children,
   NestableDraggableFlatList: () => null,
@@ -191,7 +226,8 @@ import {
   createWorkspaceFixture,
 } from "../conversation/conversation-test-fixtures";
 import { createSidebarWorkspaceEntry } from "@/hooks/sidebar-workspaces-view-model";
-import { ConsoleStatusTab } from "./status-tab";
+import { ConsoleStatusTab, statusRowFocusId } from "./status-tab";
+import { openThorRowMenu } from "../row-menu";
 
 function mockWorkspace(
   id: string,
@@ -496,6 +532,37 @@ describe("ConsoleStatusTab", () => {
       agentId: "ag-failed",
     });
     expect(navigateToWorkspaceMock).not.toHaveBeenCalled();
+  });
+
+  it("opens the same workspace menu from the pad's hold, with open-on-top at its head", () => {
+    const failed = mockWorkspace("ws-failed", "broken", "failed");
+    mockModel.current = baseModel({ groups: [failedGroup(failed)] });
+    useSessionStore.setState({
+      sessions: {
+        "srv-1": createSessionFixture({
+          agents: [createAgentFixture({ id: "ag-failed", workspaceId: "ws-failed" })],
+          workspaces: [createWorkspaceFixture({ id: "ws-failed", status: "failed" })],
+        }),
+      },
+    });
+
+    act(() => {
+      root?.render(<ConsoleStatusTab />);
+    });
+
+    const trigger = container?.querySelector('[data-testid="console-status-menu-srv-1:ws-failed"]');
+    expect(trigger?.getAttribute("aria-expanded")).toBe("false");
+
+    act(() => {
+      expect(openThorRowMenu(statusRowFocusId("srv-1:ws-failed"))).toBe(true);
+    });
+
+    expect(trigger?.getAttribute("aria-expanded")).toBe("true");
+    expect(
+      container
+        ?.querySelector('[data-testid="stub-workspace-menu"]')
+        ?.querySelector('[data-testid="console-status-open-on-top-srv-1:ws-failed"]'),
+    ).not.toBeNull();
   });
 
   it("falls back to the upper screen for a workspace that has no agent", () => {

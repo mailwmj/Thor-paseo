@@ -30,6 +30,11 @@ const mocks = vi.hoisted(() => ({
   cancelFocusRetry: vi.fn(),
   startSpeech: vi.fn(() => true),
   stopSpeech: vi.fn(),
+  focus: {
+    focusedId: null as string | null,
+    visible: false,
+    activate: vi.fn(),
+  },
   dismissKeyboard: vi.fn(),
   dismissOverlay: vi.fn(),
   respondApproval: vi.fn(),
@@ -175,6 +180,21 @@ vi.mock("../composer/editor-focus", () => ({
   cancelBottomEditorFocusRetry: () => mocks.cancelFocusRetry(),
 }));
 
+// THOR(ux-11 C): a held A reads the cursor at fire time; this suite drives it instead of the real
+// store, which `focus-store.test.ts` owns.
+vi.mock("../focus/focus-store", () => ({
+  thorFocus: {
+    getSnapshot: () => ({
+      focusedId: mocks.focus.focusedId,
+      visible: mocks.focus.visible,
+      ring: null,
+    }),
+    hasTrap: () => false,
+    activate: () => mocks.focus.activate(),
+    move: vi.fn(),
+  },
+}));
+
 vi.mock("@/keyboard", () => ({
   hasActiveOverlay: () => mocks.overlay,
   dispatchTopOverlayKeyDown: () => mocks.dismissOverlay(),
@@ -200,6 +220,7 @@ function notify(store: keyof typeof mocks.listeners) {
 
 import { ThorKeyHost } from "./thor-key-host";
 import { terminalPassThroughMode } from "./terminal-pass-through-mode";
+import { registerThorRowMenu, ROW_MENU_HOLD_MS } from "../console/row-menu";
 
 /** The upper screen's focused tab, as the closed layout store hands it to `resolveBottomComposerTarget`. */
 function layoutWithFocusedTab(target: Record<string, unknown>) {
@@ -258,6 +279,7 @@ function resetCalls() {
     mocks.setActiveTab,
     mocks.closeConversation,
     mocks.setMoreSubpage,
+    mocks.focus.activate,
   ]) {
     spy.mockClear();
   }
@@ -276,6 +298,9 @@ beforeEach(() => {
   mocks.layouts = {};
   for (const listeners of Object.values(mocks.listeners)) listeners.clear();
   terminalPassThroughMode.reset();
+  mocks.focus.focusedId = null;
+  mocks.focus.visible = false;
+  mocks.focus.activate.mockClear();
   // The real call switches the visible workspace; the next press starts from there.
   mocks.navigateToWorkspace.mockImplementation(
     (input: { serverId: string; workspaceId: string }) => {
@@ -296,6 +321,50 @@ afterEach(() => {
   });
   root = null;
   container = null;
+});
+
+/**
+ * THOR(ux-11 C): A on a row with a menu is the menu; a tap is still the row's own press. The cursor
+ * is driven here rather than through its own store, which has its own suite.
+ */
+describe("A held on a row", () => {
+  afterEach(() => {
+    mocks.focus.focusedId = null;
+    mocks.focus.visible = false;
+    vi.useRealTimers();
+  });
+
+  it("opens that row's menu instead of pressing it", () => {
+    vi.useFakeTimers();
+    mocks.focus.focusedId = "row-with-menu";
+    mocks.focus.visible = true;
+    const open = vi.fn();
+    const unregister = registerThorRowMenu("row-with-menu", open);
+
+    press("BUTTON_A", "down");
+    act(() => {
+      vi.advanceTimersByTime(ROW_MENU_HOLD_MS);
+    });
+    expect(open).toHaveBeenCalledTimes(1);
+    press("BUTTON_A", "up");
+
+    expect(mocks.focus.activate).not.toHaveBeenCalled();
+    unregister();
+  });
+
+  it("stays the row's own press when the row has no menu", () => {
+    vi.useFakeTimers();
+    mocks.focus.focusedId = "row-without-menu";
+    mocks.focus.visible = true;
+
+    press("BUTTON_A", "down");
+    act(() => {
+      vi.advanceTimersByTime(ROW_MENU_HOLD_MS);
+    });
+    press("BUTTON_A", "up");
+
+    expect(mocks.focus.activate).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("gamepad key host", () => {

@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import {
@@ -16,6 +16,8 @@ import { THOR_BOTTOM, thorBottomType } from "../shared/thor-ui";
 import { useThorTimeAgo } from "../shared/relative-time";
 import { consoleStatusWord } from "./agent-status-word";
 import type { ConsoleReminder } from "./reminders-model";
+import { ROW_MENU_HOLD_MS, useThorRowMenu } from "./row-menu";
+import { ConsoleOpenOnTopMenuItem, ConsoleWorkspaceMenuButton } from "./workspace-menu-button";
 
 /** The cursor id of a reminder row; the page's first stop is the first row's id. */
 export function reminderRowFocusId(reminderId: string): string {
@@ -55,11 +57,30 @@ export function HomeReminderRow({ reminder, onPress }: HomeReminderRowProps) {
 
   // UX-v2 card T-04: a reminder is one of the cursor's stops, and A opens it. The ring's radius
   // follows the row's own corners.
+  const focusId = reminderRowFocusId(reminder.id);
   const focusable = useThorFocusable({
-    id: reminderRowFocusId(reminder.id),
+    id: focusId,
     onActivate: handlePress,
     radius: ROW_RADIUS,
   });
+
+  // THOR(ux-11 C): the row's other press is its workspace's own menu, the one the sidebar's row has
+  // behind the kebab. A reminder whose workspace this host does not know has no menu to open.
+  const workspaceEntry = reminder.workspaceEntry ?? null;
+  const menu = useThorRowMenu(focusId, workspaceEntry !== null);
+  // The one item this screen adds sits at the head of the workspace's menu; the element is built
+  // once per agent so the menu's prop is not a new element on every render.
+  const extraItems = useMemo(
+    () => (
+      <ConsoleOpenOnTopMenuItem
+        serverId={reminder.serverId}
+        agentId={reminder.agentId}
+        workspaceId={reminder.workspaceId}
+        testID={`console-reminder-open-on-top-${reminder.id}`}
+      />
+    ),
+    [reminder.agentId, reminder.id, reminder.serverId, reminder.workspaceId],
+  );
 
   const statusWord = consoleStatusWord(reminder.bucket, reminder.needsInputKind, t);
 
@@ -70,6 +91,8 @@ export function HomeReminderRow({ reminder, onPress }: HomeReminderRowProps) {
       accessibilityRole="button"
       accessibilityLabel={`${reminder.agentName} ${statusWord.label}`}
       onPress={handlePress}
+      onLongPress={workspaceEntry ? menu.openMenu : undefined}
+      delayLongPress={ROW_MENU_HOLD_MS}
       testID={`home-reminder-row-${reminder.id}`}
       style={styles.row}
       highlightStyle={styles.rowHighlight}
@@ -108,6 +131,16 @@ export function HomeReminderRow({ reminder, onPress }: HomeReminderRowProps) {
           strokeWidth={styles.strokeWidth.width}
         />
       </View>
+      {workspaceEntry ? (
+        <ConsoleWorkspaceMenuButton
+          workspace={workspaceEntry}
+          selected={false}
+          testID={`console-reminder-menu-${reminder.id}`}
+          open={menu.open}
+          onOpenChange={menu.onOpenChange}
+          extraItems={extraItems}
+        />
+      ) : null}
     </PressHighlight>
   );
 }

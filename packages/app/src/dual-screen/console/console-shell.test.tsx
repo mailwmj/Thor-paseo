@@ -65,6 +65,20 @@ vi.mock("@/dual-screen/console/open-url-prompt", () => ({
   },
 }));
 
+// THOR(ux-11 C): a reminder row now carries its workspace's menu button, which reads the toast host
+// the real lower screen provides. The button's own behavior is that menu's suite.
+vi.mock("@/contexts/toast-context", () => ({
+  useToast: () => ({ show: vi.fn(), error: vi.fn(), copied: vi.fn() }),
+}));
+
+vi.mock("@/contexts/toast-api-context", () => ({
+  useToast: () => ({ show: vi.fn(), error: vi.fn(), copied: vi.fn() }),
+}));
+
+vi.mock("@/components/workspace-rename-modal", () => ({
+  WorkspaceRenameModal: () => null,
+}));
+
 // The package resolves to its untranspiled `src` entry in this test environment; the console
 // workspaces tab only needs the nestable container to render its rows.
 vi.mock("react-native-draggable-flatlist", () => ({

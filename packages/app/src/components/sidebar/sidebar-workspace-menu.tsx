@@ -319,7 +319,12 @@ export function SidebarWorkspaceMenu({
   triggerTestID,
   useRowFocus,
   focusId,
-}: SidebarWorkspaceMenuProps) {
+  extraItems,
+}: SidebarWorkspaceMenuProps & {
+  // THOR(ux-11): the lower screen adds one item of its own to this menu ("open on top"), because
+  // that action only exists there. Everything else is the row's own list, unchanged.
+  extraItems?: ReactNode;
+}) {
   const { t } = useTranslation();
   const workspaceTarget = useMemo<WorkspaceLabelTarget | null>(
     () =>
@@ -346,6 +351,7 @@ export function SidebarWorkspaceMenu({
         pages={pages}
         sheetTitle={t("sidebar.workspace.actions.menu")}
       >
+        {extraItems}
         <SidebarWorkspaceMenuItems
           surface="dropdown"
           workspaceKey={workspaceKey}

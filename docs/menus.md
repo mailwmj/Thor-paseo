@@ -215,6 +215,12 @@ its own.
   both menu contexts through the sheet's `contextBridge`. Providing them around the modal puts
   them on the wrong side of the portal and every item inside throws. Gotcha 7 in
   [floating-panels.md](floating-panels.md).
+- **A caller's own providers do not cross that portal either.** A surface that needs something
+  inside its sheet's content registers it with `SheetContentBridgeProvider`
+  (`components/ui/sheet-content-bridge.tsx`) and gets the content back wrapped, with the sheet's
+  open state, on the far side. The lower screen is the one user: its menu sheets join that screen's
+  gamepad cursor there (`dual-screen/console/menu-sheet-focus.tsx`). A surface that registers
+  nothing draws exactly what it drew before.
 - **One overlay per menu.** Submenus render inside their parent's layer and paint no second
   backdrop, so there is exactly one `Modal` on native no matter how deep the menu goes.
 - **Sheet stacking and backdrop dismissal belong to `IsolatedBottomSheetModal`.** Menus only

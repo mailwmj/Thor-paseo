@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useId,
   useMemo,
   useState,
   type PropsWithChildren,
@@ -16,6 +17,7 @@ import {
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { Check, CheckCircle } from "lucide-react-native";
 import { AdaptiveTextInput } from "@/components/adaptive-modal-sheet";
+import { useFocusSlot, wrapFocusSlot } from "@/components/ui/focus-slot";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Theme } from "@/styles/theme";
@@ -274,6 +276,11 @@ export function MenuItem({
   tooltip,
 }: PropsWithChildren<MenuItemProps>): ReactElement {
   const { selectItem } = useMenuContext("MenuItem");
+  const focusSlot = useFocusSlot();
+  // THOR(ux-11): the id the cursor remembers. A row that already names itself keeps that name;
+  // one that does not still needs a stable id of its own.
+  const generatedId = useId();
+  const focusId = resolveRowFocusId(testID, generatedId);
   const isPending = status === "pending" || loading;
   const isSuccess = status === "success";
   const isDisabled = disabled || isPending || isSuccess;
@@ -366,18 +373,27 @@ export function MenuItem({
     </Pressable>
   );
 
+  // THOR(ux-11): a surface that opened this page for the lower screen's cursor wraps the row
+  // through its slot; everywhere else `focusSlot` is undefined and the row is what it always was.
+  const rowSpec = { id: focusId, onActivate: handleItemPress, disabled: isDisabled };
+
   if (!tooltip) {
-    return content;
+    return <>{wrapFocusSlot(focusSlot, rowSpec, content)}</>;
   }
 
   return (
     <Tooltip delayDuration={250} enabledOnDesktop enabledOnMobile={false}>
-      <TooltipTrigger asChild>{content}</TooltipTrigger>
+      <TooltipTrigger asChild>{wrapFocusSlot(focusSlot, rowSpec, content)}</TooltipTrigger>
       <TooltipContent side="right" align="center" offset={10}>
         <Text style={styles.tooltipText}>{tooltip}</Text>
       </TooltipContent>
     </Tooltip>
   );
+}
+
+/** THOR(ux-11): the id the cursor remembers. A row that names itself keeps that name. */
+function resolveRowFocusId(testID: string | undefined, generatedId: string): string {
+  return testID ?? `menu-row-${generatedId}`;
 }
 
 const styles = StyleSheet.create((theme) => ({

@@ -22,10 +22,12 @@ import { subscribeGamepadKey } from "../native";
 import { sharedRootInstances } from "../shared/instances";
 import { visibleWorkspaceStore } from "../shared/visible-workspace";
 import { applyThorKeyIntent, type ThorKeyHandlers } from "./apply-intent";
+import { createAHold } from "./a-long-press";
 import { resolveThorKeyIntent } from "./key-table";
 import { readTerminalTarget, readThorKeyContext } from "./press-context";
 import { terminalPassThroughMode } from "./terminal-pass-through-mode";
 import { createXHold } from "./x-long-press";
+import { openThorRowMenu } from "../console/row-menu";
 import { startSpeechSession, stopSpeechSession } from "../speech/speech-session";
 import { topTabHistory, firstLiveTopTabEntry, type TopTabEntry } from "./top-tab-history";
 
@@ -167,6 +169,12 @@ export function ThorKeyHost() {
       speech: { start: startSpeechSession, stop: stopSpeechSession },
       readContext: readThorKeyContext,
     });
+    // THOR(ux-11 C): A's hold is the focused row's menu. Same lifetime, same reader: the row that
+    // answers is whichever one the cursor is on when the hold fires, not when the press went down.
+    const rowHold = createAHold({
+      openFocusedRowMenu: () => openThorRowMenu(thorFocus.getSnapshot().focusedId),
+      readContext: readThorKeyContext,
+    });
 
     const unsubscribe = subscribeGamepadKey((event) => {
       // THOR(speech) P2-16: a held X talks into the lower screen's input, a tap stays the table's
@@ -174,14 +182,19 @@ export function ThorKeyHost() {
       // focused by a press that ends up talking.
       const decision = pressHold.handle(event);
       if (decision.kind === "consume") return;
-      const keyEvent =
-        decision.kind === "tap" ? { ...event, action: "down" as const, repeatCount: 0 } : event;
+      // THOR(ux-11 C): a held A opens the menu of the row the cursor is on; a tap is still the
+      // table's `focus-activate`. Both detectors pass every key that is not theirs.
+      const rowDecision = rowHold.handle(event);
+      if (rowDecision.kind === "consume") return;
+      const isTap = decision.kind === "tap" || rowDecision.kind === "tap";
+      const keyEvent = isTap ? { ...event, action: "down" as const, repeatCount: 0 } : event;
       const intent = resolveThorKeyIntent({ ...keyEvent, ...readThorKeyContext() });
       if (!intent) return;
       applyThorKeyIntent(intent, handlers);
     });
     return () => {
       pressHold.dispose();
+      rowHold.dispose();
       unsubscribe();
     };
   }, []);

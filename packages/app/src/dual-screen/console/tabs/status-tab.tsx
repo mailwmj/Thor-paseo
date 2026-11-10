@@ -16,8 +16,9 @@ import { useVisibleWorkspace } from "../../shared/visible-workspace";
 import { THOR_BOTTOM, thorBottomType } from "../../shared/thor-ui";
 import { useThorTimeAgo } from "../../shared/relative-time";
 import { useThorFocusable } from "../../focus/thor-focus-scope";
-import { ConsoleWorkspaceMenuButton } from "../workspace-menu-button";
+import { ConsoleOpenOnTopMenuItem, ConsoleWorkspaceMenuButton } from "../workspace-menu-button";
 import { openBottomConversation } from "../conversation/open-conversation";
+import { ROW_MENU_HOLD_MS, useThorRowMenu } from "../row-menu";
 import { StatusBucketIcon } from "../status-bucket-icon";
 import { useConsoleStatusModel } from "../status-model";
 
@@ -228,6 +229,31 @@ function ConsoleStatusRow({
     scrollIntoView: reveal,
   });
 
+  // THOR(ux-11 C): the row's menu is the workspace's own, the one the kebab opens. A long press on
+  // the row and the pad's A hold reach the same menu, so there is one list of actions, not two.
+  const menu = useThorRowMenu(focusId);
+  // The row's agent, for the one item this screen adds; the row press resolves the same agent, and
+  // both read it from the same activity index so the two cannot name different agents.
+  const agentId = useSessionStore((state) =>
+    workspace.serverId
+      ? (state.sessions[workspace.serverId]?.workspaceAgentActivity.get(workspace.workspaceId)
+          ?.agentId ?? null)
+      : null,
+  );
+  const serverId = workspace.serverId;
+  const extraItems = useMemo(
+    () =>
+      agentId && serverId ? (
+        <ConsoleOpenOnTopMenuItem
+          serverId={serverId}
+          agentId={agentId}
+          workspaceId={workspace.workspaceId}
+          testID={`console-status-open-on-top-${workspace.workspaceKey}`}
+        />
+      ) : null,
+    [agentId, serverId, workspace.workspaceId, workspace.workspaceKey],
+  );
+
   return (
     <PressHighlight
       ref={focusable.ref}
@@ -235,6 +261,8 @@ function ConsoleStatusRow({
       accessibilityRole="button"
       aria-selected={selected}
       onPress={handlePress}
+      onLongPress={menu.openMenu}
+      delayLongPress={ROW_MENU_HOLD_MS}
       testID={`console-status-row-${workspace.workspaceKey}`}
       style={styles.row}
       highlightStyle={styles.rowHighlight}
@@ -259,6 +287,9 @@ function ConsoleStatusRow({
         workspace={workspace}
         selected={selected}
         testID={`console-status-menu-${workspace.workspaceKey}`}
+        open={menu.open}
+        onOpenChange={menu.onOpenChange}
+        extraItems={extraItems}
       />
     </PressHighlight>
   );
