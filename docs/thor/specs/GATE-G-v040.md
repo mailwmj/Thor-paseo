@@ -5,7 +5,7 @@
 
 【隐私和边界】只在仓库目录内工作，不扫描仓库以外的目录，不使用桌面或屏幕操控工具；回复和文件里不写 IP、网络配置、用户名、仓库以外的路径、环境变量的值、adb 地址；截图里的主机名、邮箱、用户名、真实项目名、余额涂黑或用造的数据替代；网页测试只开自己在仓库内 dev daemon 或本地起的测试页，地址写成造的。用户不在家，造数据自己来，不问用户；物理操作做不了的记为"待补测"。改过的设备设置结束时恢复原值（包括输入法）。绝不重启用户的 daemon，不改 daemon 配置，不跑 CLI 的 onboarding。不要覆盖或删除 `artifacts/thor-v0.2.0.apk`、`thor-v0.3.0.apk`、`thor-v0.3.1.apk`。
 
-【编译和真机】先 `build-fast.ps1` 编一次确认 Kotlin（P2-16）能编过；编不过的小错误（30 行以内、原因清楚）直接修，在 SUMMARY 单列"顺手修复"。调试用 `dev-loop.ps1` 热更新；最终证据用 `build-poc.ps1` 的 release 包。开始前 `logcat -b crash -c`，结束前清掉 `adb reverse`。
+【编译和真机】真机重复步骤用 `scripts/thor/smoke.ps1`（截上下屏、crash、冷启动、按键序列、等日志、输入法和设置的保存恢复、apk sha），第一次用时顺手确认每个子命令在真机上能用，有问题小修。先在本分支 `npm ci`，再 `npm run build:server` 和全仓 typecheck。先 `build-fast.ps1` 编一次确认 Kotlin（P2-16）能编过；编不过的小错误（30 行以内、原因清楚）直接修，在 SUMMARY 单列"顺手修复"。调试用 `dev-loop.ps1` 热更新；最终证据用 `build-poc.ps1` 的 release 包。开始前 `logcat -b crash -c`，结束前清掉 `adb reverse`。
 
 【分支】从 `origin/v040-rc` 新建 `gate-g-device`，在主工作区做。
 
