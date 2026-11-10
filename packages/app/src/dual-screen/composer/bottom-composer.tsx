@@ -204,7 +204,10 @@ export function BottomComposerScreen() {
         retainKeyboardReserve={false}
         // THOR(terminal-composer): the terminal's key bar plus line editor are fixed-height and
         // have no conversation above to keep room for; 60% of the capacity clips them off-screen.
-        capacityFraction={target?.kind === "terminal" ? 1 : undefined}
+        // THOR(ux-v2 R2-01): the same holds for every lower-screen composer — this dock's height is
+        // its own, and a capacity derived from a keyboard that has since closed must not cap it
+        // below that height. The slot's real height is still just the composer.
+        capacityFraction={1}
       >
         <ConsoleShell showReservedInputArea={false} />
         {composerFocus}
