@@ -213,6 +213,27 @@ describe("the cursor on the lower screen's question card (card R1-03)", () => {
     expect(move("down")).toBe(QUESTION_DISMISS_FOCUS_ID);
   });
 
+  it("keeps ← → inside the action bar, and ↑ from Ⓑ back to the last row (card R2-06)", () => {
+    render();
+
+    expect(move("down")).toBe(questionOptionFocusId(0, 0));
+    expect(move("down")).toBe(questionOptionFocusId(0, 1));
+    expect(move("down")).toBe(questionOptionFocusId(0, 2));
+    expect(move("down")).toBe("question-form-other-0");
+    // Nothing answered yet, so Ⓐ is not a stop and Ⓑ is the bar's only button.
+    expect(move("down")).toBe(QUESTION_DISMISS_FOCUS_ID);
+    // → must not leave the bar for the "其他…" row above it. There is nothing beside Ⓑ to reach, and
+    // a sideways press never changes line.
+    expect(move("right")).toBe(QUESTION_DISMISS_FOCUS_ID);
+    // ↑ goes back into the body, to the row directly above the bar.
+    expect(move("up")).toBe("question-form-other-0");
+    expect(thorFocus.getSnapshot().visible).toBe(true);
+    // And once more onto the last option, which the body then reveals whole.
+    expect(move("up")).toBe(questionOptionFocusId(0, 2));
+    expect(thorFocus.getSnapshot().visible).toBe(true);
+    expect(thorFocus.getSnapshot().ring).not.toBeNull();
+  });
+
   it("moves between the two action buttons, and A presses only the one it is on", () => {
     render();
     expect(move("down")).toBe(questionOptionFocusId(0, 0));

@@ -999,7 +999,11 @@ function TakeoverQuestionCard({
   const paginated = view.questions.length > 1;
   // THOR(ux-v2/R1-03): the body is the card's one scrolling region, so it is also what reveals the
   // cursor's stop and what clips its ring.
-  const { scrollRef, scrollProps, reveal, scrollToTop } = useFocusScroll();
+  // Card R2-06: the body's fade is drawn over its last 32dp, so that band is not part of what the
+  // cursor may land in: a row revealed there would have its ring painted under the fade.
+  const { scrollRef, scrollProps, reveal, scrollToTop } = useFocusScroll({
+    bottomInset: TAKEOVER_FADE_HEIGHT,
+  });
   const scrolledBodySlot = useMemo(() => bodyFocusSlot(focusSlot, reveal), [focusSlot, reveal]);
   const { overflowing, onScroll, onLayout, onContentSizeChange } = useScrollOverflow();
   const handleScroll = useCallback(

@@ -35,6 +35,11 @@ function centerY(rect: ThorFocusRect): number {
   return rect.y + rect.height / 2;
 }
 
+/** Two elements share a line of the layout: their vertical bands overlap. */
+function overlapsRow(from: ThorFocusRect, candidate: ThorFocusRect): boolean {
+  return candidate.y < from.y + from.height && candidate.y + candidate.height > from.y;
+}
+
 /**
  * Distance along the pressed axis, or `null` when the candidate is not on that side. Touching
  * centres (zero distance) count as in the way, so a press never picks the element it is already on.
@@ -67,6 +72,11 @@ function primaryDistance(
  * the compact action bar hangs its buttons on the right, Ⓐ sits further out than Ⓑ even though a
  * press into their row is the same press for both (card R1-03). Across rows the cost decides as
  * before, so a preferred element further away never wins.
+ *
+ * ← → stay on their own line (card R2-06): a sideways press only considers elements whose vertical
+ * band overlaps the current one, and with nothing on that line it moves nowhere. Without this an
+ * action bar's ← → fell out of the bar into the row above it — Ⓐ is a disabled stop until the
+ * question is answered, so Ⓑ's → had no row-mate left and took the nearest thing off the row.
  */
 export function pickInDirection<T>(
   from: ThorFocusRect,
@@ -77,7 +87,11 @@ export function pickInDirection<T>(
   let bestCost = Number.POSITIVE_INFINITY;
   let bestPrimary = Number.POSITIVE_INFINITY;
   let bestPreferred = false;
-  for (const candidate of candidates) {
+  const horizontal = direction === "left" || direction === "right";
+  const pool = horizontal
+    ? candidates.filter((candidate) => overlapsRow(from, candidate.rect))
+    : candidates;
+  for (const candidate of pool) {
     const distance = primaryDistance(from, candidate.rect, direction);
     if (!distance) continue;
     const cost = distance.primary + 2 * distance.secondary;

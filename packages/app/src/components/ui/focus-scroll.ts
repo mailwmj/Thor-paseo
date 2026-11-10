@@ -1,4 +1,4 @@
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import type { RefObject } from "react";
 import type { ScrollView } from "react-native";
 import type {
@@ -40,6 +40,11 @@ export interface FocusScrollViewport {
   height: number;
   /** The current scroll offset. */
   offset: number;
+  /**
+   * Card R2-06: height at the bottom of the box the cursor may not use, because something is drawn
+   * over it (the question card's fade). The visible region is the box minus this band.
+   */
+  bottomInset?: number;
 }
 
 /**
@@ -52,16 +57,17 @@ export interface FocusScrollViewport {
 export function revealOffset(row: FocusScrollRow, viewport: FocusScrollViewport): number | null {
   // Before the region has been laid out there is no fold to fit a row into.
   if (viewport.height <= 0) return null;
+  const bottomInset = viewport.bottomInset ?? 0;
   const rowTop = row.y - viewport.top;
   const rowBottom = rowTop + row.height;
-  const bottomLimit = viewport.height - FOCUS_SCROLL_MARGIN;
+  const bottomLimit = viewport.height - bottomInset - FOCUS_SCROLL_MARGIN;
   if (rowTop >= FOCUS_SCROLL_MARGIN && rowBottom <= bottomLimit) return null;
   // A row that fits whole keeps both margins: it comes up to the lower margin when it is below the
   // fold. Anything else — a row above the fold, or one taller than the box — aligns its top.
-  const fitsWhole = row.height + 2 * FOCUS_SCROLL_MARGIN <= viewport.height;
+  const fitsWhole = row.height + 2 * FOCUS_SCROLL_MARGIN <= viewport.height - bottomInset;
   const delta =
     fitsWhole && rowTop >= FOCUS_SCROLL_MARGIN
-      ? rowBottom - viewport.height + FOCUS_SCROLL_MARGIN
+      ? rowBottom - bottomLimit
       : rowTop - FOCUS_SCROLL_MARGIN;
   return Math.max(0, viewport.offset + delta);
 }
@@ -73,7 +79,7 @@ export function revealOffset(row: FocusScrollRow, viewport: FocusScrollViewport)
  * The order matters on screen: the scroll lands before the ring is drawn, which is why the store
  * re-measures every stop after asking for a reveal.
  */
-export function useFocusScroll(): {
+export function useFocusScroll(options: { bottomInset?: number } = {}): {
   scrollRef: RefObject<ScrollView | null>;
   scrollProps: Pick<ScrollViewProps, "onLayout" | "onScroll">;
   reveal: (row: FocusScrollRow) => void;
@@ -81,7 +87,18 @@ export function useFocusScroll(): {
   scrollToTop: () => void;
 } {
   const scrollRef = useRef<ScrollView | null>(null);
-  const viewport = useRef<FocusScrollViewport>({ top: 0, height: 0, offset: 0 });
+  const bottomInset = options.bottomInset ?? 0;
+  const viewport = useRef<FocusScrollViewport>({
+    top: 0,
+    height: 0,
+    offset: 0,
+    bottomInset,
+  });
+  // Kept current without re-creating the callbacks: a host may change the band it cannot use (the
+  // question card's fade comes and goes with the body's overflow).
+  useEffect(() => {
+    viewport.current.bottomInset = bottomInset;
+  }, [bottomInset]);
 
   const measureViewport = useCallback(() => {
     // `measureInWindow` is what makes the row's own window rect comparable; the layout event only

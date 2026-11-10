@@ -53,6 +53,26 @@ describe("pickInDirection", () => {
     expect(pickInDirection(at("from", 100, 100).rect, candidates, "down")).toBe("first");
   });
 
+  it("keeps ← → on their own line (card R2-06)", () => {
+    // The question card's action bar: Ⓑ on the left, Ⓐ on the right, both under a full-width row
+    // above them. While nothing is answered Ⓐ is a disabled stop, so a press from Ⓑ found nothing
+    // beside it and took the nearest element on another line instead.
+    const above = at("other", 100, 100, 300);
+    const dismiss = at("dismiss", 280, 200);
+    const primary = { ...at("primary", 420, 200), preferred: true };
+    expect(pickInDirection(dismiss.rect, [above, dismiss, primary], "right")).toBe("primary");
+    // A row-mate that is on the pressed side always wins over a nearer element on another line.
+    expect(
+      pickInDirection(dismiss.rect, [at("near", 300, 260), at("mate", 340, 200)], "right"),
+    ).toBe("mate");
+    // With nothing left on the row the press does nothing rather than leaving the bar.
+    expect(pickInDirection(primary.rect, [above, dismiss, primary], "right")).toBeNull();
+    // A row with nothing beside it does not send the cursor to another line either.
+    expect(pickInDirection(dismiss.rect, [above, dismiss], "right")).toBeNull();
+    // A row-mate anywhere on the line is still reachable, however far off the column it sits.
+    expect(pickInDirection(list[1]!.rect, list, "right")).toBe("d");
+  });
+
   it("gives the same row's press to the preferred candidate (card R1-03)", () => {
     // The question card's action bar: Ⓑ on the left, Ⓐ on the right, both under a full-width option
     // row and the same distance from it. ↓ has to reach Ⓐ, so it is the one marked preferred.
