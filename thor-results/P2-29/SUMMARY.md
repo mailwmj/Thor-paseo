@@ -4,10 +4,10 @@
 > 没重启用户的 daemon、没改 daemon 配置、没跑 CLI onboarding、没动 `artifacts/thor-v*.apk`。
 
 **结论先行**：第 2 条**已修并补测试**（项目页两类“点了下屏纹丝不动”的行现在都打开对话；release 9/9、工作区行
-3/3、上屏正显示该 agent 的行也打开）。第 1 条**没修好**：根因查清了（IME 服务的“当前客户端”还停在上屏所在的
-display 0，下屏的 `showSoftInput` 全被系统拒），公开 API 内搬不动，三种原生补法都被拒、代码已还原。
+3/3、上屏正显示该 agent 的行也打开；工作区行按裁决改为打开“最近活动的顶层 agent”）。第 1 条按裁决记为
+**已知问题、本期不修**：根因已定性（见第 1 节），三种试过的原生补法都被系统拒，代码已还原。
 
-## 1. 第 1 条：未修复，根因已定性（证据 `evidence/release-coldstart-x-one.txt`）
+## 1. 已知问题：冷启动第一次按 X 不弹键盘（本期不修，证据 `evidence/release-coldstart-x-one.txt`）
 
 - 下屏窗口 window focus：**有**。`dumpsys input` 的 `FocusedWindows` = `displayId=4 … sh.paseo.debug`（Presentation
   本身），原生 `decorView.hasWindowFocus()=true`。所以 P2-14c 的“下屏没有 window focus”不成立。
@@ -21,8 +21,8 @@ display 4（`evidence/ime-tap-hit-field.txt`：`mCurTokenDisplayId=4`、`mServed
 `mInputShown=true`、`ime inset 603`，同一刻 Gboard 进程销毁重建），之后第二次按 X 正常——与 P2-14c 一致。
 试过并还原的三种原生补法（X 后按点按路径 `restartInput`+`showSoftInput`；`FLAG_NOT_FOCUSABLE` 去/加让 WMS 重派
 focus；Presentation `hide()`+`show()` 与 `clearFocus()`+`requestFocus()`）都执行到（`ime claim requested …
-shown=false`）仍被拒。下一步要么框架层（让 Presentation 成为那块屏最后拿到焦点的窗口），要么产品层（冷启动先做
-一次无感交接）——需要负责人裁决。
+shown=false`）仍被拒。**本期按裁决不修**；若要修，只有框架层（让 Presentation 成为那块屏最后拿到焦点的窗口）
+或产品层（冷启动先做一次无感交接）两条路。
 
 ## 2. 第 2 条：已修，补了测试
 
@@ -35,8 +35,8 @@ agent=684a12cf-…`）。这是日常最容易点的一行。
    是别的 agent，所以 10/10 正常。
 
 **改动**：`open-conversation.ts` 去掉“上屏已显示就拒绝”分支（总打开，闪烁保留为第二信号，日志加 `upper=flash`）；
-`console-workspaces-tab.tsx` 工作区行改为打开它下面第一个 agent 的对话（无 agent 时仍切上屏）；两个测试文件各新增
-一条用例（`open-conversation.test.ts`、`console-workspaces-tab.test.tsx`，两份 15 例全过）。
+`console-workspaces-tab.tsx` 工作区行改为打开该工作区**最近活动的顶层 agent**（复用 `latestTopLevelAgentId`，与预览
+标签无聚焦 agent 时的绑定同一规则），没有 agent 时仍只切上屏；两个测试文件各补用例（组件测试 13 例全过）。
 **真机验收（release）**：3 行×3 次 **9/9**（每次比对下屏截图哈希与列表基准，`rows-release.txt`）；工作区组头行
 **3/3**（`rows-release-wsrow.txt`，修前 0/3 无日志）；上屏正显示该 agent 的行也打开（`flash-baseline/after-tap`）。
 
@@ -57,5 +57,5 @@ agent=684a12cf-…`）。这是日常最容易点的一行。
 `f7241ee370d19d9abdcc3f607dd63a9d30f2e628a6be9b898666b7f1b6ba1ba2`，与本卡提交的树一致，设备上装的就是它
 （`sha256sum $(pm path sh.paseo.debug …)` 相同）；收尾冷启动停在“输入”，crash 0 行。
 
-**需裁决**：①第 1 条走框架层还是产品层；②工作区组头行“打开哪个 agent”——我按“它下面第一行那个”实现，若应改成
-“活跃的那个”（`workspaceAgentActivity`）请指出。
+**待办（已裁决，不在本期）**：第 1 条若要修，走框架层（让 Presentation 成为那块屏最后拿到焦点的窗口）或产品层
+（冷启动先做一次无感交接）。

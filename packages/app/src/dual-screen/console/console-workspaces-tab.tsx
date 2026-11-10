@@ -12,6 +12,7 @@ import { getStatusBucketLabel } from "@/hooks/sidebar-status-view-model";
 import { projectIconPlaceholderLabelFromDisplayName } from "@/utils/project-display-name";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
+import { latestTopLevelAgentId } from "@/workspace-tabs/latest-agent";
 import { openPreferredWorkspaceTarget } from "@/workspace-tabs/open-beside";
 import type { AgentAddress } from "@getpaseo/protocol/addresses";
 import type { SidebarStateBucket } from "@/utils/sidebar-agent-state";
@@ -173,11 +174,11 @@ function ConsoleWorkspaceBlock({
   const showWorkspaceRow = agents.length !== 1;
   // THOR(p2-29): a workspace row on this page used to only switch the upper screen, which left the
   // lower screen unchanged (the report "项目页点行打不开"). It now opens this workspace's conversation
-  // like every other pressable row here, using the first agent the block lists below it; a workspace
-  // with no agent has no conversation to open, so it keeps navigating the upper screen.
+  // like every other pressable row here — for the workspace's most recently active top-level agent,
+  // the same rule a preview tab follows when it has no focused agent. A workspace with no agent has
+  // no conversation to open, so it keeps navigating the upper screen.
   const handleWorkspacePress = useCallback(() => {
-    // The first agent row under the header: the press lands where the block already starts.
-    const agentId = agents[0]?.agent.id;
+    const agentId = latestTopLevelAgentId(workspaceItem.workspaceKey);
     if (agentId) {
       openBottomConversation({
         serverId: workspaceItem.serverId,
@@ -190,7 +191,7 @@ function ConsoleWorkspaceBlock({
       serverId: workspaceItem.serverId,
       workspaceId: workspaceItem.workspaceId,
     });
-  }, [agents, workspaceItem.serverId, workspaceItem.workspaceId]);
+  }, [workspaceItem.serverId, workspaceItem.workspaceId, workspaceItem.workspaceKey]);
 
   const workspaceFocusId = workspaceRowFocusId(workspaceItem.workspaceKey);
   const workspaceFocusable = useThorFocusable({
