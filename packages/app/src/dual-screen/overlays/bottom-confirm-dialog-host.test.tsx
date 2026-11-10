@@ -18,9 +18,29 @@ interface FakeSheetInstance {
   lateDismiss(): void;
   /** The detents the host asked for; `undefined` means the sheet's own default. */
   snapPoints?: string[];
+  /** Whether the host drew the sheet's own action bar instead of putting its buttons in the body. */
+  hasFooter: boolean;
 }
 
 const sheetLog = vi.hoisted(() => ({ instances: [] as FakeSheetInstance[], mounts: 0 }));
+
+/** What each button was drawn with, for the props that never reach the DOM (card R2-03's hit area). */
+const buttonProps = vi.hoisted(() => new Map<string, { variant?: string; hitSlop?: unknown }>());
+
+vi.mock("@/components/ui/button", async () => {
+  const actual =
+    await vi.importActual<typeof import("@/components/ui/button")>("@/components/ui/button");
+  const { createElement } = await import("react");
+  return {
+    ...actual,
+    Button: (props: React.ComponentProps<typeof actual.Button>) => {
+      if (props.testID) {
+        buttonProps.set(props.testID, { variant: props.variant, hitSlop: props.hitSlop });
+      }
+      return createElement(actual.Button, props);
+    },
+  };
+});
 
 /**
  * A stand-in for `AdaptiveModalSheet`'s compact branch, driven by the real visibility tracker:
@@ -71,12 +91,14 @@ vi.mock("@/components/adaptive-modal-sheet", async () => {
         lateDismiss() {
           latest.current.onDismiss?.();
         },
+        hasFooter: props.footer != null,
       };
       instance.current = record;
     }
     const record = instance.current;
     record.title = props.header?.title ?? "";
     record.snapPoints = props.snapPoints;
+    record.hasFooter = props.footer != null;
 
     useEffect(() => {
       // A gorhom sheet presents when the tracker asks it to; the sheet reports the result back.
@@ -99,7 +121,11 @@ vi.mock("@/components/adaptive-modal-sheet", async () => {
       { "data-testid": props.testID, "data-visible": props.visible },
       props.header?.title,
       props.children,
-      props.footer,
+      // The footer is a box of its own, so a test can tell the sheet's action bar from buttons the
+      // body draws.
+      props.footer == null
+        ? null
+        : createElement("div", { "data-testid": "sheet-footer" }, props.footer),
     );
   }
 
@@ -155,9 +181,17 @@ function queueTwo(): [Promise<boolean>, Promise<boolean>] {
   return [first, second];
 }
 
+/** Both buttons are drawn by the sheet's footer, not by the body above it. */
+function expectActionBar() {
+  const footer = screen.getByTestId("sheet-footer");
+  expect(footer.querySelector('[data-testid="bottom-confirm-cancel"]')).not.toBeNull();
+  expect(footer.querySelector('[data-testid="bottom-confirm-accept"]')).not.toBeNull();
+}
+
 beforeEach(() => {
   sheetLog.instances.length = 0;
   sheetLog.mounts = 0;
+  buttonProps.clear();
 });
 
 afterEach(() => {
@@ -167,6 +201,44 @@ afterEach(() => {
 });
 
 describe("BottomConfirmDialogHost", () => {
+  it("hangs both buttons on the compact action bar, with a hit area as tall as the bar (card R2-03)", () => {
+    render(<BottomConfirmDialogHost />);
+    act(() => {
+      confirmBottomDialog(STRUCTURED);
+    });
+
+    // The sheet's own bar, not a row inside its body: 44dp with the buttons on its right end.
+    expect(latestSheet().hasFooter).toBe(true);
+    expectActionBar();
+    const cancel = buttonProps.get("bottom-confirm-cancel");
+    const accept = buttonProps.get("bottom-confirm-accept");
+    // "Ⓑ 取消" is the lightest action on the bar; "Ⓐ 提交" keeps the accent.
+    expect(cancel?.variant).toBe("ghost");
+    expect(accept?.variant).toBe("default");
+    // 32dp buttons whose hit area reaches the bar's full 44dp, 8dp to either side.
+    expect(cancel?.hitSlop).toEqual({ top: 6, bottom: 6, left: 8, right: 8 });
+    expect(accept?.hitSlop).toEqual({ top: 6, bottom: 6, left: 8, right: 8 });
+  });
+
+  it("gives a message-only request the same bar instead of buttons in its body (card R2-03)", () => {
+    render(<BottomConfirmDialogHost />);
+    act(() => {
+      confirmBottomDialog(INPUT);
+    });
+
+    expect(latestSheet().hasFooter).toBe(true);
+    expectActionBar();
+    expect(buttonProps.get("bottom-confirm-cancel")?.variant).toBe("ghost");
+    // A destructive request keeps the destructive tone instead of the plain accent.
+    expect(buttonProps.get("bottom-confirm-accept")?.variant).toBe("destructive");
+    expect(buttonProps.get("bottom-confirm-accept")?.hitSlop).toEqual({
+      top: 6,
+      bottom: 6,
+      left: 8,
+      right: 8,
+    });
+  });
+
   it("settles true from the confirm button and false from cancel", async () => {
     render(<BottomConfirmDialogHost />);
 

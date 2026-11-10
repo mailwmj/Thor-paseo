@@ -105,6 +105,11 @@ interface QuestionFormCardProps {
 }
 
 const IS_WEB = isWeb;
+/**
+ * THOR(compact-actions) 卡 R2-03: 32dp 按钮的命中区上下各 6dp，撑满 44dp 的条高，左右各 8dp。
+ * 上游文件不 import `@/dual-screen/`，所以这四个数字写在这里（与 `THOR_BOTTOM` 的同名常量一致）。
+ */
+const TAKEOVER_ACTION_HIT_SLOP = { top: 6, bottom: 6, left: 8, right: 8 } as const;
 // Native previews are uncapped: inside the option's Pressable, Android never hands a
 // drag to the preview's nested scroll, so lines past a cap would be unreachable.
 const OPTION_PREVIEW_MAX_HEIGHT = IS_WEB ? 240 : undefined;
@@ -1067,6 +1072,7 @@ function TakeoverQuestionCard({
               // THOR(compact-actions): the dismiss-shaped action is the lightest one on the bar.
               variant="ghost"
               leftIcon={badges?.deny}
+              hitSlop={TAKEOVER_ACTION_HIT_SLOP}
               onPress={view.onDismiss}
               disabled={view.pendingAction === "dismiss"}
               loading={view.pendingAction === "dismiss"}
@@ -1091,6 +1097,7 @@ function TakeoverQuestionCard({
             <Button
               variant="default"
               leftIcon={badges?.primary}
+              hitSlop={TAKEOVER_ACTION_HIT_SLOP}
               onPress={view.onPrimaryAction}
               disabled={view.primaryDisabled}
               loading={view.pendingAction === "submit"}

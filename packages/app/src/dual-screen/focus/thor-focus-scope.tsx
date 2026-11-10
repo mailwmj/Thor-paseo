@@ -13,6 +13,7 @@ import { View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "re
 import { StyleSheet } from "react-native-unistyles";
 
 import type { ThorFocusRect } from "./focus-geometry";
+import { measureRectUntilSettled } from "./measure-settled";
 import { thorFocus, type ThorFocusGroup, type ThorFocusShape } from "./focus-store";
 import { ThorFocusRingLayer } from "./thor-focus-ring";
 
@@ -154,6 +155,18 @@ export function useThorFocusable(options: ThorFocusableOptions): ThorFocusablePr
     });
   }, [setRect]);
 
+  const measureUntilSettled = useCallback(
+    () =>
+      measureRectUntilSettled(
+        (report) =>
+          viewRef.current?.measureInWindow((x, y, width, height) =>
+            report({ x, y, width, height }),
+          ),
+        setRect,
+      ),
+    [setRect],
+  );
+
   const onLayout = useCallback(
     (event: LayoutChangeEvent) => {
       measure();
@@ -178,6 +191,14 @@ export function useThorFocusable(options: ThorFocusableOptions): ThorFocusablePr
       if (frame !== null) cancelAnimationFrame(frame);
     };
   }, [measure]);
+
+  // Card R2-03: the cursor lands on this element while the panel presenting it is still rising, so
+  // one read keeps the position of a panel that has not arrived. Read until it stops moving; the
+  // ring is then drawn from the coordinates the element actually has.
+  useEffect(() => {
+    if (!focused) return undefined;
+    return measureUntilSettled();
+  }, [focused, measureUntilSettled]);
 
   return { ref: viewRef, onLayout, focused };
 }

@@ -44,6 +44,15 @@ const MAX_SNAP_PERCENT = 90;
 /** The cursor ids of the sheet's two buttons; Ⓐ is where the cross starts (card S-12). */
 const CANCEL_FOCUS_ID = "bottom-confirm-cancel-focus";
 const ACCEPT_FOCUS_ID = "bottom-confirm-accept-focus";
+/**
+ * 卡 R2-03：32dp 按钮的命中区上下各 6dp 撑满 44dp 的条高，左右各 8dp（与按钮间距一致）。
+ */
+const ACTION_HIT_SLOP = {
+  top: THOR_BOTTOM.actionHitSlopVertical,
+  bottom: THOR_BOTTOM.actionHitSlopVertical,
+  left: THOR_BOTTOM.actionHitSlopHorizontal,
+  right: THOR_BOTTOM.actionHitSlopHorizontal,
+} as const;
 
 /**
  * The sheet height a structured confirmation needs, in dp.
@@ -146,17 +155,19 @@ export function BottomConfirmDialogHost() {
     return [`${confirmSheetSnapPercent(bodyLines.length, windowHeight)}%`];
   }, [bodyLines, windowHeight]);
 
-  const footer = useMemo(() => {
-    if (!bodyLines) return undefined;
-    return (
+  // THOR(compact-actions): the sheet's actions are the compact bar the cards and the Git page use —
+  // 32dp buttons on a 44dp line, hung on its right end, the dismiss-shaped one on ghost (card R2-03).
+  const footer = useMemo(
+    () => (
       // The sheet is drawn above the lower screen's own tree, so its rings are drawn here, above
       // its own panel, instead of by the root overlay behind it (card R1-02).
       <View style={[styles.focusRow, styles.footerRow]}>
         <ConfirmFocus focusId={CANCEL_FOCUS_ID} onActivate={cancel}>
           <Button
-            variant="secondary"
+            variant="ghost"
             style={styles.action}
-            leftIcon={CANCEL_KEY_HINT}
+            hitSlop={ACTION_HIT_SLOP}
+            leftIcon={bodyLines ? CANCEL_KEY_HINT : undefined}
             onPress={cancel}
             testID="bottom-confirm-cancel"
           >
@@ -165,9 +176,11 @@ export function BottomConfirmDialogHost() {
         </ConfirmFocus>
         <ConfirmFocus focusId={ACCEPT_FOCUS_ID} onActivate={confirm} initial>
           <Button
-            variant="default"
+            // A request that says it is destructive keeps the destructive tone (card R2-03).
+            variant={request?.input.destructive ? "destructive" : "default"}
             style={styles.action}
-            leftIcon={CONFIRM_KEY_HINT}
+            hitSlop={ACTION_HIT_SLOP}
+            leftIcon={bodyLines ? CONFIRM_KEY_HINT : undefined}
             onPress={confirm}
             testID="bottom-confirm-accept"
           >
@@ -176,8 +189,9 @@ export function BottomConfirmDialogHost() {
         </ConfirmFocus>
         <ThorFocusRingLayer />
       </View>
-    );
-  }, [bodyLines, cancel, confirm, request, t]);
+    ),
+    [bodyLines, cancel, confirm, request, t],
+  );
 
   if (!presented || !request) return null;
   const { input } = request;
@@ -238,32 +252,11 @@ export function BottomConfirmDialogHost() {
         onClose={cancel}
         onDismiss={handleDismiss}
         header={header}
+        footer={footer}
+        footerContainerStyle={styles.actionBar}
         testID="bottom-confirm-dialog"
       >
         <Text style={styles.message}>{input.message}</Text>
-        <View style={[styles.focusRow, styles.actionsSpacing]}>
-          <ConfirmFocus focusId={CANCEL_FOCUS_ID} onActivate={cancel}>
-            <Button
-              variant="secondary"
-              style={styles.action}
-              onPress={cancel}
-              testID="bottom-confirm-cancel"
-            >
-              {input.cancelLabel ?? t("common.actions.cancel")}
-            </Button>
-          </ConfirmFocus>
-          <ConfirmFocus focusId={ACCEPT_FOCUS_ID} onActivate={confirm} initial>
-            <Button
-              variant={input.destructive ? "destructive" : "default"}
-              style={styles.action}
-              onPress={confirm}
-              testID="bottom-confirm-accept"
-            >
-              {input.confirmLabel ?? t("common.actions.confirm")}
-            </Button>
-          </ConfirmFocus>
-          <ThorFocusRingLayer />
-        </View>
       </AdaptiveModalSheet>
     </ThorFocusTrap>
   );
@@ -310,13 +303,10 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: "center",
     gap: theme.spacing[2],
   },
-  // The sheet's footer row takes the width it is given; the message layout keeps the row's own
-  // height instead, or the buttons would sink into the sheet's leftover space.
+  // The footer bar's row takes the height it is given (the bar's 44 minus its 6dp either side), so
+  // the buttons sit on the bar's own line instead of sinking into the sheet's leftover space.
   footerRow: {
     flexGrow: 1,
-  },
-  actionsSpacing: {
-    marginTop: theme.spacing[4],
   },
   // THOR(compact-actions): as wide as its label, 32dp tall, hung on the row's right end.
   action: {

@@ -28,6 +28,10 @@ export const THOR_BOTTOM = {
   actionBarHeight: 44,
   /** 操作条按钮高度；宽度跟着文字走，最小 72，左右各 12 内边距。 */
   actionButtonHeight: 32,
+  /** 操作条按钮的命中区：上下各补齐到 44dp 的条高（卡 R2-03）。 */
+  actionHitSlopVertical: 6,
+  /** 操作条按钮的命中区：左右各 8dp，与按钮之间的间距一致。 */
+  actionHitSlopHorizontal: 8,
   /** 任何可点元素的最小命中区。 */
   minTarget: 48,
   /** 焦点环线宽。 */

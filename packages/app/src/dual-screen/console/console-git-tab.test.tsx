@@ -22,6 +22,22 @@ vi.mock("@/git/query-keys", async (importOriginal) => ({
   invalidateCheckoutGitQueriesForClient: invalidateCheckoutGitQueries,
 }));
 
+/** The props that never reach the DOM: the bar's hit slop (card R2-03). */
+const buttonHitSlops = vi.hoisted(() => new Map<string, unknown>());
+
+vi.mock("@/components/ui/button", async () => {
+  const actual =
+    await vi.importActual<typeof import("@/components/ui/button")>("@/components/ui/button");
+  const { createElement } = await import("react");
+  return {
+    ...actual,
+    Button: (props: React.ComponentProps<typeof actual.Button>) => {
+      if (props.testID) buttonHitSlops.set(props.testID, props.hitSlop);
+      return createElement(actual.Button, props);
+    },
+  };
+});
+
 vi.mock("@floating-ui/react-native", () => ({
   flip: () => ({}),
   offset: () => ({}),
@@ -222,6 +238,7 @@ beforeEach(() => {
   state.statusDirty = true;
   state.aheadOfOrigin = 2;
   invalidateCheckoutGitQueries.mockClear();
+  buttonHitSlops.clear();
   state.files = [
     { path: "src/a.ts", isNew: false, isDeleted: false, additions: 1, deletions: 0, hunks: [] },
     { path: "src/b.ts", isNew: true, isDeleted: false, additions: 0, deletions: 2, hunks: [] },
@@ -303,6 +320,10 @@ describe("ConsoleGitTab", () => {
     expect(bar.style.justifyContent).toBe("flex-end");
     expect(screen.getByTestId("console-git-commit").style.flexGrow).toBe("");
     expect(screen.getByTestId("console-git-commit").style.minWidth).toBe("72px");
+    // 卡 R2-03：32dp 按钮的命中区撑满 44dp 的条高，左右各 8dp。
+    for (const id of ["console-git-pull", "console-git-push", "console-git-commit"]) {
+      expect(buttonHitSlops.get(id)).toEqual({ top: 6, bottom: 6, left: 8, right: 8 });
+    }
   });
 
   it("reports the back press from its own header", () => {

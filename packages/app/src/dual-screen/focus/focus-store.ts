@@ -225,16 +225,18 @@ export function createThorFocusStore() {
     publishFocus(id, visible);
     if (registration.rect && registration.scrollIntoView) {
       registration.scrollIntoView(registration.rect);
-      // The scroll has moved the rows under the cursor's rects; every stop re-measures so the ring
-      // lands on the element, not where it sat before the scroll (card R1-03).
-      requestRemeasure();
     }
+    // The scroll has moved the rows under the cursor's rects, and a panel presented above the page
+    // rises after its stops registered (card R2-03): either way the rects the cursor holds are
+    // stale, so every stop re-measures from where it is now (cards R1-03, R2-03).
+    requestRemeasure();
     registration.onFocus?.();
   }
 
   /**
-   * The scroll reaches the screen after the press that asked for it returns, so the listeners are
-   * told now and measure then. A host with no element to scroll has nothing subscribed.
+   * The screen reaches its new position after the press that asked for it returns, so the listeners
+   * are told now and measure then: a scroll has moved the rows (card R1-03), and a sheet's panel is
+   * still rising (card R2-03).
    */
   function requestRemeasure() {
     if (remeasureListeners.size === 0) return;

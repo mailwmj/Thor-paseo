@@ -590,7 +590,8 @@ describe("the lower screen's focus cursor", () => {
     // the offset the row had before the scroll.
     expect(remeasured).toHaveBeenCalledTimes(1);
 
-    // Moving within the list scrolls again; the ring on a still row asks for nothing.
+    // Card R2-03: every move re-measures, including onto a row that does not scroll: the cursor may
+    // be landing on a panel that is still rising, and one read keeps the coordinates it had in flight.
     store.register("stay", {
       group: "content",
       trapId: null,
@@ -602,7 +603,21 @@ describe("the lower screen's focus cursor", () => {
     store.setRect("stay", rect(270, 150, 490));
     store.move("up");
     expect(scrolled).toHaveBeenCalledTimes(1);
+    expect(remeasured).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks for fresh coordinates on every move, not just where something scrolls (card R2-03)", () => {
+    const store = setup();
+    const remeasured = vi.fn();
+    store.subscribeRemeasure(remeasured);
+
+    // The first press shows the cursor; every press after it re-reads where the new element is.
+    store.move("down");
+    expect(store.getSnapshot().focusedId).toBe("r1");
     expect(remeasured).toHaveBeenCalledTimes(1);
+    store.move("down");
+    expect(store.getSnapshot().focusedId).toBe("r2");
+    expect(remeasured).toHaveBeenCalledTimes(2);
   });
 
   it("lets go of a button that stops being pressable (card R1-03)", () => {
