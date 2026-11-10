@@ -1021,6 +1021,12 @@ interface ComposerProps {
    * `inputMode`.
    */
   editingSession?: ComposerEditingSession;
+  /**
+   * THOR(compact-actions): one line tall, with the send disc inside the box and no toolbar row.
+   * The lower screen's dock takes this shape while a request card owns the page. Only the lower
+   * screen passes it, so the upper screen and the desktop keep their own composer.
+   */
+  singleLine?: boolean;
 }
 
 const EMPTY_ARRAY: readonly QueuedMessage[] = [];
@@ -1312,6 +1318,7 @@ function ComposerContentImpl({
   readOnly = false,
   submitLabel,
   placeholder,
+  singleLine = false,
 }: ComposerContentProps) {
   const mode = resolveComposerInputMode(inputMode);
   const { t } = useTranslation();
@@ -2598,6 +2605,7 @@ function ComposerContentImpl({
                   isBottomSurface={isBottomSurface}
                   textReplacement={textReplacement}
                   submitLabel={submitLabel}
+                  singleLine={singleLine}
                 />
               </RenderProfile>
               <Combobox

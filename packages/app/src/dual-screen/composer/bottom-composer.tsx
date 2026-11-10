@@ -32,6 +32,8 @@ import {
 import { buildDraftStoreKey } from "@/stores/draft-keys";
 import { buildWorkspaceTabPersistenceKey, type WorkspaceTab } from "@/workspace-tabs/model";
 import { ConsoleShell } from "@/dual-screen/console";
+// THOR(compact-actions): a request card on the page takes the dock down to one line.
+import { useRequestCardShowing } from "@/dual-screen/console/approval/bottom-approval-store";
 import { dualLog } from "@/dual-screen/dual-screen-connection";
 import { useConsoleTabStore } from "@/dual-screen/console/console-tab-store";
 import { buildConversationTabId } from "@/dual-screen/console/conversation/conversation-model";
@@ -456,6 +458,7 @@ function AgentComposer({
   );
   const collapsed = useTypingRailCollapsed();
   const railHidden = useTrackRailHidden();
+  const cardShowing = useRequestCardShowing();
   const { onSendStart, feedbackContent } = useFeedback(serverId, tabId, agentId, compact);
   const { railHeight, reportTrackContentHeight } = useTrackRail();
   const recipientName = agent?.title || t("agentList.fallbackTitle");
@@ -463,7 +466,7 @@ function AgentComposer({
     return <DisabledComposer serverId={serverId} workspaceId={workspaceId} compact={compact} />;
   return (
     <View style={styles.composerGroup}>
-      {collapsed || railHidden ? null : (
+      {collapsed || railHidden || cardShowing ? null : (
         <View style={[styles.trackRail, { height: railHeight }]} testID="track-rail">
           <AgentTracks
             serverId={serverId}
@@ -496,6 +499,7 @@ function AgentComposer({
         compactLayout={compact}
         surfaceHeight={surfaceHeight}
         placeholder={t("composer.bottom.reply", { agent: truncateReplyTitle(recipientName) })}
+        singleLine={cardShowing}
       />
     </View>
   );

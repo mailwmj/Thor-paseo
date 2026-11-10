@@ -156,11 +156,13 @@ vi.mock("@/panels/agent-panel", () => ({
     placeholder,
     editingSession,
     onSendStart,
+    singleLine,
   }: {
     agentId: string;
     placeholder: string;
     onSendStart: import("@/composer/submit").ComposerSendFeedback;
     editingSession: import("@/composer/editing-session").ComposerEditingSession;
+    singleLine?: boolean;
   }) => {
     useEffect(
       () =>
@@ -177,7 +179,12 @@ vi.mock("@/panels/agent-panel", () => ({
       state.finish = onSendStart();
     }, [onSendStart]);
     return (
-      <div data-testid="editor" data-placeholder={placeholder} onClick={send}>
+      <div
+        data-testid="editor"
+        data-placeholder={placeholder}
+        data-single-line={singleLine ? "yes" : "no"}
+        onClick={send}
+      >
         {agentId}
       </div>
     );
@@ -212,6 +219,41 @@ vi.mock("@/panels/agent-panel", () => ({
 import { BottomComposerScreen } from "./bottom-composer";
 import { usePaneContext } from "@/panels/pane-context";
 import { useConsoleTabStore } from "@/dual-screen/console/console-tab-store";
+import { useBottomApprovalStore } from "@/dual-screen/console/approval/bottom-approval-store";
+import type { ApprovalQueueItem } from "@/dual-screen/console/approval/approval-takeover-model";
+
+/** A question card on agent "a", fresh per publish so the store's identity check lets it through. */
+function requestCard(): ApprovalQueueItem {
+  return {
+    key: "perm-card-dock",
+    serverId: "host",
+    agentId: "a",
+    workspaceId: "ws",
+    permission: {
+      key: "perm-card-dock",
+      agentId: "a",
+      request: {
+        id: "req-card-dock",
+        provider: "claude",
+        name: "AskUserQuestion",
+        kind: "question",
+        input: {
+          questions: [
+            {
+              question: "Which component?",
+              header: "Component",
+              options: [{ label: "Console" }, { label: "Explorer" }],
+              multiSelect: false,
+            },
+          ],
+        },
+      },
+    },
+    projectName: "P",
+    agentName: "A",
+    title: "Ask",
+  };
+}
 
 function layout(kind: "agent" | "terminal", id: string): WorkspaceLayout {
   const target = kind === "agent" ? { kind, agentId: id } : { kind, terminalId: id };
@@ -491,6 +533,57 @@ describe("bottom composer screen", () => {
       useConsoleTabStore.getState().setMoreSubpage("files");
     });
     await render();
+    expect(node.querySelector('[data-testid="track-rail"]')).not.toBeNull();
+    await act(async () => root.unmount());
+  });
+
+  // THOR(compact-actions): a request card owns the page, so the dock is one line tall — no rail,
+  // no toolbar row — and the editor that is left still takes the draft.
+  it("takes the dock down to one line while a request card owns the page", async () => {
+    const sessions = new ComposerEditingSessions();
+    const node = document.createElement("div");
+    const root = createRoot(node);
+    const render = async () =>
+      act(async () => {
+        root.render(
+          <ComposerEditingSessionsProvider sessions={sessions}>
+            <BottomComposerScreen />
+          </ComposerEditingSessionsProvider>,
+        );
+      });
+    state.active = true;
+    state.mounted = true;
+    state.imeDp = 0;
+    state.layout = layout("agent", "a");
+    state.text = "";
+    useConsoleTabStore.getState().reset();
+    useBottomApprovalStore.getState().publish(null);
+    await render();
+    expect(node.querySelector('[data-testid="editor"]')?.getAttribute("data-single-line")).toBe(
+      "no",
+    );
+    expect(node.querySelector('[data-testid="track-rail"]')).not.toBeNull();
+
+    act(() => {
+      useBottomApprovalStore.getState().publish({ item: requestCard(), position: 1, total: 1 });
+    });
+    await render();
+    expect(node.querySelector('[data-testid="editor"]')?.getAttribute("data-single-line")).toBe(
+      "yes",
+    );
+    expect(node.querySelector('[data-testid="track-rail"]')).toBeNull();
+    // The one editor is still the draft's: a command from the upper screen still lands in it.
+    sessions
+      .get("host:ws", "a", JSON.stringify({ kind: "agent", agentId: "a" }), "chat")
+      .insertCommand("/review");
+    expect(state.text).toBe("/review ");
+
+    // The card is answered: the rail and the full composer come back.
+    act(() => useBottomApprovalStore.getState().publish(null));
+    await render();
+    expect(node.querySelector('[data-testid="editor"]')?.getAttribute("data-single-line")).toBe(
+      "no",
+    );
     expect(node.querySelector('[data-testid="track-rail"]')).not.toBeNull();
     await act(async () => root.unmount());
   });

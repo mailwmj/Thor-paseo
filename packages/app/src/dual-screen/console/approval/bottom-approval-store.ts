@@ -29,3 +29,11 @@ function sameApproval(left: BottomApproval | null, right: BottomApproval | null)
   if (!left || !right) return left === right;
   return left.item === right.item && left.position === right.position && left.total === right.total;
 }
+
+/**
+ * THOR(compact-actions): whether any request card is up on the lower screen. The dock asks before
+ * it draws its full chrome: while a card owns the page, the input area is one line tall.
+ */
+export function useRequestCardShowing(): boolean {
+  return useBottomApprovalStore((state) => state.current !== null);
+}

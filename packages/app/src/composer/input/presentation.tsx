@@ -41,6 +41,11 @@ export function ComposerInputPresentation({
   inputPointerEvents,
   attachmentSlot,
   inputLeading,
+  /**
+   * THOR(compact-actions): the lower screen's one-line dock — no attachment slot, no toolbar, and
+   * the send disc as a row item inside the box rather than under it.
+   */
+  singleLine,
   showFullscreenButton,
   onEnter,
   overlay,
@@ -60,6 +65,7 @@ export function ComposerInputPresentation({
   attachmentSlot: ReactNode;
   /** THOR(ux-v2) S-11: a glyph in front of the text column, inside the input box. */
   inputLeading: ReactNode;
+  singleLine?: boolean;
   showFullscreenButton: boolean;
   onEnter: () => void;
   overlay: ReactNode;
@@ -114,13 +120,14 @@ export function ComposerInputPresentation({
           style={fullscreen ? styles.fullscreenInputWrapper : inputWrapperStyle}
           pointerEvents={inputPointerEvents}
         >
-          {fullscreen ? null : attachmentSlot}
+          {fullscreen || singleLine ? null : attachmentSlot}
           <View
             style={
               fullscreen
                 ? styles.fullscreenTextSurface
                 : [
                     styles.inlineTextSurface,
+                    singleLine && styles.singleLineTextSurface,
                     inputLeading != null && styles.inlineTextSurfaceLeading,
                   ]
             }
@@ -150,7 +157,9 @@ export function ComposerInputPresentation({
               </Button>
             ) : null}
           </View>
-          {fullscreen ? null : toolbar}
+          {/* THOR(compact-actions): the one-line dock keeps Send inside the box. */}
+          {singleLine && !fullscreen ? send : null}
+          {fullscreen || singleLine ? null : toolbar}
         </View>
       </ComposerFullscreenBody>
       {fullscreen ? (
@@ -167,6 +176,8 @@ export function ComposerInputPresentation({
 const styles = StyleSheet.create((theme) => ({
   inline: { flexShrink: 1, position: "relative" },
   inlineTextSurface: { flexShrink: 1, position: "relative" },
+  // THOR(compact-actions): in the one-line row the text column takes what the disc leaves.
+  singleLineTextSurface: { flexGrow: 1, flexShrink: 1, minWidth: 0 },
   // THOR(ux-v2) S-11: room for the 18dp pass-through glyph plus 8dp before the text column.
   inlineTextSurfaceLeading: { paddingLeft: 26 },
   inlineLeading: { position: "absolute", left: 0, top: 0 },

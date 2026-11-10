@@ -164,6 +164,11 @@ export interface MessageInputProps {
   overlayCompactLayout?: boolean;
   // THOR(ux-v2 R1-06): the lower screen's read-only composer must not offer a pressable Send.
   isBottomSurface?: boolean;
+  /**
+   * THOR(compact-actions): one line tall, with the send disc inside the box and no toolbar row.
+   * The lower screen's dock takes this shape while a request card owns the page; nothing else does.
+   */
+  singleLine?: boolean;
   surfaceHeight?: number;
   submissionError?: React.ReactNode;
   value: string;
@@ -2008,9 +2013,18 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
         Platform.OS !== "ios" && isCompact && !isFullscreen && styles.inputWrapperCompact,
         readOnly && styles.inputWrapperReadOnly,
         inputWrapperStyle,
+        // THOR(compact-actions): the card's dock is one line tall, so the box is a row.
+        props.singleLine && !isFullscreen && styles.singleLineWrapper,
         { opacity: surfacePresentation.input.opacity },
       ],
-      [inputWrapperStyle, isCompact, isFullscreen, readOnly, surfacePresentation.input.opacity],
+      [
+        inputWrapperStyle,
+        isCompact,
+        isFullscreen,
+        props.singleLine,
+        readOnly,
+        surfacePresentation.input.opacity,
+      ],
     );
     // `withUnistyles` maps this component's `style` into a `.hash > *` child
     // rule, which ties on specificity with react-native-web's own
@@ -2023,8 +2037,10 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
         mode.isMonospace && styles.textInputMonospace,
         isFullscreen ? styles.fullscreenTextInput : composerHeightStyle,
         isCompact && !isFullscreen && styles.compactTextInput,
+        // THOR(compact-actions): one line holds itself; the box's height is the frame's.
+        props.singleLine && !isFullscreen && styles.singleLineTextInput,
       ],
-      [composerHeightStyle, mode.isMonospace, isFullscreen, isCompact],
+      [composerHeightStyle, mode.isMonospace, isFullscreen, isCompact, props.singleLine],
     );
     // Static content has no textarea to mirror, so it grows with its own text
     // instead of the measured input height.
@@ -2214,44 +2230,47 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
       [controlSizing, leadingEdge, trailingEdge],
     );
     const toolbar = useMemo(
-      () => (
-        <View style={buttonRowStyle}>
-          {/* Toolbar left: attachment button + agent controls */}
-          <View style={styles.leftButtonGroup}>
-            <AttachmentDropdown
-              visible={mode.showAttachments}
-              isConnected={isConnected}
-              disabled={disabled}
-              attachButtonStyle={attachButtonStyle}
-              renderAttachButtonIcon={renderAttachButtonIcon}
-              attachmentMenuItems={attachmentMenuItems}
-              addAttachmentLabel={t("composer.input.addAttachment")}
-              // THOR(bottom-overlays): the attach menu opens on the surface this input lives on.
-              overlayCompactLayout={props.overlayCompactLayout}
-            />
-            {leftContent}
-          </View>
+      () =>
+        // THOR(compact-actions): the card's dock drops the toolbar row; its send disc moves inside
+        // the box (`ComposerInputPresentation`), so "+", the model chips and the mic are gone.
+        props.singleLine ? null : (
+          <View style={buttonRowStyle}>
+            {/* Toolbar left: attachment button + agent controls */}
+            <View style={styles.leftButtonGroup}>
+              <AttachmentDropdown
+                visible={mode.showAttachments}
+                isConnected={isConnected}
+                disabled={disabled}
+                attachButtonStyle={attachButtonStyle}
+                renderAttachButtonIcon={renderAttachButtonIcon}
+                attachmentMenuItems={attachmentMenuItems}
+                addAttachmentLabel={t("composer.input.addAttachment")}
+                // THOR(bottom-overlays): the attach menu opens on the surface this input lives on.
+                overlayCompactLayout={props.overlayCompactLayout}
+              />
+              {leftContent}
+            </View>
 
-          {/* Right: voice button, contextual button (realtime/send/cancel) */}
-          <View style={styles.rightButtonGroup}>
-            {beforeVoiceContent}
-            <VoiceButtonTooltip
-              visible={mode.showVoice}
-              onVoicePress={handleVoicePress}
-              isDictationStartEnabled={isDictationStartEnabled}
-              voiceButtonAccessibilityLabel={voiceButtonAccessibilityLabel}
-              voiceButtonStyle={voiceButtonStyle}
-              renderVoiceButtonIcon={renderVoiceButtonIcon}
-              voiceTooltipText={voiceTooltipText}
-              isRealtimeVoiceForCurrentAgent={isRealtimeVoiceForCurrentAgent}
-              voiceMuteToggleKeys={voiceMuteToggleKeys}
-              dictationToggleKeys={dictationToggleKeys}
-            />
-            {voiceModeContent}
-            {sendButton}
+            {/* Right: voice button, contextual button (realtime/send/cancel) */}
+            <View style={styles.rightButtonGroup}>
+              {beforeVoiceContent}
+              <VoiceButtonTooltip
+                visible={mode.showVoice}
+                onVoicePress={handleVoicePress}
+                isDictationStartEnabled={isDictationStartEnabled}
+                voiceButtonAccessibilityLabel={voiceButtonAccessibilityLabel}
+                voiceButtonStyle={voiceButtonStyle}
+                renderVoiceButtonIcon={renderVoiceButtonIcon}
+                voiceTooltipText={voiceTooltipText}
+                isRealtimeVoiceForCurrentAgent={isRealtimeVoiceForCurrentAgent}
+                voiceMuteToggleKeys={voiceMuteToggleKeys}
+                dictationToggleKeys={dictationToggleKeys}
+              />
+              {voiceModeContent}
+              {sendButton}
+            </View>
           </View>
-        </View>
-      ),
+        ),
       [
         buttonRowStyle,
         mode.showAttachments,
@@ -2261,6 +2280,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
         renderAttachButtonIcon,
         attachmentMenuItems,
         props.overlayCompactLayout,
+        props.singleLine,
         t,
         leftContent,
         beforeVoiceContent,
@@ -2353,6 +2373,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
           inputPointerEvents={surfacePresentation.input.pointerEvents}
           attachmentSlot={attachmentSlot}
           inputLeading={inputLeading}
+          singleLine={props.singleLine}
           showFullscreenButton={shouldShowFullscreenControl(
             isCompact,
             readOnly,
@@ -2410,6 +2431,24 @@ const styles = StyleSheet.create((theme: Theme) => ({
   // editor: it focuses, shows the keyboard, and places the caret. Reserved whether
   // or not the glyph shows, so text never reflows when it appears.
   compactTextInput: { paddingRight: 36 },
+  // THOR(compact-actions): the dock while a request card owns the page — the terminal editor's
+  // one-line frame (card R1-12) with the send disc inside it, 52dp tall.
+  singleLineWrapper: {
+    height: 52,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.spacing[2],
+    paddingTop: 0,
+    paddingBottom: 0,
+    paddingLeft: theme.spacing[3],
+    paddingRight: theme.spacing[2],
+  },
+  singleLineTextInput: {
+    height: "100%",
+    paddingVertical: 0,
+    paddingRight: 0,
+    textAlignVertical: "center",
+  },
   fullscreenTextSurface: { flex: 1, minHeight: 0 },
   fullscreenTextInput: { flex: 1, height: "100%", textAlignVertical: "top" },
   lineMeasurement: {

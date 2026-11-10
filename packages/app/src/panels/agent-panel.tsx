@@ -1676,6 +1676,7 @@ export function ActiveAgentComposer({
   compactLayout,
   onSendStart,
   surfaceHeight,
+  singleLine = false,
 }: {
   agentId: string;
   serverId: string;
@@ -1693,6 +1694,8 @@ export function ActiveAgentComposer({
   compactLayout?: boolean;
   onSendStart?: ComposerSendFeedback;
   surfaceHeight?: number;
+  /** THOR(compact-actions): one line while a request card owns the lower screen's page. */
+  singleLine?: boolean;
 }) {
   const isCompactFormFactor = useIsCompactFormFactor();
   const { onLayout: onInputAreaLayout, isBelow: isCompactComposerLayout } = useContainerWidthBelow(
@@ -1798,6 +1801,7 @@ export function ActiveAgentComposer({
         onSendStart={onSendStart}
         onClientSlashCommand={handleClientSlashCommand}
         isCompactLayout={compactLayout ?? isCompactComposerLayout}
+        singleLine={singleLine}
       />
     </View>
   );
