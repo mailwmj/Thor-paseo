@@ -1,9 +1,10 @@
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { SidebarDisplayPreferencesMenu } from "@/components/sidebar/display-preferences/menu";
 import { SidebarModelProvider, useSidebarModel } from "@/components/sidebar/sidebar-model";
 import { SidebarWorkspaceList } from "@/components/sidebar-workspace-list";
+import type { FocusScrollRow } from "@/components/ui/focus-scroll";
 import type {
   SidebarRowFocus,
   SidebarRowFocusHook,
@@ -14,6 +15,7 @@ import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store"
 import { latestTopLevelAgentId } from "@/workspace-tabs/latest-agent";
 import { useThorFocusable } from "../focus/thor-focus-scope";
 import { openBottomConversation } from "./conversation/open-conversation";
+import { useConsoleListScroll } from "./console-list-scroll";
 
 /** `theme.borderRadius.lg`; a stylesheet value cannot be read outside one. */
 const ROW_RADIUS = 8;
@@ -29,16 +31,20 @@ export function consoleRowFocusId(rowId: string): string {
 /**
  * THOR(ux-11): the rows, "+" and "⋮" of the shared sidebar list, registered as this screen's cursor
  * stops. `SidebarWorkspaceList` takes this as a prop, so the sidebar itself registers nothing.
+ *
+ * `reveal` is the list's own scroller (card 2): the cross can walk past the fold, and a row it
+ * landed on that nobody can see is a ring drawn on nothing.
  */
-export const useConsoleRowFocus: SidebarRowFocusHook = function useConsoleRowFocus(
-  input: SidebarRowFocusInput,
-): SidebarRowFocus {
-  return useThorFocusable({
-    id: consoleRowFocusId(input.id),
-    onActivate: input.onActivate,
-    radius: input.radius ?? ROW_RADIUS,
-  });
-};
+function createConsoleRowFocus(reveal: (row: FocusScrollRow) => void): SidebarRowFocusHook {
+  return function useConsoleRowFocus(input: SidebarRowFocusInput): SidebarRowFocus {
+    return useThorFocusable({
+      id: consoleRowFocusId(input.id),
+      onActivate: input.onActivate,
+      radius: input.radius ?? ROW_RADIUS,
+      scrollIntoView: reveal,
+    });
+  };
+}
 
 /**
  * "项目" tab (UX-v2 card S-03, UX-11 B): the sidebar's own workspace list, on the lower screen.
@@ -59,6 +65,9 @@ export function ConsoleWorkspacesTab() {
 
 function ConsoleWorkspacesTabBody() {
   const model = useSidebarModel();
+  // Card 2: the list's own scroller, and the reveal its rows register with the cursor.
+  const { viewport, scrollRegion, reveal } = useConsoleListScroll();
+  const rowFocus = useMemo(() => createConsoleRowFocus(reveal), [reveal]);
   // UX-11 B: a workspace row stands for its workspace's conversation, so the press opens the most
   // recently active top-level agent here. A workspace with no agent has no conversation to open, so
   // the upper screen switches to it exactly as it does from the sidebar.
@@ -82,7 +91,12 @@ function ConsoleWorkspacesTabBody() {
   }
 
   return (
-    <View style={styles.page} testID="console-tab-content-workspaces">
+    <View
+      ref={viewport.ref}
+      onLayout={viewport.onLayout}
+      style={styles.page}
+      testID="console-tab-content-workspaces"
+    >
       <SidebarWorkspaceList
         workspaceGroups={model.workspaceGroups}
         projectIconTargets={model.projectIconTargets}
@@ -98,7 +112,8 @@ function ConsoleWorkspacesTabBody() {
         groupMode={model.groupMode}
         listHeaderComponent={projectsSectionHeaderElement}
         workspacePressOverride={handleWorkspacePress}
-        useRowFocus={useConsoleRowFocus}
+        useRowFocus={rowFocus}
+        scrollRegion={scrollRegion}
       />
     </View>
   );

@@ -10,8 +10,10 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View, useWindowDimensions } from "react-native";
+import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
+import type { BottomSheetScrollViewMethods } from "@gorhom/bottom-sheet";
 import { ChevronLeft } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
@@ -27,11 +29,15 @@ import {
 } from "@/components/adaptive-modal-sheet";
 import { SPACING, type Theme } from "@/styles/theme";
 import { useRetainedPanelActive } from "@/components/retained-panel";
+import { useGlobalOverlayLayer } from "@/lib/overlay-root";
+import { useOverlayRegistration, type KeyboardInputEvent } from "@/keyboard";
 import { useMenuContext, MenuContextProvider } from "./menu-context";
 import { MenuPage } from "./menu-item";
 import { currentPageId, isSubPageOpen } from "./menu-navigation";
 import { AnchoredSurface, MenuOverlay } from "./menu-overlay";
 import { getMenuSheetBottomPadding } from "./menu-sheet-layout";
+import { revealOffset, type FocusScrollRow } from "../focus-scroll";
+import { usePublishFocusScrollRegion, type FocusScrollReveal } from "../focus-scroll-region";
 import type { Alignment, Placement } from "../anchor";
 import type { KeyboardFocusScope } from "@/keyboard/actions";
 
@@ -385,6 +391,28 @@ function MenuSheetSurface({
   const fillPage = openPage?.fill === true ? openPage : null;
   const listPage = openPage?.fill === true ? null : openPage;
 
+  // THOR(ux-11): B on the lower screen closes a menu, and B arrives as `dismiss-overlay`, which the
+  // key table dispatches into the overlay registry (see `keys/thor-key-host.tsx`). A sheet that is
+  // not in that registry swallows the press: the pad could walk a menu but not leave it. Escape on a
+  // keyboard closes the same sheet, one page at a time.
+  const sheetLayer = useGlobalOverlayLayer("modal", menu.open);
+  const handleOverlayKeyDown = useCallback(
+    (event: KeyboardInputEvent) => {
+      if (event.key !== "Escape") return false;
+      event.preventDefault();
+      if (menu.path.length > 0) menu.goBack();
+      else menu.setOpen(false);
+      return true;
+    },
+    [menu],
+  );
+  useOverlayRegistration({
+    active: menu.open,
+    layer: sheetLayer,
+    keys: ["Escape"],
+    onKeyDown: handleOverlayKeyDown,
+  });
+
   // The sheet's content is teleported out of this subtree, so both menu contexts have to be
   // rebuilt on the other side. Providing them around the modal instead would put them on the
   // wrong side of the portal and every item inside would throw. See `ContextBridge`.
@@ -479,15 +507,53 @@ function MenuSheetScrollView({
     }),
     [safeAreaInsets.bottom],
   );
+
+  // THOR(ux-11): the lower screen's cursor can walk a menu past the sheet's fold, and a ring on a
+  // row below it is a ring nobody can see. The sheet is the only place that can reveal a row (the
+  // screen's wrapper is above the scroll view, on the far side of the portal), so the reveal is
+  // built here and published to the provider the screen put around the sheet's content. Without a
+  // provider both hooks are no-ops and the sheet is unchanged.
+  const scrollRef = useRef<BottomSheetScrollViewMethods | null>(null);
+  const contentRef = useRef<View | null>(null);
+  const region = useRef({ viewportHeight: 0, offset: 0 });
+
+  const onSheetLayout = useCallback((event: LayoutChangeEvent) => {
+    region.current.viewportHeight = event.nativeEvent.layout.height;
+  }, []);
+
+  const onSheetScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    region.current.offset = event.nativeEvent.contentOffset.y;
+  }, []);
+
+  const reveal = useCallback<FocusScrollReveal>((row: FocusScrollRow) => {
+    // The content's own window position moves with the scroll, so it is read on demand rather than
+    // kept from the last layout pass, and the viewport's top is that position plus the offset.
+    contentRef.current?.measureInWindow((_x, y) => {
+      const offset = region.current.offset;
+      const next = revealOffset(row, {
+        top: y + offset,
+        height: region.current.viewportHeight,
+        offset,
+      });
+      if (next === null) return;
+      region.current.offset = next;
+      scrollRef.current?.scrollTo({ y: next, animated: false });
+    });
+  }, []);
+  const revealActive = usePublishFocusScrollRegion(reveal);
+
   return (
     <BottomSheetScrollView
+      ref={scrollRef}
       dataSet={dataSet}
       contentContainerStyle={contentStyle}
+      onLayout={onSheetLayout}
+      onScroll={revealActive ? onSheetScroll : undefined}
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
       testID={testID ? `${testID}-content` : undefined}
     >
-      {children}
+      <View ref={contentRef}>{children}</View>
     </BottomSheetScrollView>
   );
 }

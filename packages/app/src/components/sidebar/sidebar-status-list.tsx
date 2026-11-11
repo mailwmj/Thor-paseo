@@ -31,6 +31,7 @@ import {
   sidebarRowFocusId,
   useSidebarRowFocus,
   type SidebarRowFocusHook,
+  type SidebarScrollRegion,
 } from "@/components/sidebar/sidebar-row-focus";
 import type { HostBadgeModel } from "@/hosts/appearance";
 import { isWeb as platformIsWeb, isNative as platformIsNative } from "@/constants/platform";
@@ -145,6 +146,8 @@ interface StatusWorkspaceListProps {
   // THOR(ux-11): 下屏“项目”标签在按状态分组时也画这份列表，行和 ⋮ 要参与下屏的十字键焦点。
   // 侧边栏不传，行和触发的注册是空操作。
   useRowFocus?: SidebarRowFocusHook;
+  // THOR(ux-11): 同一标签的滚动区，十字键落到可视范围外的行时把行滚进来。侧边栏不传。
+  scrollRegion?: SidebarScrollRegion;
 }
 
 // THOR(status-tab): 行级按键 handler 的窗口作用域。侧边栏不提供（保持原有 handlerId），下屏传入自己的前缀。
@@ -190,6 +193,7 @@ export function SidebarStatusWorkspaceListContent({
   handlerScope,
   workspacePressOverride,
   useRowFocus,
+  scrollRegion,
   activeWorkspaceSelection,
 }: StatusWorkspaceListProps & {
   activeWorkspaceSelection: ActiveWorkspaceSelection | null;
@@ -330,6 +334,9 @@ export function SidebarStatusWorkspaceListContent({
           <View style={styles.container}>
             {platformIsNative ? (
               <NestableScrollContainer
+                ref={scrollRegion?.setNode}
+                onLayout={scrollRegion?.onLayout}
+                onScroll={scrollRegion?.onScroll}
                 style={styles.list}
                 contentContainerStyle={styles.listContent}
                 showsVerticalScrollIndicator={false}
@@ -339,6 +346,9 @@ export function SidebarStatusWorkspaceListContent({
               </NestableScrollContainer>
             ) : (
               <ScrollView
+                ref={scrollRegion?.setNode}
+                onLayout={scrollRegion?.onLayout}
+                onScroll={scrollRegion?.onScroll}
                 style={styles.list}
                 contentContainerStyle={styles.listContent}
                 showsVerticalScrollIndicator={false}

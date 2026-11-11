@@ -104,6 +104,7 @@ import {
   sidebarRowFocusId,
   useSidebarRowFocus,
   type SidebarRowFocusHook,
+  type SidebarScrollRegion,
 } from "@/components/sidebar/sidebar-row-focus";
 import {
   SidebarFilterEmptyState,
@@ -260,6 +261,9 @@ interface SidebarWorkspaceListProps {
   // are absent on the sidebar, which keeps the rows exactly as they were.
   workspacePressOverride?: (workspace: SidebarWorkspaceEntry) => void;
   useRowFocus?: SidebarRowFocusHook;
+  // THOR(ux-11): the surface's scroller, so a row the cross moves to past the fold can be scrolled
+  // into view. The sidebar passes nothing and the list keeps its own unreferenced `ScrollView`.
+  scrollRegion?: SidebarScrollRegion;
 }
 
 interface ProjectHeaderRowProps {
@@ -2035,6 +2039,7 @@ export function SidebarWorkspaceList({
   dragGestureHostActive,
   workspacePressOverride,
   useRowFocus,
+  scrollRegion,
 }: SidebarWorkspaceListProps) {
   const pathname = usePathname();
   // THOR(status-tab): 行级输入由 `useSidebarRowInputs` 统一提供，和下方下屏“状态”标签共用一份。
@@ -2077,6 +2082,7 @@ export function SidebarWorkspaceList({
         dragGestureHostActive={dragGestureHostActive}
         workspacePressOverride={workspacePressOverride}
         useRowFocus={useRowFocus}
+        scrollRegion={scrollRegion}
       />
     ) : (
       <ProjectModeList
@@ -2102,6 +2108,7 @@ export function SidebarWorkspaceList({
         supportsPinningByServerId={supportsPinningByServerId}
         onToggleWorkspacePin={onToggleWorkspacePin}
         onPinnedWorkspaceReorder={handlePinnedWorkspaceReorder}
+        scrollRegion={scrollRegion}
       />
     );
 
@@ -2141,6 +2148,7 @@ function SidebarGroupedModeList({
   dragGestureHostActive,
   workspacePressOverride,
   useRowFocus,
+  scrollRegion,
 }: {
   workspaceGroups: SidebarWorkspaceGroup[];
   pinnedWorkspaces: SidebarWorkspaceEntry[];
@@ -2157,6 +2165,7 @@ function SidebarGroupedModeList({
   dragGestureHostActive?: boolean;
   workspacePressOverride?: (workspace: SidebarWorkspaceEntry) => void;
   useRowFocus?: SidebarRowFocusHook;
+  scrollRegion?: SidebarScrollRegion;
 }) {
   const showShortcutBadges = useShowShortcutBadges();
 
@@ -2178,6 +2187,7 @@ function SidebarGroupedModeList({
       dragGestureHostActive={dragGestureHostActive}
       workspacePressOverride={workspacePressOverride}
       useRowFocus={useRowFocus}
+      scrollRegion={scrollRegion}
     />
   );
 }
@@ -2205,6 +2215,7 @@ function ProjectModeList({
   supportsPinningByServerId,
   onToggleWorkspacePin,
   onPinnedWorkspaceReorder,
+  scrollRegion,
 }: Omit<
   SidebarWorkspaceListProps,
   | "workspaceGroups"
@@ -2605,6 +2616,9 @@ function ProjectModeList({
       {platformIsNative ? (
         <NestableScrollContainer
           {...nativeScrollGestureProps}
+          ref={scrollRegion?.setNode}
+          onLayout={scrollRegion?.onLayout}
+          onScroll={scrollRegion?.onScroll}
           style={styles.list}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
@@ -2614,6 +2628,9 @@ function ProjectModeList({
         </NestableScrollContainer>
       ) : (
         <ScrollView
+          ref={scrollRegion?.setNode}
+          onLayout={scrollRegion?.onLayout}
+          onScroll={scrollRegion?.onScroll}
           style={styles.list}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}

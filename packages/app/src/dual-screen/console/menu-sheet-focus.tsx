@@ -1,5 +1,9 @@
 import { useCallback, type ReactNode } from "react";
 import { FocusSlotProvider, type FocusSlot } from "@/components/ui/focus-slot";
+import {
+  FocusScrollRegionProvider,
+  useFocusScrollRegionReveal,
+} from "@/components/ui/focus-scroll-region";
 import type { SheetContentBridge } from "@/components/ui/sheet-content-bridge";
 import { ThorFocusRingLayer } from "../focus/thor-focus-ring";
 import { useThorFocusTrapBridge } from "../focus/thor-focus-scope";
@@ -25,8 +29,16 @@ import { ThorFocusTarget } from "../focus/thor-focus-target";
 /** `theme.borderRadius.md`: a menu row's own corners, so the ring takes the row's shape. */
 const MENU_ROW_RADIUS = 6;
 
-/** Rows register through the surface's slot; a row's own radius is all the ring needs from it. */
+/**
+ * Rows register through the surface's slot.
+ *
+ * Card 2: the sheet's scroll view is upstream's, and this wrapper sits above it on the far side of
+ * the portal, so a row past the sheet's fold is revealed by the scroll view's own published reveal
+ * (see `components/ui/focus-scroll-region.tsx`). Without one — a sheet with no scroll view — the
+ * row simply has no reveal, exactly as before.
+ */
 function useMenuRowFocusSlot(): FocusSlot {
+  const reveal = useFocusScrollRegionReveal();
   return useCallback<FocusSlot>(
     (spec, node) => (
       <ThorFocusTarget
@@ -34,11 +46,12 @@ function useMenuRowFocusSlot(): FocusSlot {
         onActivate={spec.onActivate}
         disabled={spec.disabled}
         radius={MENU_ROW_RADIUS}
+        scrollIntoView={reveal ?? undefined}
       >
         {node}
       </ThorFocusTarget>
     ),
-    [],
+    [reveal],
   );
 }
 
@@ -54,10 +67,10 @@ export function ThorMenuSheetFocus({
   const trapBridge = useThorFocusTrapBridge(active);
   const slot = useMenuRowFocusSlot();
   return (
-    <>
+    <FocusScrollRegionProvider>
       <FocusSlotProvider slot={slot}>{trapBridge(children)}</FocusSlotProvider>
       <ThorFocusRingLayer />
-    </>
+    </FocusScrollRegionProvider>
   );
 }
 

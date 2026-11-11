@@ -5,6 +5,10 @@ import React, { act, useCallback, useMemo } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Pressable } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type {
+  SidebarScrollNode,
+  SidebarScrollRegion,
+} from "@/components/sidebar/sidebar-row-focus";
 
 const navigateToWorkspaceMock = vi.fn();
 vi.mock("@/stores/navigation-active-workspace-store", () => ({
@@ -49,6 +53,7 @@ interface RecordedListProps {
     onLayout: () => void;
     focused: boolean;
   };
+  scrollRegion?: SidebarScrollRegion;
   listHeaderComponent?: React.ReactElement;
 }
 
@@ -224,6 +229,39 @@ describe("ConsoleWorkspacesTab", () => {
       agentId: "ag-7",
       workspaceId: "ws-project-a",
     });
+  });
+
+  it("hands the list a scroll region, so a row past the fold can be revealed", () => {
+    act(() => {
+      root?.render(
+        <ThorFocusScope root>
+          <ConsoleWorkspacesTab />
+        </ThorFocusScope>,
+      );
+    });
+
+    // The list attaches these to its own `ScrollView`; the reveal's arithmetic is the hook's own
+    // suite's, and this pins the tab handing them over at all.
+    const region = listProps.current?.scrollRegion;
+    expect(region?.setNode).toBeTypeOf("function");
+    expect(region?.onLayout).toBeTypeOf("function");
+    expect(region?.onScroll).toBeTypeOf("function");
+
+    const scrollTo = vi.fn();
+    const node: SidebarScrollNode = { scrollTo };
+    act(() => {
+      region?.setNode(node);
+    });
+    act(() => {
+      region?.onScroll({ nativeEvent: { contentOffset: { y: 0 } } });
+    });
+
+    const rowId = consoleRowFocusId("workspace-row:srv-1:ws-project-a");
+    act(() => thorFocus.move("down"));
+    expect(thorFocus.getSnapshot().focusedId).toBe(rowId);
+    // jsdom measures every view as a zero box, so no row is ever past the fold here: the reveal is
+    // wired and stays quiet, which is what a list with nothing to reveal does.
+    expect(scrollTo).not.toHaveBeenCalled();
   });
 
   it("is a blank page when there is nothing to list", () => {

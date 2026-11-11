@@ -54,6 +54,40 @@ export function useSidebarRowFocus(
   return register(input);
 }
 
+/**
+ * THOR(ux-11): what the cursor's reveal needs from a list's own scroller (card 2, the limit B and C
+ * left: a ring that walked past the fold stayed on a row nobody could see).
+ *
+ * The list keeps its own `ScrollView`; a surface hands in this region and the list attaches it, so
+ * nothing here knows which scroller it is — the sidebar's own screens pass nothing. The box the row
+ * has to fit into is measured by the surface's own frame, not by the scroller: the list's scroller
+ * is a nestable one (a gesture-handler wrapper), and what it hands back for measuring is not the
+ * viewport.
+ */
+export interface SidebarScrollNode {
+  scrollTo(options: { y: number; animated?: boolean }): void;
+}
+
+type MeasureCallback = (x: number, y: number, width: number, height: number) => void;
+
+/** What a surface measures: its own frame around the list, which is the box the row must fit in. */
+export interface SidebarScrollViewport {
+  measureInWindow(callback: MeasureCallback): void;
+}
+
+/** The one number a reveal needs from a scroll event; a real `NativeScrollEvent` carries more. */
+export interface SidebarScrollOffset {
+  nativeEvent: { contentOffset: { y: number } };
+}
+
+/** A surface's reveal, attached to the list's scroller. */
+export interface SidebarScrollRegion {
+  /** Callback ref rather than an object ref: the list passes it to whichever scroller it drew. */
+  setNode: (node: SidebarScrollNode | null) => void;
+  onLayout: () => void;
+  onScroll: (event: SidebarScrollOffset) => void;
+}
+
 /** The ids a surface's hook receives. Prefixing happens on the surface's side. */
 export const sidebarRowFocusId = {
   projectRow: (projectViewKey: string) => `project-row:${projectViewKey}`,
