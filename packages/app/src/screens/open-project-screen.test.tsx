@@ -11,6 +11,13 @@ import React from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+// The unistyles test stub resolves breakpoint values once, when the module's styles are created, so
+// the viewport has to be a phone's before `open-project-screen` is imported: that is what makes the
+// stylesheet's own `minHeight: { xs: 0, md: 132 }` resolve to its `xs` value here.
+vi.hoisted(() => {
+  Object.defineProperty(window, "innerWidth", { value: 390, configurable: true, writable: true });
+});
+
 vi.mock("expo-router", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   router: { push: vi.fn(), replace: vi.fn() },
@@ -112,6 +119,11 @@ describe("the start page on the dual-screen top screen", () => {
     expect(metrics.totalHeight).toBeLessThanOrEqual(TOP_SCREEN_HEIGHT);
   });
 
+  it("gives a tile the measured height the dual row assumes", () => {
+    render(<OpenProjectScreen />);
+    expect(screen.getByTestId("open-project-submit").style.minHeight).toBe("132px");
+  });
+
   it("draws no sidebar control and no extra copy", () => {
     render(<OpenProjectScreen />);
     // The header still names the page; the toggle inside it is gated by its own suite.
@@ -121,6 +133,13 @@ describe("the start page on the dual-screen top screen", () => {
 });
 
 describe("the start page on a single screen", () => {
+  it("keeps the stylesheet's own tile height, not the dual layout's 132dp", () => {
+    render(<OpenProjectScreen />);
+    // THOR(p2-31) audit: the dual layout's `minHeight` used to be applied in every mode, which gave
+    // a phone's tiles 132dp where upstream has 0 below the `md` breakpoint.
+    expect(screen.getByTestId("open-project-submit").style.minHeight).toBe("0px");
+  });
+
   it("keeps upstream's wrapped tile rows", () => {
     render(<OpenProjectScreen />);
     expect(tiles().style.flexWrap).toBe("wrap");

@@ -3409,8 +3409,9 @@ function WorkspaceScreenContent({
     [createTerminalMutation.isPending, pendingTerminalCreateInput],
   );
   const showCreateBrowserTab = getIsElectron();
-  // THOR(browser): the tab strip's "+" asks the lower screen for an address (card P2-15). The
-  // question lives on that screen, so a build without one offers no such row.
+  // THOR(browser): the tab strip's "+" opens a browser tab whose address bar takes the URL (card
+  // P2-15; THOR(p2-31) moved the typing to the upper screen's own address bar). Neither exists on a
+  // single screen, so a build without one offers no such row.
   const openBrowserUrl = useMemo(
     () => (isThorDualActive ? requestOpenBrowserUrl : undefined),
     [isThorDualActive],

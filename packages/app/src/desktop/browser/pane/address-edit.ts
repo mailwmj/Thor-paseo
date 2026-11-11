@@ -37,6 +37,17 @@ export interface BrowserAddressEditInput {
 }
 
 /**
+ * THOR(p2-31): whether a navigation step belongs in the tab's record.
+ *
+ * The placeholder document a blank tab sits on is not a page: writing it into the record would rename
+ * the tab the entry opened. Only the dual-screen top screen has such tabs, so a single screen follows
+ * every navigation it always did, `about:blank` included.
+ */
+export function tracksBrowserNavigation(input: { url: string; addressEditable: boolean }): boolean {
+  return !(input.addressEditable && input.url === BLANK_BROWSER_URL);
+}
+
+/**
  * A blank tab shows no address: naming the placeholder document the WebView sits on would read as a
  * page the person opened.
  */

@@ -11,7 +11,11 @@ import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { normalizeBrowserAddress } from "@/dual-screen/console/browser-address";
 import { BLANK_BROWSER_URL } from "@/dual-top-pages";
-import { displayBrowserAddress, useBrowserAddressEdit } from "./address-edit";
+import {
+  displayBrowserAddress,
+  tracksBrowserNavigation,
+  useBrowserAddressEdit,
+} from "./address-edit";
 
 function renderEdit(input: { url?: string; editable?: boolean; requested?: boolean }) {
   const onCommit = vi.fn();
@@ -35,6 +39,23 @@ describe("displayBrowserAddress", () => {
     expect(displayBrowserAddress("https://devbox.example.ts.net/app")).toBe(
       "https://devbox.example.ts.net/app",
     );
+  });
+});
+
+describe("tracksBrowserNavigation", () => {
+  it("skips the placeholder document only on the dual-screen top screen", () => {
+    // THOR(p2-31) audit: the skip used to be unconditional, so a single screen's tab stopped
+    // following a navigation to about:blank (url, title and back state all froze).
+    expect(tracksBrowserNavigation({ url: BLANK_BROWSER_URL, addressEditable: true })).toBe(false);
+    expect(tracksBrowserNavigation({ url: BLANK_BROWSER_URL, addressEditable: false })).toBe(true);
+  });
+
+  it("always tracks a real page", () => {
+    for (const addressEditable of [true, false]) {
+      expect(
+        tracksBrowserNavigation({ url: "https://devbox.example.ts.net/app", addressEditable }),
+      ).toBe(true);
+    }
   });
 });
 

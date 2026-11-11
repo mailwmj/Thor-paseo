@@ -182,7 +182,13 @@ function HostError({ serverId, label }: { serverId: string; label: string }) {
   ) : null;
 }
 
-/** THOR(p2-31): the row the tiles were measured for — one row on the dual-screen top screen. */
+/**
+ * THOR(p2-31): the row the tiles were measured for — one row on the dual-screen top screen.
+ *
+ * `dual` gates every override the dual layout adds, so a single screen keeps `styles.tile` exactly as
+ * upstream wrote it: its own `minHeight: { xs: 0, md: 132 }` (which is 0 below the 600dp breakpoint)
+ * and its own 220dp width.
+ */
 interface HomeTileMetrics {
   dual: boolean;
   minHeight: number;
@@ -218,7 +224,9 @@ function HomeTile({
   const pressableStyle = useCallback(
     ({ pressed }: { pressed: boolean }) => [
       styles.tile,
-      { minHeight: metrics.minHeight },
+      // THOR(p2-31): the minimal height is the dual layout's; applying it unconditionally would give
+      // a phone's tiles 132dp where upstream has 0 below the `md` breakpoint.
+      metrics.dual ? { minHeight: metrics.minHeight } : null,
       metrics.dual ? styles.tileInRow : null,
       hovered && styles.tileHovered,
       pressed && styles.tilePressed,

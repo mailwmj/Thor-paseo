@@ -92,14 +92,17 @@ const styles = StyleSheet.create((theme) => ({
     backgroundColor: theme.colors.accent,
     borderColor: theme.colors.accent,
   },
-  // A card in the dual row takes an equal third of the measure, and its label truncates rather than
-  // wrapping the row taller than the screen it was sized for.
+  // THOR(p2-31): a card in the dual row takes an equal third of the measure, and its label shrinks
+  // rather than wrapping the row taller than the screen it was sized for. Both are gated on the dual
+  // layout so a single screen keeps upstream's stacked cards and its own text layout.
   actionButtonRow: {
     flex: 1,
     flexBasis: 0,
   },
-  actionText: {
+  actionTextInRow: {
     flexShrink: 1,
+  },
+  actionText: {
     color: theme.colors.foreground,
     fontSize: theme.fontSize.base,
     fontWeight: theme.fontWeight.medium,
@@ -364,7 +367,10 @@ export function WelcomeScreen() {
   );
 }
 
-/** The card's own vertical padding and whether it shares a row with its siblings (P2-31). */
+/**
+ * THOR(p2-31): the card's own vertical padding and whether it shares a row with its siblings. `grow`
+ * is only true on the dual-screen top screen; a single screen renders the stack it always did.
+ */
 interface WelcomeActionMetrics {
   paddingVertical: number;
   grow: boolean;
@@ -388,8 +394,12 @@ function WelcomeActionButton({ action, metrics }: WelcomeActionButtonProps) {
     [action.primary, metrics.grow, metrics.paddingVertical],
   );
   const textStyle = useMemo(
-    () => [styles.actionText, action.primary ? styles.actionTextPrimary : null],
-    [action.primary],
+    () => [
+      styles.actionText,
+      metrics.grow ? styles.actionTextInRow : null,
+      action.primary ? styles.actionTextPrimary : null,
+    ],
+    [action.primary, metrics.grow],
   );
   return (
     <Pressable style={buttonStyle} onPress={action.onPress} testID={action.testID}>

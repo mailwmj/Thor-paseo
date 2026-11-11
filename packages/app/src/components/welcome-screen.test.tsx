@@ -73,6 +73,11 @@ function actionsContainer(): HTMLElement {
   return screen.getByTestId("welcome-actions");
 }
 
+/** The label of the primary card; `t` is stubbed to the key, so the text is the key itself. */
+function actionLabel(): HTMLElement {
+  return screen.getByText("pairing.connectionMethods.scanQr.title");
+}
+
 function versionLabel(): HTMLElement {
   return screen.getByText(/0\.0\.0-test/);
 }
@@ -116,6 +121,12 @@ describe("WelcomeScreen on the dual-screen top screen", () => {
     expect(versionLabel().style.marginTop).toBe("16px");
   });
 
+  it("shrinks a card's label inside the row it shares", () => {
+    render(<WelcomeScreen />);
+    // THOR(p2-31) audit: `flexShrink` used to sit on `styles.actionText` for every mode.
+    expect(actionLabel().style.flexShrink).toBe("1");
+  });
+
   it("draws no sidebar control", () => {
     render(<WelcomeScreen />);
     expect(screen.queryByTestId("menu-button")).toBeNull();
@@ -128,6 +139,12 @@ describe("WelcomeScreen on a single screen", () => {
     // No override at all: the actions block is the stylesheet's own, which is a column by default.
     expect(actionsContainer().style.flexDirection).not.toBe("row");
     expect(parseFloat(actionsContainer().style.maxWidth)).toBe(420);
+  });
+
+  it("leaves the card labels their upstream layout", () => {
+    render(<WelcomeScreen />);
+    // No `flexShrink` override: the label is the stylesheet's own text, as before P2-31.
+    expect(actionLabel().style.flexShrink).toBe("");
   });
 
   it("keeps upstream's vertical rhythm", () => {

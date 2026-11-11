@@ -277,16 +277,3 @@ export const normalizeThorBrowserAddress: typeof import("./dual-screen/console/b
         require("./dual-screen/console/browser-address") as typeof import("./dual-screen/console/browser-address")
       ).normalizeBrowserAddress
     : () => null;
-
-/**
- * THOR(p2-31) item 5: both "open a URL" entries — the lower screen's "more" tile and the command
- * palette's row — open a blank browser tab on the upper screen with its address bar ready. With the
- * switch off no entry offers this and the call is a no-op.
- */
-export function openThorUpperBrowserAddress(): void {
-  if (!THOR_DUAL_ENABLED) return;
-  // oxlint-disable-next-line import/no-commonjs -- Conditional require keeps dual-screen out of ordinary builds.
-  (
-    require("./dual-screen/console/open-browser-target") as typeof import("./dual-screen/console/open-browser-target")
-  ).openUpperBrowserAddressTarget();
-}

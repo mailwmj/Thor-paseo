@@ -10,12 +10,15 @@ import { PressHighlight } from "@/components/ui/press-highlight";
 import { EditingTextInput } from "@/components/ui/text-input";
 import { browserTabLabel } from "@/desktop/browser/store/state";
 import { useBrowserStore } from "@/desktop/browser/store";
-import { displayBrowserAddress, useBrowserAddressEdit } from "./address-edit";
+import {
+  displayBrowserAddress,
+  tracksBrowserNavigation,
+  useBrowserAddressEdit,
+} from "./address-edit";
 import { attachThorBrowserHistory, useUpperScrollSink } from "@/dual-overlays";
 // THOR(p2-31) item 5: the address bar is editable on the dual-screen top screen.
 import { useIsThorDualActive } from "@/dual-top-clean";
 import {
-  BLANK_BROWSER_URL,
   consumeThorBrowserAddressEdit,
   normalizeThorBrowserAddress,
   useThorBrowserAddressEditRequest,
@@ -129,9 +132,10 @@ export function BrowserPane({ browserId }: BrowserPaneProps) {
 
   const handleNavigationChange = useCallback(
     (state: WebViewNavigation) => {
-      // THOR(p2-31) item 5: a tab opened for its address bar sits on the placeholder document until
-      // something is typed. That is not a page, so it does not rename the tab it was opened as.
-      if (state.url === BLANK_BROWSER_URL) return;
+      // THOR(p2-31) item 5: on the dual-screen top screen the placeholder document a blank tab sits
+      // on is not a page and does not rename the tab. A single screen's record follows every
+      // navigation, `about:blank` included, exactly as upstream did.
+      if (!tracksBrowserNavigation({ url: state.url, addressEditable })) return;
       updateBrowser(browserId, {
         url: state.url,
         // A page without a title still needs a name in the tab strip: the host it came from.
@@ -140,7 +144,7 @@ export function BrowserPane({ browserId }: BrowserPaneProps) {
         canGoForward: state.canGoForward,
       });
     },
-    [browserId, updateBrowser],
+    [addressEditable, browserId, updateBrowser],
   );
 
   const handleError = useCallback(() => {
