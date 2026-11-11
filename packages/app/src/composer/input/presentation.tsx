@@ -50,6 +50,8 @@ export function ComposerInputPresentation({
    * THOR(ux-v2 R-01): what the one-line dock ends in — the same disc the toolbar would show there.
    */
   singleLineTrailing,
+  /** THOR(p2-32): what the one-line dock keeps ahead of that disc, where the toolbar row is gone. */
+  singleLineLeading,
   showFullscreenButton,
   onEnter,
   overlay,
@@ -71,6 +73,7 @@ export function ComposerInputPresentation({
   inputLeading: ReactNode;
   singleLine?: boolean;
   singleLineTrailing?: ReactNode;
+  singleLineLeading?: ReactNode;
   showFullscreenButton: boolean;
   onEnter: () => void;
   overlay: ReactNode;
@@ -163,8 +166,13 @@ export function ComposerInputPresentation({
             ) : null}
           </View>
           {/* THOR(compact-actions, ux-v2 R-01): the one-line dock keeps its trailing disc inside
-              the box. */}
-          {singleLine && !fullscreen ? (singleLineTrailing ?? send) : null}
+              the box, and THOR(p2-32) whatever the toolbar row would have put ahead of it. */}
+          {singleLine && !fullscreen ? (
+            <>
+              {singleLineLeading}
+              {singleLineTrailing ?? send}
+            </>
+          ) : null}
           {fullscreen || singleLine ? null : toolbar}
         </View>
       </ComposerFullscreenBody>

@@ -10,6 +10,7 @@ import Svg, { Circle } from "react-native-svg";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
+import { useFloatingPanelLowerSurface } from "@/components/ui/floating-panel-portal";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { isNative } from "@/constants/platform";
@@ -166,6 +167,10 @@ export function ContextWindowMeter({
   const popoverWidth = Math.min(USAGE_POPOVER_WIDTH, width - 24);
   // Compact screens open the details in a sheet, which can hold a pressable Refresh.
   const isCompact = useIsCompactFormFactor();
+  // THOR(p2-32): the lower Thor surface cannot take the sheet (its `Modal` presents on the upper
+  // screen) and `useIsCompactFormFactor` reports the upper display's breakpoint here, so this tree
+  // always opens in the tooltip, which already renders into that surface's own portal host.
+  const onLowerSurface = useFloatingPanelLowerSurface();
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const openSheet = useCallback(() => setIsSheetOpen(true), []);
   const closeSheet = useCallback(() => setIsSheetOpen(false), []);
@@ -213,7 +218,7 @@ export function ContextWindowMeter({
     ? t("contextWindow.accessibility", { percentage: context.percentage })
     : t("contextWindow.accessibilityNoData");
 
-  if (isCompact) {
+  if (isCompact && !onLowerSurface) {
     return (
       <>
         <Pressable

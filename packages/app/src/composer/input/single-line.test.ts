@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveOneLineDock } from "./single-line";
+import { resolveOneLineDock, showsContextMeterInDock } from "./single-line";
 
 const resting = {
   forced: false,
@@ -40,5 +40,19 @@ describe("resolveOneLineDock (UX-v2 card R-01)", () => {
         attachmentCount: 1,
       }),
     ).toBe(true);
+  });
+});
+
+describe("showsContextMeterInDock (P2-32)", () => {
+  it("keeps the context meter in the resting one-line dock", () => {
+    expect(showsContextMeterInDock({ oneLine: true, requestedByCard: false })).toBe(true);
+  });
+
+  it("leaves it out while a request card owns the page", () => {
+    expect(showsContextMeterInDock({ oneLine: true, requestedByCard: true })).toBe(false);
+  });
+
+  it("leaves it to the toolbar row when the dock is not one line", () => {
+    expect(showsContextMeterInDock({ oneLine: false, requestedByCard: false })).toBe(false);
   });
 });

@@ -43,7 +43,7 @@ import {
   type ToolbarGlyph,
   toolbarSlot,
 } from "@/components/ui/control-geometry";
-import { resolveOneLineDock } from "@/composer/input/single-line";
+import { resolveOneLineDock, showsContextMeterInDock } from "@/composer/input/single-line";
 import { usePanelStore, type MobilePanelView } from "@/stores/panel-store";
 import { usePointerCapabilities } from "@/hooks/pointer-capabilities";
 import { useShallow } from "zustand/shallow";
@@ -2746,6 +2746,14 @@ function ComposerContentImpl({
                   textReplacement={textReplacement}
                   submitLabel={submitLabel}
                   singleLine={oneLineDock}
+                  // THOR(p2-32): the toolbar row is gone in the one-line dock, so the context meter
+                  // it carries rides beside the disc instead. A request card's dock stays as lean
+                  // as the 11-10 decision left it.
+                  singleLineLeading={
+                    showsContextMeterInDock({ oneLine: oneLineDock, requestedByCard: singleLine })
+                      ? beforeVoiceContent
+                      : null
+                  }
                 />
               </RenderProfile>
               <Combobox

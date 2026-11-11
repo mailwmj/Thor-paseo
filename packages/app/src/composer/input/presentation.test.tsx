@@ -13,11 +13,12 @@ const SURFACE = <div data-testid="surface" />;
 const TOOLBAR = <div data-testid="toolbar" />;
 const SEND = <div data-testid="send" />;
 const TRAILING = <div data-testid="trailing" />;
+const LEADING = <div data-testid="leading" />;
 const ATTACHMENTS = <div data-testid="attachments" />;
 const INPUT_WRAPPER_REF = React.createRef<React.ComponentRef<typeof View>>();
 function noop(): void {}
 
-function draw(singleLine: boolean, trailing?: React.ReactNode) {
+function draw(singleLine: boolean, trailing?: React.ReactNode, leading?: React.ReactNode) {
   const { container } = render(
     <ComposerInputPresentation
       fullscreen={false}
@@ -35,6 +36,7 @@ function draw(singleLine: boolean, trailing?: React.ReactNode) {
       inputLeading={null}
       singleLine={singleLine}
       singleLineTrailing={trailing}
+      singleLineLeading={leading}
       showFullscreenButton={false}
       onEnter={noop}
       overlay={null}
@@ -71,5 +73,29 @@ describe("ComposerInputPresentation", () => {
     const container = draw(false, TRAILING);
     expect(container.querySelector('[data-testid="trailing"]')).toBeNull();
     expect(container.querySelector('[data-testid="toolbar"]')).toBeTruthy();
+  });
+
+  // THOR(p2-32): the one-line dock hides the toolbar row, so whatever the toolbar would have put
+  // ahead of its voice disc has to live in the box to stay reachable.
+  it("keeps the one-line dock's leading content ahead of its disc", () => {
+    const container = draw(true, TRAILING, LEADING);
+    const leading = container.querySelector('[data-testid="leading"]');
+    const trailing = container.querySelector('[data-testid="trailing"]');
+    expect(leading).toBeTruthy();
+    expect(trailing).toBeTruthy();
+    expect(
+      leading!.compareDocumentPosition(trailing!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("draws nothing ahead of the disc when the dock names no leading content", () => {
+    const container = draw(true, TRAILING);
+    expect(container.querySelector('[data-testid="leading"]')).toBeNull();
+    expect(container.querySelector('[data-testid="trailing"]')).toBeTruthy();
+  });
+
+  it("leaves the leading content out of the full layout", () => {
+    const container = draw(false, TRAILING, LEADING);
+    expect(container.querySelector('[data-testid="leading"]')).toBeNull();
   });
 });

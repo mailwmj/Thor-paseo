@@ -19,3 +19,19 @@ export function resolveOneLineDock(input: {
   if (!input.collapseWhenIdle) return false;
   return !input.inputFocused && !input.hasText && input.attachmentCount === 0;
 }
+
+/**
+ * THOR(p2-32): whether the one-line dock keeps the context meter beside its disc.
+ *
+ * The one-line dock hides the toolbar row, which is where the meter normally sits. Only the resting
+ * dock shows it again: a request card owns the page and keeps the dock as lean as the 11-10 decision
+ * left it, and a dock that is not one line still has its toolbar row.
+ */
+export function showsContextMeterInDock(input: {
+  /** The dock's resolved shape (`resolveOneLineDock`). */
+  oneLine: boolean;
+  /** A request card forced that shape. */
+  requestedByCard: boolean;
+}): boolean {
+  return input.oneLine && !input.requestedByCard;
+}

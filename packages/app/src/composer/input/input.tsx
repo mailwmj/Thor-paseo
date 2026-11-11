@@ -171,6 +171,12 @@ export interface MessageInputProps {
    * The lower screen's dock takes this shape while a request card owns the page; nothing else does.
    */
   singleLine?: boolean;
+  /**
+   * THOR(p2-32): what rides beside the one-line dock's disc, ahead of it — the toolbar row's own
+   * `beforeVoiceContent` when the dock merely rests one line, and null while a request card owns the
+   * page or the dock is full height.
+   */
+  singleLineLeading?: React.ReactNode;
   surfaceHeight?: number;
   submissionError?: React.ReactNode;
   value: string;
@@ -2441,6 +2447,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
           attachmentSlot={attachmentSlot}
           inputLeading={inputLeading}
           singleLine={props.singleLine}
+          singleLineLeading={props.singleLineLeading}
           singleLineTrailing={singleLineTrailing}
           showFullscreenButton={shouldShowFullscreenControl(
             isCompact,
