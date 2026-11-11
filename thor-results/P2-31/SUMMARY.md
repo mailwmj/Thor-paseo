@@ -1,6 +1,6 @@
 # P2-31 上屏页面适配（`p2-31-top-pages`）
 
-基线 `origin/thor` = `ad7940c9f`。worktree `.thor-tmp/p2-31`（`npm ci`，未借主工作区 `node_modules`）。代码提交 `df3713752`（本文随后单独提交）。
+基线 `origin/thor` = `ad7940c9f`。worktree `.thor-tmp/p2-31`（`npm ci`，未借主工作区 `node_modules`）。代码提交 `df3713752` + `10aa7bea5`（地址栏空白页不改标签名），本文为 `f59ec4cb7`。
 没碰设备、没跑 adb、没改注册表/daemon 配置；没碰 `key-table.ts`、按键、原生和 `sidebar-workspace-menu.tsx`。
 
 | #   | 项                  | 结果               | 证据 / 依据                                                                                                                                                                            |
