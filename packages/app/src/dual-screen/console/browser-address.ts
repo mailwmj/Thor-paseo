@@ -1,14 +1,11 @@
 /**
- * THOR(browser): the addresses the lower screen's "open URL" entry accepts, and the recent list it
- * offers (P2-15).
+ * THOR(browser): the addresses the upper screen's browser tab accepts (P2-15).
  *
- * The upper screen's browser tab loads whatever this returns, so it is lenient about what a person
- * types (no scheme, a bare `host:port`) and strict about what a WebView can open: only `http:` and
- * `https:`, and never an empty or scheme-less address.
+ * The tab loads whatever this returns, so it is lenient about what a person types (no scheme, a bare
+ * `host:port`) and strict about what a WebView can open: only `http:` and `https:`, and never an
+ * empty or scheme-less address. THOR(p2-31): the address is typed in the tab's own address bar now,
+ * so the recent-address list that followed the lower screen's page is gone with it.
  */
-
-/** How many addresses the lower screen offers back as candidates. */
-export const RECENT_ADDRESS_LIMIT = 5;
 
 const HTTP_PROTOCOLS = new Set(["http:", "https:"]);
 
@@ -63,16 +60,4 @@ function withScheme(trimmed: string): string | null {
 function defaultScheme(trimmed: string): "http://" | "https://" {
   const explicitPort = /^[^/?#]+:\d+(?:[/?#]|$)/.test(trimmed);
   return LOOPBACK_HOST.test(trimmed) || explicitPort ? "http://" : "https://";
-}
-
-/**
- * The recent list after visiting `address`: newest first, one entry per address, never longer than
- * `RECENT_ADDRESS_LIMIT`. Addresses arrive normalized, so two visits to the same page are the same
- * string and the comparison stays a plain equality.
- */
-export function rememberRecentAddress(
-  recent: readonly string[],
-  address: string,
-): readonly string[] {
-  return [address, ...recent.filter((entry) => entry !== address)].slice(0, RECENT_ADDRESS_LIMIT);
 }

@@ -23,6 +23,9 @@ import { openExternalUrl } from "@/utils/open-external-url";
 import { isFdroidBuild } from "@/constants/build-profile";
 import { isWeb, isNative } from "@/constants/platform";
 import { isElectronRuntime } from "@/desktop/host";
+// THOR(p2-31): the dual-screen top page adapters (welcome bands, dual-active gate).
+import { useIsThorDualActive } from "@/dual-top-clean";
+import { resolveTopWelcomeLayout } from "@/dual-top-pages";
 
 interface WelcomeAction {
   key: "scan-qr" | "direct-connection" | "remote-ssh" | "paste-pairing-link";
@@ -89,7 +92,14 @@ const styles = StyleSheet.create((theme) => ({
     backgroundColor: theme.colors.accent,
     borderColor: theme.colors.accent,
   },
+  // A card in the dual row takes an equal third of the measure, and its label truncates rather than
+  // wrapping the row taller than the screen it was sized for.
+  actionButtonRow: {
+    flex: 1,
+    flexBasis: 0,
+  },
   actionText: {
+    flexShrink: 1,
     color: theme.colors.foreground,
     fontSize: theme.fontSize.base,
     fontWeight: theme.fontWeight.medium,
@@ -161,6 +171,10 @@ function useAnyHostOnline(serverIds: string[]): string | null {
 
 export function WelcomeScreen() {
   const { theme } = useUnistyles();
+  // THOR(p2-31): the top screen is a landscape 832×468dp and the upstream column is 565dp tall, so
+  // its third card falls off the bottom edge. `dual-top-pages` measures both arrangements: the dual
+  // one puts the three cards in the row the extra width allows and tightens the rhythm around them.
+  const topLayout = resolveTopWelcomeLayout({ dualActive: useIsThorDualActive() });
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -249,9 +263,62 @@ export function WelcomeScreen() {
     });
   }
 
+  // The standard values are the stylesheet's own (`spacing[6]` above and below, the extra inset
+  // under it); the dual ones come from the layout model.
   const scrollContentContainerStyle = useMemo(
-    () => [styles.container, { paddingBottom: theme.spacing[6] + insets.bottom }],
-    [theme.spacing, insets.bottom],
+    () => [
+      styles.container,
+      {
+        padding: topLayout.containerPadding,
+        paddingBottom: topLayout.containerPadding + insets.bottom,
+      },
+    ],
+    [topLayout.containerPadding, insets.bottom],
+  );
+  // Every override below is the dual layout's: with the switch off, or on one screen, these are the
+  // stylesheet's own styles, untouched.
+  const copyBlockStyle = useMemo(
+    () =>
+      topLayout.dual
+        ? [styles.copyBlock, { marginBottom: topLayout.copyMarginBottom }]
+        : styles.copyBlock,
+    [topLayout.copyMarginBottom, topLayout.dual],
+  );
+  const actionsStyle = useMemo(
+    () =>
+      topLayout.dual
+        ? [
+            styles.actions,
+            {
+              maxWidth: topLayout.actionsMaxWidth,
+              flexDirection: topLayout.actionsDirection,
+              gap: topLayout.actionGap,
+            },
+          ]
+        : styles.actions,
+    [topLayout.actionsMaxWidth, topLayout.actionGap, topLayout.actionsDirection, topLayout.dual],
+  );
+  const settingsStyle = useMemo(
+    () =>
+      topLayout.dual
+        ? [styles.settingsButton, { marginTop: topLayout.settingsMarginTop }]
+        : styles.settingsButton,
+    [topLayout.dual, topLayout.settingsMarginTop],
+  );
+  const versionStyle = useMemo(
+    () =>
+      topLayout.dual
+        ? [styles.versionLabel, { marginTop: topLayout.versionMarginTop }]
+        : styles.versionLabel,
+    [topLayout.dual, topLayout.versionMarginTop],
+  );
+  const actionButtonMetrics = useMemo(
+    () => ({
+      paddingVertical: topLayout.actionPaddingVertical,
+      // Three cards share the row, so each one takes an equal third of the measure.
+      grow: topLayout.actionsDirection === "row",
+    }),
+    [topLayout.actionPaddingVertical, topLayout.actionsDirection],
   );
 
   return (
@@ -263,8 +330,8 @@ export function WelcomeScreen() {
         testID="welcome-screen"
       >
         <View style={styles.content}>
-          <PaseoLogo size={96} />
-          <View style={styles.copyBlock}>
+          <PaseoLogo size={topLayout.logoSize} />
+          <View style={copyBlockStyle}>
             <Text style={styles.title}>{t("onboarding.title")}</Text>
             <Text style={styles.subtitle}>{t("onboarding.subtitle")}</Text>
             {isNative ? (
@@ -275,9 +342,9 @@ export function WelcomeScreen() {
             ) : null}
           </View>
 
-          <View style={styles.actions}>
+          <View style={actionsStyle} testID="welcome-actions">
             {actions.map((action) => (
-              <WelcomeActionButton key={action.key} action={action} />
+              <WelcomeActionButton key={action.key} action={action} metrics={actionButtonMetrics} />
             ))}
           </View>
 
@@ -285,28 +352,40 @@ export function WelcomeScreen() {
             variant="ghost"
             leftIcon={Settings}
             onPress={handleOpenSettings}
-            style={styles.settingsButton}
+            style={settingsStyle}
             testID="welcome-open-settings"
           >
             {t("onboarding.actions.settings")}
           </Button>
         </View>
-        <Text style={styles.versionLabel}>{appVersionText}</Text>
+        <Text style={versionStyle}>{appVersionText}</Text>
       </ScrollView>
     </View>
   );
 }
 
-interface WelcomeActionButtonProps {
-  action: WelcomeAction;
+/** The card's own vertical padding and whether it shares a row with its siblings (P2-31). */
+interface WelcomeActionMetrics {
+  paddingVertical: number;
+  grow: boolean;
 }
 
-function WelcomeActionButton({ action }: WelcomeActionButtonProps) {
+interface WelcomeActionButtonProps {
+  action: WelcomeAction;
+  metrics: WelcomeActionMetrics;
+}
+
+function WelcomeActionButton({ action, metrics }: WelcomeActionButtonProps) {
   const { theme } = useUnistyles();
   const Icon = action.icon;
   const buttonStyle = useMemo(
-    () => [styles.actionButton, action.primary ? styles.actionButtonPrimary : null],
-    [action.primary],
+    () => [
+      styles.actionButton,
+      { paddingVertical: metrics.paddingVertical },
+      metrics.grow ? styles.actionButtonRow : null,
+      action.primary ? styles.actionButtonPrimary : null,
+    ],
+    [action.primary, metrics.grow, metrics.paddingVertical],
   );
   const textStyle = useMemo(
     () => [styles.actionText, action.primary ? styles.actionTextPrimary : null],

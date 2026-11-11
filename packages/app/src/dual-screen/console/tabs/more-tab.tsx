@@ -27,6 +27,7 @@ import { useThorFocusable } from "../../focus/thor-focus-scope";
 import { useConsoleTabStore, type ConsoleMoreSubpage } from "../console-tab-store";
 import { ConsoleGitTab } from "../console-git-tab";
 import { ConsolePageHeader } from "../console-page-header";
+import { openUpperBrowserAddressTarget } from "../open-browser-target";
 import { MoreFilesPage } from "./files-page";
 
 /**
@@ -49,14 +50,12 @@ interface MoreEntryBase {
 type MoreEntry =
   /** Opens a page under this list. */
   | (MoreEntryBase & { id: LowerMorePage; opens: "subpage" })
-  /** Opens an upstream surface on the upper screen, which owns its route and its layout. */
-  | (MoreEntryBase & { id: "search" | "settings"; opens: "upper" })
   /**
-   * THOR(browser): asks for an address on this screen and opens a browser tab with it (card
-   * P2-15). It is a row of this list like "主机" and "历史", and it keeps the screen it was
-   * entered from.
+   * Opens a surface on the upper screen, which owns its route, its layout or its tab: the search
+   * palette, the settings screen, and — THOR(p2-31) item 5, by user decision 11-11 — the browser
+   * tab whose address bar takes the URL.
    */
-  | (MoreEntryBase & { id: "browserUrl"; opens: "ask" });
+  | (MoreEntryBase & { id: "search" | "settings" | "browserUrl"; opens: "upper" });
 
 /**
  * P2-UX 3b: the lower screen's "More" tab. Entries reuse the upstream i18n labels so the wording
@@ -80,7 +79,7 @@ const MORE_ENTRIES: readonly MoreEntry[] = [
   },
   { id: "hosts", labelKey: "sidebar.actions.hosts", icon: Server, opens: "subpage" },
   { id: "settings", labelKey: "sidebar.actions.settings", icon: Settings, opens: "upper" },
-  { id: "browserUrl", labelKey: "console.browser.openUrl", icon: Globe, opens: "ask" },
+  { id: "browserUrl", labelKey: "console.browser.openUrl", icon: Globe, opens: "upper" },
 ] as const;
 
 function entryFor(page: LowerMorePage): MoreEntryBase {
@@ -122,7 +121,9 @@ export function ConsoleMoreTab() {
         return;
       }
       if (entry.id === "browserUrl") {
-        useConsoleTabStore.getState().openUrlPrompt();
+        // THOR(p2-31) item 5: the tile stays an entry of this list, but the address is typed on the
+        // upper screen, in the tab it opens. This screen keeps the list it was on.
+        openUpperBrowserAddressTarget();
         return;
       }
       openSettingsRoot();

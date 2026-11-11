@@ -49,11 +49,6 @@ export interface ConsoleTabState {
    * the conversation page it replaces the active tab's content and leaves the tab itself alone.
    */
   newAgentPicker: boolean;
-  /**
-   * The lower screen's "open URL" page (P2-15). The address it takes opens a browser tab on the
-   * upper screen, so like the picker it is a page over the active tab, not a tab of its own.
-   */
-  urlPrompt: boolean;
   setActiveTab: (tab: ConsoleTabIdInput) => void;
   /** Switches to "more" and remembers the subpage so P2-26 can open it directly. */
   openMoreSubpage: (subpage: ConsoleMoreSubpage) => void;
@@ -62,8 +57,6 @@ export interface ConsoleTabState {
   closeConversation: () => void;
   openNewAgentPicker: () => void;
   closeNewAgentPicker: () => void;
-  openUrlPrompt: () => void;
-  closeUrlPrompt: () => void;
   reset: () => void;
 }
 
@@ -88,17 +81,15 @@ export const useConsoleTabStore = create<ConsoleTabState>((set) => ({
   moreSubpage: null,
   conversation: null,
   newAgentPicker: false,
-  urlPrompt: false,
   // A tab is always entered from the tab bar, which means its own surface: the subpage, the
-  // conversation, the picker and the URL page are cleared here, and `openMoreSubpage`/
-  // `openConversation`/`openNewAgentPicker`/`openUrlPrompt` are the only ways in.
+  // conversation and the picker are cleared here, and `openMoreSubpage`/`openConversation`/
+  // `openNewAgentPicker` are the only ways in.
   setActiveTab: (tab) =>
     set({
       activeTab: migrateConsoleTabId(tab),
       moreSubpage: null,
       conversation: null,
       newAgentPicker: false,
-      urlPrompt: false,
     }),
   openMoreSubpage: (subpage) =>
     set({
@@ -106,22 +97,17 @@ export const useConsoleTabStore = create<ConsoleTabState>((set) => ({
       moreSubpage: subpage,
       conversation: null,
       newAgentPicker: false,
-      urlPrompt: false,
     }),
   setMoreSubpage: (subpage) => set({ moreSubpage: subpage }),
-  openConversation: (conversation) =>
-    set({ conversation, newAgentPicker: false, urlPrompt: false }),
+  openConversation: (conversation) => set({ conversation, newAgentPicker: false }),
   closeConversation: () => set({ conversation: null }),
-  openNewAgentPicker: () => set({ newAgentPicker: true, conversation: null, urlPrompt: false }),
+  openNewAgentPicker: () => set({ newAgentPicker: true, conversation: null }),
   closeNewAgentPicker: () => set({ newAgentPicker: false }),
-  openUrlPrompt: () => set({ urlPrompt: true, conversation: null, newAgentPicker: false }),
-  closeUrlPrompt: () => set({ urlPrompt: false }),
   reset: () =>
     set({
       activeTab: DEFAULT_TAB,
       moreSubpage: null,
       conversation: null,
       newAgentPicker: false,
-      urlPrompt: false,
     }),
 }));

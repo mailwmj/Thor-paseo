@@ -8,6 +8,8 @@ import { selectIsAgentListOpen, usePanelStore } from "@/stores/panel-store";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { getShortcutOs } from "@/utils/shortcut-platform";
 import { useHasWindowChromeObstruction, useOwnsWindowChromeCorner } from "@/utils/desktop-window";
+// THOR(p2-31): dual-screen mode hides the sidebar control with the sidebar it opens.
+import { resolveThorCleanSidebarControlsEnabled, useIsThorDualActive } from "@/dual-top-clean";
 import {
   extraMutedIconColorMapping,
   iconButtonChromeGlyphSize,
@@ -96,15 +98,34 @@ function SidebarMenuToggleButton({
   );
 }
 
+/**
+ * THOR(p2-31): the top screen keeps no sidebar, so the control that opens one is not drawn there —
+ * pressing it did nothing (`app/_layout.tsx` swallows the toggle in dual-screen mode), and the icon
+ * still read as an offer. `resolveThorCleanSidebarControlsEnabled` is the same gate the window
+ * chrome uses, so the two cannot disagree.
+ */
+function useThorHidesSidebarControl(): boolean {
+  const isDualActive = useIsThorDualActive();
+  return !resolveThorCleanSidebarControlsEnabled({
+    isDualActive,
+    controlsEnabled: true,
+  });
+}
+
 export function SidebarMenuToggle({ style, ...props }: SidebarMenuToggleProps = {}) {
   const isMobile = useIsCompactFormFactor();
   const ownsTopLeft = useOwnsWindowChromeCorner("top-left");
   const hasTopLeftWindowControls = useHasWindowChromeObstruction("top-left");
+  const hideForThor = useThorHidesSidebarControl();
   const resolvedStyle = useMemo(() => [styles.leadingToggle, style], [style]);
   const placeholderStyle = useMemo(
     () => [headerIconSlotStyle.slot, resolvedStyle],
     [resolvedStyle],
   );
+
+  if (hideForThor) {
+    return null;
+  }
 
   if (!isMobile && !ownsTopLeft) {
     return null;
@@ -123,6 +144,10 @@ export function SidebarMenuToggle({ style, ...props }: SidebarMenuToggleProps = 
 
 export function WindowSidebarMenuToggle({ style, ...props }: SidebarMenuToggleProps = {}) {
   const resolvedStyle = useMemo(() => [styles.leadingToggle, style], [style]);
+  const hideForThor = useThorHidesSidebarControl();
+  if (hideForThor) {
+    return null;
+  }
   return (
     <SidebarMenuToggleButton
       {...props}

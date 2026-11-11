@@ -15,7 +15,6 @@ import { ApprovalTakeoverHost } from "./approval/approval-takeover-host";
 import { BottomConversationPage } from "./conversation/bottom-conversation";
 import { openBottomConversation } from "./conversation/open-conversation";
 import { ConsoleNewAgentPicker } from "./new-agent-picker";
-import { OpenUrlPrompt } from "./open-url-prompt";
 import { startNewAgentDraft } from "./open-new-agent-draft";
 import { HomeReminderRow, reminderRowFocusId } from "./home-reminder-row";
 import { useConsoleReminders, consoleAlertTone, type ConsoleReminder } from "./reminders-model";
@@ -41,8 +40,6 @@ export function ConsoleShell() {
   const conversation = useConsoleTabStore((state) => state.conversation);
   const newAgentPicker = useConsoleTabStore((state) => state.newAgentPicker);
   const closeNewAgentPicker = useConsoleTabStore((state) => state.closeNewAgentPicker);
-  const urlPrompt = useConsoleTabStore((state) => state.urlPrompt);
-  const closeUrlPrompt = useConsoleTabStore((state) => state.closeUrlPrompt);
   const remindersResult = useConsoleReminders();
 
   // UX-v2 card R1-01: the cursor's remembered position belongs to this page; a switch drops it.
@@ -120,10 +117,6 @@ export function ConsoleShell() {
       // P2-UX D5: the workspace picked here is where the draft goes, and `startNewAgentDraft` also
       // leaves the lower editor on the tab that first instruction is typed into.
       return <ConsoleNewAgentPicker onSelect={startNewAgentDraft} onClose={closeNewAgentPicker} />;
-    }
-    if (urlPrompt) {
-      // THOR(browser): the address typed here opens a browser tab on the upper screen (P2-15).
-      return <OpenUrlPrompt onClose={closeUrlPrompt} />;
     }
     if (activeTab === "input") {
       return renderInputTab();

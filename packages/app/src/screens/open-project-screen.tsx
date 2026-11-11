@@ -1,5 +1,5 @@
 import { useHosts, useHostRuntimeLastError } from "@/runtime/host-runtime";
-import { useCallback, useEffect, useState, type ComponentType } from "react";
+import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
 import { useTranslation } from "react-i18next";
 import { View, Text, Pressable, ScrollView } from "react-native";
 import { StyleSheet, useUnistyles } from "react-native-unistyles";
@@ -21,6 +21,9 @@ import {
 import { useLocalDaemonServerId } from "@/hooks/use-is-local-daemon";
 import { PairDeviceModal } from "@/desktop/components/pair-device-modal";
 import { buildSettingsHostSectionRoute } from "@/utils/host-routes";
+// THOR(p2-31) item 1: the dual-screen top screen's start page (the reported cut-off tile row).
+import { useIsThorDualActive } from "@/dual-top-clean";
+import { resolveTopStartPageLayout } from "@/dual-top-pages";
 
 const WINDOW_CONTENT_DATASET = { "window-content": "" };
 
@@ -36,6 +39,49 @@ export function OpenProjectScreen() {
   const [isPairDeviceOpen, setIsPairDeviceOpen] = useState(false);
 
   const isCompactLayout = useIsCompactFormFactor();
+  // THOR(p2-31) item 1: three 220dp tiles wrap into two rows of 132dp inside upstream's 452dp
+  // measure, and with the logo, paddings and the community row that is 524dp of content — taller than
+  // the top screen's 468dp, which cut the last tile off. `dual-top-pages` measures both arrangements;
+  // the dual one puts the tiles in the single row the 832dp width allows.
+  const topLayout = resolveTopStartPageLayout({ dualActive: useIsThorDualActive() });
+  // Every override below is the dual layout's: with the switch off, or on one screen, these are the
+  // stylesheet's own styles, untouched.
+  const contentStyle = useMemo(
+    () =>
+      topLayout.dual
+        ? [
+            styles.content,
+            {
+              padding: topLayout.contentPadding,
+              paddingTop: topLayout.contentPadding,
+            },
+          ]
+        : styles.content,
+    [topLayout.contentPadding, topLayout.dual],
+  );
+  const logoStyle = useMemo(
+    () =>
+      topLayout.dual ? [styles.logo, { marginBottom: topLayout.logoMarginBottom }] : styles.logo,
+    [topLayout.dual, topLayout.logoMarginBottom],
+  );
+  const tilesStyle = useMemo(
+    () =>
+      topLayout.dual
+        ? [
+            styles.tiles,
+            {
+              marginTop: topLayout.tilesMarginTop,
+              maxWidth: topLayout.tilesMaxWidth,
+              flexWrap: "nowrap" as const,
+            },
+          ]
+        : styles.tiles,
+    [topLayout.dual, topLayout.tilesMarginTop, topLayout.tilesMaxWidth],
+  );
+  const tileMetrics = useMemo(
+    () => ({ dual: topLayout.dual, minHeight: topLayout.tileMinHeight }),
+    [topLayout.dual, topLayout.tileMinHeight],
+  );
 
   useEffect(() => {
     if (!isCompactLayout) {
@@ -67,20 +113,21 @@ export function OpenProjectScreen() {
         contentContainerStyle={styles.scrollContent}
         dataSet={WINDOW_CONTENT_DATASET}
       >
-        <View style={styles.content}>
-          <View style={styles.logo}>
+        <View style={contentStyle}>
+          <View style={logoStyle}>
             <PaseoLogo size={52} />
           </View>
           {hosts.map((host) => (
             <HostError key={host.serverId} serverId={host.serverId} label={host.label} />
           ))}
-          <View style={styles.tiles}>
+          <View style={tilesStyle} testID="open-project-tiles">
             <HomeTile
               icon={FolderOpen}
               title={t("openProject.tiles.addProject.title")}
               description={t("openProject.tiles.addProject.description")}
               onPress={handleOpenPicker}
               testID="open-project-submit"
+              metrics={tileMetrics}
               accent
             />
             <HomeTile
@@ -89,6 +136,7 @@ export function OpenProjectScreen() {
               description={t("openProject.tiles.importSession.description")}
               onPress={importSession.open}
               testID="open-project-import-session"
+              metrics={tileMetrics}
             />
             <HomeTile
               icon={Plug}
@@ -96,6 +144,7 @@ export function OpenProjectScreen() {
               description={t("openProject.tiles.setupProviders.description")}
               onPress={handleOpenProviders}
               testID="open-project-setup-providers"
+              metrics={tileMetrics}
             />
             {localServerId ? (
               <HomeTile
@@ -104,6 +153,7 @@ export function OpenProjectScreen() {
                 description={t("openProject.tiles.pairDevice.description")}
                 onPress={handleOpenPairDevice}
                 testID="open-project-pair-device"
+                metrics={tileMetrics}
               />
             ) : null}
           </View>
@@ -132,16 +182,31 @@ function HostError({ serverId, label }: { serverId: string; label: string }) {
   ) : null;
 }
 
+/** THOR(p2-31): the row the tiles were measured for — one row on the dual-screen top screen. */
+interface HomeTileMetrics {
+  dual: boolean;
+  minHeight: number;
+}
+
 interface HomeTileProps {
   icon: ComponentType<{ size: number; color: string }>;
   title: string;
   description: string;
   onPress: () => void;
   testID?: string;
+  metrics: HomeTileMetrics;
   accent?: boolean;
 }
 
-function HomeTile({ icon: Icon, title, description, onPress, testID, accent }: HomeTileProps) {
+function HomeTile({
+  icon: Icon,
+  title,
+  description,
+  onPress,
+  testID,
+  metrics,
+  accent,
+}: HomeTileProps) {
   // useUnistyles is acceptable here: leaf component, off the hot path (home screen renders once).
   const { theme } = useUnistyles();
   const [hovered, setHovered] = useState(false);
@@ -153,10 +218,12 @@ function HomeTile({ icon: Icon, title, description, onPress, testID, accent }: H
   const pressableStyle = useCallback(
     ({ pressed }: { pressed: boolean }) => [
       styles.tile,
+      { minHeight: metrics.minHeight },
+      metrics.dual ? styles.tileInRow : null,
       hovered && styles.tileHovered,
       pressed && styles.tilePressed,
     ],
-    [hovered],
+    [hovered, metrics.dual, metrics.minHeight],
   );
 
   return (
@@ -225,6 +292,12 @@ const styles = StyleSheet.create((theme) => ({
     borderColor: theme.colors.border,
     borderRadius: theme.borderRadius.xl,
     gap: theme.spacing[3],
+  },
+  // THOR(p2-31): in the dual row every tile takes an equal share of the wider measure.
+  tileInRow: {
+    flex: 1,
+    flexBasis: 0,
+    width: "auto",
   },
   tileHovered: {
     backgroundColor: theme.colors.surface2,

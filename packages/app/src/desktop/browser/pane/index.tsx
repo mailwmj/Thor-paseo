@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Linking, Text, View } from "react-native";
 import { WebView, type WebViewNavigation } from "react-native-webview";
 import { useTranslation } from "react-i18next";
@@ -7,9 +7,18 @@ import { ArrowLeft, RotateCw } from "lucide-react-native";
 import { useRetainedPanelActive } from "@/components/retained-panel";
 import { Button } from "@/components/ui/button";
 import { PressHighlight } from "@/components/ui/press-highlight";
+import { EditingTextInput } from "@/components/ui/text-input";
 import { browserTabLabel } from "@/desktop/browser/store/state";
 import { useBrowserStore } from "@/desktop/browser/store";
+import { displayBrowserAddress, useBrowserAddressEdit } from "./address-edit";
 import { attachThorBrowserHistory, useUpperScrollSink } from "@/dual-overlays";
+// THOR(p2-31) item 5: the address bar is editable on the dual-screen top screen.
+import { useIsThorDualActive } from "@/dual-top-clean";
+import {
+  consumeThorBrowserAddressEdit,
+  normalizeThorBrowserAddress,
+  useThorBrowserAddressEditRequest,
+} from "@/dual-top-pages";
 import { ICON_SIZE, type Theme } from "@/styles/theme";
 import { isHttpUrl } from "@/utils/http-url";
 
@@ -27,21 +36,55 @@ interface BrowserPaneProps {
  *
  * The desktop pane drives an Electron `<webview>`; this one is a `react-native-webview` that loads
  * the record's address and keeps the same record current, so the tab strip, the tab's label and the
- * lower screen's binding need no second browser model. The address row is read-only by design: the
- * two ways to change the page are the reload and back buttons here and the lower screen's "open URL"
- * page, which opens a new tab.
+ * lower screen's binding need no second browser model.
+ *
+ * THOR(p2-31) item 5: the address row is editable in dual-screen mode (user decision 11-11 moved
+ * "open a URL" from the lower screen to here). Tapping the address opens it for typing — on a tab
+ * that is already showing a page as well as on a blank one the lower entries open — and Enter loads
+ * the typed address in this tab. With the switch off, or on a single screen, the row is read-only
+ * exactly as it was: the ways to change the page are the back and reload buttons.
  */
 export function BrowserPane({ browserId }: BrowserPaneProps) {
   const { t } = useTranslation();
   const browser = useBrowserStore((state) => state.browsersById[browserId] ?? null);
   const updateBrowser = useBrowserStore((state) => state.updateBrowser);
   const isActive = useRetainedPanelActive();
+  const addressEditable = useIsThorDualActive();
   const webviewRef = useRef<WebView | null>(null);
   // The address the tab was opened with. Navigations update the record, and following the record
   // would reload the page on every step it takes.
   const initialUrlRef = useRef<string | null>(null);
   initialUrlRef.current ??= browser?.url ?? null;
-  const source = useMemo(() => ({ uri: initialUrlRef.current ?? "" }), []);
+  // The address this pane is showing. It changes only when somebody types a new one: following the
+  // record would reload the page on every step the page itself takes.
+  const [loadUrl, setLoadUrl] = useState<string>(initialUrlRef.current ?? "");
+  const source = useMemo(() => ({ uri: loadUrl }), [loadUrl]);
+  const editRequested = useThorBrowserAddressEditRequest(browserId);
+  const onRequestTaken = useCallback(() => {
+    consumeThorBrowserAddressEdit(browserId);
+  }, [browserId]);
+  const commitAddress = useCallback(
+    (nextUrl: string) => {
+      setLoadUrl(nextUrl);
+      updateBrowser(browserId, {
+        url: nextUrl,
+        title: "",
+        isLoading: true,
+        lastError: null,
+        canGoBack: false,
+        canGoForward: false,
+      });
+    },
+    [browserId, updateBrowser],
+  );
+  const address = useBrowserAddressEdit({
+    url: browser?.url ?? "",
+    editable: addressEditable,
+    requested: editRequested,
+    onRequestTaken,
+    normalize: normalizeThorBrowserAddress,
+    onCommit: commitAddress,
+  });
 
   // THOR(right-stick): the stick scrolls the page itself. A WebView is its own scroll container, so
   // the sink is one call into the page rather than a native scroll view (card P2-14b).
@@ -117,7 +160,31 @@ export function BrowserPane({ browserId }: BrowserPaneProps) {
   }, []);
 
   const url = browser?.url ?? "";
-  const lastError = browser?.lastError ?? null;
+  // Upstream's row is the address as text. THOR(p2-31) item 5: in dual-screen mode the same row is a
+  // control that opens the editor in its place, so a tab that is already showing a page can be sent
+  // somewhere else without opening another one.
+  function renderAddressText() {
+    const text = (
+      <Text style={styles.address} numberOfLines={1} testID="thor-browser-address">
+        {addressEditable ? displayBrowserAddress(url) : url}
+      </Text>
+    );
+    if (!addressEditable) return text;
+    return (
+      <PressHighlight
+        accessibilityRole="button"
+        accessibilityLabel={t("console.browser.addressPlaceholder")}
+        onPress={address.beginEdit}
+        testID="thor-browser-address-open"
+        style={styles.addressTarget}
+      >
+        {text}
+      </PressHighlight>
+    );
+  }
+  const lastError = address.rejected
+    ? t("console.browser.invalidAddress")
+    : (browser?.lastError ?? null);
   const backAccessibilityState = useMemo(() => ({ disabled: !canGoBack }), [canGoBack]);
 
   return (
@@ -134,9 +201,26 @@ export function BrowserPane({ browserId }: BrowserPaneProps) {
         >
           <ThemedArrowLeft size={ICON_SIZE.md} uniProps={addressIconMapping} />
         </PressHighlight>
-        <Text style={styles.address} numberOfLines={1} testID="thor-browser-address">
-          {url}
-        </Text>
+        {address.draft === null ? (
+          renderAddressText()
+        ) : (
+          <EditingTextInput
+            autoFocus
+            initialValue={address.draft}
+            onChangeText={address.change}
+            onSubmitEditing={address.submit}
+            onBlur={address.cancel}
+            accessibilityLabel={t("console.browser.addressPlaceholder")}
+            placeholder={t("console.browser.addressPlaceholder")}
+            placeholderTextColor={styles.addressPlaceholder.color}
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="url"
+            returnKeyType="go"
+            style={styles.addressInput}
+            testID="thor-browser-address-input"
+          />
+        )}
         <PressHighlight
           accessibilityRole="button"
           accessibilityLabel={t("workspace.browser.controls.refresh")}
@@ -217,6 +301,28 @@ const styles = StyleSheet.create((theme) => ({
     flex: 1,
     minWidth: 0,
     fontSize: theme.fontSize.sm,
+    color: theme.colors.foregroundMuted,
+  },
+  // The address as a control: same row, same type, one touch target around it.
+  addressTarget: {
+    flex: 1,
+    minWidth: 0,
+    height: 32,
+    justifyContent: "center",
+    paddingHorizontal: theme.spacing[1],
+    borderRadius: theme.borderRadius.md,
+  },
+  // The editor replaces the row's text in place, so the row does not move while it is typed into.
+  addressInput: {
+    flex: 1,
+    minWidth: 0,
+    height: 32,
+    paddingVertical: 0,
+    paddingHorizontal: theme.spacing[1],
+    color: theme.colors.foreground,
+    fontSize: theme.fontSize.sm,
+  },
+  addressPlaceholder: {
     color: theme.colors.foregroundMuted,
   },
   errorRow: {

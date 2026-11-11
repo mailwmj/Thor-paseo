@@ -121,17 +121,18 @@ export const attachThorBrowserHistory: typeof import("./dual-screen/console/brow
     : attachBrowserHistoryOff;
 
 /**
- * THOR(browser): the lower screen's "open URL" page, asked for from an upper-screen entry (the
- * command palette's row). A no-op with the switch off, where the caller never offers the row.
+ * THOR(browser): "open a URL", asked for from an upper-screen entry (the command palette's row).
+ *
+ * THOR(p2-31) item 5: the address is typed on the upper screen now, in the address bar of the browser
+ * tab this opens (user decision 11-11), so this no longer asks the lower screen for one. A no-op with
+ * the switch off, where the caller never offers the row.
  */
 export function requestOpenBrowserUrl(): void {
   if (!THOR_DUAL_ENABLED) return;
   // oxlint-disable-next-line import/no-commonjs -- Conditional require keeps dual-screen out of ordinary builds.
   (
-    require("./dual-screen/console/console-tab-store") as typeof import("./dual-screen/console/console-tab-store")
-  ).useConsoleTabStore
-    .getState()
-    .openUrlPrompt();
+    require("./dual-screen/console/open-browser-target") as typeof import("./dual-screen/console/open-browser-target")
+  ).openUpperBrowserAddressTarget();
 }
 
 export const useUpperScrollSink: typeof import("./dual-screen/keys/upper-scroll-sink").useUpperScrollSink =

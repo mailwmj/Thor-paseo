@@ -13,11 +13,11 @@ const LABELS: Record<string, string> = {
 const scripts: WorkspaceScriptPayload[] = [];
 
 const spies = vi.hoisted(() => ({
-  openBrowserTarget: vi.fn(),
+  openUpperBrowserUrl: vi.fn(),
 }));
 
 vi.mock("../open-browser-target", () => ({
-  openBrowserTarget: (url: string) => spies.openBrowserTarget(url),
+  openUpperBrowserUrl: (url: string) => spies.openUpperBrowserUrl(url),
 }));
 
 vi.mock("@/stores/session-store-hooks", () => ({
@@ -66,7 +66,7 @@ function service(overrides: Partial<WorkspaceScriptPayload>): WorkspaceScriptPay
 let unpublish: (() => void) | null = null;
 
 beforeEach(() => {
-  spies.openBrowserTarget.mockClear();
+  spies.openUpperBrowserUrl.mockClear();
   scripts.length = 0;
   unpublish = visibleWorkspaceStore.publish({
     selection: { serverId: "host", workspaceId: "ws" },
@@ -92,7 +92,7 @@ describe("FilesServices", () => {
     const row = screen.getByTestId("console-more-files-service-web");
     expect(row.textContent).toBe("webdaemon-host:5173");
     fireEvent.click(row);
-    expect(spies.openBrowserTarget).toHaveBeenCalledWith("http://daemon-host:5173");
+    expect(spies.openUpperBrowserUrl).toHaveBeenCalledWith("http://daemon-host:5173");
   });
 
   it("leaves out a service whose only address is the daemon's localhost proxy", () => {
@@ -119,7 +119,7 @@ describe("FilesServices", () => {
     const row = screen.getByTestId("console-more-files-service-web");
     expect(row.textContent).toBe("webweb.tailnet.ts.net");
     fireEvent.click(row);
-    expect(spies.openBrowserTarget).toHaveBeenCalledWith("https://web.tailnet.ts.net");
+    expect(spies.openUpperBrowserUrl).toHaveBeenCalledWith("https://web.tailnet.ts.net");
   });
 
   it("keeps the reachable rows while dropping the local-only ones", () => {

@@ -166,6 +166,7 @@ describe("upstream overlay imports", () => {
       if (specifier.includes("picker-focus")) return "mock-picker-focus";
       if (specifier.includes("bottom-confirm-dialog")) return "mock-bottom-confirm-dialog";
       if (specifier.includes("console-tab-store")) return "mock-console-tab-store";
+      if (specifier.includes("console/open-browser-target")) return "mock-open-browser-target";
       if (specifier.includes("conversation/flash")) return "mock-conversation-flash";
       if (specifier.includes("top/workspace-identity")) return "mock-top-workspace-identity";
       if (specifier.includes("top/draft-mirror-store")) return "mock-draft-mirror-store";
@@ -216,11 +217,17 @@ describe("upstream overlay imports", () => {
               activeTab = "more";
               moreSubpage = subpage;
             },
-            // THOR(browser): the palette's "open URL" row opens this page (card P2-15).
-            openUrlPrompt: vi.fn(),
           }),
         },
       },
+      loaded: true,
+    };
+
+    // THOR(p2-31) item 5: the palette's "open URL" row opens an upper browser tab now.
+    const openUpperBrowserAddressTarget = vi.fn(() => ({ opened: true, browserId: "b-1" }));
+    cache["mock-open-browser-target"] = {
+      id: "mock-open-browser-target",
+      exports: { openUpperBrowserAddressTarget },
       loaded: true,
     };
 
@@ -299,6 +306,9 @@ describe("upstream overlay imports", () => {
       expect(overlays.ThorTopDraftMirror).toBe(ThorTopDraftMirrorStub);
       // THOR(right-stick): the stick reaches the stream's scroll sink through the same bridge.
       expect(overlays.useUpperScrollSink).toBe(useUpperScrollSink);
+      // THOR(p2-31) item 5: "open URL" reaches the upper browser tab through the same bridge.
+      overlays.requestOpenBrowserUrl();
+      expect(openUpperBrowserAddressTarget).toHaveBeenCalledTimes(1);
       // THOR(browser): B's browser history reaches the same module through the same bridge.
       expect(overlays.attachThorBrowserHistory).toBe(attachBrowserHistory);
       // THOR(speech): the lower screen's mic reaches the system recognizer through the same bridge.
@@ -326,6 +336,7 @@ describe("upstream overlay imports", () => {
       delete cache["mock-picker-focus"];
       delete cache["mock-bottom-confirm-dialog"];
       delete cache["mock-console-tab-store"];
+      delete cache["mock-open-browser-target"];
       delete cache["mock-conversation-flash"];
       delete cache["mock-top-workspace-identity"];
       delete cache["mock-draft-mirror-store"];

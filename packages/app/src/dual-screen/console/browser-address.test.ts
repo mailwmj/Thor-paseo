@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  RECENT_ADDRESS_LIMIT,
-  normalizeBrowserAddress,
-  rememberRecentAddress,
-} from "./browser-address";
+import { normalizeBrowserAddress } from "./browser-address";
 
 describe("normalizeBrowserAddress", () => {
   it("keeps an address that already carries a scheme a browser can open", () => {
@@ -40,30 +36,5 @@ describe("normalizeBrowserAddress", () => {
     expect(normalizeBrowserAddress("mailto:someone@example.com")).toBeNull();
     expect(normalizeBrowserAddress("file:///sdcard/page.html")).toBeNull();
     expect(normalizeBrowserAddress("javascript:alert(1)")).toBeNull();
-  });
-});
-
-describe("rememberRecentAddress", () => {
-  it("puts the newest address first", () => {
-    expect(rememberRecentAddress(["https://a.example/"], "https://b.example/")).toEqual([
-      "https://b.example/",
-      "https://a.example/",
-    ]);
-  });
-
-  it("moves a repeated address to the front instead of listing it twice", () => {
-    expect(
-      rememberRecentAddress(["https://a.example/", "https://b.example/"], "https://b.example/"),
-    ).toEqual(["https://b.example/", "https://a.example/"]);
-  });
-
-  it("keeps the list at the limit the lower screen offers", () => {
-    let recent: readonly string[] = [];
-    for (let index = 0; index < RECENT_ADDRESS_LIMIT + 3; index += 1) {
-      recent = rememberRecentAddress(recent, `https://host${index}.example/`);
-    }
-    expect(recent).toHaveLength(RECENT_ADDRESS_LIMIT);
-    expect(recent[0]).toBe(`https://host${RECENT_ADDRESS_LIMIT + 2}.example/`);
-    expect(recent).not.toContain("https://host0.example/");
   });
 });

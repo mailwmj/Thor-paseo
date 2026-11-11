@@ -52,19 +52,6 @@ vi.mock("@/dual-screen/console/new-agent-picker", () => ({
   },
 }));
 
-// The URL page's own suite is the page; the shell only decides when it stands in for the tab
-// content. The probe hands its close callback back so a test can answer for the user.
-const urlPromptMock = vi.hoisted(() => ({
-  onClose: null as null | (() => void),
-}));
-
-vi.mock("@/dual-screen/console/open-url-prompt", () => ({
-  OpenUrlPrompt: ({ onClose }: { onClose: () => void }) => {
-    urlPromptMock.onClose = onClose;
-    return <div data-testid="console-open-url" />;
-  },
-}));
-
 // THOR(ux-11 C): a reminder row now carries its workspace's menu button, which reads the toast host
 // the real lower screen provides. The button's own behavior is that menu's suite.
 vi.mock("@/contexts/toast-context", () => ({
@@ -828,25 +815,6 @@ describe("ConsoleShell", () => {
     // The dock measures the rail and the input frame and lays the page out above them; a strip of
     // its own would be a second reservation the dock knows nothing about.
     expect(container?.querySelector('[data-testid="console-reserved-input-area"]')).toBeNull();
-  });
-
-  it("stands the URL page in for the tab content while it is open", () => {
-    setSessionStoreState([], []);
-    act(() => {
-      root?.render(<ConsoleShell />);
-    });
-
-    act(() => {
-      useConsoleTabStore.getState().openUrlPrompt();
-    });
-
-    expect(container?.querySelector('[data-testid="console-open-url"]')).not.toBeNull();
-    expect(useConsoleTabStore.getState().activeTab).toBe("input");
-
-    act(() => {
-      urlPromptMock.onClose?.();
-    });
-    expect(useConsoleTabStore.getState().urlPrompt).toBe(false);
   });
 
   it("stands the workspace picker in for the tab content while it is open", () => {

@@ -25,6 +25,8 @@ import {
 import { TitlebarDragRegion } from "@/components/desktop/titlebar-drag-region";
 import { MenuHeader } from "@/components/headers/menu-header";
 import { useIsCompactFormFactor } from "@/constants/layout";
+// THOR(p2-31) item 2: on the dual-screen top screen the draft's editor is the lower screen's.
+import { useIsThorDualActive } from "@/dual-top-clean";
 import { useToast } from "@/contexts/toast-context";
 import { useAgentInputDraft } from "@/composer/draft/input-draft";
 import { useForgeSearchQuery } from "@/git/use-forge-search-query";
@@ -117,6 +119,7 @@ import {
 import { buildNewWorkspaceProjectIconTargets } from "./new-workspace/project-icon-targets";
 import { useNewWorkspaceProjectPicker } from "./new-workspace/project-picker";
 import { useNewWorkspaceForm } from "./new-workspace/form";
+import { NewWorkspaceEditorArea } from "./new-workspace/editor-area";
 import { ImportSessionButton } from "./new-workspace/import-session-button";
 import { useImportSession } from "@/hooks/use-import-session";
 import {
@@ -265,6 +268,13 @@ interface SubmitDraftInput {
 type NewWorkspaceComposerState = NonNullable<
   ReturnType<typeof useAgentInputDraft>["composerState"]
 >;
+
+/**
+ * THOR(p2-31) item 2: the draft tab the dual-screen top screen lands on after it creates a
+ * workspace. `prepareWorkspaceTab` turns the "new" placeholder into a fresh draft id, so every
+ * created workspace gets its own draft and the lower composer always has one editor to type into.
+ */
+const NEW_DRAFT_TAB_TARGET: WorkspaceTabTarget = { kind: "draft", draftId: "new" };
 
 interface WorkspaceDraftSubmissionConfig {
   cwd: string;
@@ -860,6 +870,11 @@ export function NewWorkspaceScreen({
   const queryClient = useQueryClient();
   const { t } = useTranslation();
   const isCompact = useIsCompactFormFactor();
+  // THOR(p2-31) item 2: P2-UX.md §3a-5 — a new agent is a draft tab, and the draft's editor is the
+  // lower screen's composer. The top screen keeps the setup fields and the action that creates the
+  // workspace; it does not draw an editor of its own. With the switch off (or on one screen) this is
+  // false and nothing below changes.
+  const isThorDualTop = useIsThorDualActive();
   const toast = useToast();
   const composerEditing = useNewWorkspaceComposerEditing();
   const { leaveFullscreen } = composerEditing;
@@ -1315,7 +1330,13 @@ export function NewWorkspaceScreen({
               }
               outcome = "navigated";
               leaveFullscreen();
-              navigateToWorkspace({ serverId: targetServerId, workspaceId });
+              navigateToWorkspace({
+                serverId: targetServerId,
+                workspaceId,
+                // THOR(p2-31) item 2: the first instruction is typed on the lower screen, into the
+                // draft tab this lands on (P2-UX D5), instead of in a composer up here.
+                ...(isThorDualTop ? { target: NEW_DRAFT_TAB_TARGET } : {}),
+              });
             },
           });
           // Nothing navigated, so this screen may still be mounted under another route. Release
@@ -1364,6 +1385,7 @@ export function NewWorkspaceScreen({
       ensureWorkspace,
       forkDraftSetup,
       isStillOnCreateScreen,
+      isThorDualTop,
       launchTarget,
       leaveFullscreen,
       selectedServerId,
@@ -1536,6 +1558,27 @@ export function NewWorkspaceScreen({
   const importSession = useImportSession({ serverId: selectedServerId });
 
   const isComposerFullscreen = composerEditing.isFullscreen(isTerminalLaunch);
+  // THOR(p2-31) item 2: with the editor on the lower screen there is nothing to type here, so the
+  // action that used to be the composer's submit button becomes a button of its own. A chat launch
+  // creates the workspace and lands on its draft tab; a terminal launch is the same launch the
+  // composer submits, with the empty prompt a blank terminal takes.
+  const handleDualCreate = useCallback(() => {
+    if (isTerminalLaunch) {
+      void handleSubmitTerminalLaunch();
+      return;
+    }
+    void handleSubmitNewWorkspace({
+      text: "",
+      attachments: [],
+      cwd: selectedSourceDirectory ?? "",
+    });
+  }, [
+    handleSubmitNewWorkspace,
+    handleSubmitTerminalLaunch,
+    isTerminalLaunch,
+    selectedSourceDirectory,
+  ]);
+
   const composer = isTerminalLaunch ? (
     <Composer
       key="terminal"
@@ -1605,7 +1648,17 @@ export function NewWorkspaceScreen({
         formStack={formStack}
         onImportSession={importSession.open}
       >
-        {composer}
+        <NewWorkspaceEditorArea
+          dualTop={isThorDualTop}
+          createLabel={
+            isTerminalLaunch ? t("newWorkspace.launch.submit") : t("newWorkspace.create")
+          }
+          pending={isPending}
+          createTestID="new-workspace-dual-create"
+          onCreate={handleDualCreate}
+        >
+          {composer}
+        </NewWorkspaceEditorArea>
         {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : null}
       </NewWorkspaceLayout>
       {importSession.sheet}

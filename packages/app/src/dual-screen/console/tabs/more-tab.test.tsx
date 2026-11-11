@@ -27,6 +27,7 @@ const spies = vi.hoisted(() => ({
   openWorkspaceTargetAtLocation: vi.fn(),
   openHostOverview: vi.fn(),
   openSettingsRoot: vi.fn(),
+  openUpperBrowserAddressTarget: vi.fn(() => ({ opened: true, browserId: "browser-1" })),
   fileExplorer: [] as {
     serverId: string;
     workspaceId?: string | null;
@@ -37,6 +38,10 @@ const spies = vi.hoisted(() => ({
 
 vi.mock("@/workspace-tabs/open-beside", () => ({
   openWorkspaceTargetAtLocation: (input: unknown) => spies.openWorkspaceTargetAtLocation(input),
+}));
+
+vi.mock("../open-browser-target", () => ({
+  openUpperBrowserAddressTarget: () => spies.openUpperBrowserAddressTarget(),
 }));
 
 vi.mock("@/navigation/settings-navigation", () => ({
@@ -115,6 +120,7 @@ beforeEach(() => {
   spies.openWorkspaceTargetAtLocation.mockClear();
   spies.openHostOverview.mockClear();
   spies.openSettingsRoot.mockClear();
+  spies.openUpperBrowserAddressTarget.mockClear();
   spies.fileExplorer.length = 0;
   useConsoleTabStore.getState().reset();
   useConsoleTabStore.getState().setActiveTab("more");
@@ -190,20 +196,22 @@ describe("ConsoleMoreTab entry list", () => {
 
   it("marks only the entries that leave this screen with the corner arrow", () => {
     render(<ConsoleMoreTab />);
-    for (const id of ["search", "settings"]) {
+    // THOR(p2-31) item 5: the URL entry hands the address to the upper screen now, so it leaves
+    // this screen like search and settings do.
+    for (const id of ["search", "settings", "browserUrl"]) {
       expect(screen.getByTestId(`console-more-entry-${id}-upper`)).toBeTruthy();
     }
-    // THOR(browser): the address question stays on this screen, so it carries no corner arrow.
-    for (const id of ["git", "files", "history", "schedules", "hosts", "browserUrl"]) {
+    for (const id of ["git", "files", "history", "schedules", "hosts"]) {
       expect(screen.queryByTestId(`console-more-entry-${id}-upper`)).toBeNull();
     }
   });
 
-  it("asks for an address on this screen and opens no tab by itself (card P2-15)", () => {
+  it("sends the URL entry to the upper screen's browser tab and stays on this list (item 5)", () => {
     render(<ConsoleMoreTab />);
     press("console-more-entry-browserUrl");
 
-    expect(useConsoleTabStore.getState().urlPrompt).toBe(true);
+    // The tile is still the entry; the address is typed in the tab it opens (user decision 11-11).
+    expect(spies.openUpperBrowserAddressTarget).toHaveBeenCalledTimes(1);
     expect(useConsoleTabStore.getState().moreSubpage).toBeNull();
     expectEntryList();
   });

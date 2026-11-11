@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { __setThorDualActiveForTest } from "@/dual-top-clean";
+import { i18n } from "@/i18n/i18next";
+import { BLANK_BROWSER_URL } from "@/dual-top-pages";
 import { useBrowserStore } from "@/desktop/browser/store";
 import { useSessionStore, type Agent } from "@/stores/session-store";
 import {
@@ -9,8 +11,8 @@ import {
   type OpenWorkspaceTabInput,
 } from "@/stores/workspace-layout-store";
 import { resolveBottomComposerTarget } from "@/workspace-tabs/bottom-composer-target";
-import { useRecentAddressStore } from "./browser-recent-store";
-import { openBrowserTarget } from "./open-browser-target";
+import { openUpperBrowserAddressTarget } from "./open-browser-target";
+import { useBrowserAddressEditStore } from "../top/browser-address-edit";
 
 const SERVER_ID = "host";
 const WORKSPACE_ID = "ws-1";
@@ -65,20 +67,17 @@ function openTab(input: OpenWorkspaceTabInput) {
   return useWorkspaceLayoutStore.getState().openTab(input);
 }
 
-function focusedTabs() {
-  const layout = useWorkspaceLayoutStore.getState().layoutByWorkspace[WORKSPACE_KEY];
-  return layout ? collectAllTabs(layout.root) : [];
-}
-
 function browserTab() {
-  return focusedTabs().find((tab) => tab.target.kind === "browser") ?? null;
+  const layout = useWorkspaceLayoutStore.getState().layoutByWorkspace[WORKSPACE_KEY];
+  const tabs = layout ? collectAllTabs(layout.root) : [];
+  return tabs.find((tab) => tab.target.kind === "browser") ?? null;
 }
 
 beforeEach(() => {
   __setThorDualActiveForTest(true);
   useWorkspaceLayoutStore.setState({ layoutByWorkspace: {} });
   useBrowserStore.setState({ browsersById: {} });
-  useRecentAddressStore.setState({ addresses: [] });
+  useBrowserAddressEditStore.setState({ pendingBrowserId: null });
   useSessionStore.setState({ agentLastActivity: new Map() });
 });
 
@@ -86,32 +85,36 @@ afterEach(() => {
   __setThorDualActiveForTest(null);
 });
 
-describe("openBrowserTarget", () => {
-  it("opens a browser tab bound to the agent the upper screen was showing", () => {
+describe("openUpperBrowserAddressTarget", () => {
+  it("opens a blank tab bound to the agent the upper screen was showing", () => {
     openTab({
       workspaceKey: WORKSPACE_KEY,
       target: { kind: "agent", agentId: "a" },
       intent: "reveal",
     });
 
-    const result = openBrowserTarget("devbox.example.ts.net:3000", WORKSPACE);
+    const result = openUpperBrowserAddressTarget(WORKSPACE);
 
-    expect(result).toEqual({ opened: true, url: "http://devbox.example.ts.net:3000/" });
+    expect(result.opened).toBe(true);
     const tab = browserTab();
     if (!tab || tab.target.kind !== "browser") throw new Error("no browser tab was opened");
-    // The tab strip's label comes from the record; the lower editor's target from the binding.
-    expect(useBrowserStore.getState().browsersById[tab.target.browserId]?.url).toBe(
-      "http://devbox.example.ts.net:3000/",
-    );
+    // A tab that is only a place to type an address loads nothing and names itself.
+    expect(result.browserId).toBe(tab.target.browserId);
+    const record = useBrowserStore.getState().browsersById[tab.target.browserId];
+    expect(record?.url).toBe(BLANK_BROWSER_URL);
+    expect(record?.title).toBe(i18n.t("console.browser.openUrl"));
+    // The lower editor replies to the agent this tab was opened over (P2-UX D2).
     const layout = useWorkspaceLayoutStore.getState().layoutByWorkspace[WORKSPACE_KEY];
     expect(resolveBottomComposerTarget(layout)).toEqual({
       kind: "agent",
       tabId: tab.tabId,
       agentId: "a",
     });
-    expect(useRecentAddressStore.getState().addresses).toEqual([
-      "http://devbox.example.ts.net:3000/",
-    ]);
+  }, 30000);
+
+  it("asks the address bar of the tab it just opened to open for typing", () => {
+    const result = openUpperBrowserAddressTarget(WORKSPACE);
+    expect(useBrowserAddressEditStore.getState().pendingBrowserId).toBe(result.browserId);
   }, 30000);
 
   it("falls back to the workspace's most recently active top-level agent", () => {
@@ -132,33 +135,15 @@ describe("openBrowserTarget", () => {
       intent: "reveal",
     });
 
-    openBrowserTarget("https://devbox.example.ts.net/app", WORKSPACE);
+    openUpperBrowserAddressTarget(WORKSPACE);
 
     const layout = useWorkspaceLayoutStore.getState().layoutByWorkspace[WORKSPACE_KEY];
-    expect(resolveBottomComposerTarget(layout)?.kind).toBe("agent");
-    expect(resolveBottomComposerTarget(layout)).toMatchObject({ agentId: "newest" });
-  }, 30000);
-
-  it("opens nothing for an address a browser tab cannot load", () => {
-    openTab({
-      workspaceKey: WORKSPACE_KEY,
-      target: { kind: "agent", agentId: "a" },
-      intent: "reveal",
-    });
-
-    expect(openBrowserTarget("mailto:someone@example.com", WORKSPACE)).toEqual({
-      opened: false,
-      url: null,
-    });
-    expect(browserTab()).toBeNull();
-    expect(useRecentAddressStore.getState().addresses).toEqual([]);
+    expect(resolveBottomComposerTarget(layout)).toMatchObject({ kind: "agent", agentId: "newest" });
   }, 30000);
 
   it("opens nothing while the upper screen shows no workspace", () => {
-    expect(openBrowserTarget("https://devbox.example.ts.net/app")).toEqual({
-      opened: false,
-      url: "https://devbox.example.ts.net/app",
-    });
+    expect(openUpperBrowserAddressTarget()).toEqual({ opened: false, browserId: null });
     expect(useBrowserStore.getState().browsersById).toEqual({});
+    expect(useBrowserAddressEditStore.getState().pendingBrowserId).toBeNull();
   }, 30000);
 });

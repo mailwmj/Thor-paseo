@@ -14,7 +14,7 @@ import { density } from "@/styles/density";
 import { resolveWorkspaceScriptLink } from "@/utils/workspace-script-links";
 import type { WorkspaceScriptLinkTarget } from "@/utils/workspace-script-links";
 import { useVisibleWorkspace } from "../../shared/visible-workspace";
-import { openBrowserTarget } from "../open-browser-target";
+import { openUpperBrowserUrl } from "../open-browser-target";
 
 const selectScripts = (workspace: WorkspaceDescriptor) => workspace.scripts;
 
@@ -107,7 +107,7 @@ function ServiceEntryRow({
   accessibilityLabel: string;
 }) {
   const handlePress = useCallback(() => {
-    void openBrowserTarget(row.url);
+    void openUpperBrowserUrl(row.url);
   }, [row.url]);
   return (
     <PressHighlight
