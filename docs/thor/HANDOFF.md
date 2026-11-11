@@ -121,4 +121,5 @@
 - 通过后：合回 thor 和 ux-v2，打 `thor-v0.4.0` 标签，最终包存为 `artifacts/thor-v0.4.0.apk`；然后做 P2-19 第二阶段总验收。
 - 已知问题：冷启动第一次按 X 不弹键盘（IME 停在 display 0）；B 关对话页时偶尔撕裂帧。
 - 用户待办：在应用里手动删掉 P2-18 留下的离线 dev host。
-- 11-10 深夜：用户要求"把最新包打好装上"。编包会话的 Pi 进程中途退出，之后家里电脑关机，包没有编出来。明天第一件事：新开 DeepSeek 会话，从 `origin/v040-rc` 编 release 包、装到 Thor、核对 sha256、复制为 `artifacts/thor-v0.4.0.apk`、做最小冒烟（提示词照 11-10 最后那张"Build + install v040-rc"）。然后交给用户按九项清单实测。
+- 11-11：`UX-11-device` 和合并前修复已完成（agent `511d2659`），`origin/ux11-device` = `ad7940c9f`，用户同意后已快进合回 `thor` 和 `ux-v2`，未打标签。Thor 上和 `artifacts/thor-v0.4.0.apk` 是这个提交的包（sha256 `9e203e72…981f13115`）。报告 `thor-results/UX-11-device/SUMMARY.md`（第 22 行的 `d3c9d2c4…` 是修复前的包）。Haiku 对分支只读核对：`menu-surface.tsx` 没有 provider 时渲染树和 overlay 注册都与基线相同。
+- 待用户实测：十字键长按 A、上屏滚到底的底部留白、浏览器真实页面、通知、审批卡、右摇杆、UX-11 九项清单。实测通过后：打 `thor-v0.4.0` 标签，然后做 P2-19 第二阶段总验收。
