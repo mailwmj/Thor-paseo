@@ -12,6 +12,7 @@ import type {
   SidebarScrollNode,
   SidebarScrollViewport,
 } from "@/components/sidebar/sidebar-row-focus";
+import { thorFocus } from "../focus/focus-store";
 import { useConsoleListScroll } from "./console-list-scroll";
 
 /**
@@ -148,6 +149,30 @@ describe("useConsoleListScroll", () => {
     });
 
     expect(scrolls).toEqual([156]);
+  });
+
+  it("asks the cursor to measure again when the list's content changes size", () => {
+    const { node, viewport } = fakeScroller();
+    const remeasure = vi.spyOn(thorFocus, "remeasure");
+    const measure = vi.spyOn(viewport, "measureInWindow");
+    try {
+      act(() => {
+        current?.viewport.ref(viewport);
+        current?.scrollRegion.setNode(node);
+      });
+      measure.mockClear();
+
+      // A project collapsed under the ring: the rows moved without a press.
+      act(() => {
+        current?.scrollRegion.onContentSizeChange();
+      });
+
+      expect(measure).toHaveBeenCalled();
+      expect(remeasure).toHaveBeenCalledTimes(1);
+    } finally {
+      remeasure.mockRestore();
+      measure.mockRestore();
+    }
   });
 
   it("does nothing before the list has handed over its scroller", () => {

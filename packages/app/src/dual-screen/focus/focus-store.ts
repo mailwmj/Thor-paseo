@@ -282,6 +282,16 @@ export function createThorFocusStore() {
       };
     },
 
+    /**
+     * THOR(ux-11): something the cursor is standing on moved without a press — a list collapsed
+     * under the ring. Every stop measures again from where it is now, which is the same run a press
+     * asks for, so the ring cannot stay at the position the row left (the collapse card's
+     * "收起项目后焦点环画在头行上方").
+     */
+    remeasure() {
+      requestRemeasure();
+    },
+
     /** An element joined a page. Registering never moves the cursor: only a press does. */
     register(id: string, registration: ThorFocusRegistrationInput) {
       registrations.set(id, {

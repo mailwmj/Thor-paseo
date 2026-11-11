@@ -6,6 +6,7 @@ import type {
   SidebarScrollRegion,
   SidebarScrollViewport,
 } from "@/components/sidebar/sidebar-row-focus";
+import { thorFocus } from "../focus/focus-store";
 
 /**
  * THOR(ux-11): the shared sidebar list is this screen's scroller, so the cross's row has to be
@@ -55,6 +56,14 @@ export function useConsoleListScroll(): {
     viewport.current.offset = event.nativeEvent.contentOffset.y;
   }, []);
 
+  // THOR(ux-11): a project collapsed or expanded under the ring. The rows have moved without a
+  // press, so the box the row fits into is read again and every stop measures itself again — the
+  // ring is then drawn on the row's new position instead of the one it left (`02-…` in the shots).
+  const onContentSizeChange = useCallback(() => {
+    measure();
+    thorFocus.remeasure();
+  }, [measure]);
+
   const reveal = useCallback((row: FocusScrollRow) => {
     const next = revealOffset(row, viewport.current);
     if (next === null) return;
@@ -66,7 +75,7 @@ export function useConsoleListScroll(): {
 
   return {
     viewport: { ref: setFrame, onLayout: measure },
-    scrollRegion: { setNode, onLayout: measure, onScroll },
+    scrollRegion: { setNode, onLayout: measure, onScroll, onContentSizeChange },
     reveal,
   };
 }

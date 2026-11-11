@@ -726,6 +726,20 @@ describe("the lower screen's focus cursor", () => {
     expect(remeasured).toHaveBeenCalledTimes(2);
   });
 
+  it("asks for fresh coordinates when a host moves the page under the cursor (UX-11 collapse)", () => {
+    const store = setup();
+    const remeasured = vi.fn();
+    store.subscribeRemeasure(remeasured);
+    store.move("down");
+    expect(remeasured).toHaveBeenCalledTimes(1);
+
+    // A project collapsed under the ring: no press happened, so only the host can say the rows
+    // moved. The ring has to be drawn from where the row is now.
+    store.remeasure();
+    expect(remeasured).toHaveBeenCalledTimes(2);
+    expect(store.getSnapshot().focusedId).toBe("r1");
+  });
+
   it("lets go of a button that stops being pressable (card R1-03)", () => {
     const store = createThorFocusStore();
     store.register("primary", {

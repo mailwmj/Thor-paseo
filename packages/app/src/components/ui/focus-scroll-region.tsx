@@ -54,6 +54,14 @@ export function usePublishFocusScrollRegion(reveal: FocusScrollReveal): boolean 
   return revealRef !== null;
 }
 
+/**
+ * Whether something put a region around this subtree — the lower screen's sheet does, everywhere
+ * else does not. A gate for behaviour that must not exist outside that screen.
+ */
+export function useFocusScrollRegionRegistered(): boolean {
+  return useContext(FocusScrollRegionContext) !== null;
+}
+
 /** The reveal of the region the caller sits in, or `null` where no region provided one. */
 export function useFocusScrollRegionReveal(): FocusScrollReveal | null {
   const revealRef = useContext(FocusScrollRegionContext);

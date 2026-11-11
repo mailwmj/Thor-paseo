@@ -21,4 +21,18 @@
 
 **5 冒烟。** 冷启动 2.19s、`bottom tree engaged=true`、下屏停"输入"；下屏对话页打开（`09-…`）；`screen_off_timeout=15000` 放 25s 后 `mWakefulness=Awake`，写回 60000；Crash 0 行、ANR 0 条。最终包 `build-poc.ps1` 编一次，覆盖安装后三处 sha256 一致（编出的包 / 设备 `base.apk` / `artifacts/thor-v0.4.0.apk` = `d3c9d2c45b61e32c5c91cd3918e2acb36a8f7b778e577b161480eb8741855d93`），装的是最后这个包。
 
-**待用户实测 / 待修**：① 收起项目后焦点环画在头行上方约 50px（`02-…`），收起重排后没重新量；② 上屏会话滚到底的底部留白——本次 fixture 会话内容一直加载不出来（只有 spinner），量不了；③ 十字键长按 A 见上。提交：`ux11-device` `0b9641180`（代码、截图与本文；未合并 `v040-rc`，没打标签）。
+**待用户实测 / 待修**：① 上屏会话滚到底的底部留白——本次 fixture 会话内容一直加载不出来（只有 spinner），量不了；② 十字键长按 A 见上。提交：`ux11-device` `0b9641180`（代码、截图与本文；未合并 `v040-rc`，没打标签）。
+
+## 合并前修复
+
+**A 门控（`menu-surface.tsx`）。** overlay 注册从 `MenuSheetSurface`（所有 surface、所有平台）挪进 sheet 内容里的 `MenuSheetOverlayKey`：`active: gated && menu.open`，其中 `gated = useFocusScrollRegionRegistered()`（`menu-surface.tsx:482-503`）；内容外层 `View`、`onLayout`、`onScroll`、`ref` 都挂在 `revealActive`（`usePublishFocusScrollRegion` 的返回值，同一 provider）后面（`:566-575`）。没有 provider 时 `ref={undefined}`、不渲染外层 `View`、直接输出 `children`，即 `origin/v040-rc` 的树。门控值在 sheet 打开期间不变（provider 由下屏 bridge 恒定提供），children 不会重挂。
+
+**B 测试。** `menu-sheet-content-bridge.test.tsx` 新增：无 provider 时 `hasActiveOverlay()===false`、`getTopOverlayKeys()` 不含 `Escape`、行到容器的层数比有 provider 时少 1；有 provider 时 `dispatchTopOverlayKeyDown(Escape)` 关菜单。修复前实跑失败：`expected true to be false`、`expected [ 'Escape' ] to not include 'Escape'`、`expected 4 to be 5`。
+
+**C THOR 标记。** `sidebar-workspace-list.tsx`、`sidebar-status-list.tsx`、`menu-surface.tsx` 的 import 块各一处，`scrollRegion` 的 props 声明/透传/挂载块各一处（共 12 处）。
+
+**D 焦点环。** `focus-store` 新增 `remeasure()`（转发已有的 `requestRemeasure`）；列表区新增 `SidebarScrollRegion.onContentSizeChange`（两个列表都挂 `onContentSizeChange`），`useConsoleListScroll` 收到后重量视口并 `thorFocus.remeasure()`，环按新位置画。测试：`focus-store.test.ts`（收起时环的宿主也能让全部停靠点重新量）、`console-list-scroll.test.tsx`（内容尺寸变化 → 立刻量 + 一次 remeasure）、`console-workspaces-tab.test.tsx`（列表拿到 `onContentSizeChange`）。真机新图：`02-projects-collapsed-bottom.png`（环在头行上），`01-…` 同步重拍。
+
+**E 只读检查。** `git diff origin/v040-rc..HEAD` 的新增行里**未发现**写给 AI/agent 的指令性文字（无"创建文档/请/必须"之类）。
+
+**真机（release 包）。** 下屏工作区菜单 `A` 弹、`B` 关（`v1/v2`、`v5/v6` 两组，2/2 通过）；项目筛选菜单用十字键走到底，跨过折线时 sheet 滚动、环整行可见（`z1`、`z2`，`logcat` 里 reveal `viewportH=350.8`、`offset 0→78.5`）；收起项目后环在头行上（`zc`）。这次还修出一处真 bug：菜单行的 slot 建在 region provider 外面，`scrollIntoView` 恒为 `null`（菜单滚不动），已挪进 provider 并补测试（回滚该文件后用例报 `expected undefined to deeply equal {…}`）。冒烟：冷启动 2.2s / `bottom tree engaged=true` / 双屏出画 / crash 0 / ANR 0。最终包 `build-poc.ps1` 编一次：sha256 `9e203e72eec76e0711fc7b80fc55bc6cabc0a8efb8e156d94ff613b981f13115`，设备 `base.apk` 与 `artifacts/thor-v0.4.0.apk` 三处一致。

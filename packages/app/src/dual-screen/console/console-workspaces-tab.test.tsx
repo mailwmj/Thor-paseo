@@ -246,6 +246,7 @@ describe("ConsoleWorkspacesTab", () => {
     expect(region?.setNode).toBeTypeOf("function");
     expect(region?.onLayout).toBeTypeOf("function");
     expect(region?.onScroll).toBeTypeOf("function");
+    expect(region?.onContentSizeChange).toBeTypeOf("function");
 
     const scrollTo = vi.fn();
     const node: SidebarScrollNode = { scrollTo };

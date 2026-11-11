@@ -64,14 +64,24 @@ export function ThorMenuSheetFocus({
   active: boolean;
   children: ReactNode;
 }) {
-  const trapBridge = useThorFocusTrapBridge(active);
-  const slot = useMenuRowFocusSlot();
   return (
     <FocusScrollRegionProvider>
-      <FocusSlotProvider slot={slot}>{trapBridge(children)}</FocusSlotProvider>
+      <ThorMenuSheetRows active={active}>{children}</ThorMenuSheetRows>
       <ThorFocusRingLayer />
     </FocusScrollRegionProvider>
   );
+}
+
+/**
+ * The rows, inside the region provider: the slot's `scrollIntoView` is the reveal the sheet's own
+ * scroll view publishes into that provider, and a slot built above it would read `null` and leave
+ * every row un-revealable (the cross could still land on a row past the fold, and the sheet would
+ * not move).
+ */
+function ThorMenuSheetRows({ active, children }: { active: boolean; children: ReactNode }) {
+  const trapBridge = useThorFocusTrapBridge(active);
+  const slot = useMenuRowFocusSlot();
+  return <FocusSlotProvider slot={slot}>{trapBridge(children)}</FocusSlotProvider>;
 }
 
 /**

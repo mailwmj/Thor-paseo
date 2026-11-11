@@ -48,12 +48,20 @@ import {
   SheetContentBridgeProvider,
   type SheetContentBridge,
 } from "@/components/ui/sheet-content-bridge";
+import { FocusScrollRegionProvider } from "@/components/ui/focus-scroll-region";
+import { dispatchTopOverlayKeyDown, getTopOverlayKeys, hasActiveOverlay } from "@/keyboard";
+import type { KeyboardInputEvent } from "@/keyboard";
 import { MenuRoot } from "./menu-root";
 import { MenuItem } from "./menu-item";
 import { MenuSurface } from "./menu-surface";
 
 /** A row that only has to be pressable; this suite never activates it. */
 const NOOP = () => {};
+
+/** Module scope: the region a lower screen puts around a sheet's content, with a stable identity. */
+const THOR_SHEET_BRIDGE: SheetContentBridge = (_active, node) => (
+  <FocusScrollRegionProvider>{node}</FocusScrollRegionProvider>
+);
 
 /**
  * THOR(ux-11): the menu engine renders a sheet's content on the far side of `@gorhom/portal`, so
@@ -141,5 +149,111 @@ describe("MenuSurface's sheet content bridge", () => {
 
     expect(bridge).toHaveBeenCalled();
     expect(container?.textContent).toContain("Archive");
+  });
+});
+
+/**
+ * THOR(ux-11): everything the lower screen needs from a menu sheet is gated on the focus-scroll
+ * region it puts around the sheet's content (`components/ui/focus-scroll-region.tsx`). Without one
+ * — the upper screen, the web build, the dual switch off — the sheet has to behave exactly as it
+ * did before the card: no overlay registration, no content wrapper.
+ */
+describe("MenuSurface's sheet, gated on the lower screen's region", () => {
+  let container: HTMLDivElement | null = null;
+  let root: Root | null = null;
+
+  beforeEach(() => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => {
+      root?.unmount();
+    });
+    container?.remove();
+    container = null;
+    root = null;
+  });
+
+  /** The event the pad's B turns into (`dismissOverlay` in `keys/thor-key-host.tsx`). */
+  function escapeEvent(): KeyboardInputEvent {
+    return {
+      key: "Escape",
+      code: "Escape",
+      altKey: false,
+      ctrlKey: false,
+      metaKey: false,
+      shiftKey: false,
+      repeat: false,
+      isComposing: false,
+      preventDefault: () => {},
+      stopPropagation: () => {},
+    };
+  }
+
+  /** How many elements sit between the row and the test's own container. */
+  function rowDepth(row: Element): number {
+    let depth = 0;
+    let current = row.parentElement;
+    while (current) {
+      depth += 1;
+      current = current.parentElement;
+    }
+    return depth;
+  }
+
+  function renderSheet(options: { region: boolean; onOpenChange?: (open: boolean) => void }) {
+    const bridge: SheetContentBridge | null = options.region ? THOR_SHEET_BRIDGE : null;
+    act(() => {
+      root?.render(
+        <MenuRoot compactMode="sheet" defaultOpen onOpenChange={options.onOpenChange}>
+          <SheetContentBridgeProvider bridge={bridge}>
+            <MenuSurface sheetTitle="Workspace">
+              <MenuItem onSelect={NOOP} testID="row-archive">
+                Archive
+              </MenuItem>
+            </MenuSurface>
+          </SheetContentBridgeProvider>
+        </MenuRoot>,
+      );
+    });
+    const row = container?.querySelector('[data-testid="row-archive"]');
+    if (!row) throw new Error("the sheet did not render its row");
+    return row;
+  }
+
+  it("registers no overlay key and adds no wrapper without a region", () => {
+    const plainRow = renderSheet({ region: false });
+    const plainDepth = rowDepth(plainRow);
+    expect(hasActiveOverlay()).toBe(false);
+
+    act(() => {
+      root?.unmount();
+    });
+    root = createRoot(container!);
+
+    const regionRow = renderSheet({ region: true });
+    expect(hasActiveOverlay()).toBe(true);
+    // Exactly the content wrapper the reveal needs, and nothing else.
+    expect(rowDepth(regionRow)).toBe(plainDepth + 1);
+  });
+
+  it("does not take the Escape key without a region", () => {
+    renderSheet({ region: false });
+
+    expect(getTopOverlayKeys()).not.toContain("Escape");
+  });
+
+  it("closes the sheet on the pad's B where the lower screen provided a region", () => {
+    const onOpenChange = vi.fn();
+    renderSheet({ region: true, onOpenChange });
+
+    act(() => {
+      dispatchTopOverlayKeyDown(escapeEvent());
+    });
+
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });

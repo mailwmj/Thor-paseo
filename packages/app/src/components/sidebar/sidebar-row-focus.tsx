@@ -86,6 +86,12 @@ export interface SidebarScrollRegion {
   setNode: (node: SidebarScrollNode | null) => void;
   onLayout: () => void;
   onScroll: (event: SidebarScrollOffset) => void;
+  /**
+   * The rows moved without a press: a project collapsed or expanded under the cursor. The surface
+   * re-measures its viewport and asks the cursor's stops to measure again, so the ring is drawn
+   * where the focused row is now rather than where it was.
+   */
+  onContentSizeChange: () => void;
 }
 
 /** The ids a surface's hook receives. Prefixing happens on the surface's side. */

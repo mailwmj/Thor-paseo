@@ -104,6 +104,7 @@ import {
   sidebarRowFocusId,
   useSidebarRowFocus,
   type SidebarRowFocusHook,
+  // THOR(ux-11): the scroll region a surface hands the list (see `SidebarScrollRegion`).
   type SidebarScrollRegion,
 } from "@/components/sidebar/sidebar-row-focus";
 import {
@@ -2039,6 +2040,7 @@ export function SidebarWorkspaceList({
   dragGestureHostActive,
   workspacePressOverride,
   useRowFocus,
+  // THOR(ux-11): `scrollRegion` is passed down unchanged to whichever list draws the rows.
   scrollRegion,
 }: SidebarWorkspaceListProps) {
   const pathname = usePathname();
@@ -2082,6 +2084,7 @@ export function SidebarWorkspaceList({
         dragGestureHostActive={dragGestureHostActive}
         workspacePressOverride={workspacePressOverride}
         useRowFocus={useRowFocus}
+        // THOR(ux-11): the same region, whichever grouping mode drew the rows.
         scrollRegion={scrollRegion}
       />
     ) : (
@@ -2108,6 +2111,7 @@ export function SidebarWorkspaceList({
         supportsPinningByServerId={supportsPinningByServerId}
         onToggleWorkspacePin={onToggleWorkspacePin}
         onPinnedWorkspaceReorder={handlePinnedWorkspaceReorder}
+        // THOR(ux-11): forwarded to the project-mode list's own `ScrollView`.
         scrollRegion={scrollRegion}
       />
     );
@@ -2148,6 +2152,7 @@ function SidebarGroupedModeList({
   dragGestureHostActive,
   workspacePressOverride,
   useRowFocus,
+  // THOR(ux-11): the lower screen's scroll region; the sidebar passes none.
   scrollRegion,
 }: {
   workspaceGroups: SidebarWorkspaceGroup[];
@@ -2187,6 +2192,7 @@ function SidebarGroupedModeList({
       dragGestureHostActive={dragGestureHostActive}
       workspacePressOverride={workspacePressOverride}
       useRowFocus={useRowFocus}
+      // THOR(ux-11): the grouped rows are the same shared status list; the region goes with them.
       scrollRegion={scrollRegion}
     />
   );
@@ -2215,6 +2221,7 @@ function ProjectModeList({
   supportsPinningByServerId,
   onToggleWorkspacePin,
   onPinnedWorkspaceReorder,
+  // THOR(ux-11): the surface's scroll region, attached to the scroller below.
   scrollRegion,
 }: Omit<
   SidebarWorkspaceListProps,
@@ -2611,14 +2618,24 @@ function ProjectModeList({
     </>
   );
 
+  // THOR(ux-11): the region's ref and events for whichever scroller is drawn, or none at all on
+  // the sidebar. One memoised object so the scroller's props keep their identity across renders.
+  const scrollRegionProps = useMemo(
+    () => ({
+      ref: scrollRegion?.setNode ?? null,
+      onLayout: scrollRegion?.onLayout,
+      onScroll: scrollRegion?.onScroll,
+      onContentSizeChange: scrollRegion?.onContentSizeChange,
+    }),
+    [scrollRegion],
+  );
+
   return (
     <View style={styles.container}>
       {platformIsNative ? (
         <NestableScrollContainer
           {...nativeScrollGestureProps}
-          ref={scrollRegion?.setNode}
-          onLayout={scrollRegion?.onLayout}
-          onScroll={scrollRegion?.onScroll}
+          {...scrollRegionProps}
           style={styles.list}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
@@ -2628,9 +2645,7 @@ function ProjectModeList({
         </NestableScrollContainer>
       ) : (
         <ScrollView
-          ref={scrollRegion?.setNode}
-          onLayout={scrollRegion?.onLayout}
-          onScroll={scrollRegion?.onScroll}
+          {...scrollRegionProps}
           style={styles.list}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}

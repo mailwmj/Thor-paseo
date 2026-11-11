@@ -10,10 +10,7 @@ vi.stubGlobal("React", React);
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
 import { useFocusSlot, wrapFocusSlot } from "@/components/ui/focus-slot";
-import {
-  FocusScrollRegionProvider,
-  usePublishFocusScrollRegion,
-} from "@/components/ui/focus-scroll-region";
+import { usePublishFocusScrollRegion } from "@/components/ui/focus-scroll-region";
 import type { FocusScrollRow } from "@/components/ui/focus-scroll";
 import { thorFocus } from "../focus/focus-store";
 import { ThorMenuSheetFocus } from "./menu-sheet-focus";
@@ -170,13 +167,12 @@ describe("ThorMenuSheetFocus", () => {
     expect(thorFocus.getSnapshot().focusedId).toBeNull();
   });
 
-  it("reveals a row through the scroll region the sheet published", () => {
+  it("reveals a row through the reveal the sheet's scroll view published", () => {
     const revealed: FocusScrollRow[] = [];
     const reveal = (row: FocusScrollRow) => {
       revealed.push(row);
     };
-    // The sheet's own scroll view publishes the reveal; everything here sits on the far side of the
-    // same portal, so the provider is what carries it to the rows.
+    /** The sheet's own scroll view, inside the content the rows are drawn in. */
     function Sheet() {
       usePublishFocusScrollRegion(reveal);
       return null;
@@ -184,13 +180,11 @@ describe("ThorMenuSheetFocus", () => {
 
     act(() => {
       root?.render(
-        <FocusScrollRegionProvider>
+        <ThorMenuSheetFocus active>
           <Sheet />
-          <ThorMenuSheetFocus active>
-            <SlotRow id="row-1" label="Copy path" onActivate={vi.fn()} />
-            <SlotRow id="row-2" label="Archive" onActivate={vi.fn()} />
-          </ThorMenuSheetFocus>
-        </FocusScrollRegionProvider>,
+          <SlotRow id="row-1" label="Copy path" onActivate={vi.fn()} />
+          <SlotRow id="row-2" label="Archive" onActivate={vi.fn()} />
+        </ThorMenuSheetFocus>,
       );
     });
 

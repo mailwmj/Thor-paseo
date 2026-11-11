@@ -31,6 +31,7 @@ import {
   sidebarRowFocusId,
   useSidebarRowFocus,
   type SidebarRowFocusHook,
+  // THOR(ux-11): the scroll region a surface hands this list (see `SidebarScrollRegion`).
   type SidebarScrollRegion,
 } from "@/components/sidebar/sidebar-row-focus";
 import type { HostBadgeModel } from "@/hosts/appearance";
@@ -193,6 +194,7 @@ export function SidebarStatusWorkspaceListContent({
   handlerScope,
   workspacePressOverride,
   useRowFocus,
+  // THOR(ux-11): the lower screen's scroll region, attached to the scroller below.
   scrollRegion,
   activeWorkspaceSelection,
 }: StatusWorkspaceListProps & {
@@ -334,9 +336,11 @@ export function SidebarStatusWorkspaceListContent({
           <View style={styles.container}>
             {platformIsNative ? (
               <NestableScrollContainer
+                // THOR(ux-11): native scroller — the region's ref and events; absent on the sidebar.
                 ref={scrollRegion?.setNode}
                 onLayout={scrollRegion?.onLayout}
                 onScroll={scrollRegion?.onScroll}
+                onContentSizeChange={scrollRegion?.onContentSizeChange}
                 style={styles.list}
                 contentContainerStyle={styles.listContent}
                 showsVerticalScrollIndicator={false}
@@ -346,9 +350,11 @@ export function SidebarStatusWorkspaceListContent({
               </NestableScrollContainer>
             ) : (
               <ScrollView
+                // THOR(ux-11): the web scroller, same region, same events.
                 ref={scrollRegion?.setNode}
                 onLayout={scrollRegion?.onLayout}
                 onScroll={scrollRegion?.onScroll}
+                onContentSizeChange={scrollRegion?.onContentSizeChange}
                 style={styles.list}
                 contentContainerStyle={styles.listContent}
                 showsVerticalScrollIndicator={false}

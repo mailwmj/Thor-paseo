@@ -36,8 +36,14 @@ import { MenuPage } from "./menu-item";
 import { currentPageId, isSubPageOpen } from "./menu-navigation";
 import { AnchoredSurface, MenuOverlay } from "./menu-overlay";
 import { getMenuSheetBottomPadding } from "./menu-sheet-layout";
+// THOR(ux-11): the lower screen's cursor and its reveal; every use below is gated on the region
+// provider in `focus-scroll-region.tsx`, so without one this file behaves as it did before the card.
 import { revealOffset, type FocusScrollRow } from "../focus-scroll";
-import { usePublishFocusScrollRegion, type FocusScrollReveal } from "../focus-scroll-region";
+import {
+  useFocusScrollRegionRegistered,
+  usePublishFocusScrollRegion,
+  type FocusScrollReveal,
+} from "../focus-scroll-region";
 import type { Alignment, Placement } from "../anchor";
 import type { KeyboardFocusScope } from "@/keyboard/actions";
 
@@ -391,28 +397,6 @@ function MenuSheetSurface({
   const fillPage = openPage?.fill === true ? openPage : null;
   const listPage = openPage?.fill === true ? null : openPage;
 
-  // THOR(ux-11): B on the lower screen closes a menu, and B arrives as `dismiss-overlay`, which the
-  // key table dispatches into the overlay registry (see `keys/thor-key-host.tsx`). A sheet that is
-  // not in that registry swallows the press: the pad could walk a menu but not leave it. Escape on a
-  // keyboard closes the same sheet, one page at a time.
-  const sheetLayer = useGlobalOverlayLayer("modal", menu.open);
-  const handleOverlayKeyDown = useCallback(
-    (event: KeyboardInputEvent) => {
-      if (event.key !== "Escape") return false;
-      event.preventDefault();
-      if (menu.path.length > 0) menu.goBack();
-      else menu.setOpen(false);
-      return true;
-    },
-    [menu],
-  );
-  useOverlayRegistration({
-    active: menu.open,
-    layer: sheetLayer,
-    keys: ["Escape"],
-    onKeyDown: handleOverlayKeyDown,
-  });
-
   // The sheet's content is teleported out of this subtree, so both menu contexts have to be
   // rebuilt on the other side. Providing them around the modal instead would put them on the
   // wrong side of the portal and every item inside would throw. See `ContextBridge`.
@@ -461,10 +445,12 @@ function MenuSheetSurface({
     >
       {fillPage ? (
         <View style={styles.fillPage} testID={testID ? `${testID}-${fillPage.id}` : undefined}>
+          <MenuSheetOverlayKey />
           {fillPage.content}
         </View>
       ) : (
         <MenuSheetScrollView dataSet={sheetDataSet} testID={testID}>
+          <MenuSheetOverlayKey />
           {listPage ? (
             <>
               <MenuSheetHeader title={listPage.title} onBack={menu.goBack} />
@@ -482,6 +468,38 @@ function MenuSheetSurface({
       )}
     </IsolatedBottomSheetModal>
   );
+}
+
+/**
+ * THOR(ux-11): B closes a menu on the lower screen. B arrives as `dismiss-overlay`, which the key
+ * table dispatches into the overlay registry (see `keys/thor-key-host.tsx`); a sheet that is not in
+ * that registry swallows the press, so the cross could walk a menu but not leave it.
+ *
+ * The gate is the focus-scroll region the lower screen puts around this sheet's content
+ * (`focus-scroll-region.tsx`): only that screen has one, so everywhere else this registers nothing
+ * and the sheet keeps the behaviour it had before the card — no overlay entry, no Escape handler.
+ */
+function MenuSheetOverlayKey(): null {
+  const gated = useFocusScrollRegionRegistered();
+  const menu = useMenuContext("MenuSheetOverlayKey");
+  const layer = useGlobalOverlayLayer("modal", gated && menu.open);
+  const handleKeyDown = useCallback(
+    (event: KeyboardInputEvent) => {
+      if (event.key !== "Escape") return false;
+      event.preventDefault();
+      if (menu.path.length > 0) menu.goBack();
+      else menu.setOpen(false);
+      return true;
+    },
+    [menu],
+  );
+  useOverlayRegistration({
+    active: gated && menu.open,
+    layer,
+    keys: ["Escape"],
+    onKeyDown: handleKeyDown,
+  });
+  return null;
 }
 
 /**
@@ -512,7 +530,8 @@ function MenuSheetScrollView({
   // row below it is a ring nobody can see. The sheet is the only place that can reveal a row (the
   // screen's wrapper is above the scroll view, on the far side of the portal), so the reveal is
   // built here and published to the provider the screen put around the sheet's content. Without a
-  // provider both hooks are no-ops and the sheet is unchanged.
+  // provider (`revealActive` false) the sheet renders exactly the tree it had before: no content
+  // wrapper, no layout or scroll callbacks, no ref.
   const scrollRef = useRef<BottomSheetScrollViewMethods | null>(null);
   const contentRef = useRef<View | null>(null);
   const region = useRef({ viewportHeight: 0, offset: 0 });
@@ -544,16 +563,16 @@ function MenuSheetScrollView({
 
   return (
     <BottomSheetScrollView
-      ref={scrollRef}
+      ref={revealActive ? scrollRef : undefined}
       dataSet={dataSet}
       contentContainerStyle={contentStyle}
-      onLayout={onSheetLayout}
+      onLayout={revealActive ? onSheetLayout : undefined}
       onScroll={revealActive ? onSheetScroll : undefined}
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
       testID={testID ? `${testID}-content` : undefined}
     >
-      <View ref={contentRef}>{children}</View>
+      {revealActive ? <View ref={contentRef}>{children}</View> : children}
     </BottomSheetScrollView>
   );
 }
