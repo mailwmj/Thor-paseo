@@ -332,6 +332,41 @@ describe("the focus cursor on the lower screen", () => {
     expect(activations).toBe(1);
   });
 
+  it("re-renders only the stops whose own answer changed (P2-30)", () => {
+    // Why this matters: every stop used to subscribe to the whole snapshot, so one press re-rendered
+    // every row on the page. The projects page then stuttered while the three-row input page did
+    // not. A stop that neither gained nor lost the cursor must not render again.
+    const renders = { a: 0, b: 0, c: 0 };
+    function CountedRow({ id, top }: { id: "a" | "b" | "c"; top: number }) {
+      const { setRect } = useThorFocusRegistration({ id, radius: 6 });
+      renders[id] += 1;
+      useEffect(() => {
+        setRect({ x: 12, y: top, width: 500, height: 64 });
+      }, [setRect, top]);
+      return <div data-testid={`counted-${id}`} />;
+    }
+
+    render(
+      <ThorFocusScope root>
+        <ThorFocusScope group="content" initialFocusId="a">
+          <CountedRow id="a" top={120} />
+          <CountedRow id="b" top={200} />
+          <CountedRow id="c" top={280} />
+        </ThorFocusScope>
+      </ThorFocusScope>,
+    );
+    renders.a = 0;
+    renders.b = 0;
+    renders.c = 0;
+
+    act(() => thorFocus.move("down"));
+    act(() => thorFocus.move("down"));
+    expect(thorFocus.getSnapshot().focusedId).toBe("b");
+    expect(renders.a).toBeGreaterThan(0);
+    expect(renders.b).toBeGreaterThan(0);
+    expect(renders.c).toBe(0);
+  });
+
   it("never lands on a stop that asked to stay out of the cursor (P2-30)", () => {
     // A row's "+" and "⋮" are touch targets only once ← → switch tabs. They are not registered at
     // all, rather than registered-then-skipped: every stop is measured again on each press.

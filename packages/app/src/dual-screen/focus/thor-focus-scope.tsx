@@ -153,16 +153,18 @@ export function useThorFocusRegistration(options: ThorFocusableOptions): {
     [enabled, group, id],
   );
 
-  const snapshot = useSyncExternalStore(
-    thorFocus.subscribe,
-    thorFocus.getSnapshot,
-    thorFocus.getSnapshot,
-  );
+  // THOR(p2-30): a boolean, not the snapshot. Every stop used to subscribe to the whole snapshot,
+  // so one press re-rendered every row on the page — a list of twenty rows and one of three rows
+  // felt nothing alike, which is what "the projects page stutters, the input page does not" was.
+  // `useSyncExternalStore` re-renders a subscriber only when its own answer changes.
+  const readFocused = useCallback(() => {
+    if (group === null || !enabled) return false;
+    const snapshot = thorFocus.getSnapshot();
+    return snapshot.visible && snapshot.focusedId === id;
+  }, [enabled, group, id]);
+  const focused = useSyncExternalStore(thorFocus.subscribe, readFocused, readFocused);
 
-  return {
-    setRect,
-    focused: enabled && group !== null && snapshot.visible && snapshot.focusedId === id,
-  };
+  return { setRect, focused };
 }
 
 /** Registers one element with the cursor and keeps its measured rect current. */

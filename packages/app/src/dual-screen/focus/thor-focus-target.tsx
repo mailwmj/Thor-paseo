@@ -23,6 +23,7 @@ export function ThorFocusTarget({
   initial,
   preferred,
   disabled,
+  enabled,
   ringLayer,
   scrollIntoView,
   style,
@@ -44,6 +45,8 @@ export function ThorFocusTarget({
   preferred?: boolean;
   /** Not a cursor stop at all (see `useThorFocusable`). */
   disabled?: boolean;
+  /** Never a stop (see `useThorFocusable`), for a target that is only reachable some of the time. */
+  enabled?: boolean;
   /** The ring layer that draws this element's ring (see `useThorFocusable`). */
   ringLayer?: string | null;
   scrollIntoView?: (rect: ThorFocusRect) => void;
@@ -61,6 +64,7 @@ export function ThorFocusTarget({
     initial,
     preferred,
     disabled,
+    enabled,
     ringLayer,
     scrollIntoView,
   });

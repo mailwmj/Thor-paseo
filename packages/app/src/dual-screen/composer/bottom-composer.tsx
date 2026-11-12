@@ -225,6 +225,10 @@ export function BottomComposerScreen() {
         onActivate={focusComposer}
         radius={COMPOSER_FOCUS_RADIUS}
         initial={conversation !== null}
+        // THOR(p2-30): on a tab page the dock is not a cursor stop. The cross moved into the input
+        // box when someone walked down a list, which reads as the ring leaving the page: X focuses
+        // the editor, and a conversation page still starts on it.
+        enabled={conversation !== null}
       >
         {content}
       </ThorFocusTarget>
