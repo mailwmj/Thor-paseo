@@ -100,18 +100,22 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
    * The cross's repeat edges. Shared like the stick's rhythm: both windows are wrapped, but only the
    * focused one receives motion events (P2-30).
    */
-  private val hatPresses = GamepadHatPresses { keyCode, action, screen, deviceId, source ->
-    publishPress(
-      keyCode = keyCode,
-      action = action,
-      repeatCount = 0,
-      screen = screen,
-      deviceId = deviceId,
-      source = source,
-      synthetic = false,
-      viaHat = true,
-    )
-  }
+  private val hatPresses = GamepadHatPresses(
+    emit = { keyCode, action, screen, deviceId, source ->
+      publishPress(
+        keyCode = keyCode,
+        action = action,
+        repeatCount = 0,
+        screen = screen,
+        deviceId = deviceId,
+        source = source,
+        synthetic = false,
+        viaHat = true,
+      )
+    },
+    post = { delayMs, action -> mainHandler.postDelayed(action, delayMs) },
+    cancel = { action -> mainHandler.removeCallbacks(action) },
+  )
   private val keyRouter =
     GamepadKeyRouter(::publishKey, ::dispatchBackToTop, stickRepeat, hatPresses)
   /**

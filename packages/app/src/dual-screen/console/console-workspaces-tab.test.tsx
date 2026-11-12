@@ -114,7 +114,12 @@ vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
 import { thorFocus } from "../focus/focus-store";
 import { ThorFocusScope } from "../focus/thor-focus-scope";
-import { ConsoleWorkspacesTab, consoleRowFocusId } from "./console-workspaces-tab";
+import {
+  ConsoleWorkspacesTab,
+  consoleRowFocusId,
+  isTouchOnlyRowControl,
+} from "./console-workspaces-tab";
+import { sidebarRowFocusId } from "@/components/sidebar/sidebar-row-focus";
 import { openThorRowMenu } from "./row-menu";
 
 function setModel(patch: Record<string, unknown> = {}) {
@@ -211,6 +216,16 @@ describe("ConsoleWorkspacesTab", () => {
     const props = item?.props as { onSelect?: () => void; testID?: string } | undefined;
     expect(props?.onSelect).toBe(openNewWorkspace);
     expect(props?.testID).toBe("console-project-new-workspace-project-a");
+  });
+
+  it("keeps a row's + and ⋮ out of the cursor, and the rows themselves in it (P2-30)", () => {
+    // ← → switch tabs now, so the cross never walks sideways onto these two: the pad reaches the
+    // row's menu through a long press instead.
+    expect(isTouchOnlyRowControl(sidebarRowFocusId.projectNewWorkspace("p"))).toBe(true);
+    expect(isTouchOnlyRowControl(sidebarRowFocusId.projectMenu("p"))).toBe(true);
+    expect(isTouchOnlyRowControl(sidebarRowFocusId.workspaceMenu("ws"))).toBe(true);
+    expect(isTouchOnlyRowControl(sidebarRowFocusId.projectRow("p"))).toBe(false);
+    expect(isTouchOnlyRowControl(sidebarRowFocusId.workspaceRow("ws"))).toBe(false);
   });
 
   it("opens a project row's menu from the pad's long press of A (P2-30)", () => {

@@ -5,10 +5,11 @@ import { SidebarDisplayPreferencesMenu } from "@/components/sidebar/display-pref
 import { SidebarModelProvider, useSidebarModel } from "@/components/sidebar/sidebar-model";
 import { SidebarWorkspaceList } from "@/components/sidebar-workspace-list";
 import type { FocusScrollRow } from "@/components/ui/focus-scroll";
-import type {
-  SidebarRowFocus,
-  SidebarRowFocusHook,
-  SidebarRowFocusInput,
+import {
+  sidebarRowFocusId,
+  type SidebarRowFocus,
+  type SidebarRowFocusHook,
+  type SidebarRowFocusInput,
 } from "@/components/sidebar/sidebar-row-focus";
 import type { SidebarWorkspaceEntry } from "@/hooks/use-sidebar-workspaces-list";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
@@ -44,9 +45,30 @@ function createConsoleRowFocus(reveal: (row: FocusScrollRow) => void): SidebarRo
       onActivate: input.onActivate,
       radius: input.radius ?? ROW_RADIUS,
       scrollIntoView: reveal,
+      // P2-30: a row's "+" and "⋮" are touch targets only now, so they are not stops at all.
+      enabled: !isTouchOnlyRowControl(input.id),
     });
   };
 }
+
+/**
+ * THOR(p2-30): the row parts the cross no longer walks onto.
+ *
+ * The user asked for the "+" and "⋮" to stay touch-only once ← → switch tabs: the pad now reaches
+ * them through the row's menu instead. Keeping them out of the cursor is also what makes ↑ ↓ on
+ * this page move at a usable speed — every stop is measured again on each press, and there were
+ * three per row.
+ */
+export function isTouchOnlyRowControl(rowId: string): boolean {
+  return TOUCH_ONLY_ROW_CONTROL_PREFIXES.some((prefix) => rowId.startsWith(prefix));
+}
+
+/** Built from the id builders, so a renamed prefix cannot silently bring the stops back. */
+const TOUCH_ONLY_ROW_CONTROL_PREFIXES = [
+  sidebarRowFocusId.projectNewWorkspace(""),
+  sidebarRowFocusId.projectMenu(""),
+  sidebarRowFocusId.workspaceMenu(""),
+];
 
 /**
  * "项目" tab (UX-v2 card S-03, UX-11 B): the sidebar's own workspace list, on the lower screen.

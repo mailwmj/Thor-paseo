@@ -29,9 +29,11 @@ class GamepadHatTest {
   @Test
   fun `holding a direction is one press and one release`() {
     val presses = mutableListOf<String>()
-    val hat = GamepadHatPresses { keyCode, action, window, _, _ ->
-      presses.add(describe(keyCode, action, window))
-    }
+    val hat = GamepadHatPresses(
+      emit = { keyCode, action, window, _, _ -> presses.add(describe(keyCode, action, window)) },
+      post = { _, _ -> },
+      cancel = { },
+    )
 
     // A held cross repeats the same reading on every frame; only the edges are presses.
     repeat(3) { hat.onReading("bottom", 1f, 0f, DEVICE_ID, SOURCE) }
@@ -49,9 +51,11 @@ class GamepadHatTest {
   @Test
   fun `turning the cross releases the old direction before pressing the new one`() {
     val presses = mutableListOf<String>()
-    val hat = GamepadHatPresses { keyCode, action, _, _, _ ->
-      presses.add(describe(keyCode, action))
-    }
+    val hat = GamepadHatPresses(
+      emit = { keyCode, action, _, _, _ -> presses.add(describe(keyCode, action)) },
+      post = { _, _ -> },
+      cancel = { },
+    )
 
     hat.onReading("bottom", -1f, 0f, DEVICE_ID, SOURCE)
     hat.onReading("bottom", 0f, 1f, DEVICE_ID, SOURCE)
@@ -69,9 +73,11 @@ class GamepadHatTest {
   @Test
   fun `a released window lets go of the direction it was holding`() {
     val presses = mutableListOf<String>()
-    val hat = GamepadHatPresses { keyCode, action, window, _, _ ->
-      presses.add(describe(keyCode, action, window))
-    }
+    val hat = GamepadHatPresses(
+      emit = { keyCode, action, window, _, _ -> presses.add(describe(keyCode, action, window)) },
+      post = { _, _ -> },
+      cancel = { },
+    )
 
     hat.onReading("bottom", 0f, -1f, DEVICE_ID, SOURCE)
     hat.onReleased("bottom")
@@ -88,9 +94,11 @@ class GamepadHatTest {
   @Test
   fun `releasing a window that held nothing emits nothing`() {
     val presses = mutableListOf<String>()
-    val hat = GamepadHatPresses { keyCode, action, window, _, _ ->
-      presses.add(describe(keyCode, action, window))
-    }
+    val hat = GamepadHatPresses(
+      emit = { keyCode, action, window, _, _ -> presses.add(describe(keyCode, action, window)) },
+      post = { _, _ -> },
+      cancel = { },
+    )
 
     hat.onReading("top", 1f, 0f, DEVICE_ID, SOURCE)
     hat.onReleased("bottom")
@@ -112,6 +120,55 @@ class GamepadHatTest {
     }
     val edge = if (action == KeyEvent.ACTION_DOWN) "down" else "up"
     return if (window == null) "$direction:$edge" else "$direction:$edge:$window"
+  }
+
+  @Test
+  fun `a held direction repeats like a held arrow key`() {
+    val presses = mutableListOf<String>()
+    val scheduler = FakeScheduler()
+    val hat = GamepadHatPresses(
+      emit = { keyCode, action, _, _, _ -> presses.add(describe(keyCode, action)) },
+      post = scheduler::post,
+      cancel = scheduler::cancel,
+    )
+
+    hat.onReading("bottom", 0f, 1f, DEVICE_ID, SOURCE)
+    assertEquals(listOf(describe(KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.ACTION_DOWN)), presses)
+    // The first repeat waits like a keyboard's repeat delay, then runs at the repeat interval.
+    assertEquals(GamepadHatPresses.REPEAT_DELAY_MS, scheduler.pendingDelay)
+    scheduler.runPending()
+    assertEquals(GamepadHatPresses.REPEAT_MS, scheduler.pendingDelay)
+    scheduler.runPending()
+    assertEquals(3, presses.size)
+
+    // Letting go stops the rhythm and ends the press.
+    hat.onReading("bottom", 0f, 0f, DEVICE_ID, SOURCE)
+    assertNull(scheduler.pending)
+    assertEquals(describe(KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.ACTION_UP), presses.last())
+    assertEquals(4, presses.size)
+  }
+
+  /** The module posts repeats on its main handler; this drives the same rhythm by hand. */
+  private class FakeScheduler {
+    var pending: (() -> Unit)? = null
+      private set
+    var pendingDelay = 0L
+      private set
+
+    fun post(delayMs: Long, action: () -> Unit) {
+      pending = action
+      pendingDelay = delayMs
+    }
+
+    fun cancel(action: () -> Unit) {
+      if (pending === action) pending = null
+    }
+
+    fun runPending() {
+      val action = pending ?: throw AssertionError("nothing scheduled")
+      pending = null
+      action()
+    }
   }
 
   private companion object {

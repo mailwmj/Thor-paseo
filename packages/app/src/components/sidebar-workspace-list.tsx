@@ -742,7 +742,16 @@ function WorkspaceRowRightGroup({
     showShortcut,
   });
   const kebab = useOpenKebabMenuVisibility(showKebabInSlot);
-  const { useRowFocus } = useSidebarRowInteraction();
+  const { useRowFocus, registerRowMenu } = useSidebarRowInteraction();
+  // THOR(p2-30): the cross no longer walks onto the "⋮", so holding A on the row opens the menu its
+  // kebab opens. Registered only when the menu exists; a row without one keeps a plain long press.
+  const openMenuFromRow = kebab.menuProps.onOpenChange;
+  useEffect(() => {
+    if (!registerRowMenu || !onArchive) return undefined;
+    return registerRowMenu(sidebarRowFocusId.workspaceRow(workspace.workspaceKey), () =>
+      openMenuFromRow(true),
+    );
+  }, [onArchive, openMenuFromRow, registerRowMenu, workspace.workspaceKey]);
 
   return (
     <>

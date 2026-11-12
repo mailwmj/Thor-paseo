@@ -38,6 +38,7 @@ function FocusRow({
   onActivate,
   initial,
   disabled,
+  enabled,
   ringLayer,
 }: {
   id: string;
@@ -45,6 +46,7 @@ function FocusRow({
   onActivate?: () => void;
   initial?: boolean;
   disabled?: boolean;
+  enabled?: boolean;
   ringLayer?: string;
 }) {
   const { setRect } = useThorFocusRegistration({
@@ -53,6 +55,7 @@ function FocusRow({
     onActivate,
     initial,
     disabled,
+    enabled,
     ringLayer,
   });
   useEffect(() => {
@@ -327,6 +330,26 @@ describe("the focus cursor on the lower screen", () => {
     expect(thorFocus.getSnapshot().focusedId).toBe("dismiss");
     act(() => thorFocus.activate());
     expect(activations).toBe(1);
+  });
+
+  it("never lands on a stop that asked to stay out of the cursor (P2-30)", () => {
+    // A row's "+" and "⋮" are touch targets only once ← → switch tabs. They are not registered at
+    // all, rather than registered-then-skipped: every stop is measured again on each press.
+    render(
+      <ThorFocusScope root>
+        <ThorFocusScope group="content" initialFocusId="row">
+          <FocusRow id="row" top={120} />
+          <FocusRow id="row-plus" top={200} enabled={false} />
+          <FocusRow id="row-menu" top={200} enabled={false} />
+        </ThorFocusScope>
+      </ThorFocusScope>,
+    );
+
+    act(() => thorFocus.move("down"));
+    expect(thorFocus.getSnapshot().focusedId).toBe("row");
+    // Nothing below the row is a stop, so ↓ has nowhere to go.
+    act(() => thorFocus.move("down"));
+    expect(thorFocus.getSnapshot().focusedId).toBe("row");
   });
 
   it("draws a clipped row's ring in the layer that clips it, and nowhere else (card R1-03)", () => {
