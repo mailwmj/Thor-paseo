@@ -28,9 +28,11 @@ export function readThorKeyContext(): ThorKeyContext {
     overlayVisible: hasActiveOverlay(),
     conversationOpen: tabs.conversation !== null,
     moreSubpageOpen: tabs.moreSubpage !== null,
+    bottomTab: tabs.activeTab,
     terminal: readTerminalTarget(),
     terminalPassThrough: terminalPassThroughMode.getEnabled(),
     focusVisible: thorFocus.getSnapshot().visible,
+    focusOpenOnTop: thorFocus.hasOpenOnTop(),
     focusTrapActive: thorFocus.hasTrap(),
     browserCanGoBack: browserHistoryCanGoBack(),
   };

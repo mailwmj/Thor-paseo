@@ -86,6 +86,11 @@ export function ThorKeyHost() {
         if (!target) return;
         navigateToWorkspace({ serverId: target.serverId, workspaceId: target.workspaceId });
       },
+      bottomTab: (tab) => {
+        // The same entry the tab bar's segment press runs, so a pad switch and a touch switch clear
+        // the subpage and the conversation page identically (P2-30).
+        useConsoleTabStore.getState().setActiveTab(tab);
+      },
       previousTopTab: () => {
         const candidates = topTabHistory.previousCandidates();
         const entry = firstLiveTopTabEntry(candidates, (candidate) => {
@@ -115,8 +120,8 @@ export function ThorKeyHost() {
         // field is already focused; the editor's own entry point retries once for that.
         focusBottomEditor();
       },
-      backToInput: () => {
-        useConsoleTabStore.getState().setActiveTab("input");
+      openOnTop: () => {
+        thorFocus.openOnTop();
       },
       dismissKeyboard: () => {
         // A dismiss is the user putting the keyboard away, so a retry an earlier X armed must not
@@ -177,6 +182,15 @@ export function ThorKeyHost() {
     });
 
     const unsubscribe = subscribeGamepadKey((event) => {
+      // THOR(p2-30): the boundary between the two halves of a press. Native logs what it routed;
+      // this line is the only evidence that the press reached JS, and without it a dead key is
+      // indistinguishable from a press the table decided to do nothing with. A held button's
+      // auto-repeats are left out: they say nothing new and a long press produces dozens.
+      if (event.repeatCount === 0) {
+        dualLog(
+          `key ${event.keyName} ${event.action} window=${event.window} device=${event.deviceName}`,
+        );
+      }
       // THOR(speech) P2-16: a held X talks into the lower screen's input, a tap stays the table's
       // focus-input. The hold owns the press from its first repeat onwards, so the editor never gets
       // focused by a press that ends up talking.

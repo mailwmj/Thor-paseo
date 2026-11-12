@@ -33,7 +33,9 @@ const mocks = vi.hoisted(() => ({
   focus: {
     focusedId: null as string | null,
     visible: false,
+    openOnTopAvailable: false,
     activate: vi.fn(),
+    openOnTop: vi.fn(),
   },
   dismissKeyboard: vi.fn(),
   dismissOverlay: vi.fn(),
@@ -61,6 +63,7 @@ const mocks = vi.hoisted(() => ({
     },
   ],
   tabs: {
+    activeTab: "input",
     conversation: null as null | { agentId: string },
     moreSubpage: null as null | string,
   },
@@ -96,28 +99,35 @@ vi.mock("../console/approval/approval-key-actions", () => ({
   },
 }));
 
-vi.mock("../console/console-tab-store", () => ({
-  useConsoleTabStore: {
-    getState: () => ({
-      conversation: mocks.tabs.conversation,
-      moreSubpage: mocks.tabs.moreSubpage,
-      setActiveTab: (tab: string) => {
-        mocks.tabs.conversation = null;
-        mocks.tabs.moreSubpage = null;
-        mocks.setActiveTab(tab);
-      },
-      closeConversation: () => {
-        mocks.tabs.conversation = null;
-        mocks.closeConversation();
-      },
-      setMoreSubpage: (subpage: string | null) => {
-        mocks.tabs.moreSubpage = subpage;
-        mocks.setMoreSubpage(subpage);
-      },
-    }),
-    subscribe: (listener: () => void) => subscribeTo("tabs", listener),
-  },
-}));
+vi.mock("../console/console-tab-store", async (importOriginal) => {
+  // The tab order and the wrap-around step are the table's own; only the store is driven here.
+  const actual = await importOriginal<typeof import("../console/console-tab-store")>();
+  return {
+    nextConsoleTabId: actual.nextConsoleTabId,
+    CONSOLE_TAB_IDS: actual.CONSOLE_TAB_IDS,
+    useConsoleTabStore: {
+      getState: () => ({
+        activeTab: mocks.tabs.activeTab,
+        conversation: mocks.tabs.conversation,
+        moreSubpage: mocks.tabs.moreSubpage,
+        setActiveTab: (tab: string) => {
+          mocks.tabs.conversation = null;
+          mocks.tabs.moreSubpage = null;
+          mocks.setActiveTab(tab);
+        },
+        closeConversation: () => {
+          mocks.tabs.conversation = null;
+          mocks.closeConversation();
+        },
+        setMoreSubpage: (subpage: string | null) => {
+          mocks.tabs.moreSubpage = subpage;
+          mocks.setMoreSubpage(subpage);
+        },
+      }),
+      subscribe: (listener: () => void) => subscribeTo("tabs", listener),
+    },
+  };
+});
 
 vi.mock("../console/open-new-agent-draft", () => ({
   startNewAgentFromConsole: (selection: unknown) => mocks.startNewAgent(selection),
@@ -190,7 +200,9 @@ vi.mock("../focus/focus-store", () => ({
       ring: null,
     }),
     hasTrap: () => false,
+    hasOpenOnTop: () => mocks.focus.openOnTopAvailable,
     activate: () => mocks.focus.activate(),
+    openOnTop: () => mocks.focus.openOnTop(),
     move: vi.fn(),
   },
 }));
@@ -280,6 +292,7 @@ function resetCalls() {
     mocks.closeConversation,
     mocks.setMoreSubpage,
     mocks.focus.activate,
+    mocks.focus.openOnTop,
   ]) {
     spy.mockClear();
   }
@@ -292,8 +305,10 @@ beforeEach(() => {
   mocks.imeBottomPx = 0;
   mocks.approval = null;
   mocks.overlay = false;
+  mocks.tabs.activeTab = "input";
   mocks.tabs.conversation = null;
   mocks.tabs.moreSubpage = null;
+  mocks.focus.openOnTopAvailable = false;
   mocks.selection = { serverId: "srv_1", workspaceId: "wks_a" };
   mocks.layouts = {};
   for (const listeners of Object.values(mocks.listeners)) listeners.clear();
@@ -460,11 +475,33 @@ describe("gamepad key host", () => {
     }
   });
 
-  it("returns the lower screen to input with Y, closing the page it was on", () => {
-    mocks.tabs.conversation = { agentId: "agt_1" };
+  it("opens the focused row on the upper screen with Y", () => {
+    mocks.focus.focusedId = "reminder-1";
+    mocks.focus.visible = true;
+    mocks.focus.openOnTopAvailable = true;
     press("BUTTON_Y");
-    expect(mocks.tabs.conversation).toBeNull();
-    expect(mocks.setActiveTab).toHaveBeenCalledWith("input");
+    expect(mocks.focus.openOnTop).toHaveBeenCalledTimes(1);
+    expect(mocks.setActiveTab).not.toHaveBeenCalled();
+  });
+
+  it("does nothing with Y on a row that has no open-on-top action", () => {
+    mocks.focus.focusedId = "console-input-more-reminders";
+    mocks.focus.visible = true;
+    press("BUTTON_Y");
+    expect(mocks.focus.openOnTop).not.toHaveBeenCalled();
+    expect(mocks.setActiveTab).not.toHaveBeenCalled();
+  });
+
+  it("walks the lower tab bar with the cross's left and right", () => {
+    mocks.tabs.activeTab = "input";
+    press("DPAD_RIGHT");
+    expect(mocks.setActiveTab).toHaveBeenCalledWith("projects");
+    mocks.tabs.activeTab = "more";
+    press("DPAD_LEFT");
+    expect(mocks.setActiveTab).toHaveBeenLastCalledWith("usage");
+    // ↑ ↓ are still the cursor's, not the bar's.
+    press("DPAD_UP");
+    expect(mocks.setActiveTab).toHaveBeenCalledTimes(2);
   });
 
   it("dismisses the keyboard before anything else with B", () => {

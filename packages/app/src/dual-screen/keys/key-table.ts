@@ -12,6 +12,7 @@ import type {
   TerminalSurfaceKeyInput,
   TerminalSurfaceTarget,
 } from "@/terminal/runtime/terminal-surface-input";
+import { nextConsoleTabId, type ConsoleTabId } from "../console/console-tab-store";
 
 /**
  * The keys this table has an opinion on: P2-13's navigation keys, the cross and L3 the terminal
@@ -34,7 +35,10 @@ export type ThorKeyId =
   | "select"
   | "start";
 
-/** The cross. Only the terminal pass-through claims it; everywhere else it is the system's. */
+/**
+ * The cross. The terminal pass-through sends it to the terminal, a card or sheet moves inside it,
+ * and a free lower screen splits it: ← → walk the tab bar (P2-30) and ↑ ↓ move the cursor.
+ */
 type ThorDpadKeyId = "dpad-up" | "dpad-down" | "dpad-left" | "dpad-right";
 
 interface ThorKeyBinding {
@@ -77,10 +81,13 @@ export type ThorKeyIntent =
   | { kind: "none" }
   | { kind: "top-tab"; delta: 1 | -1 }
   | { kind: "workspace"; delta: 1 | -1 }
+  // P2-30: the cross's ← → on a free lower screen is the tab bar, wrapping at both ends.
+  | { kind: "bottom-tab"; tab: ConsoleTabId }
   | { kind: "previous-top-tab" }
   | { kind: "new-agent" }
   | { kind: "focus-input" }
-  | { kind: "back-to-input" }
+  // P2-30: Y on a row that has "open on top" runs that row's own action.
+  | { kind: "open-on-top" }
   | { kind: "dismiss-keyboard" }
   | { kind: "dismiss-overlay" }
   | { kind: "close-conversation" }
@@ -117,10 +124,20 @@ export interface ThorKeyContext {
   /** L3's switch: false means the pad drives the lower screen even while a terminal has the editor. */
   terminalPassThrough: boolean;
   /**
+   * The lower screen's tab bar position. ← → step from here, so the table can name the tab the
+   * press lands on without knowing which page draws the bar (P2-30).
+   */
+  bottomTab: ConsoleTabId;
+  /**
    * The lower screen's focus cursor is showing an element (UX-v2 card T-04). A can then activate
    * that element instead of doing nothing; with no cursor it keeps the table's "nothing" answer.
    */
   focusVisible: boolean;
+  /**
+   * The element under that cursor has an "open on top" action of its own (P2-30): a reminder row or
+   * a status row. Y runs it; on every other stop Y does nothing.
+   */
+  focusOpenOnTop: boolean;
   /**
    * A card or a sheet holds the cursor (UX-v2 card S-12): the cross moves inside it and A presses
    * the element it is on. T-04 sent the cross to `none` there; the pages that host these cards now
@@ -183,7 +200,9 @@ const FREE_SCREEN_INTENTS: Record<
   a: (press) => (press.focusVisible ? { kind: "focus-activate" } : NONE),
   b: backIntent,
   x: () => ({ kind: "focus-input" }),
-  y: () => ({ kind: "back-to-input" }),
+  // P2-30: Y opens the focused row on the upper screen — the same action the row's menu carries.
+  // Anywhere else it is consumed doing nothing, so it can never fall through to the system.
+  y: (press) => (press.focusVisible && press.focusOpenOnTop ? { kind: "open-on-top" } : NONE),
   l1: () => ({ kind: "top-tab", delta: -1 }),
   r1: () => ({ kind: "top-tab", delta: 1 }),
   l2: () => ({ kind: "workspace", delta: -1 }),
@@ -232,10 +251,18 @@ function trappedIntent(key: ThorKeyId, press: ThorKeyPress): ThorKeyIntent {
  * keyboard is up: there the cross stays the system's, which is what the key map's "typing" column
  * says. With no keyboard it is `focus-move` even when a terminal tab is behind it and pass-through is
  * off — that is the state in which the user asked for the pad to drive the lower screen.
+ *
+ * P2-30: ← → are the tab bar in that state, one tab per press and wrapping at both ends; ↑ ↓ keep
+ * moving the cursor. A card, a sheet, a menu and the terminal pass-through all answer above this
+ * function, so their direction keys are untouched.
  */
 function freeScreenIntent(key: ThorKeyId, press: ThorKeyPress): ThorKeyIntent | null {
   if (isDpadKeyId(key)) {
     if (press.keyboardVisible) return null;
+    if (key === "dpad-left")
+      return { kind: "bottom-tab", tab: nextConsoleTabId(press.bottomTab, -1) };
+    if (key === "dpad-right")
+      return { kind: "bottom-tab", tab: nextConsoleTabId(press.bottomTab, 1) };
     return { kind: "focus-move", direction: DPAD_DIRECTION[key] };
   }
   return FREE_SCREEN_INTENTS[key](press);

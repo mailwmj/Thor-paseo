@@ -1,11 +1,22 @@
 import { describe, expect, it, beforeEach } from "vitest";
-import { migrateConsoleTabId, useConsoleTabStore } from "./console-tab-store";
+import { migrateConsoleTabId, nextConsoleTabId, useConsoleTabStore } from "./console-tab-store";
 
 const CONVERSATION = { serverId: "srv-1", workspaceId: "ws-1", agentId: "ag-1" };
 
 describe("useConsoleTabStore", () => {
   beforeEach(() => {
     useConsoleTabStore.getState().reset();
+  });
+
+  it("steps through the bar's order for the pad's cross, wrapping at both ends (P2-30)", () => {
+    expect(nextConsoleTabId("input", 1)).toBe("projects");
+    expect(nextConsoleTabId("projects", 1)).toBe("status");
+    expect(nextConsoleTabId("status", 1)).toBe("usage");
+    expect(nextConsoleTabId("usage", 1)).toBe("more");
+    // The right end wraps to the first tab; the "+" beside it is not one.
+    expect(nextConsoleTabId("more", 1)).toBe("input");
+    expect(nextConsoleTabId("input", -1)).toBe("more");
+    expect(nextConsoleTabId("status", -1)).toBe("projects");
   });
 
   it("defaults to the 'input' tab", () => {

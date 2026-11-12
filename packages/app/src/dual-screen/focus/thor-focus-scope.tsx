@@ -41,6 +41,11 @@ export interface ThorFocusableOptions {
   /** Stable across renders; this is what the cursor remembers. */
   id: string;
   onActivate?: () => void;
+  /**
+   * The row's own "open on top" (P2-30). Y runs it while the cursor is on this element; every
+   * other stop registers nothing, so Y does nothing there.
+   */
+  onOpenOnTop?: () => void;
   /** Runs when the cursor lands here. A tab segment selects its tab with it. */
   onFocus?: () => void;
   /** The element's own corner radius; the ring grows it by 4. */
@@ -112,6 +117,9 @@ export function useThorFocusRegistration(options: ThorFocusableOptions): {
       // re-registering it would forget the rect it measured (the effect below carries the change).
       disabled: callbacksRef.current.disabled === true,
       onActivate: () => callbacksRef.current.onActivate?.(),
+      onOpenOnTop: callbacksRef.current.onOpenOnTop
+        ? () => callbacksRef.current.onOpenOnTop?.()
+        : undefined,
       onFocus: () => callbacksRef.current.onFocus?.(),
       scrollIntoView: (rect) => callbacksRef.current.scrollIntoView?.(rect),
     });

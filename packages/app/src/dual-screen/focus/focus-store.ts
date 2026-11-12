@@ -64,6 +64,11 @@ interface ThorFocusRegistration {
   disabled?: boolean;
   rect: ThorFocusRect | null;
   onActivate: (() => void) | undefined;
+  /**
+   * The row's own "open on top" (P2-30): the action its menu carries as one item. Absent on a stop
+   * that has no such action, which is what keeps Y silent on every other row.
+   */
+  onOpenOnTop: (() => void) | undefined;
   /** Runs when the cursor lands here; a tab segment uses it to switch tabs. */
   onFocus: (() => void) | undefined;
   /**
@@ -75,8 +80,13 @@ interface ThorFocusRegistration {
 }
 
 /** A registration without the fields the store owns; `shape` falls back to the element's rect. */
-type ThorFocusRegistrationInput = Omit<ThorFocusRegistration, "id" | "rect" | "shape"> & {
+type ThorFocusRegistrationInput = Omit<
+  ThorFocusRegistration,
+  "id" | "rect" | "shape" | "onOpenOnTop"
+> & {
   shape?: ThorFocusShape;
+  /** Only a row that has an "open on top" action registers it (P2-30). */
+  onOpenOnTop?: () => void;
 };
 
 export interface ThorFocusSnapshot {
@@ -299,6 +309,7 @@ export function createThorFocusStore() {
         id,
         shape: registration.shape ?? "rect",
         rect: null,
+        onOpenOnTop: registration.onOpenOnTop,
       });
       adoptLateInitialStop(id, registration);
     },
@@ -449,6 +460,18 @@ export function createThorFocusStore() {
     activate() {
       const current = snapshot.focusedId ? registrations.get(snapshot.focusedId) : undefined;
       current?.onActivate?.();
+    },
+
+    /** Whether the focused stop has an "open on top" action; the key table asks before Y acts. */
+    hasOpenOnTop(): boolean {
+      const current = snapshot.focusedId ? registrations.get(snapshot.focusedId) : undefined;
+      return current?.onOpenOnTop !== undefined;
+    },
+
+    /** Y. Runs that action; a stop without one leaves the press doing nothing. */
+    openOnTop() {
+      const current = snapshot.focusedId ? registrations.get(snapshot.focusedId) : undefined;
+      current?.onOpenOnTop?.();
     },
 
     /** Any touch: the ring goes away, the position stays. */

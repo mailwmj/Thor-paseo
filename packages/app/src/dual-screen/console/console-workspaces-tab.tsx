@@ -16,6 +16,8 @@ import { latestTopLevelAgentId } from "@/workspace-tabs/latest-agent";
 import { useThorFocusable } from "../focus/thor-focus-scope";
 import { openBottomConversation } from "./conversation/open-conversation";
 import { useConsoleListScroll } from "./console-list-scroll";
+import { ConsoleProjectNewWorkspaceMenuItem } from "./project-menu-item";
+import { registerThorRowMenu } from "./row-menu";
 
 /** `theme.borderRadius.lg`; a stylesheet value cannot be read outside one. */
 const ROW_RADIUS = 8;
@@ -84,6 +86,31 @@ function ConsoleWorkspacesTabBody() {
     });
   }, []);
 
+  // THOR(p2-30): the cross no longer walks sideways to a row's "⋮", so holding A on the row opens
+  // that menu. The row registers with its own id; the surface adds the prefix the cursor uses.
+  const registerRowMenu = useCallback(
+    (focusId: string, open: () => void) => registerThorRowMenu(consoleRowFocusId(focusId), open),
+    [],
+  );
+
+  // THOR(p2-30): the pad reaches a project's actions through its "⋮" menu, so the "+"'s press goes
+  // into that menu as an item. The list hands over the very callback its "+" runs.
+  const projectMenuExtraItems = useCallback(
+    ({
+      projectViewKey,
+      onNewWorkspace,
+    }: {
+      projectViewKey: string;
+      onNewWorkspace: () => void;
+    }) => (
+      <ConsoleProjectNewWorkspaceMenuItem
+        onSelect={onNewWorkspace}
+        testID={`console-project-new-workspace-${projectViewKey}`}
+      />
+    ),
+    [],
+  );
+
   // The sidebar's own empty states speak to a sidebar (add a project, clear a filter). A console tab
   // with nothing to show is a blank page, which is what it was before the list moved here.
   if (model.projects.length === 0 && !model.hasProjectsBeforeFilter) {
@@ -113,6 +140,8 @@ function ConsoleWorkspacesTabBody() {
         listHeaderComponent={projectsSectionHeaderElement}
         workspacePressOverride={handleWorkspacePress}
         useRowFocus={rowFocus}
+        projectMenuExtraItems={projectMenuExtraItems}
+        registerRowMenu={registerRowMenu}
         scrollRegion={scrollRegion}
       />
     </View>

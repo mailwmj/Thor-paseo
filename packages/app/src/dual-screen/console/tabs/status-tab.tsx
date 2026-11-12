@@ -18,6 +18,7 @@ import { useThorTimeAgo } from "../../shared/relative-time";
 import { useThorFocusable } from "../../focus/thor-focus-scope";
 import { ConsoleOpenOnTopMenuItem, ConsoleWorkspaceMenuButton } from "../workspace-menu-button";
 import { openBottomConversation } from "../conversation/open-conversation";
+import { openAgentOnTop } from "../open-on-top";
 import { ROW_MENU_HOLD_MS, useThorRowMenu } from "../row-menu";
 import { StatusBucketIcon } from "../status-bucket-icon";
 import { useConsoleStatusModel } from "../status-model";
@@ -220,18 +221,6 @@ function ConsoleStatusRow({
   const meta = [hostLabel, branch, timeAgo].filter(Boolean).join(" · ");
   const handlePress = useCallback(() => onPress(workspace), [onPress, workspace]);
   const focusId = statusRowFocusId(workspace.workspaceKey);
-  // UX-v2 card S-12: a row is one stop; A opens its agent's conversation like a tap does.
-  const focusable = useThorFocusable({
-    id: focusId,
-    onActivate: handlePress,
-    radius: ROW_RADIUS,
-    initial,
-    scrollIntoView: reveal,
-  });
-
-  // THOR(ux-11 C): the row's menu is the workspace's own, the one the kebab opens. A long press on
-  // the row and the pad's A hold reach the same menu, so there is one list of actions, not two.
-  const menu = useThorRowMenu(focusId);
   // The row's agent, for the one item this screen adds; the row press resolves the same agent, and
   // both read it from the same activity index so the two cannot name different agents.
   const agentId = useSessionStore((state) =>
@@ -241,6 +230,24 @@ function ConsoleStatusRow({
       : null,
   );
   const serverId = workspace.serverId;
+  // P2-30: Y runs the same "open on top" the row's menu carries, and only when that item exists.
+  const handleOpenOnTop = useCallback(() => {
+    if (!serverId || !agentId) return;
+    openAgentOnTop({ serverId, agentId, workspaceId: workspace.workspaceId });
+  }, [agentId, serverId, workspace.workspaceId]);
+  // UX-v2 card S-12: a row is one stop; A opens its agent's conversation like a tap does.
+  const focusable = useThorFocusable({
+    id: focusId,
+    onActivate: handlePress,
+    onOpenOnTop: agentId && serverId ? handleOpenOnTop : undefined,
+    radius: ROW_RADIUS,
+    initial,
+    scrollIntoView: reveal,
+  });
+
+  // THOR(ux-11 C): the row's menu is the workspace's own, the one the kebab opens. A long press on
+  // the row and the pad's A hold reach the same menu, so there is one list of actions, not two.
+  const menu = useThorRowMenu(focusId);
   const extraItems = useMemo(
     () =>
       agentId && serverId ? (

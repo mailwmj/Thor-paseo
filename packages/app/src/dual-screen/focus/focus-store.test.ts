@@ -784,3 +784,39 @@ describe("the lower screen's focus cursor", () => {
     expect(store.getSnapshot().ring?.layer).toBe("card-body");
   });
 });
+
+describe("the cursor's own open-on-top action (P2-30)", () => {
+  function withRow(openOnTop: (() => void) | undefined) {
+    const store = createThorFocusStore();
+    store.register("row", {
+      group: "content",
+      trapId: null,
+      radius: 8,
+      onActivate: undefined,
+      onOpenOnTop: openOnTop,
+      onFocus: undefined,
+      scrollIntoView: undefined,
+    });
+    store.setRect("row", rect(270, 120, 490));
+    store.move("down");
+    return store;
+  }
+
+  it("runs the focused row's action", () => {
+    const openOnTop = vi.fn();
+    const store = withRow(openOnTop);
+
+    expect(store.hasOpenOnTop()).toBe(true);
+    store.openOnTop();
+    expect(openOnTop).toHaveBeenCalledTimes(1);
+  });
+
+  it("has nothing on a row that carries no such action", () => {
+    const store = withRow(undefined);
+
+    expect(store.hasOpenOnTop()).toBe(false);
+    store.openOnTop();
+    // Still no action anywhere: the press is simply nothing.
+    expect(store.getSnapshot().focusedId).toBe("row");
+  });
+});

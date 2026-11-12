@@ -2,6 +2,7 @@ import type {
   TerminalSurfaceKeyInput,
   TerminalSurfaceTarget,
 } from "@/terminal/runtime/terminal-surface-input";
+import type { ConsoleTabId } from "../console/console-tab-store";
 import type { ThorKeyIntent, ThorFocusDirection } from "./key-table";
 
 /**
@@ -15,14 +16,16 @@ export interface ThorKeyHandlers {
   topTab(delta: 1 | -1): void;
   /** Previous / next workspace, in the order the lower "projects" tab lists them. */
   workspace(delta: 1 | -1): void;
+  /** The tab the cross's ← → landed on, drawn from the bar's own order (P2-30). */
+  bottomTab(tab: ConsoleTabId): void;
   /** Back to the last other upper tab the user was looking at. */
   previousTopTab(): void;
   /** The same draft tab the lower "+" opens. */
   newAgent(): void;
   /** Focuses the lower composer, which raises the keyboard. */
   focusInput(): void;
-  /** Lower screen back to "input", closing its conversation page and subpage. */
-  backToInput(): void;
+  /** Y on a row that has one: the row's own "open on top", the same action its menu carries. */
+  openOnTop(): void;
   dismissKeyboard(): void;
   dismissOverlay(): void;
   closeConversation(): void;
@@ -51,6 +54,9 @@ export function applyThorKeyIntent(intent: ThorKeyIntent, handlers: ThorKeyHandl
     case "workspace":
       handlers.workspace(intent.delta);
       return;
+    case "bottom-tab":
+      handlers.bottomTab(intent.tab);
+      return;
     case "previous-top-tab":
       handlers.previousTopTab();
       return;
@@ -60,8 +66,8 @@ export function applyThorKeyIntent(intent: ThorKeyIntent, handlers: ThorKeyHandl
     case "focus-input":
       handlers.focusInput();
       return;
-    case "back-to-input":
-      handlers.backToInput();
+    case "open-on-top":
+      handlers.openOnTop();
       return;
     case "dismiss-keyboard":
       handlers.dismissKeyboard();

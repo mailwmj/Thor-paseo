@@ -18,9 +18,11 @@ const FREE: ThorKeyContext = {
   overlayVisible: false,
   conversationOpen: false,
   moreSubpageOpen: false,
+  bottomTab: "input",
   terminal: null,
   terminalPassThrough: true,
   focusVisible: false,
+  focusOpenOnTop: false,
   browserCanGoBack: false,
 };
 
@@ -95,8 +97,18 @@ describe("a free screen", () => {
     expect(press("BUTTON_X")).toEqual({ kind: "focus-input" });
   });
 
-  it("returns the lower screen to input with Y", () => {
-    expect(press("BUTTON_Y")).toEqual({ kind: "back-to-input" });
+  it("does nothing with Y on a row that cannot be opened on the upper screen", () => {
+    expect(press("BUTTON_Y")).toEqual({ kind: "none" });
+    // A cursor is not enough: the row has to carry the action. The ring being hidden is the same
+    // answer A gives — the cursor has to be showing for a press to reach the row.
+    expect(press("BUTTON_Y", { focusVisible: true })).toEqual({ kind: "none" });
+    expect(press("BUTTON_Y", { focusOpenOnTop: true })).toEqual({ kind: "none" });
+  });
+
+  it("opens the focused row on the upper screen with Y, the action its menu carries", () => {
+    expect(press("BUTTON_Y", { focusVisible: true, focusOpenOnTop: true })).toEqual({
+      kind: "open-on-top",
+    });
   });
 
   it("has nothing for A to confirm until the cursor is on something", () => {
@@ -104,11 +116,54 @@ describe("a free screen", () => {
     expect(press("BUTTON_A", { focusVisible: true })).toEqual({ kind: "focus-activate" });
   });
 
-  it("moves its focus cursor with the cross", () => {
+  it("moves its focus cursor with the cross's up and down", () => {
     expect(press("DPAD_UP")).toEqual({ kind: "focus-move", direction: "up" });
     expect(press("DPAD_DOWN")).toEqual({ kind: "focus-move", direction: "down" });
-    expect(press("DPAD_LEFT")).toEqual({ kind: "focus-move", direction: "left" });
-    expect(press("DPAD_RIGHT")).toEqual({ kind: "focus-move", direction: "right" });
+  });
+
+  it("walks the lower tab bar with the cross's left and right, wrapping at both ends", () => {
+    expect(press("DPAD_RIGHT")).toEqual({ kind: "bottom-tab", tab: "projects" });
+    expect(press("DPAD_RIGHT", { bottomTab: "projects" })).toEqual({
+      kind: "bottom-tab",
+      tab: "status",
+    });
+    expect(press("DPAD_RIGHT", { bottomTab: "usage" })).toEqual({
+      kind: "bottom-tab",
+      tab: "more",
+    });
+    // The last tab wraps to the first one; the "+" at the bar's right end is not a tab.
+    expect(press("DPAD_RIGHT", { bottomTab: "more" })).toEqual({
+      kind: "bottom-tab",
+      tab: "input",
+    });
+    expect(press("DPAD_LEFT", { bottomTab: "input" })).toEqual({ kind: "bottom-tab", tab: "more" });
+    expect(press("DPAD_LEFT", { bottomTab: "status" })).toEqual({
+      kind: "bottom-tab",
+      tab: "projects",
+    });
+  });
+
+  it("keeps the cross off the tab bar wherever the lower screen is not free", () => {
+    // Typing: the cross is the editor's.
+    expect(press("DPAD_LEFT", { keyboardVisible: true })).toBeNull();
+    expect(press("DPAD_RIGHT", { keyboardVisible: true })).toBeNull();
+    // A card or a sheet holding the cross: the cross moves inside it.
+    expect(press("DPAD_RIGHT", { focusTrapActive: true })).toEqual({
+      kind: "focus-move",
+      direction: "right",
+    });
+    expect(press("DPAD_LEFT", { approvalVisible: true, focusTrapActive: true })).toEqual({
+      kind: "focus-move",
+      direction: "left",
+    });
+    // A menu on top: nothing navigates behind it.
+    expect(press("DPAD_RIGHT", { overlayVisible: true })).toEqual({ kind: "none" });
+    // The terminal pass-through owns the cross for the terminal.
+    expect(press("DPAD_RIGHT", { terminal: TERMINAL, terminalPassThrough: true })).toEqual({
+      kind: "terminal-key",
+      target: TERMINAL,
+      input: { key: "ArrowRight", ctrl: false, shift: false, alt: false },
+    });
   });
 
   it("leaves the cross to the system while the keyboard is up", () => {
@@ -236,7 +291,7 @@ describe("a terminal the lower editor types into", () => {
     const muted = { terminal: TERMINAL, terminalPassThrough: false };
     expect(press("BUTTON_A", muted)).toEqual({ kind: "none" });
     expect(press("BUTTON_X", muted)).toEqual({ kind: "focus-input" });
-    expect(press("BUTTON_Y", muted)).toEqual({ kind: "back-to-input" });
+    expect(press("BUTTON_Y", muted)).toEqual({ kind: "none" });
     expect(press("BUTTON_B", { ...muted, conversationOpen: true })).toEqual({
       kind: "close-conversation",
     });
@@ -399,7 +454,9 @@ describe("B walks back one layer at a time and never leaves the app", () => {
           overlayVisible: (index & 4) !== 0,
           conversationOpen: (index & 8) !== 0,
           moreSubpageOpen: (index & 16) !== 0,
+          bottomTab: "input",
           focusVisible: (index & 32) !== 0,
+          focusOpenOnTop: false,
           // The card that holds the cross is a separate fact from the request being pending: a
           // lower screen can show a card the cursor never entered.
           focusTrapActive: (index & 64) !== 0,

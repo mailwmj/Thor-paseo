@@ -30,9 +30,11 @@ const FREE_SCREEN: ThorKeyContext = {
   overlayVisible: false,
   conversationOpen: false,
   moreSubpageOpen: false,
+  bottomTab: "input",
   terminal: null,
   terminalPassThrough: true,
   focusVisible: false,
+  focusOpenOnTop: false,
   browserCanGoBack: false,
 };
 
