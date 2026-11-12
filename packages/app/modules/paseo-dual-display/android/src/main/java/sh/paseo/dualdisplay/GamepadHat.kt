@@ -1,0 +1,81 @@
+package sh.paseo.dualdisplay
+
+import android.view.KeyEvent
+import kotlin.math.abs
+
+/**
+ * The cross when the pad reports it as hat axes (P2-30).
+ *
+ * The Thor pad's d-pad is `ABS_HAT0X`/`ABS_HAT0Y` in its key layout, which Android turns into
+ * motion events carrying `AXIS_HAT_X`/`AXIS_HAT_Y` — never into key events. So the cross that the
+ * key table waits for never exists unless it is turned back into four presses here; before this,
+ * every d-pad press on the device reached nothing and the pad's main input was dead.
+ */
+internal object GamepadHat {
+  /** Past this an axis position is a direction. A hat reports -1, 0 or 1. */
+  const val PRESS_THRESHOLD = 0.5f
+
+  /**
+   * The dpad key one hat reading means, or null while the cross is at rest.
+   *
+   * A diagonal push resolves to the axis that moved further, so one thumb position is one step:
+   * on a free lower screen ← → switch tabs while ↑ ↓ move the cursor, and doing both at once from
+   * one press would be two actions from one press.
+   */
+  fun keyFor(x: Float, y: Float): Int? {
+    if (abs(x) <= PRESS_THRESHOLD && abs(y) <= PRESS_THRESHOLD) return null
+    return if (abs(x) > abs(y)) {
+      if (x < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
+    } else {
+      if (y < 0) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN
+    }
+  }
+}
+
+/**
+ * Turns hat readings into one press per direction (P2-30).
+ *
+ * A hat is an axis, so it is read on every motion event and says nothing while held. JS acts on a
+ * key's DOWN, so the state here is the edge: one DOWN when the cross enters a direction and one UP
+ * when it leaves. Without the edge every frame of a held direction would be another step.
+ *
+ * Both windows share this state for the same reason the stick rhythm is shared: only the focused
+ * window receives motion events, so a second state would only duplicate it.
+ */
+internal class GamepadHatPresses(
+  private val emit: (keyCode: Int, action: Int, window: String, deviceId: Int, source: Int) -> Unit,
+) {
+  private var pressed: Int? = null
+  /** The window whose reading is being held, with the device that reported it. */
+  private var heldBy: String? = null
+  private var deviceId = 0
+  private var eventSource = 0
+
+  /** One motion event's hat position, from `window`. */
+  fun onReading(window: String, x: Float, y: Float, deviceId: Int, source: Int) {
+    val next = GamepadHat.keyFor(x, y)
+    if (next == pressed) return
+    pressed?.let { emit(it, KeyEvent.ACTION_UP, window, deviceId, source) }
+    pressed = next
+    if (next == null) {
+      heldBy = null
+      return
+    }
+    heldBy = window
+    this.deviceId = deviceId
+    eventSource = source
+    emit(next, KeyEvent.ACTION_DOWN, window, deviceId, source)
+  }
+
+  /**
+   * `window` is no longer wrapped. The direction is released here rather than left held, because
+   * the readings that would clear it never arrive again.
+   */
+  fun onReleased(window: String) {
+    if (heldBy != window) return
+    val held = pressed ?: return
+    pressed = null
+    heldBy = null
+    emit(held, KeyEvent.ACTION_UP, window, deviceId, eventSource)
+  }
+}

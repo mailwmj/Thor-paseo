@@ -96,7 +96,24 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     post = { delayMs, action -> mainHandler.postDelayed(action, delayMs) },
     cancel = { action -> mainHandler.removeCallbacks(action) },
   )
-  private val keyRouter = GamepadKeyRouter(::publishKey, ::dispatchBackToTop, stickRepeat)
+  /**
+   * The cross's repeat edges. Shared like the stick's rhythm: both windows are wrapped, but only the
+   * focused one receives motion events (P2-30).
+   */
+  private val hatPresses = GamepadHatPresses { keyCode, action, screen, deviceId, source ->
+    publishPress(
+      keyCode = keyCode,
+      action = action,
+      repeatCount = 0,
+      screen = screen,
+      deviceId = deviceId,
+      source = source,
+      synthetic = false,
+      viaHat = true,
+    )
+  }
+  private val keyRouter =
+    GamepadKeyRouter(::publishKey, ::dispatchBackToTop, stickRepeat, hatPresses)
   /**
    * Installs the top window's key wrapper only while the second screen is actually in use. A
    * single-screen app must behave like upstream, and an installed wrapper consumes gamepad keys
@@ -683,18 +700,42 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   private fun focusSnapshot(): String =
     "topWindowFocused=${currentActivity()?.window?.decorView?.hasWindowFocus()}"
 
-  private fun publishKey(event: KeyEvent, screen: String, synthetic: Boolean) {
-    val deviceName = InputDevice.getDevice(event.deviceId)?.name ?: "unknown"
-    val action = if (event.action == KeyEvent.ACTION_UP) "up" else "down"
-    val keyName = GamepadKeys.keyName(event.keyCode)
-    Log.i(LOG_TAG, "key $keyName action=$action window=$screen device=$deviceName repeat=${event.repeatCount} synthetic=$synthetic")
+  private fun publishKey(event: KeyEvent, screen: String, synthetic: Boolean) = publishPress(
+    keyCode = event.keyCode,
+    action = event.action,
+    repeatCount = event.repeatCount,
+    screen = screen,
+    deviceId = event.deviceId,
+    source = event.source,
+    synthetic = synthetic,
+    viaHat = false,
+  )
+
+  private fun publishPress(
+    keyCode: Int,
+    action: Int,
+    repeatCount: Int,
+    screen: String,
+    deviceId: Int,
+    source: Int,
+    synthetic: Boolean,
+    viaHat: Boolean,
+  ) {
+    val deviceName = InputDevice.getDevice(deviceId)?.name ?: "unknown"
+    val actionName = if (action == KeyEvent.ACTION_UP) "up" else "down"
+    val keyName = GamepadKeys.keyName(keyCode)
+    Log.i(
+      LOG_TAG,
+      "key $keyName action=$actionName window=$screen device=$deviceName repeat=$repeatCount " +
+        "source=0x${Integer.toHexString(source)} synthetic=$synthetic hat=$viaHat",
+    )
     sendEvent(
       "onGamepadKey",
       mapOf(
-        "keyCode" to event.keyCode,
+        "keyCode" to keyCode,
         "keyName" to keyName,
-        "action" to action,
-        "repeatCount" to event.repeatCount,
+        "action" to actionName,
+        "repeatCount" to repeatCount,
         "window" to screen,
         "deviceName" to deviceName,
         "synthetic" to synthetic,

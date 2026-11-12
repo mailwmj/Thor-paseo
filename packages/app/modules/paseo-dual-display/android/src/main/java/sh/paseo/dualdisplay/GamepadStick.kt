@@ -21,6 +21,20 @@ internal object GamepadStick {
    */
   val VERTICAL_AXES = intArrayOf(MotionEvent.AXIS_RZ, MotionEvent.AXIS_Z, MotionEvent.AXIS_Y)
 
+  /**
+   * The axes to read out of a device, in [VERTICAL_AXES] order with the ones it does not have
+   * removed (P2-30).
+   *
+   * `AXIS_Y` is the left stick's vertical axis, so it only counts for a vendor whose pad has
+   * neither right-stick candidate: with the fallback in place, clicking L3 or pushing the left
+   * stick scrolled the upper screen.
+   */
+  fun axesFor(hasAxis: (Int) -> Boolean): List<Int> {
+    val present = VERTICAL_AXES.filter(hasAxis)
+    val hasRightStickAxis = present.any { it == MotionEvent.AXIS_RZ || it == MotionEvent.AXIS_Z }
+    return if (hasRightStickAxis) present.filter { it != MotionEvent.AXIS_Y } else present
+  }
+
   /** Below this an axis counts as centred; a resting stick reads a few hundredths of noise. */
   const val CENTRE_EPSILON = 0.05f
 

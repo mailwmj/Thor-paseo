@@ -31,6 +31,24 @@ class GamepadStickTest {
   }
 
   @Test
+  fun `a pad with a right stick never reads the left stick's axis`() {
+    // P2-30: the Thor pad has RZ and Z, and a left-stick push or an L3 click scrolled the upper
+    // screen through the AXIS_Y fallback.
+    assertEquals(
+      listOf(android.view.MotionEvent.AXIS_RZ, android.view.MotionEvent.AXIS_Z),
+      GamepadStick.axesFor { it != android.view.MotionEvent.AXIS_Y },
+    )
+  }
+
+  @Test
+  fun `a pad without a right-stick axis still falls through to the vendor axis`() {
+    assertEquals(
+      listOf(android.view.MotionEvent.AXIS_Y),
+      GamepadStick.axesFor { it == android.view.MotionEvent.AXIS_Y },
+    )
+  }
+
+  @Test
   fun `a reading is published at once and repeated while held`() {
     val emissions = mutableListOf<Float>()
     val scheduler = FakeScheduler()

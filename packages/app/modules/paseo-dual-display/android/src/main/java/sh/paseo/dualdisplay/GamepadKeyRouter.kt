@@ -15,6 +15,7 @@ internal class GamepadKeyRouter(
   private val emit: (KeyEvent, String, Boolean) -> Unit,
   private val onBottomBack: () -> Boolean,
   private val stick: GamepadStickRepeat,
+  private val hat: GamepadHatPresses,
 ) {
   private val observed = ObservedWindows<Window, RoutedWindowCallback>()
   private val keySequence = GamepadKeySequence()
@@ -25,7 +26,7 @@ internal class GamepadKeyRouter(
   fun observe(window: Window, screen: String) {
     if (observed.installedFor(window) != null) return
     val previous = window.callback
-    val callback = RoutedWindowCallback(previous, screen, emit, onBottomBack, keySequence, stick)
+    val callback = RoutedWindowCallback(previous, screen, emit, onBottomBack, keySequence, stick, hat)
     window.callback = callback
     observed.install(window, callback)
     Log.i(
@@ -136,6 +137,7 @@ internal class RoutedWindowCallback(
   private val onBottomBack: () -> Boolean,
   private val keySequence: GamepadKeySequence,
   private val stick: GamepadStickRepeat,
+  private val hat: GamepadHatPresses,
 ) : Window.Callback by previous {
   private val backPress = BackPressPolicy()
   private val gate = RoutedKeyGate(keySequence)
@@ -144,14 +146,16 @@ internal class RoutedWindowCallback(
   fun invalidate() {
     gate.invalidate()
     // A released window must not keep repeating a reading it will never correct (card P2-14 §5
-    // item 2): the rhythm ends with the window that was feeding it.
+    // item 2): the rhythm ends with the window that was feeding it. A held direction is released
+    // for the same reason (P2-30).
     stick.onReleased(screen)
+    hat.onReleased(screen)
   }
 
   /**
-   * The stick is an axis, not a key: it arrives as a generic motion event, from the window that has
-   * focus. Only the vertical axis of a pad is claimed; everything else (mouse wheel, hover, a
-   * keyboard) goes back to the previous callback untouched.
+   * The stick and the cross are axes, not keys: both arrive as generic motion events, from the
+   * window that has focus. Only a pad's own axes are claimed; everything else (mouse wheel, hover,
+   * a keyboard) goes back to the previous callback untouched.
    */
   override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
     if (!gate.isLive) return previous.dispatchGenericMotionEvent(event)
@@ -160,14 +164,29 @@ internal class RoutedWindowCallback(
       return previous.dispatchGenericMotionEvent(event)
     }
     val device = event.device ?: return previous.dispatchGenericMotionEvent(event)
+    // P2-30: the Thor pad's d-pad is hat axes, so the cross arrives here rather than as keys.
+    var handled = false
+    if (device.getMotionRange(MotionEvent.AXIS_HAT_X) != null ||
+      device.getMotionRange(MotionEvent.AXIS_HAT_Y) != null
+    ) {
+      hat.onReading(
+        screen,
+        event.getAxisValue(MotionEvent.AXIS_HAT_X),
+        event.getAxisValue(MotionEvent.AXIS_HAT_Y),
+        event.deviceId,
+        event.source,
+      )
+      handled = true
+    }
     // A device's axis set decides which candidates exist; reading an absent axis always answers 0,
     // and a trigger pull must not look like the stick returning to the centre.
-    val values = GamepadStick.VERTICAL_AXES
-      .filter { axis -> device.getMotionRange(axis) != null }
+    val values = GamepadStick.axesFor { axis -> device.getMotionRange(axis) != null }
       .map { axis -> event.getAxisValue(axis) }
-    if (values.isEmpty()) return previous.dispatchGenericMotionEvent(event)
-    stick.onReading(screen, GamepadStick.verticalReading(values.toFloatArray()))
-    return true
+    if (values.isNotEmpty()) {
+      stick.onReading(screen, GamepadStick.verticalReading(values.toFloatArray()))
+      handled = true
+    }
+    return if (handled) true else previous.dispatchGenericMotionEvent(event)
   }
 
   override fun dispatchKeyEvent(event: KeyEvent): Boolean {
