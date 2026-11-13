@@ -106,20 +106,53 @@ class GamepadHatTest {
     assertEquals(listOf(describe(KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.ACTION_DOWN, "top")), presses)
   }
 
-  /**
-   * The emitted press as one string. Raw numbers rather than [GamepadKeys.keyName]: that goes
-   * through `KeyEvent.keyCodeToString`, which the unit-test android.jar leaves unimplemented.
-   */
-  private fun describe(keyCode: Int, action: Int, window: String? = null): String {
-    val direction = when (keyCode) {
-      KeyEvent.KEYCODE_DPAD_UP -> "up"
-      KeyEvent.KEYCODE_DPAD_DOWN -> "down"
-      KeyEvent.KEYCODE_DPAD_LEFT -> "left"
-      KeyEvent.KEYCODE_DPAD_RIGHT -> "right"
-      else -> "other"
-    }
-    val edge = if (action == KeyEvent.ACTION_DOWN) "down" else "up"
-    return if (window == null) "$direction:$edge" else "$direction:$edge:$window"
+  @Test
+  fun `turning the cross releases the direction where it was pressed`() {
+    val presses = mutableListOf<String>()
+    val hat = GamepadHatPresses(
+      emit = { keyCode, action, window, _, _ -> presses.add(describe(keyCode, action, window)) },
+      post = { _, _ -> },
+      cancel = { },
+    )
+
+    // The top screen reported the direction being held; the focus moved, so the bottom screen is
+    // the one that reports the turn. The release belongs to the screen that was pressed, because
+    // that is where the press went down.
+    hat.onReading("top", 1f, 0f, DEVICE_ID, SOURCE)
+    hat.onReading("bottom", 0f, 1f, DEVICE_ID, SOURCE)
+
+    assertEquals(
+      listOf(
+        describe(KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.ACTION_DOWN, "top"),
+        describe(KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.ACTION_UP, "top"),
+        describe(KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.ACTION_DOWN, "bottom"),
+      ),
+      presses,
+    )
+  }
+
+  @Test
+  fun `the same direction from the other window moves the hold to that window`() {
+    val presses = mutableListOf<String>()
+    val hat = GamepadHatPresses(
+      emit = { keyCode, action, window, _, _ -> presses.add(describe(keyCode, action, window)) },
+      post = { _, _ -> },
+      cancel = { },
+    )
+
+    // One physical hold, read first by the top screen and then by the bottom one after the focus
+    // moved. It is still one press, but the screen that reports it now is where it ends.
+    hat.onReading("top", 1f, 0f, DEVICE_ID, SOURCE)
+    hat.onReading("bottom", 1f, 0f, DEVICE_ID, SOURCE)
+    hat.onReading("bottom", 0f, 0f, DEVICE_ID, SOURCE)
+
+    assertEquals(
+      listOf(
+        describe(KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.ACTION_DOWN, "top"),
+        describe(KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.ACTION_UP, "bottom"),
+      ),
+      presses,
+    )
   }
 
   @Test
@@ -182,6 +215,22 @@ class GamepadHatTest {
     hold.onWindowFocusChanged("top", hasFocus = false)
 
     assertEquals(listOf("bottom", "top"), released)
+  }
+
+  /**
+   * The emitted press as one string. Raw numbers rather than [GamepadKeys.keyName]: that goes
+   * through `KeyEvent.keyCodeToString`, which the unit-test android.jar leaves unimplemented.
+   */
+  private fun describe(keyCode: Int, action: Int, window: String? = null): String {
+    val direction = when (keyCode) {
+      KeyEvent.KEYCODE_DPAD_UP -> "up"
+      KeyEvent.KEYCODE_DPAD_DOWN -> "down"
+      KeyEvent.KEYCODE_DPAD_LEFT -> "left"
+      KeyEvent.KEYCODE_DPAD_RIGHT -> "right"
+      else -> "other"
+    }
+    val edge = if (action == KeyEvent.ACTION_DOWN) "down" else "up"
+    return if (window == null) "$direction:$edge" else "$direction:$edge:$window"
   }
 
   @Test

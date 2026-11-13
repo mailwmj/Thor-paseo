@@ -76,14 +76,21 @@ internal class GamepadHatPresses(
   /** One motion event's hat position, from `window`. */
   fun onReading(window: String, x: Float, y: Float, deviceId: Int, source: Int) {
     val next = GamepadHat.keyFor(x, y)
-    if (next == pressed) return
-    stopRepeat()
-    pressed?.let { emit(it, KeyEvent.ACTION_UP, window, deviceId, source) }
-    pressed = next
-    if (next == null) {
-      heldBy = null
+    if (next == pressed) {
+      if (next == null) return
+      // The same direction, still held. Nothing is pressed again, but the hold belongs to the window
+      // that is reporting it now: after the focus moved, that is where its release comes from.
+      heldBy = window
+      this.deviceId = deviceId
+      eventSource = source
       return
     }
+    stopRepeat()
+    // The release goes to the screen the press went down on, not to whichever screen happened to
+    // report the turn (P2-30 review).
+    if (pressed != null) release()
+    pressed = next
+    if (next == null) return
     heldBy = window
     this.deviceId = deviceId
     eventSource = source
