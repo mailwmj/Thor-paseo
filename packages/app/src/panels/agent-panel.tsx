@@ -1,3 +1,7 @@
+import type { ComposerSendFeedback } from "@/composer/submit";
+import { resolveTopComposerFullscreen, useIsThorDualActive } from "@/dual-top-clean";
+import { ThorTopDraftMirror } from "@/dual-overlays";
+import { topComposerActions } from "@/composer/top-surface-actions";
 import { getHostRuntimeStore } from "@/runtime/host-runtime";
 import { Button } from "@/components/ui/button";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
@@ -65,7 +69,10 @@ import { useAgentFactsLine } from "@/panels/agent-facts-line";
 import { PaneSubtitle } from "@/panels/pane-subtitle";
 import { definePanel } from "@/panels/panel-registry";
 import { RenderProfile } from "@/utils/render-profiler";
-import { buildDraftPanelDescriptor } from "@/panels/draft-panel-descriptor";
+import {
+  buildDraftPanelDescriptor,
+  formatDraftWorkspaceIdentity,
+} from "@/panels/draft-panel-descriptor";
 import {
   type HostRuntimeConnectionStatus,
   useHostRuntimeClient,
@@ -79,18 +86,21 @@ import {
   deriveRouteBottomAnchorRequest,
 } from "@/screens/agent/agent-ready-screen-bottom-anchor";
 import { WorkspaceDraftComposer } from "@/composer/draft/workspace-tab";
+
 import { type DraftConversation, useDraftTimeline } from "@/composer/draft/timeline";
 import { AgentTracks } from "@/panels/agent-tracks";
+import { OverlayDismissalScope } from "@/components/ui/overlay-dismissal";
 import { ParentAgentCallout, useParentAgentId } from "@/subagents/parent";
 import { useCreateFlowStore } from "@/stores/create-flow-store";
 import { buildDraftStoreKey, generateDraftId } from "@/stores/draft-keys";
 import {
   selectAgentTimelineState,
-  selectAgentTurnPresentation,
+  selectAgentTimelineTurnPresentation,
   type Agent,
   useSessionStore,
 } from "@/stores/session-store";
 import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
+import { useWorkspaceFields } from "@/stores/session-store-hooks";
 import { buildWorkspaceTabPersistenceKey, type WorkspaceTabTarget } from "@/workspace-tabs/model";
 import { openWorkspaceChanges } from "@/workspace-tabs/open-supporting-view";
 import { useSettings } from "@/hooks/use-settings";
@@ -116,7 +126,8 @@ interface ChatAgentStateShape {
   model?: Agent["model"];
   thinkingOptionId?: Agent["thinkingOptionId"];
   runtimeInfo?: Agent["runtimeInfo"];
-  features?: Agent["features"];
+  options?: Agent["options"];
+  controls?: Agent["controls"];
   lastError?: Agent["lastError"] | null;
 }
 
@@ -175,7 +186,8 @@ function selectChatAgentState(
     model: agent.model,
     thinkingOptionId: agent.thinkingOptionId,
     runtimeInfo: agent.runtimeInfo,
-    features: agent.features,
+    options: agent.options,
+    controls: agent.controls,
     lastError: agent.lastError ?? null,
     archivedAt: agent.archivedAt ?? null,
     requiresAttention: agent.requiresAttention ?? false,
@@ -202,7 +214,8 @@ function buildChatAgentFromState(
     model: state.model,
     thinkingOptionId: state.thinkingOptionId,
     runtimeInfo: state.runtimeInfo,
-    features: state.features,
+    options: state.options,
+    controls: state.controls,
     lastError: state.lastError ?? null,
     projectPlacement,
   };
@@ -365,7 +378,7 @@ export const agentPanelRegistration = definePanel("agent", {
 
 export function useDraftPanelDescriptor(
   target: { kind: "draft"; draftId: string },
-  context: { serverId: string },
+  context: { serverId: string; workspaceId: string },
 ) {
   const createDescriptorState = useCreateFlowStore(
     useShallow((state) => {
@@ -382,10 +395,19 @@ export function useDraftPanelDescriptor(
       };
     }),
   );
+  // THOR(new-agent-draft): P2-UX D3 names the draft's workspace, and in dual-screen mode the upper
+  // screen has no header left to say it. Single-screen keeps the upstream label.
+  const dualActive = useIsThorDualActive();
+  const workspaceIdentity = useWorkspaceFields(
+    context.serverId,
+    context.workspaceId,
+    formatDraftWorkspaceIdentity,
+  );
 
   return buildDraftPanelDescriptor({
     ...createDescriptorState,
     icon: SquarePen,
+    workspaceIdentity: dualActive ? workspaceIdentity : null,
   });
 }
 
@@ -624,7 +646,8 @@ function AgentPanelBody({
           model: agentState.model,
           thinkingOptionId: agentState.thinkingOptionId,
           runtimeInfo: agentState.runtimeInfo,
-          features: agentState.features,
+          options: agentState.options,
+          controls: agentState.controls,
           lastError: agentState.lastError ?? null,
           projectPlacement,
         }
@@ -722,13 +745,11 @@ function ChatAgentContent({
     (listener: () => void) => viewedTimelineSync?.subscribe(listener) ?? (() => {}),
     [viewedTimelineSync],
   );
-  const readTimelineStatus = useCallback(
-    () =>
-      !agentId || !viewedTimelineSync
-        ? ("ready" as const)
-        : viewedTimelineSync.getAgentTimelineStatus(agentId),
-    [agentId, viewedTimelineSync],
-  );
+  const readTimelineStatus = useCallback((): ViewedTimelineStatus => {
+    if (!agentId) return "ready";
+    // Until the owner is published nothing has confirmed this chat, so its check has not begun.
+    return viewedTimelineSync?.getAgentTimelineStatus(agentId) ?? "checking";
+  }, [agentId, viewedTimelineSync]);
   const timelineStatus = useSyncExternalStore(
     subscribeToVisibilityCatchUp,
     readTimelineStatus,
@@ -1012,6 +1033,7 @@ function ChatAgentContent({
       effectiveAgent={effectiveAgent}
       routeBottomAnchorRequest={routeBottomAnchorRequest}
       hasAppliedAuthoritativeHistory={hasAppliedAuthoritativeHistory}
+      hasCachedHistory={replicaTimelineStatus === "painted"}
       toastApi={toastApi}
       toast={toastState}
       dismiss={dismissToast}
@@ -1032,6 +1054,17 @@ function ChatAgentContent({
   );
 }
 
+// THOR(bottom-composer): the upper timeline owns no composer or tracks of its own while the editor
+// lives on the lower surface; the merge with upstream added enough branches here to need the split.
+function resolveTimelineChrome(input: {
+  hasActiveComposer: boolean;
+  draft: unknown;
+  dualActive: boolean;
+}): { hasComposer: boolean; showsTracks: boolean } {
+  const hasComposer = input.hasActiveComposer && !input.dualActive;
+  return { hasComposer, showsTracks: hasComposer && Boolean(input.draft) === false };
+}
+
 const ChatAgentReadyContent = memo(function ChatAgentReadyContent({
   serverId,
   workspaceId,
@@ -1043,6 +1076,7 @@ const ChatAgentReadyContent = memo(function ChatAgentReadyContent({
   effectiveAgent,
   routeBottomAnchorRequest,
   hasAppliedAuthoritativeHistory,
+  hasCachedHistory,
   toastApi,
   toast,
   dismiss,
@@ -1071,6 +1105,7 @@ const ChatAgentReadyContent = memo(function ChatAgentReadyContent({
   effectiveAgent: AgentScreenAgent | null;
   routeBottomAnchorRequest: RouteBottomAnchorRequest;
   hasAppliedAuthoritativeHistory: boolean;
+  hasCachedHistory: boolean;
   toastApi: ToastApi;
   toast: ToastState | null;
   dismiss: () => void;
@@ -1094,7 +1129,28 @@ const ChatAgentReadyContent = memo(function ChatAgentReadyContent({
   const showsComposer = draft !== null || paneHost !== "sheet";
   // The dock lays out fullscreen for the same session the composer edits in.
   const composerEditingSession = useComposerEditingSession("chat");
-  const isComposerFullscreen = useComposerFullscreen(composerEditingSession);
+  // THOR(bottom-composer): The shared session controls fullscreen only on the editor surface.
+  const dualActive = useIsThorDualActive();
+  const sessionFullscreen = useComposerFullscreen(composerEditingSession);
+  const isComposerFullscreen = resolveTopComposerFullscreen(sessionFullscreen, dualActive);
+  // THOR(bottom-composer): Keep upper attention and timeline actions attached to their owner.
+  useEffect(() => {
+    if (!dualActive || !isPaneFocused || draft) return;
+    return topComposerActions.register(serverId, agentId, {
+      focus: onAttentionInputFocus,
+      submit: handleMessageSent,
+      sent: onAttentionPromptSend,
+    });
+  }, [
+    dualActive,
+    isPaneFocused,
+    draft,
+    serverId,
+    agentId,
+    onAttentionInputFocus,
+    handleMessageSent,
+    onAttentionPromptSend,
+  ]);
   const hasActiveComposer = !agentState.archivedAt && !isArchivingCurrentAgent;
   const parentAgentId = useParentAgentId(serverId, agentId);
   // With a composer the parent is a pill above it; without one, the box takes the composer's place.
@@ -1183,6 +1239,7 @@ const ChatAgentReadyContent = memo(function ChatAgentReadyContent({
     onAttentionInputFocus();
     return false;
   }, [onAttentionInputFocus]);
+  const timelineChrome = resolveTimelineChrome({ hasActiveComposer, draft, dualActive });
   const streamContent = (
     <View
       style={animatedStaticStyles.content}
@@ -1198,12 +1255,18 @@ const ChatAgentReadyContent = memo(function ChatAgentReadyContent({
           draft={draft}
           routeBottomAnchorRequest={routeBottomAnchorRequest}
           hasAppliedAuthoritativeHistory={hasAppliedAuthoritativeHistory}
-          hasActiveComposer={hasActiveComposer}
+          isInitialHistoryLoading={
+            routeBottomAnchorRequest?.reason === "initial-entry" &&
+            !hasCachedHistory &&
+            !showHistorySyncError
+          }
+          revealInitialHistory={hasCachedHistory || showHistorySyncError}
+          hasActiveComposer={timelineChrome.hasComposer}
           toast={toastApi}
           onOpenWorkspaceFile={onOpenWorkspaceFile}
         />
       </RenderProfile>
-      {hasActiveComposer && !draft ? (
+      {timelineChrome.showsTracks ? (
         <AgentTracks
           serverId={serverId}
           workspaceId={workspaceId}
@@ -1236,9 +1299,26 @@ const ChatAgentReadyContent = memo(function ChatAgentReadyContent({
     </>
   );
 
+  // THOR(ux-v2) U-04: a draft with no pending create has nothing of its own to show once its
+  // composer moves to the lower screen, so the upper tab mirrors what will be created instead.
+  const draftTimeline = useDraftTimeline({ serverId, draft });
+  const mirroredDraft = resolveMirroredDraft({
+    dualActive,
+    draft,
+    hasDraftTimeline: draftTimeline !== null,
+  });
+
   const dock = (
-    <ChatSurface disabled={isArchivingCurrentAgent} fullscreen={isComposerFullscreen}>
-      {dockContent}
+    <ChatSurface
+      disabled={isArchivingCurrentAgent}
+      fullscreen={isComposerFullscreen}
+      hideComposer={dualActive}
+    >
+      {mirroredDraft ? (
+        <ThorTopDraftMirror serverId={serverId} workspaceId={workspaceId} draft={mirroredDraft} />
+      ) : (
+        dockContent
+      )}
       {composerSection}
       {dockOverlay}
     </ChatSurface>
@@ -1297,19 +1377,48 @@ function wrapAgentCommandProvider({
   );
 }
 
-function ChatSurface({
+/**
+ * THOR(ux-v2) U-04: the draft whose mirror replaces the empty timeline. Only a draft — an agent tab
+ * keeps its stream — and only while it has no pending create to show, which the stream still owns.
+ */
+function resolveMirroredDraft(input: {
+  dualActive: boolean;
+  draft: DraftConversation | null;
+  hasDraftTimeline: boolean;
+}): DraftConversation | null {
+  if (!input.dualActive) return null;
+  if (input.draft === null) return null;
+  return input.hasDraftTimeline ? null : input.draft;
+}
+
+// THOR(bottom-composer): Shared dock surface exposes the editor-placement boundary for testing.
+export function ChatSurface({
   children,
   disabled,
   fullscreen,
+  hideComposer,
 }: {
   children: [ReactNode, ReactNode, ReactNode];
   disabled: boolean;
   fullscreen: boolean;
+  hideComposer: boolean;
 }) {
+  // THOR(bottom-composer): The upper timeline needs no dock reservation when the editor is below.
+  if (hideComposer)
+    return (
+      <View style={styles.container}>
+        {children[0]}
+        {children[2]}
+      </View>
+    );
+  // The tracks above the composer open their pages from outside it, so focusing the composer
+  // closes everything the chat opened.
   return (
-    <FileDropZone style={styles.container} disabled={disabled}>
-      <ComposerDock fullscreen={fullscreen}>{children}</ComposerDock>
-    </FileDropZone>
+    <OverlayDismissalScope>
+      <FileDropZone style={styles.container} disabled={disabled}>
+        <ComposerDock fullscreen={fullscreen}>{children}</ComposerDock>
+      </FileDropZone>
+    </OverlayDismissalScope>
   );
 }
 
@@ -1359,6 +1468,8 @@ const AgentStreamSection = memo(function AgentStreamSection({
   draft,
   routeBottomAnchorRequest,
   hasAppliedAuthoritativeHistory,
+  isInitialHistoryLoading,
+  revealInitialHistory,
   hasActiveComposer,
   toast,
   onOpenWorkspaceFile,
@@ -1370,6 +1481,8 @@ const AgentStreamSection = memo(function AgentStreamSection({
   draft: DraftConversation | null;
   routeBottomAnchorRequest: RouteBottomAnchorRequest;
   hasAppliedAuthoritativeHistory: boolean;
+  isInitialHistoryLoading: boolean;
+  revealInitialHistory: boolean;
   hasActiveComposer: boolean;
   toast: ReturnType<typeof useToastHost>["api"];
   onOpenWorkspaceFile?: (request: WorkspaceFileOpenRequest) => void;
@@ -1394,7 +1507,7 @@ const AgentStreamSection = memo(function AgentStreamSection({
   const turnPresentation = useSessionStore(
     useShallow((state) =>
       agentId
-        ? selectAgentTurnPresentation(state.sessions[serverId], agentId)
+        ? selectAgentTimelineTurnPresentation(state.sessions[serverId], agentId)
         : { isActive: false, isCancelling: false, startedAt: null, turnId: null },
     ),
   );
@@ -1460,6 +1573,8 @@ const AgentStreamSection = memo(function AgentStreamSection({
       pendingPermissions={pendingPermissions}
       routeBottomAnchorRequest={routeBottomAnchorRequest}
       isAuthoritativeHistoryReady={hasAppliedAuthoritativeHistory}
+      isInitialHistoryLoading={isInitialHistoryLoading}
+      revealInitialHistory={revealInitialHistory}
       bottomOverlayTailClearance={bottomOverlayTailClearance}
       bottomOverlayControlClearance={bottomOverlayControlClearance}
       toast={toast}
@@ -1471,16 +1586,25 @@ const AgentStreamSection = memo(function AgentStreamSection({
 });
 
 /** The draft's composer, which creates the agent and retargets this tab to it. */
-function DraftComposerSection({
+// THOR(bottom-composer): Reuse the existing draft creation path on the lower surface.
+export function DraftComposerSection({
   serverId,
   draft,
   isPaneFocused,
   editingSession,
+  isBottomSurface = false,
+  compactLayout,
+  surfaceHeight,
+  onSendStart,
 }: {
   serverId: string;
   draft: DraftConversation;
   isPaneFocused: boolean;
   editingSession: ComposerEditingSession;
+  isBottomSurface?: boolean;
+  compactLayout?: boolean;
+  surfaceHeight?: number;
+  onSendStart?: ComposerSendFeedback;
 }) {
   const { openImportSheet, retargetCurrentTab } = usePaneContext();
   const handleCreated = useCallback(
@@ -1500,6 +1624,10 @@ function DraftComposerSection({
       tabId={draft.tabId}
       draftId={draft.draftId}
       initialSetup={draft.setup}
+      isBottomSurface={isBottomSurface}
+      compactLayout={compactLayout}
+      surfaceHeight={surfaceHeight}
+      onSendStart={onSendStart}
       isPaneFocused={isPaneFocused}
       editingSession={editingSession}
       onCreated={handleCreated}
@@ -1564,7 +1692,8 @@ const AgentComposerSection = memo(function AgentComposerSection({
   );
 });
 
-function ActiveAgentComposer({
+// THOR(bottom-composer): Both surfaces assemble the same agent composer.
+export function ActiveAgentComposer({
   agentId,
   serverId,
   isPaneFocused,
@@ -1576,6 +1705,13 @@ function ActiveAgentComposer({
   onAttentionPromptSend,
   onComposerHeightChange,
   onMessageSent,
+  isBottomSurface = false,
+  placeholder,
+  compactLayout,
+  onSendStart,
+  surfaceHeight,
+  singleLine = false,
+  collapseWhenIdle = false,
 }: {
   agentId: string;
   serverId: string;
@@ -1588,6 +1724,15 @@ function ActiveAgentComposer({
   onAttentionPromptSend: () => void;
   onComposerHeightChange: (height: number) => void;
   onMessageSent: () => void;
+  isBottomSurface?: boolean;
+  placeholder?: string;
+  compactLayout?: boolean;
+  onSendStart?: ComposerSendFeedback;
+  surfaceHeight?: number;
+  /** THOR(compact-actions): one line while a request card owns the lower screen's page. */
+  singleLine?: boolean;
+  /** THOR(ux-v2 R-01): one line while the lower screen's dock rests untouched. */
+  collapseWhenIdle?: boolean;
 }) {
   const isCompactFormFactor = useIsCompactFormFactor();
   const { onLayout: onInputAreaLayout, isBelow: isCompactComposerLayout } = useContainerWidthBelow(
@@ -1670,6 +1815,9 @@ function ActiveAgentComposer({
         workspaceId={workspaceId}
         blurOnSubmit={isNative}
         isPaneFocused={isPaneFocused}
+        isBottomSurface={isBottomSurface}
+        surfaceHeight={surfaceHeight}
+        placeholder={placeholder}
         textSource={agentInputDraft.textSource}
         onChangeText={agentInputDraft.editText}
         textReplacement={agentInputDraft.textReplacement}
@@ -1687,8 +1835,11 @@ function ActiveAgentComposer({
         onAttentionPromptSend={onAttentionPromptSend}
         onComposerHeightChange={onComposerHeightChange}
         onMessageSent={onMessageSent}
+        onSendStart={onSendStart}
         onClientSlashCommand={handleClientSlashCommand}
-        isCompactLayout={isCompactComposerLayout}
+        isCompactLayout={compactLayout ?? isCompactComposerLayout}
+        singleLine={singleLine}
+        collapseWhenIdle={collapseWhenIdle}
       />
     </View>
   );

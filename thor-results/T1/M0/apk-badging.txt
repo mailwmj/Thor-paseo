@@ -1,0 +1,6 @@
+
+package: name='sh.paseo.debug' versionCode='15003' versionName='0.15.3' platformBuildVersionName='16' platformBuildVers
+ionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+application-label:'Paseo Debug'
+
+

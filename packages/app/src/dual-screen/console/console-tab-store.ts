@@ -1,0 +1,127 @@
+import { create } from "zustand";
+
+/**
+ * The lower-screen tabs, left to right (P2-UX §3b): pure input, projects, status, usage, more.
+ * Files and Git moved into "more", so they are subpages now, not tabs.
+ */
+export type ConsoleTabId = "input" | "projects" | "status" | "usage" | "more";
+
+/** The second-level pages behind "more". P2-26 renders them; this store only remembers which one. */
+export type ConsoleMoreSubpage =
+  | "files"
+  | "git"
+  | "hosts"
+  | "history"
+  | "search"
+  | "schedules"
+  | "settings";
+
+const CONSOLE_TAB_IDS: readonly ConsoleTabId[] = ["input", "projects", "status", "usage", "more"];
+
+/** The P2-20 tabs. Anything written by an older build is one of these. */
+export type ConsoleLegacyTabId = "home" | "workspaces" | "files" | "new_agent" | "git";
+
+/** Tab ids the store accepts: this build's tabs, plus the ones an older build could have left. */
+export type ConsoleTabIdInput = ConsoleTabId | ConsoleLegacyTabId;
+
+const DEFAULT_TAB: ConsoleTabId = "input";
+
+/**
+ * The agent the lower screen shows a conversation for (P2-27). Named in full because the page
+ * belongs to the agent's workspace, not to the workspace the upper screen happens to show.
+ */
+export interface ConsoleConversation {
+  serverId: string;
+  workspaceId: string;
+  agentId: string;
+}
+
+export interface ConsoleTabState {
+  activeTab: ConsoleTabId;
+  moreSubpage: ConsoleMoreSubpage | null;
+  /**
+   * The conversation page that replaces the active tab's content. The tab itself never changes:
+   * going back, or picking another tab, leaves the same tab as before (P2-UX §3c).
+   */
+  conversation: ConsoleConversation | null;
+  /**
+   * The workspace picker the "+" opens when the upper screen shows no workspace (P2-UX D5). Like
+   * the conversation page it replaces the active tab's content and leaves the tab itself alone.
+   */
+  newAgentPicker: boolean;
+  /**
+   * The lower screen's "open URL" page (P2-15). The address it takes opens a browser tab on the
+   * upper screen, so like the picker it is a page over the active tab, not a tab of its own.
+   */
+  urlPrompt: boolean;
+  setActiveTab: (tab: ConsoleTabIdInput) => void;
+  /** Switches to "more" and remembers the subpage so P2-26 can open it directly. */
+  openMoreSubpage: (subpage: ConsoleMoreSubpage) => void;
+  setMoreSubpage: (subpage: ConsoleMoreSubpage | null) => void;
+  openConversation: (conversation: ConsoleConversation) => void;
+  closeConversation: () => void;
+  openNewAgentPicker: () => void;
+  closeNewAgentPicker: () => void;
+  openUrlPrompt: () => void;
+  closeUrlPrompt: () => void;
+  reset: () => void;
+}
+
+function isConsoleTabId(value: string): value is ConsoleTabId {
+  return (CONSOLE_TAB_IDS as readonly string[]).includes(value);
+}
+
+/**
+ * Maps any tab id to a tab of this build. Every P2-20 tab lands on "input": it is the default
+ * surface, and the two tool tabs that survived the re-layout are reached from "more" now.
+ */
+export function migrateConsoleTabId(tabId: ConsoleTabIdInput): ConsoleTabId {
+  return isConsoleTabId(tabId) ? tabId : DEFAULT_TAB;
+}
+
+/**
+ * Manages the active tab for the bottom-screen console shell.
+ * Persists in memory so unmounting and remounting the bottom screen keeps the selected tab.
+ */
+export const useConsoleTabStore = create<ConsoleTabState>((set) => ({
+  activeTab: DEFAULT_TAB,
+  moreSubpage: null,
+  conversation: null,
+  newAgentPicker: false,
+  urlPrompt: false,
+  // A tab is always entered from the tab bar, which means its own surface: the subpage, the
+  // conversation, the picker and the URL page are cleared here, and `openMoreSubpage`/
+  // `openConversation`/`openNewAgentPicker`/`openUrlPrompt` are the only ways in.
+  setActiveTab: (tab) =>
+    set({
+      activeTab: migrateConsoleTabId(tab),
+      moreSubpage: null,
+      conversation: null,
+      newAgentPicker: false,
+      urlPrompt: false,
+    }),
+  openMoreSubpage: (subpage) =>
+    set({
+      activeTab: "more",
+      moreSubpage: subpage,
+      conversation: null,
+      newAgentPicker: false,
+      urlPrompt: false,
+    }),
+  setMoreSubpage: (subpage) => set({ moreSubpage: subpage }),
+  openConversation: (conversation) =>
+    set({ conversation, newAgentPicker: false, urlPrompt: false }),
+  closeConversation: () => set({ conversation: null }),
+  openNewAgentPicker: () => set({ newAgentPicker: true, conversation: null, urlPrompt: false }),
+  closeNewAgentPicker: () => set({ newAgentPicker: false }),
+  openUrlPrompt: () => set({ urlPrompt: true, conversation: null, newAgentPicker: false }),
+  closeUrlPrompt: () => set({ urlPrompt: false }),
+  reset: () =>
+    set({
+      activeTab: DEFAULT_TAB,
+      moreSubpage: null,
+      conversation: null,
+      newAgentPicker: false,
+      urlPrompt: false,
+    }),
+}));

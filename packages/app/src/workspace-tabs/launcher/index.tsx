@@ -8,7 +8,7 @@ import {
 } from "react";
 import { useRouter, type Href } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { Globe, SquarePen, SquareTerminal } from "lucide-react-native";
+import { Globe, Link, SquarePen, SquareTerminal } from "lucide-react-native";
 import invariant from "tiny-invariant";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { useDaemonConfig } from "@/hooks/use-daemon-config";
@@ -29,7 +29,11 @@ import {
   getTerminalProfileIcon,
   resolveTerminalProfiles,
 } from "@getpaseo/protocol/terminal-profiles";
-import { getBuiltInLaunchOrder, type BuiltInLaunchItemId } from "./internal/catalog";
+import {
+  getBuiltInLaunchOrder,
+  insertLaunchItemAfter,
+  type BuiltInLaunchItemId,
+} from "./internal/catalog";
 
 export type WorkspaceTabLaunchPurpose = "primary" | "supporting";
 
@@ -41,6 +45,11 @@ export interface NewTabLauncher {
   showChanges: boolean;
   showPullRequest: boolean;
   showBrowser: boolean;
+  /**
+   * THOR(browser): asks for an address and opens a browser tab with it (card P2-15). Absent where
+   * nothing can ask — a single-screen build has no lower screen to type it on.
+   */
+  openBrowserUrl?: () => void;
   terminalDisabled: boolean;
   launch: (selection: NewTabSelection, destination: WorkspaceTabLaunchDestination) => void;
 }
@@ -192,10 +201,28 @@ export function useWorkspaceTabLaunchCatalog(input: {
         launch: launchSelection(BUILT_IN_SELECTIONS.pullRequest),
       },
     };
-    const tabItems = getBuiltInLaunchOrder(purpose).flatMap((id) => {
-      const item = builtIns[id];
-      return item.hidden || !panelSupportsHost(item.panelKind, host) ? [] : [item];
-    });
+    const openBrowserUrl = launcher.openBrowserUrl;
+    // The compact new-tab panel keeps to tab targets; asking for an address is the menu's row.
+    const browserUrlItem: WorkspaceTabLaunchItem | null =
+      surface === "menu" && openBrowserUrl && panelSupportsHost("browser", host)
+        ? {
+            id: "browser-url",
+            label: t("console.browser.openUrl"),
+            Icon: Link,
+            disabled: false,
+            panelKind: "browser",
+            // The tab this row opens is created from the answer, so there is no destination yet.
+            launch: () => openBrowserUrl(),
+          }
+        : null;
+    const tabItems = insertLaunchItemAfter(
+      getBuiltInLaunchOrder(purpose).flatMap((id) => {
+        const item = builtIns[id];
+        return item.hidden || !panelSupportsHost(item.panelKind, host) ? [] : [item];
+      }),
+      browserUrlItem,
+      "browser",
+    );
 
     const pluginItems: WorkspaceTabLaunchItem[] = [];
     for (const plugin of plugins) {

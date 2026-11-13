@@ -30,8 +30,29 @@ const ABSOLUTE_AFTER_MS = 7 * DAY_MS;
  */
 type Age =
   | { kind: "now"; resolution: "minute" }
-  | { kind: "elapsed"; value: string; resolution: Exclude<RelativeTimeResolution, "static"> }
+  // THOR(T-06): the label is built from a translator now, so the count and unit travel with it.
+  | {
+      kind: "elapsed";
+      value: string;
+      count: number;
+      unit: "minute" | "hour" | "day";
+      resolution: Exclude<RelativeTimeResolution, "static">;
+    }
   | { kind: "date"; value: string; resolution: "static" };
+
+/**
+ * THOR(T-06): translation of the relative labels, for the surfaces that are localized.
+ *
+ *
+ * `describeTimeAgo` answers with words ("just now", "5m ago"), so a caller that shows them has to
+ * supply the wording. Without one the English label comes back unchanged: the pure function stays
+ * usable from tests and from places that never render.
+ */
+export interface TimeAgoTranslator {
+  t: (key: string, options?: Record<string, unknown>) => string;
+  /** BCP 47 tag, so the absolute date is spelled the reader's way. */
+  language: string;
+}
 
 function describeAge(date: Date, now: Date): Age {
   const elapsedMs = now.getTime() - date.getTime();
@@ -40,32 +61,62 @@ function describeAge(date: Date, now: Date): Age {
     return { kind: "now", resolution: "minute" };
   }
   if (elapsedMs < HOUR_MS) {
+    const minutes = Math.floor(elapsedMs / MINUTE_MS);
     return {
       kind: "elapsed",
-      value: `${Math.floor(elapsedMs / MINUTE_MS)}m`,
+      value: `${minutes}m`,
+      count: minutes,
+      unit: "minute",
       resolution: "minute",
     };
   }
   if (elapsedMs < DAY_MS) {
-    return { kind: "elapsed", value: `${Math.floor(elapsedMs / HOUR_MS)}h`, resolution: "hour" };
+    const hours = Math.floor(elapsedMs / HOUR_MS);
+    return { kind: "elapsed", value: `${hours}h`, count: hours, unit: "hour", resolution: "hour" };
   }
   if (elapsedMs < ABSOLUTE_AFTER_MS) {
-    return { kind: "elapsed", value: `${Math.floor(elapsedMs / DAY_MS)}d`, resolution: "day" };
+    const days = Math.floor(elapsedMs / DAY_MS);
+    return { kind: "elapsed", value: `${days}d`, count: days, unit: "day", resolution: "day" };
   }
 
   const month = date.toLocaleDateString("en-US", { month: "short" });
   return { kind: "date", value: `${month} ${date.getDate()}`, resolution: "static" };
 }
 
+// THOR(T-06): the absolute date is spelled in the reader's language too.
+/** The absolute label the reader expects: "11月9日" in Chinese, "Nov 9" in English. */
+function absoluteLabel(date: Date, language: string): string {
+  return date.toLocaleDateString(language, { month: "short", day: "numeric" });
+}
+
 /**
  * A human-friendly relative time, with the resolution it changes at.
  * Examples: "just now", "5m ago", "2h ago", "3d ago", "Jan 15".
  */
-export function describeTimeAgo(date: Date, now: Date = new Date()): RelativeTimeLabel {
+export function describeTimeAgo(
+  date: Date,
+  now: Date = new Date(),
+  translator?: TimeAgoTranslator,
+): RelativeTimeLabel {
   const age = describeAge(date, now);
-  if (age.kind === "now") return { label: "just now", resolution: age.resolution };
-  if (age.kind === "elapsed") return { label: `${age.value} ago`, resolution: age.resolution };
-  return { label: age.value, resolution: age.resolution };
+  if (age.kind === "now") {
+    return {
+      label: translator ? translator.t("common.relativeTime.justNow") : "just now",
+      resolution: age.resolution,
+    };
+  }
+  if (age.kind === "elapsed") {
+    // The resources key every unit in the plural (`minutesAgo`), one entry per language.
+    const key = `common.relativeTime.${age.unit}sAgo`;
+    return {
+      label: translator ? translator.t(key, { value: age.count }) : `${age.value} ago`,
+      resolution: age.resolution,
+    };
+  }
+  return {
+    label: translator ? absoluteLabel(date, translator.language) : age.value,
+    resolution: age.resolution,
+  };
 }
 
 export function formatTimeAgo(date: Date, now: Date = new Date()): string {
@@ -77,9 +128,21 @@ export function formatTimeAgo(date: Date, now: Date = new Date()): string {
  * where the column is understood to be a timestamp and "ago" is the only word on the line.
  * Examples: "now", "5m", "2h", "3d", "Jan 15".
  */
-export function describeCompactTimeAgo(date: Date, now: Date = new Date()): RelativeTimeLabel {
+export function describeCompactTimeAgo(
+  date: Date,
+  now: Date = new Date(),
+  translator?: TimeAgoTranslator,
+): RelativeTimeLabel {
   const age = describeAge(date, now);
-  if (age.kind === "now") return { label: "now", resolution: age.resolution };
+  if (age.kind === "now") {
+    return {
+      label: translator ? translator.t("common.relativeTime.justNow") : "now",
+      resolution: age.resolution,
+    };
+  }
+  if (age.kind === "date" && translator) {
+    return { label: absoluteLabel(date, translator.language), resolution: age.resolution };
+  }
   return { label: age.value, resolution: age.resolution };
 }
 

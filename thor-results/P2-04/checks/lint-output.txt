@@ -1,0 +1,6 @@
+
+> paseo@0.15.3 lint
+> oxlint packages/app/src/dual-top-clean.ts packages/app/src/dual-top-clean.test.ts packages/app/src/app/_layout.tsx packages/app/src/screens/workspace/workspace-screen.tsx packages/app/src/workspace-tabs/explorer-sidebar.ts packages/app/src/workspace-tabs/open-supporting-view.ts packages/app/src/plugins/navigation.ts
+
+Found 0 warnings and 0 errors.
+Finished in 451ms on 7 files with 177 rules using 12 threads.

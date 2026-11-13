@@ -1,0 +1,34 @@
+=== 下屏关闭后 ===
+dumpsys display:
+Display States: size=2
+  Display State=ON
+  Display State=ON
+    mDisplayId=0
+Failed to write while dumping service display: Broken pipe
+PRESENTATION 窗口数: 1
+--- logcat（最近 25 行 PaseoDual/ReactNativeJS）---
+11-08 19:25:32.764 I/PaseoDual(23877): state reason=activity-started mounted=false displayOn=false foreground=true generation=2
+11-08 19:25:32.765 I/ReactNativeJS(23877): PaseoDual: state reason=activity-started active=false mounted=false displayOn=false foreground=true displayId=4 epoch=2
+11-08 19:25:32.766 I/PaseoDual(23877): activity resumed MainActivity observed=1 topWindowFocused=false
+11-08 19:25:32.782 I/PaseoDual(23877): displays reason=changed 0 count=2 {displayId=4 name=Screen-2 state=off 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 19:25:32.782 I/PaseoDual(23877): state reason=changed 0 mounted=false displayOn=false foreground=true generation=2
+11-08 19:25:32.783 I/ReactNativeJS(23877): PaseoDual: state reason=changed 0 active=false mounted=false displayOn=false foreground=true displayId=4 epoch=2
+11-08 19:25:33.029 I/PaseoDual(23877): displays reason=changed 0 count=2 {displayId=4 name=Screen-2 state=off 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 19:25:33.031 I/PaseoDual(23877): state reason=changed 0 mounted=false displayOn=false foreground=true generation=2
+11-08 19:25:33.032 I/ReactNativeJS(23877): PaseoDual: state reason=changed 0 active=false mounted=false displayOn=false foreground=true displayId=4 epoch=2
+11-08 19:25:33.041 I/PaseoDual(23877): displays reason=changed 4 count=2 {displayId=4 name=Screen-2 state=on 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 19:25:33.057 I/PaseoDual(23877): keys installed screen=bottom observed=2 previous=sh.paseo.dualdisplay.BottomScreenHost$keepKeyboardInline$touchCallback$1
+11-08 19:25:33.057 I/PaseoDual(23877): surface mounted id=2 generation=3 live=1 displayId=4 1240x1080px @369dpi
+11-08 19:25:33.057 I/PaseoDual(23877): surface state reason=mounted displayId=4
+11-08 19:25:33.057 I/ReactNativeJS(23877): PaseoDual: surface epoch=3 1240x1080px @369dpi = 537.7x468.3dp
+11-08 19:25:33.058 I/PaseoDual(23877): state reason=mounted mounted=true displayOn=true foreground=true generation=3
+11-08 19:25:33.058 I/PaseoDual(23877): state reason=changed 4 mounted=true displayOn=true foreground=true generation=3
+11-08 19:25:33.059 I/PaseoDual(23877): ime inset generation=3 bottom=0 densityDpi=369
+11-08 19:25:33.059 I/ReactNativeJS(23877): PaseoDual: state reason=mounted active=true mounted=true displayOn=true foreground=true displayId=4 epoch=3
+11-08 19:25:33.059 I/ReactNativeJS(23877): PaseoDual: state reason=changed 4 active=true mounted=true displayOn=true foreground=true displayId=4 epoch=3
+11-08 19:25:33.060 I/ReactNativeJS(23877): PaseoDual: ime epoch=3 bottom=0px = 0.0dp
+11-08 19:25:33.080 I/ReactNativeJS(23877): PaseoDual: bottom metrics hook epoch=3 537.7x468.3dp @369dpi
+11-08 19:25:33.080 I/ReactNativeJS(23877): PaseoDual: bottom ime hook 0.0dp
+11-08 19:25:33.256 I/PaseoDual(23877): displays reason=changed 4 count=2 {displayId=4 name=Screen-2 state=on 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 19:25:33.257 I/PaseoDual(23877): state reason=changed 4 mounted=true displayOn=true foreground=true generation=3
+11-08 19:25:33.257 I/ReactNativeJS(23877): PaseoDual: state reason=changed 4 active=true mounted=true displayOn=true foreground=true displayId=4 epoch=3

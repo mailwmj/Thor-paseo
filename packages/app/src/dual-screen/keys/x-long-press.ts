@@ -1,0 +1,116 @@
+/**
+ * THOR(speech) P2-16: X is two keys in one.
+ *
+ * A tap is what it always was — the key table's `focus-input`. Held, it is push-to-talk: the phone's
+ * recognizer starts once the hold is long enough to be meant, and letting go stops it. The press is
+ * consumed from the moment it goes down, so a hold never also focuses the editor, and a tap runs the
+ * table's own action when it comes back up.
+ *
+ * What the lower screen is showing decides whether talking is allowed at all: an approval or
+ * question card, a popup, or a card holding the focus cursor owns the attention. There the press is
+ * passed through untouched, so a card's own X still acts on the way down instead of waiting for the
+ * hand to come up.
+ */
+import type { GamepadKeyEvent } from "../native-contract";
+import { findThorKeyId, type ThorKeyContext } from "./key-table";
+
+/** How long X has to be held before the press is a hold and not a tap. */
+export const X_HOLD_MS = 350;
+
+/** Talking: started by the hold, stopped by letting go. */
+export interface XHoldSpeech {
+  /** `false` means nothing can take the words, so this press stays a tap. */
+  start(): boolean;
+  stop(): void;
+}
+
+/** What the key host does with one event. */
+export type XHoldDecision =
+  /** Not X, or the tail of a press this detector does not own: the key table sees the event. */
+  | { kind: "pass" }
+  /** The press is the hold's; nothing else may act on it. */
+  | { kind: "consume" }
+  /** A tap: run the key table's action for a fresh X press. */
+  | { kind: "tap" };
+
+export interface XHold {
+  handle(event: GamepadKeyEvent): XHoldDecision;
+  /** Nothing survives the host: a pending hold is dropped and a running session stopped. */
+  dispose(): void;
+}
+
+interface Options {
+  speech: XHoldSpeech;
+  /** Read when the hold fires, never at press time: the screen can change under a held key. */
+  readContext: () => ThorKeyContext;
+  /** Timer seam for tests; a plain `setTimeout` by default. */
+  schedule?: (run: () => void, delayMs: number) => () => void;
+}
+
+type Phase = "idle" | "held" | "talking";
+
+function defaultSchedule(run: () => void, delayMs: number): () => void {
+  const timer = setTimeout(run, delayMs);
+  return () => clearTimeout(timer);
+}
+
+/** A card or a popup is asking something, so a held X does not start talking here. */
+function blocksSpeechHold(context: ThorKeyContext): boolean {
+  return context.approvalVisible || context.overlayVisible || context.focusTrapActive;
+}
+
+export function createXHold({ speech, readContext, schedule = defaultSchedule }: Options): XHold {
+  let phase: Phase = "idle";
+  let cancelTimer: (() => void) | null = null;
+
+  function clearHold(): void {
+    cancelTimer?.();
+    cancelTimer = null;
+  }
+
+  function fire(): void {
+    cancelTimer = null;
+    if (phase !== "held") return;
+    // The screen can change under a held key: a card that appeared during the press still owns it.
+    if (blocksSpeechHold(readContext())) return;
+    if (speech.start()) {
+      phase = "talking";
+      return;
+    }
+    // Nothing to talk into: the press stays a tap, which is what it would have been anyway.
+  }
+
+  return {
+    handle(event) {
+      if (findThorKeyId(event.keyName) !== "x") return { kind: "pass" };
+      if (event.repeatCount > 0) return { kind: "consume" };
+      if (event.action === "down") {
+        // A card or a popup owns X: no clock is armed, and the key table gets the press on the way
+        // down exactly as it did before this card.
+        if (blocksSpeechHold(readContext())) return { kind: "pass" };
+        // A second down without an up is the same press still going: start the clock once.
+        if (phase === "idle") {
+          phase = "held";
+          cancelTimer = schedule(fire, X_HOLD_MS);
+        }
+        return { kind: "consume" };
+      }
+      if (phase === "talking") {
+        phase = "idle";
+        speech.stop();
+        return { kind: "consume" };
+      }
+      if (phase === "held") {
+        clearHold();
+        phase = "idle";
+        return { kind: "tap" };
+      }
+      return { kind: "pass" };
+    },
+    dispose() {
+      clearHold();
+      if (phase === "talking") speech.stop();
+      phase = "idle";
+    },
+  };
+}

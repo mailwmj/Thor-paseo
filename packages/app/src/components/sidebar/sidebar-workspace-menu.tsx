@@ -1,6 +1,6 @@
 import { useMemo, type ComponentProps, type PropsWithChildren, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import type { PressableStateCallbackType } from "react-native";
+import type { PressableStateCallbackType, StyleProp, ViewStyle } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import {
   Archive,
@@ -26,7 +26,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
   ContextMenu,
@@ -37,6 +36,10 @@ import {
 import { Shortcut } from "@/components/ui/shortcut";
 import { OpenInFileManagerMenuItem } from "@/workspace/open-in-file-manager/menu-item";
 import { resolveSidebarWorkspaceAccessibilityLabel } from "@/components/sidebar/sidebar-workspace-title";
+import {
+  SidebarMenuTrigger,
+  type SidebarRowFocusHook,
+} from "@/components/sidebar/sidebar-row-focus";
 import { bySizing } from "@/components/ui/control-geometry";
 import {
   workspaceServiceLabelKey,
@@ -74,7 +77,11 @@ const pinLeadingIcon = <ThemedPin size={14} uniProps={foregroundMutedColorMappin
 const unpinLeadingIcon = <ThemedPinOff size={14} uniProps={foregroundMutedColorMapping} />;
 
 /** Pointer-only, so it is always the kebab's pointer size. */
-export const ARCHIVE_BUTTON_SIZE = 18;
+const ARCHIVE_BUTTON_SIZE = 18;
+/** Keeps a press aimed at the kebab from landing on the one-click archive. */
+const ARCHIVE_BUTTON_KEBAB_GAP = 8;
+/** The width the archive button and its gap take up left of the kebab. */
+export const ARCHIVE_BUTTON_FOOTPRINT = ARCHIVE_BUTTON_SIZE + ARCHIVE_BUTTON_KEBAB_GAP;
 
 const triggerIconProps = densityIconProps("sm", foregroundMutedColorMapping);
 const triggerIconHoveredProps = densityIconProps("sm", foregroundColorMapping);
@@ -134,6 +141,14 @@ export interface SidebarWorkspaceMenuProps {
    */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  // THOR(ux-v2): the lower screen's row has no title rail to offset the sidebar's trigger against,
+  // so it needs its own square `minTarget` box.
+  triggerStyle?: StyleProp<ViewStyle>;
+  triggerTestID?: string;
+  // THOR(ux-11): the lower screen's cursor takes the kebab as a stop. Absent on the upper sidebar,
+  // which has none.
+  useRowFocus?: SidebarRowFocusHook;
+  focusId?: string;
 }
 
 interface SidebarWorkspaceMenuItemsProps extends Omit<
@@ -226,7 +241,7 @@ function SidebarWorkspaceMenuItems({
           leading={markAsReadLeadingIcon}
           onSelect={onMarkAsRead}
         >
-          Mark as read
+          {t("sidebar.workspace.actions.markAsRead")}
         </WorkspaceMenuItem>
       ) : null}
       {onMarkAsUnread ? (
@@ -236,7 +251,7 @@ function SidebarWorkspaceMenuItems({
           leading={markAsUnreadLeadingIcon}
           onSelect={onMarkAsUnread}
         >
-          Mark as unread
+          {t("sidebar.workspace.actions.markAsUnread")}
         </WorkspaceMenuItem>
       ) : null}
       {onTogglePin ? (
@@ -300,7 +315,16 @@ export function SidebarWorkspaceMenu({
   openInFileManagerPath,
   open,
   onOpenChange,
-}: SidebarWorkspaceMenuProps) {
+  triggerStyle: triggerStyleOverride,
+  triggerTestID,
+  useRowFocus,
+  focusId,
+  extraItems,
+}: SidebarWorkspaceMenuProps & {
+  // THOR(ux-11): the lower screen adds one item of its own to this menu ("open on top"), because
+  // that action only exists there. Everything else is the row's own list, unchanged.
+  extraItems?: ReactNode;
+}) {
   const { t } = useTranslation();
   const workspaceTarget = useMemo<WorkspaceLabelTarget | null>(
     () =>
@@ -310,21 +334,24 @@ export function SidebarWorkspaceMenu({
   const pages = useWorkspaceLabelMenuPages(workspaceTarget);
   return (
     <DropdownMenu compactMode="sheet" open={open} onOpenChange={onOpenChange}>
-      <DropdownMenuTrigger
+      <SidebarMenuTrigger
         hitSlop={8}
-        style={triggerStyle}
+        style={triggerStyleOverride ?? triggerStyle}
         accessibilityRole={isWeb ? undefined : "button"}
         accessibilityLabel={t("sidebar.workspace.actions.menu")}
-        testID={`sidebar-workspace-kebab-${workspaceKey}`}
+        testID={triggerTestID ?? `sidebar-workspace-kebab-${workspaceKey}`}
+        useRowFocus={useRowFocus}
+        focusId={focusId}
       >
         {renderTriggerIcon}
-      </DropdownMenuTrigger>
+      </SidebarMenuTrigger>
       <DropdownMenuContent
         align="end"
         width={260}
         pages={pages}
         sheetTitle={t("sidebar.workspace.actions.menu")}
       >
+        {extraItems}
         <SidebarWorkspaceMenuItems
           surface="dropdown"
           workspaceKey={workspaceKey}
@@ -482,7 +509,6 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 4,
-    marginLeft: 2,
     // Center the touch box on the 20px title line it is anchored to.
     marginTop: bySizing({ touch: -6, pointer: 0 }),
     // MoreVertical paints only around the center of its SVG. Keep the padded hit box, but
@@ -493,10 +519,11 @@ const styles = StyleSheet.create((theme) => ({
     backgroundColor: theme.colors.surface2,
   },
   // The kebab's box without its offsets: the archive glyph fills its view box, so it needs
-  // none of the nudging the three dots do. The kebab's marginLeft is the gap between them.
+  // none of the nudging the three dots do.
   archiveButton: {
     width: ARCHIVE_BUTTON_SIZE,
     height: ARCHIVE_BUTTON_SIZE,
+    marginRight: ARCHIVE_BUTTON_KEBAB_GAP,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 4,

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="sh.paseo.dualdisplay.GamepadKeyRouterTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-11-08T05:20:47.189Z" hostname="DESKTOP-CMU8JU6" time="0.002">
+  <properties/>
+  <testcase name="a second press returns again after the previous one finished" classname="sh.paseo.dualdisplay.GamepadKeyRouterTest" time="0.001"/>
+  <testcase name="a repeat without an active press is not forwarded" classname="sh.paseo.dualdisplay.GamepadKeyRouterTest" time="0.0"/>
+  <testcase name="paired down and up are emitted once without synthesis" classname="sh.paseo.dualdisplay.GamepadKeyRouterTest" time="0.0"/>
+  <testcase name="up without down is repaired with a synthetic down" classname="sh.paseo.dualdisplay.GamepadKeyRouterTest" time="0.0"/>
+  <testcase name="unhandled back stays available to the previous callback" classname="sh.paseo.dualdisplay.GamepadKeyRouterTest" time="0.0"/>
+  <testcase name="back repeat is not forwarded after the initial press" classname="sh.paseo.dualdisplay.GamepadKeyRouterTest" time="0.0"/>
+  <testcase name="a repeat without its down is repaired once and keeps the repeat" classname="sh.paseo.dualdisplay.GamepadKeyRouterTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

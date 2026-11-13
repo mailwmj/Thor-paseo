@@ -2,6 +2,11 @@ import { en, type TranslationResources } from "./en";
 import { pluginSettings } from "./plugin-settings";
 
 export const zhCN: TranslationResources = {
+  pluginCombobox: {
+    searching: "搜索中…",
+    empty: "无结果",
+    failed: "搜索失败：{{message}}",
+  },
   paneFind: {
     connectionFailure: "无法搜索此聊天。请检查主机连接后重试。",
     historyChangedFailure: "搜索期间聊天已更改。请重新搜索。",
@@ -25,6 +30,64 @@ export const zhCN: TranslationResources = {
     position: "{{current}} / {{total}}",
     total: "{{total}} 个匹配项",
   },
+  // THOR(i18n): Thor's cards added keys throughout this file — the lower screen's console tabs and
+  // approval labels (ux-v2 console), relative-time and usage wording (T-06), approval card titles
+  // (R1-10), the workspace menu's read/unread pair (R2-09). Upstream owns the file: regenerate
+  // rather than hand-merging, then re-check these keys.
+  console: {
+    approval: {
+      tool: {
+        runCommand: "运行命令",
+        editFile: "编辑文件",
+        writeFile: "写入文件",
+        readFile: "读取文件",
+        networkRequest: "网络请求",
+      },
+    },
+    files: {
+      sortBy: "排序方式",
+      moreActions: "文件操作",
+    },
+    tabs: {
+      input: "输入",
+      projects: "项目",
+      status: "状态",
+      usage: "用量",
+      more: "更多",
+      files: "文件",
+      newAgent: "新建 agent",
+      git: "Git",
+    },
+    git: {
+      commitsToPush: "{{count}} 个提交",
+      filesChanged: "{{count}} 个文件有改动",
+      commitMessageAuto: "提交信息自动生成",
+    },
+    browser: {
+      openUrl: "打开网址",
+      addressPlaceholder: "devbox.example.ts.net:3000",
+      invalidAddress: "这不是一个网址",
+    },
+    newAgent: {
+      chooseWorkspace: "选择工作区",
+    },
+    conversation: {
+      openOnTop: "上屏打开",
+    },
+    reminder: {
+      needsAnswer: "等你回答",
+      needsApproval: "等你审批",
+      failed: "失败",
+      readyToReview: "待查看",
+      more: "还有 {{count}} 条",
+    },
+    time: {
+      now: "刚刚",
+      minutesAgo: "{{count}} 分钟前",
+      hoursAgo: "{{count}} 小时前",
+      daysAgo: "{{count}} 天前",
+    },
+  },
   common: {
     bottomSheetBackdrop: "底部面板背景",
     back: "返回",
@@ -33,6 +96,7 @@ export const zhCN: TranslationResources = {
       save: "保存",
       back: "返回",
       cancel: "取消",
+      confirm: "确认",
       close: "关闭",
       copy: "复制",
       copyLine: "复制行",
@@ -42,6 +106,12 @@ export const zhCN: TranslationResources = {
       search: "搜索",
       select: "选择",
       selectAll: "全选",
+    },
+    relativeTime: {
+      justNow: "刚刚",
+      minutesAgo: "{{value}} 分钟前",
+      hoursAgo: "{{value}} 小时前",
+      daysAgo: "{{value}} 天前",
     },
     placeholders: {
       search: "搜索...",
@@ -116,11 +186,20 @@ export const zhCN: TranslationResources = {
     },
   },
   composer: {
+    bottom: {
+      reply: "回复 {{agent}}",
+      sending: "发送中",
+      sent: "已送达 ✓",
+      failed: "失败，点击重试",
+      draftPlaceholder: "新 agent 的第一条指令…",
+      noTarget: "没有回复对象",
+      start: "启动",
+    },
     placeholders: {
       desktop: "给 Agent 发消息，标记 @files，或使用 /commands 和 /skills",
       mobile: "发消息，@files，/commands",
       fallback: "输入消息...",
-      terminal: "Prompt",
+      terminal: "输入命令",
     },
     input: {
       accessibilityLabel: "给 Agent 发消息...",
@@ -159,7 +238,7 @@ export const zhCN: TranslationResources = {
     attachments: {
       addImage: "添加图片",
       pasteImage: "粘贴图片",
-      addFile: "Upload file",
+      addFile: "上传文件",
       addIssueOrPr: "添加 issue 或 PR",
       addIssueOrPr_mr: "添加 issue 或 MR",
       dropImagesHere: "将图片拖放到这里",
@@ -207,7 +286,7 @@ export const zhCN: TranslationResources = {
       select: "选择 Agent Provider",
     },
     thinking: {
-      title: "Thinking",
+      title: "思考",
       unknown: "未知",
       extraHigh: "Extra high",
       select: "选择 thinking 选项",
@@ -371,6 +450,12 @@ export const zhCN: TranslationResources = {
       insertAndSend: "插入转写并发送",
       failed: "听写失败：{{error}}",
       failedRetry: "听写失败。点按重试。",
+    },
+    speech: {
+      unavailable: "语音识别不可用",
+      permissionDenied: "语音识别需要麦克风权限",
+      noSpeech: "没有听到声音",
+      network: "语音识别需要网络",
     },
     question: {
       responseFailed: "未能发送你的回复，请重试。",
@@ -752,8 +837,8 @@ export const zhCN: TranslationResources = {
     },
     header: {
       actions: {
-        workspaceActions: "Workspace 操作",
-        workspaceActionsUnhealthy: "Workspace 操作，有服务异常",
+        workspaceActions: "工作区操作",
+        workspaceActionsUnhealthy: "工作区操作，有服务异常",
         newAgent: "新建 Agent",
         newTerminal: "新建 Terminal",
         newBrowser: "新建浏览器标签",
@@ -814,24 +899,24 @@ export const zhCN: TranslationResources = {
         moreOptions: "更多选项",
         moreActions: "更多操作",
         commit: {
-          label: "Commit",
-          pending: "正在 commit...",
-          success: "已 commit",
+          label: "提交",
+          pending: "正在提交...",
+          success: "已提交",
         },
         pull: {
-          label: "Pull",
-          pending: "正在 pull...",
-          success: "已 pull",
+          label: "拉取",
+          pending: "正在拉取...",
+          success: "已拉取",
         },
         push: {
-          label: "Push",
-          pending: "正在 push...",
-          success: "已 push",
+          label: "推送",
+          pending: "正在推送...",
+          success: "已推送",
         },
         pullAndPush: {
-          label: "Pull 并 push",
-          pending: "正在 pull 并 push...",
-          success: "已 pull 并 push",
+          label: "拉取并推送",
+          pending: "正在拉取并推送...",
+          success: "已拉取并推送",
         },
         viewPr: "查看 PR",
         createPr: {
@@ -913,9 +998,9 @@ export const zhCN: TranslationResources = {
           autoMergeCannotDisable: "Auto-merge 已启用，但此账号无法禁用",
         },
         toasts: {
-          failedCommit: "Commit 失败",
-          failedPull: "Pull 失败",
-          failedPush: "Push 失败",
+          failedCommit: "提交失败",
+          failedPull: "拉取失败",
+          failedPush: "推送失败",
           failedPullAndPush: "Pull 并 push 失败",
           failedCreatePr: "创建 PR 失败",
           failedMergePr: "Merge PR 失败",
@@ -1251,7 +1336,7 @@ export const zhCN: TranslationResources = {
     actions: {
       addProject: "添加 project",
       newWorkspace: "新建工作区",
-      hosts: "Hosts",
+      hosts: "主机",
       settings: "设置",
       closeSidebar: "关闭侧边栏",
       moreActions: "更多操作",
@@ -1322,14 +1407,16 @@ export const zhCN: TranslationResources = {
         pending: "等待中: {{count}}",
       },
       actions: {
-        menu: "Workspace 操作",
-        newWorkspace: "新建 workspace",
+        menu: "工作区操作",
+        newWorkspace: "新建工作区",
         showMore: "显示更多",
         showLess: "收起",
-        createWorkspaceFor: "为 {{projectName}} 新建 workspace",
+        createWorkspaceFor: "为 {{projectName}} 新建工作区",
         copyPath: "复制路径",
         copyBranchName: "复制分支名称",
-        rename: "重命名 workspace",
+        rename: "重命名工作区",
+        markAsRead: "标为已读",
+        markAsUnread: "标为未读",
         pin: "置顶",
         unpin: "取消置顶",
         archive: "归档",
@@ -2164,6 +2251,12 @@ export const zhCN: TranslationResources = {
       saveAccessibility: "保存 review 评论",
     },
   },
+  schedules: {
+    new: "新建计划",
+    empty: {
+      title: "暂无计划",
+    },
+  },
   providerUsage: {
     checkUsage: "检查用量",
     checkUsageHint: "在所有设备上应用于 {{host}}",
@@ -2212,6 +2305,8 @@ export const zhCN: TranslationResources = {
       codeReview: "代码审查",
       credits: "积分",
       monthlyCredits: "每月积分",
+      balance: "余额",
+      granted: "赠送额度",
     },
     duration: {
       days: "{{value}}天",
@@ -2631,7 +2726,7 @@ export const zhCN: TranslationResources = {
       },
       help: {
         openProject: "打开项目",
-        newWorkspace: "新建 workspace",
+        newWorkspace: "新建工作区",
         newWorktree: "新建 worktree",
         archiveWorkspace: "归档工作区",
         newTab: "新建标签",

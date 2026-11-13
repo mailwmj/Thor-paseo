@@ -84,7 +84,15 @@ export function AgentModeControl({
   disabled = false,
   surface = "toolbar",
   onClose,
-}: AgentModeControlValue & { surface?: "toolbar" | "sheet"; onClose?: () => void }) {
+  isCompactLayout,
+}: AgentModeControlValue & {
+  surface?: "toolbar" | "sheet";
+  onClose?: () => void;
+  // THOR(bottom-overlays): pickers present as sheets on the lower surface whatever the window
+  // breakpoint says.
+  /** Form factor of the surface that opened the picker; defaults to the window breakpoint. */
+  isCompactLayout?: boolean;
+}) {
   const { presentation } = useComposerControlLayout();
   const { t } = useTranslation();
   const { isActiveComposer } = useComposerKeyboardScope();
@@ -227,6 +235,7 @@ export function AgentModeControl({
         desktopMinWidth={260}
         header={sheetHeader}
         renderOption={renderOption}
+        isCompactLayout={isCompactLayout}
       />
     </>
   );

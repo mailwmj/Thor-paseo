@@ -1,0 +1,3 @@
+原始 stay_on_while_plugged_in = 0
+原始 screen_off_timeout = 60000
+原始 ui_night_mode = Night mode: no

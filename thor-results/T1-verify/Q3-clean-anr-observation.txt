@@ -1,0 +1,15 @@
+--- +9s pid=12404
+  mCurrentFocus=Window{ca29cc6 u0 sh.paseo.debug}
+  mCurrentFocus=null
+--- +18s pid=12404
+  mCurrentFocus=Window{ca29cc6 u0 sh.paseo.debug}
+  mCurrentFocus=null
+--- +27s pid=12404
+  mCurrentFocus=Window{ca29cc6 u0 sh.paseo.debug}
+  mCurrentFocus=null
+--- +36s pid=12404
+  mCurrentFocus=Window{ca29cc6 u0 sh.paseo.debug}
+  mCurrentFocus=null
+--- +45s pid=12404
+  mCurrentFocus=Window{ca29cc6 u0 sh.paseo.debug}
+  mCurrentFocus=null

@@ -53,7 +53,10 @@ import { CONTROL_HEIGHTS } from "@/components/ui/control-geometry";
 import type { ShortcutKey } from "@/utils/format-shortcut";
 import { Shortcut } from "@/components/ui/shortcut";
 import { useWorkspaceTabLayout } from "@/screens/workspace/use-workspace-tab-layout";
-import { retainWorkspaceTabMeasuredWidth } from "@/screens/workspace/workspace-tab-layout";
+import {
+  retainWorkspaceTabMeasuredWidth,
+  shouldShowTabCloseControl,
+} from "@/screens/workspace/workspace-tab-layout";
 import {
   WorkspaceTabPresentationResolver,
   WorkspaceTabIcon,
@@ -83,6 +86,7 @@ import { formatCompactTimeAgoAsProse } from "@/utils/time";
 import { buildWorkspaceKeyboardHandlerId } from "@/keyboard/handler-id";
 import type { KeyboardActionDefinition } from "@/keyboard/keyboard-action-dispatcher";
 import { WorkspaceNewTabMenuContent } from "@/screens/workspace/workspace-new-tab-menu";
+import { ThorTopWorkspaceIdentity, useTabRailReveal, useTopTabFlash } from "@/dual-overlays";
 import {
   paneContentToolbarIconSize,
   paneContentToolbarTrailingPadding,
@@ -95,6 +99,8 @@ import {
   useHorizontalScrollBoundary,
 } from "@/components/ui/horizontal-scroll-boundary";
 import { useSessionStore } from "@/stores/session-store";
+// THOR(ux-v2) U-02: dual-screen mode makes the selected chip the widest one on the rail.
+import { useIsThorDualActive } from "@/dual-top-clean";
 
 const DROPDOWN_WIDTH = 220;
 const DEFAULT_INLINE_ADD_BUTTON_RESERVED_WIDTH = 36;
@@ -122,7 +128,16 @@ const TAB_MODIFIED_DOT_SIZE = 8;
 const TAB_RAIL_GLYPH_SIZE = paneContentToolbarIconSize(false);
 const TAB_MIN_WIDTH = 64;
 const TAB_MAX_WIDTH = 160;
+// THOR(ux-v2) U-02: the selected chip may grow past the resting cap on the top rail.
+const TAB_ACTIVE_MAX_WIDTH = 280;
 const TAB_CLOSE_BUTTON_RESERVED_WIDTH = 0;
+// THOR(ux-v2) R2-08: the close control is drawn over the chip's trailing edge, so on the top rail
+// a truncated label has to stop in front of it: the button's right inset, its box, and a 4dp gap.
+const TAB_CLOSE_BUTTON_SIZE = 18;
+const TAB_CLOSE_BUTTON_INSET = 4;
+const TAB_TRAILING_ACTION_WIDTH = TAB_CLOSE_BUTTON_INSET + TAB_CLOSE_BUTTON_SIZE;
+const TAB_LABEL_TRAILING_GAP = 4;
+const TAB_DUAL_LABEL_TRAILING_RESERVE = TAB_TRAILING_ACTION_WIDTH + TAB_LABEL_TRAILING_GAP;
 const TAB_LABEL_LAYOUT_ALLOWANCE = 4;
 const AGENT_TOOLTIP_TITLE_MAX_LENGTH = 80;
 
@@ -468,6 +483,16 @@ function tabKeyExtractor(tab: WorkspaceDesktopTabRowItem) {
   return `${tab.tab.key}:${tab.tab.kind}`;
 }
 
+/**
+ * THOR(ux-v2) U-03: with the lower screen on, the rail's right end names the focused workspace.
+ * Off otherwise — a dual build running single-screen looks exactly like the upstream rail, and the
+ * Explorer rail has no workspace route of its own to name.
+ */
+function resolveTopWorkspaceIdentitySlot(input: { isDualActive: boolean; host: PaneHost }) {
+  if (!input.isDualActive || input.host === "explorer") return null;
+  return ThorTopWorkspaceIdentity;
+}
+
 export interface WorkspaceDesktopTabRowItem {
   tab: WorkspaceTabDescriptor;
   isActive: boolean;
@@ -731,6 +756,7 @@ function TabChip({
   isActive,
   isDragging,
   isFocused,
+  isDualActive,
   resolvedTabWidth,
   showLabel,
   showCloseButton,
@@ -752,6 +778,8 @@ function TabChip({
   isActive: boolean;
   isDragging: boolean;
   isFocused: boolean;
+  /** THOR(ux-v2) U-02 */
+  isDualActive: boolean;
   resolvedTabWidth: number;
   showLabel: boolean;
   showCloseButton: boolean;
@@ -779,6 +807,12 @@ function TabChip({
   );
   const isCompact = useIsCompactFormFactor();
   const [hovered, setHovered] = useState(false);
+  // THOR(bottom-conversation): the lower screen points at the tab it already shows; a short
+  // flash of the next fill on the rail says "it is already here".
+  const isFlashing = useTopTabFlash(
+    serverId,
+    tab.target.kind === "agent" ? tab.target.agentId : null,
+  );
   // An active tab in a pane that does not have focus stays legible but quiet: it keeps the fill of
   // a hovered chip and the muted label, so only one chip in the window reads as the live one.
   const isActiveFocused = isActive && isFocused;
@@ -789,8 +823,19 @@ function TabChip({
     rail,
     isActiveFocused,
     isFilled,
+    isDualActive,
   });
-  const showCloseControl = showCloseButton && (isHovered || isNative || isCompact || isClosingTab);
+  const showCloseControl = shouldShowTabCloseControl({
+    showCloseButton,
+    isHovered,
+    isNative,
+    isCompact,
+    isClosingTab,
+  });
+  // THOR(ux-v2) R2-08: on the top rail the close control is always shown (the surface is native),
+  // so the label's box ends in front of it: the title truncates with an ellipsis there instead of
+  // fading out underneath the ×.
+  const reserveTrailingAction = isDualActive && showCloseControl;
   const closeButtonDragBlockers = isWeb
     ? ({
         onPointerDown: (event: { stopPropagation?: () => void }) => {
@@ -806,6 +851,8 @@ function TabChip({
     () => [
       styles.tab,
       isFilled && styles.tabFill(chipBackdrop),
+      isFlashing && styles.tabFlash,
+      reserveTrailingAction && styles.tabTrailingActionReserve,
       isWeb && isDragging && ({ cursor: "grabbing" } as object),
       {
         minWidth: resolvedTabWidth,
@@ -813,7 +860,7 @@ function TabChip({
         maxWidth: resolvedTabWidth,
       },
     ],
-    [chipBackdrop, isDragging, isFilled, resolvedTabWidth],
+    [chipBackdrop, isDragging, isFilled, isFlashing, reserveTrailingAction, resolvedTabWidth],
   );
 
   const handleTabPointerEnter = useCallback(() => {
@@ -917,7 +964,10 @@ function TabChip({
               showCloseControl ? styles.tabTrailingOverlayShown : styles.tabTrailingOverlayHidden,
             ]}
           >
-            <TrailingActionScrim backdrop={chipBackdrop} />
+            <TrailingActionScrim
+              backdrop={chipBackdrop}
+              width={reserveTrailingAction ? TAB_TRAILING_ACTION_WIDTH : undefined}
+            />
             <Pressable
               {...(closeButtonDragBlockers as object | undefined)}
               testID={closeButtonTestId}
@@ -1107,10 +1157,18 @@ function ResolvedWorkspaceDesktopTabsRow({
 }: ResolvedWorkspaceDesktopTabsRowProps) {
   const { t } = useTranslation();
   const isCompact = useIsCompactFormFactor();
+  // THOR(ux-v2) U-02
+  const isThorDualActive = useIsThorDualActive();
+  // THOR(ux-v2) U-03
+  const WorkspaceIdentity = resolveTopWorkspaceIdentitySlot({
+    isDualActive: isThorDualActive,
+    host,
+  });
   const newTabKeys = useShortcutKeys("workspace-tab-new");
   const [tabsContainerWidth, setTabsContainerWidth] = useState<number>(0);
   const tabsScrollRef = useRef<ScrollView>(null);
   const [exitFocusModeWidth, setExitFocusModeWidth] = useState<number>(0);
+  const [workspaceIdentityWidth, setWorkspaceIdentityWidth] = useState<number>(0);
   const tabScrollBoundary = useHorizontalScrollBoundary();
   const measurementCache = useContext(TabMeasurementCache);
   const [labelMeasurements, setLabelMeasurements] = useState(() => new Map(measurementCache ?? []));
@@ -1129,6 +1187,16 @@ function ResolvedWorkspaceDesktopTabsRow({
     updateMeasuredWidth(setExitFocusModeWidth, event);
   }, []);
 
+  const handleWorkspaceIdentityLayout = useCallback((event: LayoutChangeEvent) => {
+    updateMeasuredWidth(setWorkspaceIdentityWidth, event);
+  }, []);
+
+  // THOR(ux-v2) U-02: -1 when nothing is selected, or in single-screen mode.
+  const activeTabIndex = useMemo(
+    () => (isThorDualActive ? tabs.findIndex((tab) => tab.isActive) : -1),
+    [isThorDualActive, tabs],
+  );
+
   const layoutMetrics = useMemo(
     () => ({
       rowHorizontalInset: 0,
@@ -1137,18 +1205,31 @@ function ResolvedWorkspaceDesktopTabsRow({
         DEFAULT_INLINE_ADD_BUTTON_RESERVED_WIDTH +
           (focusModeEnabled ? exitFocusModeWidth : 0) +
           (showPaneSplitActions ? PANE_SPLIT_ACTIONS_RESERVED_WIDTH : 0) +
-          (showPaneMaximizeAction ? PANE_MAXIMIZE_ACTION_RESERVED_WIDTH : 0),
+          (showPaneMaximizeAction ? PANE_MAXIMIZE_ACTION_RESERVED_WIDTH : 0) +
+          (WorkspaceIdentity ? workspaceIdentityWidth : 0),
       ),
       rowPaddingHorizontal: TAB_ROW_PADDING_HORIZONTAL,
       tabGap: TAB_CHIP_GAP,
       minTabWidth: TAB_MIN_WIDTH,
       maxTabWidth: TAB_MAX_WIDTH,
+      // THOR(ux-v2) U-02: only dual-screen mode lets the selected chip outgrow the rest.
+      activeTabMaxWidth: isThorDualActive ? TAB_ACTIVE_MAX_WIDTH : undefined,
+      activeTabIndex: activeTabIndex >= 0 ? activeTabIndex : undefined,
       tabIconWidth: TAB_ICON_WIDTH,
       tabContentGap: TAB_CONTENT_GAP,
       tabHorizontalPadding: TAB_CHIP_HORIZONTAL_PADDING,
       closeButtonWidth: TAB_CLOSE_BUTTON_RESERVED_WIDTH,
     }),
-    [exitFocusModeWidth, focusModeEnabled, showPaneMaximizeAction, showPaneSplitActions],
+    [
+      WorkspaceIdentity,
+      activeTabIndex,
+      exitFocusModeWidth,
+      focusModeEnabled,
+      isThorDualActive,
+      showPaneMaximizeAction,
+      showPaneSplitActions,
+      workspaceIdentityWidth,
+    ],
   );
 
   const panePanelKinds = useMemo(() => tabs.map(({ tab }) => tab.kind), [tabs]);
@@ -1285,6 +1366,19 @@ function ResolvedWorkspaceDesktopTabsRow({
     }
   }, [layout.requiresHorizontalScrollFallback]);
 
+  // THOR(ux-11) §A-1: "↑ 上屏打开" selects a tab on this rail, and a workspace with enough tabs to
+  // fill it leaves the selection half past the right edge — the content arrives, the chip does not.
+  const tabWidths = useMemo(() => layout.items.map((item) => item.width), [layout.items]);
+  useTabRailReveal({
+    enabled: isThorDualActive,
+    scrollRef: tabsScrollRef,
+    activeIndex: activeTabIndex,
+    tabWidths,
+    rowPadding: TAB_ROW_PADDING_HORIZONTAL,
+    gap: TAB_CHIP_GAP,
+    rail: tabScrollBoundary,
+  });
+
   const handleDragEnd = useCallback(
     (nextTabs: ResolvedWorkspaceDesktopTabRowItem[]) => {
       onReorderTabs(nextTabs.map((tab) => tab.tab));
@@ -1340,6 +1434,7 @@ function ResolvedWorkspaceDesktopTabsRow({
           item={item}
           isFocused={isFocused}
           isDragging={isActive}
+          isDualActive={isThorDualActive}
           index={index}
           tabCount={displayedTabs.length}
           onCopyResumeCommand={onCopyResumeCommand}
@@ -1368,6 +1463,7 @@ function ResolvedWorkspaceDesktopTabsRow({
     [
       activeDragTabId,
       isFocused,
+      isThorDualActive,
       layout.closeButtonPolicy,
       layout.items,
       normalizedServerId,
@@ -1487,6 +1583,11 @@ function ResolvedWorkspaceDesktopTabsRow({
         onSplitDown={onSplitDown}
         onTogglePaneMaximized={onTogglePaneMaximized}
       />
+      {WorkspaceIdentity ? (
+        <View style={styles.workspaceIdentitySlot} onLayout={handleWorkspaceIdentityLayout}>
+          <WorkspaceIdentity serverId={normalizedServerId} workspaceId={normalizedWorkspaceId} />
+        </View>
+      ) : null}
     </View>
   );
 
@@ -1498,6 +1599,7 @@ function ResolvedDesktopTabChip({
   item,
   isFocused,
   isDragging,
+  isDualActive,
   index,
   tabCount,
   onCopyResumeCommand,
@@ -1526,6 +1628,8 @@ function ResolvedDesktopTabChip({
   item: ResolvedWorkspaceDesktopTabRowItem;
   isFocused: boolean;
   isDragging: boolean;
+  /** THOR(ux-v2) U-02 */
+  isDualActive: boolean;
   index: number;
   tabCount: number;
   onCopyResumeCommand: (agentId: string) => Promise<void> | void;
@@ -1610,6 +1714,7 @@ function ResolvedDesktopTabChip({
         isActive={item.isActive}
         isDragging={isDragging}
         isFocused={isFocused}
+        isDualActive={isDualActive}
         resolvedTabWidth={resolvedTabWidth}
         showLabel={showLabel}
         showCloseButton={showCloseButton}
@@ -1673,6 +1778,12 @@ const styles = StyleSheet.create((theme) => ({
     borderRightWidth: 1,
     borderRightColor: theme.colors.border,
   },
+  workspaceIdentitySlot: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "stretch",
+    paddingRight: theme.spacing[4],
+  },
   inlineAddButton: {
     flexDirection: "row",
     alignItems: "center",
@@ -1698,6 +1809,10 @@ const styles = StyleSheet.create((theme) => ({
   tabFill: (backdrop: SurfaceBackdrop) => ({
     backgroundColor: theme.colors[backdrop],
   }),
+  // THOR(bottom-conversation): one step past the selected chip on the same surface ladder.
+  tabFlash: {
+    backgroundColor: theme.colors.surface3,
+  },
   tabHoverFrame: {
     position: "relative",
   },
@@ -1784,6 +1899,11 @@ const styles = StyleSheet.create((theme) => ({
     zIndex: 2,
     overflow: "hidden",
   },
+  // THOR(ux-v2) R2-08: the label's box ends in front of the close control, so its ellipsis stays
+  // visible and the × has a gap to itself.
+  tabTrailingActionReserve: {
+    paddingRight: TAB_DUAL_LABEL_TRAILING_RESERVE,
+  },
   tabTrailingOverlayShown: {
     opacity: 1,
   },
@@ -1792,9 +1912,9 @@ const styles = StyleSheet.create((theme) => ({
   },
   tabCloseButton: {
     position: "absolute",
-    right: 4,
-    width: 18,
-    height: 18,
+    right: TAB_CLOSE_BUTTON_INSET,
+    width: TAB_CLOSE_BUTTON_SIZE,
+    height: TAB_CLOSE_BUTTON_SIZE,
     borderRadius: theme.borderRadius.sm,
     alignItems: "center",
     justifyContent: "center",

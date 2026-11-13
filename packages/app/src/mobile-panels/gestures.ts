@@ -8,19 +8,19 @@ import { useHorizontalScrollOptional } from "@/contexts/horizontal-scroll-contex
 import { usePointerCapabilities } from "@/hooks/pointer-capabilities";
 import { usePanelStore } from "@/stores/panel-store";
 import { canBeginMobilePanelGesture, isMobilePanelGestureCurrent } from "./model";
-import { useMobilePanelsRuntime } from "./provider";
+import { useMobilePanelsRuntime, useMobilePanelsRuntimeOptional } from "./provider";
 import { resolveMobilePanelGestureIntent } from "./gesture-intent";
 
 /** A horizontal surface takes the current touch before either panel opens. */
 export function usePanelAwareHorizontalScrollGesture() {
-  const { leftOpenGestureRef, rightOpenGestureRef } = useMobilePanelsRuntime();
-  return useMemo(
-    () =>
-      Gesture.Native()
-        .blocksExternalGesture(leftOpenGestureRef, rightOpenGestureRef)
-        .disallowInterruption(true),
-    [leftOpenGestureRef, rightOpenGestureRef],
-  );
+  // THOR(bottom-composer): The lower window has no drawer gestures to block.
+  const runtime = useMobilePanelsRuntimeOptional();
+  return useMemo(() => {
+    const gesture = Gesture.Native().disallowInterruption(true);
+    if (runtime)
+      gesture.blocksExternalGesture(runtime.leftOpenGestureRef, runtime.rightOpenGestureRef);
+    return gesture;
+  }, [runtime]);
 }
 
 function isCurrentSelection(startedRevision: number): boolean {

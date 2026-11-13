@@ -1,0 +1,13 @@
+﻿round=1 coldStartMounted=True xKeySeen=True keyboardShown=False
+  refused: 11-10 20:51:27.155 W/InputMethodManager(27379): Ignoring showSoftInput() as view=com.mattermost.pasteinputtext.PasteInputEditText{d4377ce VFED..CL. ...p.... 30,2-1045,128 #1ce6} is not served.
+  refused: 11-10 20:52:09.246 W/InputMethodManager(27379): Ignoring showSoftInput() as view=com.mattermost.pasteinputtext.PasteInputEditText{7fef749 VFED..CL. ........ 39,30-1127,100 #1d64} is not served.
+round=2 coldStartMounted=True xKeySeen=True keyboardShown=False
+  refused: 11-10 20:51:27.155 W/InputMethodManager(27379): Ignoring showSoftInput() as view=com.mattermost.pasteinputtext.PasteInputEditText{d4377ce VFED..CL. ...p.... 30,2-1045,128 #1ce6} is not served.
+  refused: 11-10 20:52:09.246 W/InputMethodManager(27379): Ignoring showSoftInput() as view=com.mattermost.pasteinputtext.PasteInputEditText{7fef749 VFED..CL. ........ 39,30-1127,100 #1d64} is not served.
+round=3 coldStartMounted=True xKeySeen=True keyboardShown=False
+  refused: 11-10 20:51:27.155 W/InputMethodManager(27379): Ignoring showSoftInput() as view=com.mattermost.pasteinputtext.PasteInputEditText{d4377ce VFED..CL. ...p.... 30,2-1045,128 #1ce6} is not served.
+  refused: 11-10 20:52:09.246 W/InputMethodManager(27379): Ignoring showSoftInput() as view=com.mattermost.pasteinputtext.PasteInputEditText{7fef749 VFED..CL. ........ 39,30-1127,100 #1d64} is not served.
+round=4 coldStartMounted=True xKeySeen=True keyboardShown=False
+  refused: 11-10 20:51:27.155 W/InputMethodManager(27379): Ignoring showSoftInput() as view=com.mattermost.pasteinputtext.PasteInputEditText{d4377ce VFED..CL. ...p.... 30,2-1045,128 #1ce6} is not served.
+  refused: 11-10 20:52:09.246 W/InputMethodManager(27379): Ignoring showSoftInput() as view=com.mattermost.pasteinputtext.PasteInputEditText{7fef749 VFED..CL. ........ 39,30-1127,100 #1d64} is not served.
+SUMMARY: keyboard shown on first X in 0 of 4 cold starts

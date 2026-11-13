@@ -2,6 +2,11 @@ import { en, type TranslationResources } from "./en";
 import { pluginSettings } from "./plugin-settings";
 
 export const ru: TranslationResources = {
+  pluginCombobox: {
+    searching: "Поиск…",
+    empty: "Нет результатов",
+    failed: "Не удалось выполнить поиск: {{message}}",
+  },
   paneFind: {
     connectionFailure:
       "Не удалось выполнить поиск в чате. Проверьте подключение к хосту и повторите попытку.",
@@ -26,7 +31,71 @@ export const ru: TranslationResources = {
     position: "{{current}} из {{total}}",
     total: "Совпадений: {{total}}",
   },
+  // THOR(i18n): Thor's cards added keys throughout this file — the lower screen's console tabs and
+  // approval labels (ux-v2 console), relative-time and usage wording (T-06), approval card titles
+  // (R1-10), the workspace menu's read/unread pair (R2-09). Upstream owns the file: regenerate
+  // rather than hand-merging, then re-check these keys.
+  console: {
+    approval: {
+      tool: {
+        runCommand: "Выполнить команду",
+        editFile: "Изменить файл",
+        writeFile: "Записать файл",
+        readFile: "Прочитать файл",
+        networkRequest: "Сетевой запрос",
+      },
+    },
+    files: {
+      sortBy: "Сортировка",
+      moreActions: "Действия с файлами",
+    },
+    tabs: {
+      input: "Ввод",
+      projects: "Проекты",
+      status: "Статус",
+      usage: "Использование",
+      more: "Ещё",
+      files: "Файлы",
+      newAgent: "Новый агент",
+      git: "Git",
+    },
+    git: {
+      commitsToPush: "{{count}} коммитов",
+      filesChanged: "Изменено файлов: {{count}}",
+      commitMessageAuto: "Сообщение коммита создаётся автоматически",
+    },
+    browser: {
+      openUrl: "Открыть URL",
+      addressPlaceholder: "devbox.example.ts.net:3000",
+      invalidAddress: "Это не адрес",
+    },
+    newAgent: {
+      chooseWorkspace: "Выбрать рабочее пространство",
+    },
+    conversation: {
+      openOnTop: "Открыть сверху",
+    },
+    reminder: {
+      needsAnswer: "Ждёт вашего ответа",
+      needsApproval: "Ждёт вашего подтверждения",
+      failed: "Ошибка",
+      readyToReview: "Готово к просмотру",
+      more: "ещё {{count}}",
+    },
+    time: {
+      now: "только что",
+      minutesAgo: "{{count}} мин назад",
+      hoursAgo: "{{count}} ч назад",
+      daysAgo: "{{count}} дн назад",
+    },
+  },
   common: {
+    relativeTime: {
+      justNow: "только что",
+      minutesAgo: "{{value}} мин назад",
+      hoursAgo: "{{value}} ч назад",
+      daysAgo: "{{value}} дн назад",
+    },
     bottomSheetBackdrop: "Фон нижней панели",
     back: "Назад",
     loading: "Загрузка...",
@@ -34,6 +103,7 @@ export const ru: TranslationResources = {
       save: "Сохранить",
       back: "Назад",
       cancel: "Отмена",
+      confirm: "Подтвердить",
       close: "Закрыть",
       copy: "Копировать",
       copyLine: "Копировать строку",
@@ -117,6 +187,15 @@ export const ru: TranslationResources = {
     },
   },
   composer: {
+    bottom: {
+      reply: "Ответить {{agent}}",
+      sending: "Отправка",
+      sent: "Доставлено ✓",
+      failed: "Ошибка, нажмите для повтора",
+      draftPlaceholder: "Первое задание для нового агента…",
+      noTarget: "Нет получателя",
+      start: "Запустить",
+    },
     placeholders: {
       desktop: "Напишите агенту сообщение, отметьте @files или используйте /commands и /skills.",
       mobile: "Сообщение,@files,/commands",
@@ -375,6 +454,12 @@ export const ru: TranslationResources = {
       insertAndSend: "Вставить транскрипцию и отправить",
       failed: "Диктовка не удалась: {{error}}",
       failedRetry: "Диктовка не удалась. Нажмите «Повторить».",
+    },
+    speech: {
+      unavailable: "Распознавание речи недоступно",
+      permissionDenied: "Для распознавания речи нужно разрешение на микрофон",
+      noSpeech: "Ничего не услышано",
+      network: "Для распознавания речи нужно сетевое подключение",
     },
     question: {
       responseFailed: "Не удалось отправить ответ. Попробуйте ещё раз.",
@@ -1358,6 +1443,8 @@ export const ru: TranslationResources = {
         copyPath: "Копировать путь",
         copyBranchName: "Скопировать имя ветки",
         rename: "Переименовать рабочее пространство",
+        markAsRead: "Отметить как прочитанное",
+        markAsUnread: "Отметить как непрочитанное",
         pin: "Закрепить вверху",
         unpin: "Открепить",
         archive: "Архивировать",
@@ -2222,6 +2309,12 @@ export const ru: TranslationResources = {
       saveAccessibility: "Сохранить комментарий к ревью",
     },
   },
+  schedules: {
+    new: "Новое расписание",
+    empty: {
+      title: "Нет активных расписаний",
+    },
+  },
   providerUsage: {
     checkUsage: "Проверять использование",
     checkUsageHint: "Применяется к {{host}} на всех устройствах",
@@ -2270,6 +2363,8 @@ export const ru: TranslationResources = {
       codeReview: "Проверка кода",
       credits: "Кредиты",
       monthlyCredits: "Ежемесячные кредиты",
+      balance: "Баланс",
+      granted: "Начислено",
     },
     duration: {
       days: "{{value}} дн.",

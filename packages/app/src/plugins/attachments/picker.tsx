@@ -38,6 +38,12 @@ interface PluginAttachmentPickerInput {
   attachments: UserComposerAttachment[];
   onChangeAttachments: (attachments: UserComposerAttachment[]) => void;
   anchorRef: RefObject<View | null>;
+  /**
+   * Overlay form factor of the surface that owns the composer, from
+   * `resolveOverlayCompactLayout`. Omitted everywhere but the lower screen, where the shared window
+   * breakpoint reports the upper display and the picker's desktop `Modal` would open up there.
+   */
+  overlayCompactLayout?: boolean;
 }
 
 interface PluginAttachmentPickerBinding {
@@ -173,6 +179,8 @@ export function usePluginAttachmentPicker(
         desktopPlacement="top-start"
         anchorRef={input.anchorRef}
         emptyText={searchEmptyText(search.error, search.isFetching)}
+        // THOR(bottom-overlays): the lower screen's own measure picks the sheet, not the window's.
+        isCompactLayout={input.overlayCompactLayout}
       />
     ),
   };

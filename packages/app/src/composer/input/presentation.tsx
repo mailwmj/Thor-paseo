@@ -40,6 +40,16 @@ export function ComposerInputPresentation({
   inputWrapperStyle,
   inputPointerEvents,
   attachmentSlot,
+  inputLeading,
+  /**
+   * THOR(compact-actions): the lower screen's one-line dock — no attachment slot, no toolbar, and
+   * the send disc as a row item inside the box rather than under it.
+   */
+  singleLine,
+  /**
+   * THOR(ux-v2 R-01): what the one-line dock ends in — the same disc the toolbar would show there.
+   */
+  singleLineTrailing,
   showFullscreenButton,
   onEnter,
   overlay,
@@ -57,6 +67,10 @@ export function ComposerInputPresentation({
   inputWrapperStyle: ViewProps["style"];
   inputPointerEvents: ViewProps["pointerEvents"];
   attachmentSlot: ReactNode;
+  /** THOR(ux-v2) S-11: a glyph in front of the text column, inside the input box. */
+  inputLeading: ReactNode;
+  singleLine?: boolean;
+  singleLineTrailing?: ReactNode;
   showFullscreenButton: boolean;
   onEnter: () => void;
   overlay: ReactNode;
@@ -111,8 +125,27 @@ export function ComposerInputPresentation({
           style={fullscreen ? styles.fullscreenInputWrapper : inputWrapperStyle}
           pointerEvents={inputPointerEvents}
         >
-          {fullscreen ? null : attachmentSlot}
-          <View style={fullscreen ? styles.fullscreenTextSurface : styles.inlineTextSurface}>
+          {fullscreen || singleLine ? null : attachmentSlot}
+          <View
+            style={
+              fullscreen
+                ? styles.fullscreenTextSurface
+                : [
+                    styles.inlineTextSurface,
+                    singleLine && styles.singleLineTextSurface,
+                    inputLeading != null && styles.inlineTextSurfaceLeading,
+                  ]
+            }
+          >
+            {/*
+              THOR(ux-v2) S-11: the glyph is drawn over the input's own left padding; the text column
+              keeps its right edge, so only callers that pass one see any difference.
+            */}
+            {inputLeading != null ? (
+              <View style={styles.inlineLeading} pointerEvents="none">
+                {inputLeading}
+              </View>
+            ) : null}
             {surface}
             {showFullscreenButton && !fullscreen ? (
               <Button
@@ -129,7 +162,10 @@ export function ComposerInputPresentation({
               </Button>
             ) : null}
           </View>
-          {fullscreen ? null : toolbar}
+          {/* THOR(compact-actions, ux-v2 R-01): the one-line dock keeps its trailing disc inside
+              the box. */}
+          {singleLine && !fullscreen ? (singleLineTrailing ?? send) : null}
+          {fullscreen || singleLine ? null : toolbar}
         </View>
       </ComposerFullscreenBody>
       {fullscreen ? (
@@ -146,6 +182,11 @@ export function ComposerInputPresentation({
 const styles = StyleSheet.create((theme) => ({
   inline: { flexShrink: 1, position: "relative" },
   inlineTextSurface: { flexShrink: 1, position: "relative" },
+  // THOR(compact-actions): in the one-line row the text column takes what the disc leaves.
+  singleLineTextSurface: { flexGrow: 1, flexShrink: 1, minWidth: 0 },
+  // THOR(ux-v2) S-11: room for the 18dp pass-through glyph plus 8dp before the text column.
+  inlineTextSurfaceLeading: { paddingLeft: 26 },
+  inlineLeading: { position: "absolute", left: 0, top: 0 },
   iconButton: {
     width: TOOLBAR_CONTROL_HEIGHT,
     height: TOOLBAR_CONTROL_HEIGHT,

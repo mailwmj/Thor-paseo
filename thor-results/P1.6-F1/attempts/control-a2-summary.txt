@@ -1,0 +1,12 @@
+# P1 对照实验：只保留 NO_EXTRACT、去掉恢复逻辑（attempts/control-build.patch）
+# 采集：2026-11-08，APK sha256 4b29bc489872d7bb34cc08896a98fecd46627d4e2e72c37b3d952aff251a8324（对照构建，非最终产物）
+# 每轮：force-stop → am start → 等 7s → input -d 4 tap 400 928 → 等 3s → dumpsys input_method
+
+轮次 mShowRequested mInputShown  mCurTokenDisplayId mCurClient_display 键盘在下屏
+1      true         true         4              4                YES
+2      false        false        0              0                NO
+3      false        false        0              0                NO
+4      false        false        0              0                NO
+5      false        false        0              0                NO
+
+弹出比例（mShowRequested=true 且 token display=4）：1 / 5

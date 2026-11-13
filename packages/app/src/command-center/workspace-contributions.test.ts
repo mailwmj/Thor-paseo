@@ -39,6 +39,7 @@ function source(gitActions: GitActions): {
         newAgent: "New agent",
         newTerminal: "New terminal",
         newBrowser: "New browser",
+        openBrowserUrl: "Open URL",
         splitRight: "Split pane right",
         splitDown: "Split pane down",
         changes: "Changes",
@@ -81,6 +82,7 @@ function source(gitActions: GitActions): {
       capabilities: {
         canSplitPanes: true,
         canOpenBrowserTabs: true,
+        canOpenBrowserUrl: false,
         isGit: false,
         canPin: false,
         canShowSetup: false,
@@ -183,6 +185,7 @@ describe("workspace command center contributions", () => {
     fixture.value.capabilities = {
       canSplitPanes: false,
       canOpenBrowserTabs: false,
+      canOpenBrowserUrl: false,
       isGit: false,
       canPin: false,
       canShowSetup: false,

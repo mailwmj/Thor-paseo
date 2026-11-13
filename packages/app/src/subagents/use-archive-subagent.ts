@@ -3,7 +3,7 @@ import { useCallback } from "react";
 import { useToast } from "@/contexts/toast-context";
 import { useArchiveAgent } from "@/hooks/use-archive-agent";
 import { useSessionStore } from "@/stores/session-store";
-import { confirmDialog } from "@/utils/confirm-dialog";
+import { confirmDialog, type ConfirmDialogInput } from "@/utils/confirm-dialog";
 import { toErrorMessage } from "@/utils/error-messages";
 import { requestArchiveSubagent, type ResolveArchiveSubagentDialogInput } from "./archive-subagent";
 
@@ -14,7 +14,13 @@ export type {
   ResolveArchiveSubagentDialogInput,
 } from "./archive-subagent";
 
-export function useArchiveSubagent(): (address: AgentAddress) => void {
+type Confirm = (input: ConfirmDialogInput) => Promise<boolean>;
+
+// THOR(bottom-overlays): the lower surface passes its own confirm; everything else keeps the
+// native alert. The parameter is optional so no existing call site changes.
+export function useArchiveSubagent(
+  confirm: Confirm = confirmDialog,
+): (address: AgentAddress) => void {
   const { archiveAgent } = useArchiveAgent();
   const toast = useToast();
 
@@ -25,7 +31,7 @@ export function useArchiveSubagent(): (address: AgentAddress) => void {
         {
           getSubagent: (id): ResolveArchiveSubagentDialogInput | undefined =>
             useSessionStore.getState().sessions[serverId]?.agents?.get(id),
-          confirm: confirmDialog,
+          confirm,
           archiveAgent,
           reportError: (error) => {
             toast.error(toErrorMessage(error));
@@ -33,6 +39,6 @@ export function useArchiveSubagent(): (address: AgentAddress) => void {
         },
       );
     },
-    [archiveAgent, toast],
+    [archiveAgent, confirm, toast],
   );
 }

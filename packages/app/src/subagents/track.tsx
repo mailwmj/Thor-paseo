@@ -1,26 +1,23 @@
 import type { AgentAddress } from "@getpaseo/protocol/addresses";
-import { useHosts } from "@/runtime/host-runtime";
-import { useCallback, useMemo, type ReactElement, type ReactNode } from "react";
-import { Text, View } from "react-native";
+import { useCallback, type ReactElement } from "react";
+import { Text } from "react-native";
 import { useTranslation } from "react-i18next";
-import { Archive, Unlink } from "lucide-react-native";
+import { Archive } from "lucide-react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { useProviderIcon } from "@/components/provider-icons";
 import { ComposerTrackActions, ComposerTrackPill, ComposerTrackRow } from "@/composer/tracks";
-import { mutedIconColorMapping } from "@/components/ui/icon-button-chrome";
-import { ToolbarButton, paneContentToolbarIconSize } from "@/components/ui/pane-content-toolbar";
-import { useIsCompactFormFactor } from "@/constants/layout";
-import { isNative } from "@/constants/platform";
-import {
-  WorkspaceTabIcon,
-  type WorkspaceTabPresentation,
-} from "@/screens/workspace/workspace-tab-presentation";
+import type { WorkspaceTabPresentation } from "@/screens/workspace/workspace-tab-presentation";
 import type { Theme } from "@/styles/theme";
-import { useAgentFactsLine } from "@/panels/agent-facts-line";
 import { getPanelManifest } from "@/panels/panel-manifest";
 import { useSheetPanePage } from "@/screens/workspace/sheet-pane";
 import type { SheetTab } from "@/stores/workspace-layout-store";
 import type { SubagentRow } from "./select";
+import {
+  SubagentRowContent,
+  SubagentListItem,
+  type SubagentRowContentProps,
+  type SubagentListItemProps,
+} from "./subagent-list-item";
 import type { ArchiveFinishedStatus } from "./use-archive-finished";
 import {
   buildSubagentPillPresentation,
@@ -28,8 +25,10 @@ import {
   countFinishedSubagents,
 } from "./track-presentation";
 
+export { SubagentRowContent, SubagentListItem };
+export type { SubagentRowContentProps, SubagentListItemProps };
+
 const ThemedArchive = withUnistyles(Archive);
-const ThemedUnlink = withUnistyles(Unlink);
 
 const foregroundColorMapping = (theme: Theme) => ({ color: theme.colors.foreground });
 const foregroundMutedColorMapping = (theme: Theme) => ({
@@ -50,6 +49,8 @@ export interface SubagentsTrackProps {
   onArchiveFinished?: () => void;
   archiveFinishedStatus?: ArchiveFinishedStatus;
   onDetachSubagent?: (address: AgentAddress) => void;
+  /** Overlay form factor of the surface this track lives on; see `ComposerTrackPillProps`. */
+  overlayCompactLayout?: boolean;
 }
 
 const IDLE_ARCHIVE_FINISHED_STATUS: ArchiveFinishedStatus = { kind: "idle" };
@@ -68,7 +69,17 @@ function useRowPresentation(row: SubagentRow, serverId: string): WorkspaceTabPre
   };
 }
 
-export function SubagentsTrack({
+export function SubagentsTrack(props: SubagentsTrackProps): ReactElement | null {
+  const sheetPanePage = useSheetPanePage();
+  return <SubagentsTrackContent {...props} sheetPanePage={sheetPanePage} />;
+}
+
+// THOR(bottom-composer): Lower overlays do not have the upper sheet-pane host (P2-07).
+export function BottomSubagentsTrack(props: SubagentsTrackProps): ReactElement | null {
+  return <SubagentsTrackContent {...props} sheetPanePage={null} />;
+}
+
+function SubagentsTrackContent({
   serverId,
   rows,
   onOpenSubagent,
@@ -78,9 +89,12 @@ export function SubagentsTrack({
   onArchiveFinished,
   archiveFinishedStatus = IDLE_ARCHIVE_FINISHED_STATUS,
   onDetachSubagent,
-}: SubagentsTrackProps): ReactElement | null {
+  overlayCompactLayout,
+  sheetPanePage,
+}: SubagentsTrackProps & {
+  sheetPanePage: ReturnType<typeof useSheetPanePage> | null;
+}): ReactElement | null {
   const { t } = useTranslation();
-  const sheetPanePage = useSheetPanePage();
 
   const isArchivingFinished = archiveFinishedStatus.kind === "archiving";
   const isArchiveFinishedFailed = archiveFinishedStatus.kind === "failed";
@@ -91,8 +105,10 @@ export function SubagentsTrack({
   const pill = buildSubagentPillPresentation(t, rows);
   const finishedCount = countFinishedSubagents(rows);
   const showArchiveFinished = finishedCount > 0 || isArchivingFinished || isArchiveFinishedFailed;
-  const sheets = rows.map(sheetTabFor);
-  const pages = sheets.flatMap((sheet) => (sheet ? [sheetPanePage(sheet)] : []));
+  const sheets = sheetPanePage ? rows.map(sheetTabFor) : rows.map(() => null);
+  const pages = sheetPanePage
+    ? sheets.flatMap((sheet) => (sheet ? [sheetPanePage(sheet)] : []))
+    : [];
 
   return (
     <ComposerTrackPill
@@ -101,6 +117,8 @@ export function SubagentsTrack({
       segments={pill.segments}
       accessibilityLabel={pill.accessibilityLabel}
       panelTitle={t("subagents.title")}
+      // THOR(bottom-overlays): the lower screen's list is a sheet in its own window.
+      overlayCompactLayout={overlayCompactLayout}
     >
       {showArchiveFinished && onArchiveFinished ? (
         <ComposerTrackActions divided={rows.length > 0}>
@@ -206,9 +224,7 @@ function SubagentsTrackRow({
   onDetachSubagent,
 }: SubagentsTrackRowProps): ReactElement {
   const { t } = useTranslation();
-  const isCompact = useIsCompactFormFactor();
   const rowServerId = row.kind === "paseo" ? row.address.serverId : serverId;
-  const hostLabel = useHosts().find((host) => host.serverId === rowServerId)?.label ?? rowServerId;
   const presentation = useRowPresentation(row, rowServerId);
   const displayLabel =
     presentation.titleState === "loading" ? t("common.states.loading") : presentation.label;
@@ -219,57 +235,18 @@ function SubagentsTrackRow({
       onOpenSubagent(row.address);
     }
   }, [onOpenProviderSubagent, onOpenSubagent, row]);
-  const handleArchivePress = useCallback(() => {
-    if (row.kind === "paseo") onArchiveSubagent(row.address);
-  }, [onArchiveSubagent, row]);
-  const handleDetachPress = useCallback(() => {
-    if (row.kind === "paseo") onDetachSubagent?.(row.address);
-  }, [onDetachSubagent, row]);
-  const actionsAlwaysVisible = isNative || isCompact;
 
   const renderRow = useCallback(
     ({ active }: { active: boolean }) => (
-      <>
-        <WorkspaceTabIcon presentation={presentation} backdrop={active ? "surface2" : "surface1"} />
-        <View style={styles.rowText}>
-          <Text style={styles.rowTitle} numberOfLines={1}>
-            {displayLabel}
-          </Text>
-          {row.kind === "paseo" ? (
-            <>
-              <SubagentFacts rowId={row.id} text={rowServerId !== serverId ? hostLabel : ""} />
-              <PaseoSubagentFacts serverId={rowServerId} agentId={row.id} />
-            </>
-          ) : (
-            <SubagentFacts rowId={row.id} text={presentation.subtitle} />
-          )}
-        </View>
-        {row.kind === "paseo" ? (
-          <SubagentRowActions
-            rowId={row.id}
-            displayLabel={displayLabel}
-            compact={isCompact}
-            visible={actionsAlwaysVisible || active}
-            onDetachPress={onDetachSubagent ? handleDetachPress : undefined}
-            onArchivePress={handleArchivePress}
-          />
-        ) : null}
-      </>
+      <SubagentRowContent
+        serverId={serverId}
+        row={row}
+        active={active}
+        onArchiveSubagent={onArchiveSubagent}
+        onDetachSubagent={onDetachSubagent}
+      />
     ),
-    [
-      actionsAlwaysVisible,
-      displayLabel,
-      handleArchivePress,
-      handleDetachPress,
-      isCompact,
-      onDetachSubagent,
-      presentation,
-      row.kind,
-      row.id,
-      serverId,
-      rowServerId,
-      hostLabel,
-    ],
+    [onArchiveSubagent, onDetachSubagent, row, serverId],
   );
 
   return (
@@ -284,101 +261,6 @@ function SubagentsTrackRow({
   );
 }
 
-/** The same facts line the agent's sheet shows when it opens without its composer. */
-function PaseoSubagentFacts({ serverId, agentId }: { serverId: string; agentId: string }) {
-  const text = useAgentFactsLine(serverId, agentId);
-  return <SubagentFacts rowId={agentId} text={text} />;
-}
-
-function SubagentFacts({ rowId, text }: { rowId: string; text: string | null }) {
-  if (!text) return null;
-  return (
-    <Text style={styles.rowFacts} numberOfLines={1} testID={`subagents-track-row-facts-${rowId}`}>
-      {text}
-    </Text>
-  );
-}
-
-function SubagentRowActions({
-  rowId,
-  displayLabel,
-  compact,
-  visible,
-  onDetachPress,
-  onArchivePress,
-}: {
-  rowId: string;
-  displayLabel: string;
-  compact: boolean;
-  visible: boolean;
-  onDetachPress?: () => void;
-  onArchivePress: () => void;
-}): ReactElement {
-  const { t } = useTranslation();
-  const iconSize = paneContentToolbarIconSize(compact);
-  return (
-    <View
-      style={visible ? styles.actionClusterVisible : styles.actionClusterHidden}
-      pointerEvents={visible ? "auto" : "none"}
-    >
-      {onDetachPress ? (
-        <SubagentActionButton
-          label={t("subagents.detachAction", { label: displayLabel })}
-          tooltipLabel={t("subagents.detachTooltip")}
-          compact={compact}
-          onPress={onDetachPress}
-          testID={`subagents-track-detach-${rowId}`}
-        >
-          <ThemedUnlink size={iconSize} uniProps={mutedIconColorMapping} />
-        </SubagentActionButton>
-      ) : null}
-      <SubagentActionButton
-        label={t("subagents.archiveAction", { label: displayLabel })}
-        tooltipLabel={t("subagents.archiveTooltip")}
-        compact={compact}
-        onPress={onArchivePress}
-        testID={`subagents-track-archive-${rowId}`}
-      >
-        <ThemedArchive size={iconSize} uniProps={mutedIconColorMapping} />
-      </SubagentActionButton>
-    </View>
-  );
-}
-
-/** The standard icon action, with a tooltip that names the action without repeating the row. */
-function SubagentActionButton({
-  label,
-  tooltipLabel,
-  compact,
-  onPress,
-  testID,
-  children,
-}: {
-  label: string;
-  tooltipLabel: string;
-  compact: boolean;
-  onPress: () => void;
-  testID: string;
-  children: ReactNode;
-}): ReactElement {
-  const tooltip = useMemo(
-    () => <Text style={styles.tooltipText}>{tooltipLabel}</Text>,
-    [tooltipLabel],
-  );
-  return (
-    <ToolbarButton
-      label={label}
-      tooltip={tooltip}
-      tooltipSide="top"
-      compact={compact}
-      onPress={onPress}
-      testID={testID}
-    >
-      {children}
-    </ToolbarButton>
-  );
-}
-
 const styles = StyleSheet.create((theme) => ({
   // `flexBasis: "auto"` rather than `flex: 1`: a zero-basis label contributes nothing to the row's
   // intrinsic width, so the panel measures itself at its floor and truncates every label at once.
@@ -390,22 +272,6 @@ const styles = StyleSheet.create((theme) => ({
     fontSize: theme.fontSize.base,
     color: theme.colors.foreground,
   },
-  // Title over facts. The facts sit under the title rather than beside it, so a long task name
-  // keeps the row's full width and neither line truncates the other.
-  rowText: {
-    flexGrow: 1,
-    flexShrink: 1,
-    flexBasis: "auto",
-    minWidth: 0,
-  },
-  rowTitle: {
-    fontSize: theme.fontSize.base,
-    color: theme.colors.foreground,
-  },
-  rowFacts: {
-    fontSize: theme.fontSize.sm,
-    color: theme.colors.foregroundMuted,
-  },
   // Progress on the archive row. It shrinks twice as fast as the label, so a long retry count
   // gives way first instead of squeezing the thing that names the row.
   rowTrailing: {
@@ -413,21 +279,5 @@ const styles = StyleSheet.create((theme) => ({
     minWidth: 0,
     fontSize: theme.fontSize.sm,
     color: theme.colors.foregroundMuted,
-  },
-  actionClusterVisible: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: theme.spacing[1],
-    opacity: 1,
-  },
-  actionClusterHidden: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: theme.spacing[1],
-    opacity: 0,
-  },
-  tooltipText: {
-    fontSize: theme.fontSize.sm,
-    color: theme.colors.foreground,
   },
 }));

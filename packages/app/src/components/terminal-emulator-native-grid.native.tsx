@@ -51,6 +51,8 @@ import {
   TERMINAL_SELECTION_GRIP_SIZE,
 } from "../terminal/native-renderer/terminal-selection-controller";
 import { resolveNativeTerminalMountAction } from "../terminal/native-renderer/terminal-mount-policy";
+// THOR(right-stick): dp → scrollback rows for the upper screen's right stick (card P2-14b).
+import { resolveTerminalStickScroll } from "../terminal/native-renderer/terminal-stick-scroll";
 import {
   forwardNativeTerminalKey,
   type NativeTerminalKey,
@@ -414,6 +416,40 @@ function NativeTerminalEmulator({
     [claimActiveTerminalSize],
   );
 
+  const applyScroll = useCallback(
+    (direction: "up" | "down", rows: number) => {
+      const terminal = terminalRef.current;
+      const model = screenModelRef.current;
+      if (!terminal || !model || rows <= 0) {
+        return;
+      }
+      const visibleRows = resolveVisibleRows(terminal);
+      const screen =
+        direction === "up"
+          ? model.scrollUp({ rows, visibleRows })
+          : model.scrollDown({ rows, visibleRows });
+      commitTerminalScreen(screen);
+    },
+    [commitTerminalScreen, resolveVisibleRows],
+  );
+
+  // THOR(right-stick): a stick step is dp, the scrollback moves in rows; what does not fill a row
+  // stays owed (card P2-14b).
+  const stickScrollRowsOwedRef = useRef(0);
+  const scrollByStick = useCallback(
+    (deltaDp: number) => {
+      const step = resolveTerminalStickScroll({
+        deltaDp,
+        rowHeight: metricsRef.current?.cellHeight ?? 0,
+        owedRows: stickScrollRowsOwedRef.current,
+      });
+      stickScrollRowsOwedRef.current = step.owedRows;
+      if (step.rows === 0) return;
+      applyScroll(step.rows > 0 ? "down" : "up", Math.abs(step.rows));
+    },
+    [applyScroll],
+  );
+
   useImperativeHandle(
     ref,
     (): TerminalEmulatorHandle => ({
@@ -463,6 +499,7 @@ function NativeTerminalEmulator({
         inputRef.current?.blur();
         Keyboard.dismiss();
       },
+      scrollBy: scrollByStick,
     }),
     [
       enqueueOutputText,
@@ -471,6 +508,7 @@ function NativeTerminalEmulator({
       clearSelection,
       resetInputModeTracker,
       schedulePaint,
+      scrollByStick,
     ],
   );
 
@@ -551,23 +589,6 @@ function NativeTerminalEmulator({
       emitMeasuredSize({ source: "measure" });
     },
     [emitMeasuredSize],
-  );
-
-  const applyScroll = useCallback(
-    (direction: "up" | "down", rows: number) => {
-      const terminal = terminalRef.current;
-      const model = screenModelRef.current;
-      if (!terminal || !model || rows <= 0) {
-        return;
-      }
-      const visibleRows = resolveVisibleRows(terminal);
-      const screen =
-        direction === "up"
-          ? model.scrollUp({ rows, visibleRows })
-          : model.scrollDown({ rows, visibleRows });
-      commitTerminalScreen(screen);
-    },
-    [commitTerminalScreen, resolveVisibleRows],
   );
 
   const returnToBottom = useCallback(() => {

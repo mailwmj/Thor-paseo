@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, type ReactNode } from "react";
 import { Pressable, Text, View, type PressableStateCallbackType } from "react-native";
 import type { StyleProp, TextStyle, ViewStyle } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
@@ -16,6 +16,7 @@ export interface SegmentedControlOption<T extends string> {
   value: T;
   label: string;
   icon?: SegmentedControlIconRenderer;
+  badge?: ReactNode;
   disabled?: boolean;
   testID?: string;
 }
@@ -24,6 +25,17 @@ interface SegmentedControlProps<T extends string> {
   options: SegmentedControlOption<T>[];
   value: T;
   onValueChange: (value: T) => void;
+  /**
+   * THOR(lower-tabs): 下屏标签栏要能看到“点已选中的那一段”这个事件（再点“更多”回到入口列表）。
+   * 上游对已选中段的点击直接忽略，所以做成可选回调，不给任何调用方就等于上游行为。
+   */
+  onSelectedPress?: () => void;
+  /**
+   * THOR(ux-v2): the lower screen's focus cursor needs each segment's real rectangle on the surface
+   * (card T-04). Reported from the segment itself, so the ring hugs a label of any width. Omitted
+   * everywhere else, which is upstream behaviour.
+   */
+  onSegmentRect?: (value: T, rect: { x: number; y: number; width: number; height: number }) => void;
   size?: ControlSize;
   hideLabels?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -49,6 +61,8 @@ export function SegmentedControl<T extends string>({
   options,
   value,
   onValueChange,
+  onSelectedPress,
+  onSegmentRect,
   size: sizeProp,
   hideLabels = false,
   style,
@@ -86,6 +100,8 @@ export function SegmentedControl<T extends string>({
             labelSizeStyle={labelSizeStyle}
             currentValue={value}
             onValueChange={onValueChange}
+            onSelectedPress={onSelectedPress}
+            onSegmentRect={onSegmentRect}
           />
         );
       })}
@@ -102,6 +118,8 @@ function SegmentItem<T extends string>({
   labelSizeStyle,
   currentValue,
   onValueChange,
+  onSelectedPress,
+  onSegmentRect,
 }: {
   option: SegmentedControlOption<T>;
   isSelected: boolean;
@@ -111,16 +129,30 @@ function SegmentItem<T extends string>({
   labelSizeStyle: StyleProp<TextStyle>;
   currentValue: T;
   onValueChange: (value: T) => void;
+  onSelectedPress?: () => void;
+  onSegmentRect?: (value: T, rect: { x: number; y: number; width: number; height: number }) => void;
 }) {
+  // THOR(ux-v2): measured in window coordinates, which on the lower display are the surface's, so
+  // the ring lands on the segment without any origin arithmetic here.
+  const segmentRef = useRef<View | null>(null);
+  const reportRect = useCallback(() => {
+    if (!onSegmentRect) return;
+    segmentRef.current?.measureInWindow((x, y, width, height) => {
+      onSegmentRect(option.value, { x, y, width, height });
+    });
+  }, [onSegmentRect, option.value]);
   const labelStyle = useMemo(
     () => [styles.label, labelSizeStyle, isSelected && styles.labelSelected],
     [labelSizeStyle, isSelected],
   );
   const handlePress = useCallback(() => {
-    if (!option.disabled && option.value !== currentValue) {
+    if (option.disabled) return;
+    if (option.value !== currentValue) {
       onValueChange(option.value);
+      return;
     }
-  }, [option.disabled, option.value, currentValue, onValueChange]);
+    onSelectedPress?.();
+  }, [option.disabled, option.value, currentValue, onValueChange, onSelectedPress]);
   const pressableStyle = useCallback(
     ({ hovered, pressed }: PressableStateCallbackType & { hovered?: boolean }) => [
       styles.segment,
@@ -138,6 +170,8 @@ function SegmentItem<T extends string>({
   );
   return (
     <Pressable
+      ref={segmentRef}
+      onLayout={onSegmentRect ? reportRect : undefined}
       accessibilityRole="button"
       accessibilityState={accessibilityState}
       aria-selected={isSelected}
@@ -158,6 +192,7 @@ function SegmentItem<T extends string>({
           {option.label}
         </Text>
       )}
+      {option.badge ? <View style={styles.badgeSlot}>{option.badge}</View> : null}
     </Pressable>
   );
 }
@@ -204,6 +239,10 @@ const styles = StyleSheet.create((theme) => {
       opacity: theme.opacity[50],
     },
     iconContainer: {
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    badgeSlot: {
       alignItems: "center",
       justifyContent: "center",
     },

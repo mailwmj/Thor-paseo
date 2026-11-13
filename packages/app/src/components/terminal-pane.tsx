@@ -3,6 +3,9 @@ import type { TerminalFindResult } from "@/terminal/runtime/terminal-emulator-ru
 import type { TerminalCharacterWidths } from "@/terminal/character-widths";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { useRetainedPanelActive } from "@/components/retained-panel";
+// THOR(right-stick): the upper screen's right stick scrolls this terminal's scrollback while its tab
+// is the visible one (card P2-14b).
+import { useUpperScrollSink } from "@/dual-overlays";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as Clipboard from "expo-clipboard";
 import {
@@ -56,6 +59,8 @@ import { FileDropZone } from "@/components/file-drop/file-drop-zone";
 import { useFileDrop } from "@/components/file-drop/use-file-drop";
 import type { DroppedItem } from "@/components/file-drop/types";
 import { useIsLocalDaemon } from "@/hooks/use-is-local-daemon";
+// THOR(ux-v2) U-01: dual-screen mode moves the terminal key bar to the lower screen.
+import { useIsThorDualActive } from "@/dual-top-clean";
 import { getDesktopHost } from "@/desktop/host";
 import { routeTerminalDrop } from "@/terminal/drop/terminal-file-drop";
 import { prepareDroppedPathsForTerminal } from "@/terminal/drop/terminal-path";
@@ -71,6 +76,7 @@ import {
   TerminalStreamController,
   type TerminalStreamControllerStatus,
 } from "@/terminal/runtime/terminal-stream-controller";
+import { terminalSurfaceInput } from "@/terminal/runtime/terminal-surface-input";
 import { resolveTerminalRestoreOptions } from "@/terminal/runtime/terminal-restore-options";
 import { usePanelStore } from "@/stores/panel-store";
 import { useBlockMobilePanelOpenGestures } from "@/mobile-panels/provider";
@@ -277,7 +283,13 @@ export function TerminalPane({
     return trimmed.length > 0 ? trimmed : undefined;
   }, [settings.monoFontFamily]);
   const isMobile = useIsCompactFormFactor();
-  const showVirtualKeyBar = shouldShowTerminalVirtualKeyBar({ isNative, isCompact: isMobile });
+  // THOR(ux-v2) U-01
+  const isThorDualActive = useIsThorDualActive();
+  const showVirtualKeyBar = shouldShowTerminalVirtualKeyBar({
+    isNative,
+    isCompact: isMobile,
+    dualActive: isThorDualActive,
+  });
   const [keyBarWidth, setKeyBarWidth] = useState(0);
   const virtualKeyboardRows = resolveTerminalVirtualKeyboardRows({
     isCompact: isMobile,
@@ -369,6 +381,18 @@ export function TerminalPane({
   const isLocalHost = useIsLocalDaemon(serverId);
   useBlockMobilePanelOpenGestures(isMobile && isWorkspaceFocused && isPaneFocused && hasSelection);
   const emulatorRef = useRef<TerminalEmulatorHandle>(null);
+  // THOR(right-stick): the terminal tab's scrollback answers the right stick while it is the visible
+  // tab (card P2-14b). The emulator already owns the motion for a finger drag over the grid — the
+  // same `applyScroll` moves it here — so the stick only has to hand it steps. A retained pane of a
+  // workspace that is not the focused one is still mounted but not presented, so it must not take
+  // the stick from the tab the user is looking at (card P2-14c, review).
+  useUpperScrollSink(
+    useMemo(
+      () => ({ scrollBy: (deltaDp: number) => emulatorRef.current?.scrollBy?.(deltaDp) }),
+      [],
+    ),
+    isTerminalPresented,
+  );
   const findRef = useRef<TerminalPaneFindHandle>(null);
   const handleFindRequest = useCallback(() => findRef.current?.open(), []);
   const handleFindResult = useCallback(
@@ -869,6 +893,22 @@ export function TerminalPane({
     }
   });
 
+  // THOR(terminal-pass-through): the lower screen's editor and key bar type into this terminal.
+  // Reusing these two paths keeps the live input mode and the attach queue.
+  useEffect(
+    () =>
+      terminalSurfaceInput.register(
+        { serverId, terminalId },
+        {
+          sendKey: sendTerminalKey,
+          sendText: (text) => {
+            void handleTerminalData(text);
+          },
+        },
+      ),
+    [handleTerminalData, sendTerminalKey, serverId, terminalId],
+  );
+
   const handleFilePaste = useStableEvent((file: Promise<TerminalFile | null>) => {
     filePastes.add(file, {
       upload: async (upload) => {
@@ -1090,6 +1130,13 @@ export function TerminalPane({
     [keyboardPaddingStyle],
   );
 
+  // THOR(ux-v2) U-01: the lower screen carries the key bar in dual-screen mode, so the upper
+  // terminal gives its content an 8dp gutter instead of starting at the screen edge.
+  const outputContainerStyle = useMemo(
+    () => [styles.outputContainer, isThorDualActive && styles.outputContainerDual],
+    [isThorDualActive],
+  );
+
   const handleKeyBarLayout = useCallback((event: LayoutChangeEvent) => {
     const width = event.nativeEvent.layout.width;
     if (width > 0) setKeyBarWidth(width);
@@ -1172,7 +1219,7 @@ export function TerminalPane({
 
   return (
     <Animated.View style={containerStyle}>
-      <FileDropZone style={styles.outputContainer}>
+      <FileDropZone style={outputContainerStyle}>
         <TerminalFileDropSink onFiles={handleDroppedFiles} />
         <View style={styles.terminalGestureContainer}>
           <TerminalEmulator
@@ -1278,6 +1325,9 @@ const styles = StyleSheet.create((theme) => ({
   terminalGestureContainer: {
     flex: 1,
     minHeight: 0,
+  },
+  outputContainerDual: {
+    paddingHorizontal: theme.spacing[2],
   },
   attachOverlay: {
     ...StyleSheet.absoluteFill,

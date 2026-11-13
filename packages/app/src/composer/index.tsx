@@ -1,3 +1,4 @@
+import type { ComposerSendFeedback } from "@/composer/submit";
 import {
   useComposerEditingSession,
   useComposerFullscreen,
@@ -42,8 +43,8 @@ import {
   type ToolbarGlyph,
   toolbarSlot,
 } from "@/components/ui/control-geometry";
-import { COMPOSER_TOOLBAR_SHAPES } from "@/composer/input/toolbar-rails";
-import { usePanelStore } from "@/stores/panel-store";
+import { resolveOneLineDock } from "@/composer/input/single-line";
+import { usePanelStore, type MobilePanelView } from "@/stores/panel-store";
 import { usePointerCapabilities } from "@/hooks/pointer-capabilities";
 import { useShallow } from "zustand/shallow";
 import {
@@ -129,18 +130,25 @@ import {
 } from "@/attachments/service";
 import { resolveAgentControlsMode } from "@/composer/agent-controls/mode";
 import { resolveComposerInputMode, type ComposerInputMode } from "@/composer/input-mode";
+import { useIsInputLive } from "./input/use-input-live";
 import { resolveActiveSendBehavior } from "./input/state";
 import { useKeyboardActionHandler } from "@/hooks/use-keyboard-action-handler";
 import type { KeyboardActionDefinition } from "@/keyboard/keyboard-action-dispatcher";
 import type { MessageInputKeyboardActionKind } from "@/keyboard/actions";
 import { submitAgentInput } from "@/composer/submit";
 import { ComposerRecall } from "@/composer/recall";
+// THOR(bottom-keys): the lower composer registers itself so gamepad X can focus it.
+import { bottomSurfaceFocus } from "@/composer/bottom-surface-focus";
 import { createMessageSubmissionWriter } from "@/composer/submission/writer";
 import { ComposerKeyboardScopeProvider, useComposerKeyboardScope } from "@/composer/keyboard-scope";
+import { usePaneHost } from "@/panels/pane-context";
+import { OverlayDismissalScope, useDismissOverlays } from "@/components/ui/overlay-dismissal";
+import type { PaneHost } from "@/panels/panel-manifest";
 import { useAppSettings } from "@/hooks/use-settings";
 import { RenderProfile } from "@/utils/render-profiler";
 import { AfterPaintPublication } from "@/composer/after-paint-publication";
 import { isWeb, isNative } from "@/constants/platform";
+import { resolveOverlayCompactLayout, runWithPickerFocus } from "@/dual-overlays";
 import type { ForgeSearchItem } from "@getpaseo/protocol/messages";
 import type {
   AttachmentMetadata,
@@ -151,6 +159,10 @@ import type {
 } from "@/attachments/types";
 import type { SelectedFile } from "@/attachments/selected-file";
 import { resolveComposerAttachmentSubmitFormat } from "@/composer/attachments/submit";
+import { ComposerInputProvider, type ComposerInput } from "@/composer/session";
+import type { ComposerFocusOptions } from "@/composer/model";
+import { useRetainedPanelActive } from "@/components/retained-panel";
+import { insertAtSelection } from "@/composer/insert-text";
 import { composerWorkspaceAttachment } from "@/composer/attachments/workspace";
 import { useWorkspaceAttachmentsForScopes } from "@/attachments/workspace-attachments-store";
 import { droppedItemsToSelectedFiles } from "@/composer/attachments/drop";
@@ -305,14 +317,22 @@ interface RenderLeftContentArgs {
   serverId: string;
   focusInput: () => void;
   isCompactLayout: boolean;
+  overlayCompactLayout: boolean | undefined;
   showAgentControls: boolean;
 }
 
 function renderLeftContent(args: RenderLeftContentArgs): ReactElement | null {
-  const { agentControls, agentId, serverId, focusInput, isCompactLayout } = args;
+  const { agentControls, agentId, serverId, focusInput, isCompactLayout, overlayCompactLayout } =
+    args;
   if (!args.showAgentControls) return null;
   if (resolveAgentControlsMode(agentControls) === "draft" && agentControls) {
-    return <DraftAgentControls {...agentControls} isCompactLayout={isCompactLayout} />;
+    return (
+      <DraftAgentControls
+        {...agentControls}
+        isCompactLayout={isCompactLayout}
+        overlayCompactLayout={overlayCompactLayout}
+      />
+    );
   }
   return (
     <AgentControls
@@ -320,6 +340,7 @@ function renderLeftContent(args: RenderLeftContentArgs): ReactElement | null {
       serverId={serverId}
       onDropdownClose={focusInput}
       isCompactLayout={isCompactLayout}
+      overlayCompactLayout={overlayCompactLayout}
     />
   );
 }
@@ -932,6 +953,9 @@ interface ComposerProps {
   serverId: string;
   workspaceId?: string | null;
   isPaneFocused: boolean;
+  // THOR(bottom-composer): The lower surface is independent of the upper mobile drawer.
+  isBottomSurface?: boolean;
+  surfaceHeight?: number;
   onSubmitMessage?: (payload: MessagePayload) => Promise<void>;
   onClientSlashCommand?: (command: ClientSlashCommand) => Promise<void>;
   /** When true, the submit button is enabled even without text or images (e.g. external attachment selected). */
@@ -971,6 +995,8 @@ interface ComposerProps {
   commandDraft?: DraftCommandTarget;
   /** Called when a message is about to be sent (any path: keyboard, dictation, queued). */
   onMessageSent?: () => void;
+  // THOR(bottom-composer): Observe the existing submit path for lower-screen feedback.
+  onSendStart?: ComposerSendFeedback;
   onComposerHeightChange?: (height: number) => void;
   onAttentionInputFocus?: () => void;
   onAttentionPromptSend?: () => void;
@@ -993,11 +1019,28 @@ interface ComposerProps {
   /** Overrides the mode's default placeholder, for text only the caller can build. */
   placeholder?: string;
   /**
+   * THOR(ux-v2) S-11: a glyph at the text column's left edge, inside the input box. The lower
+   * screen's terminal editor marks a live pass-through with it; other composers pass nothing.
+   */
+  inputLeading?: React.ReactNode;
+  /**
    * The host that also lays out the dock and chrome shares this session so its
    * fullscreen state and the composer's agree. Defaults to the tab's session for
    * `inputMode`.
    */
   editingSession?: ComposerEditingSession;
+  /**
+   * THOR(compact-actions): one line tall, with the send disc inside the box and no toolbar row.
+   * The lower screen's dock takes this shape while a request card owns the page. Only the lower
+   * screen passes it, so the upper screen and the desktop keep their own composer.
+   */
+  singleLine?: boolean;
+  /**
+   * THOR(ux-v2 R-01): rest in the one-line shape while the editor is unfocused and holds neither
+   * text nor an attachment, and take the full shape on focus, text or attachment. Only the lower
+   * screen's dock passes it; everywhere else the composer keeps its own height.
+   */
+  collapseWhenIdle?: boolean;
 }
 
 const EMPTY_ARRAY: readonly QueuedMessage[] = [];
@@ -1147,21 +1190,14 @@ interface ComposerVoiceModeButtonProps {
   t: TFunction;
 }
 
-function showsVoiceModeButton(input: {
+/** Whether voice mode can take the trailing disc; MessageInput decides when it does. */
+function offersVoiceMode(input: {
   isVoiceModeForAgent: boolean;
   hasAgent: boolean;
   isAgentRunning: boolean;
-  hasSendableContent: boolean;
   showVoice: boolean;
 }): boolean {
-  // Voice mode holds the trailing disc until there is something to send, then Send takes it.
-  return (
-    input.showVoice &&
-    !input.isVoiceModeForAgent &&
-    input.hasAgent &&
-    !input.isAgentRunning &&
-    !input.hasSendableContent
-  );
+  return input.showVoice && !input.isVoiceModeForAgent && input.hasAgent && !input.isAgentRunning;
 }
 
 function ComposerVoiceModeButton({
@@ -1217,6 +1253,24 @@ function ComposerVoiceModeButton({
   );
 }
 
+// A plugin modal can refuse to close; the request then tries the cursor anyway and settles.
+const OVERLAY_CLOSE_TIMEOUT_MS = 1_000;
+
+function closedWithin(closed: Promise<void>, timeoutMs: number): Promise<void> {
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<void>((resolve) => {
+    timeout = setTimeout(resolve, timeoutMs);
+  });
+  return Promise.race([closed, expired]).finally(() => clearTimeout(timeout));
+}
+
+/** Only the agent list can cover a screen outside a workspace: the Explorer lives in the workspace. */
+function isMobilePanelCoveringHost(target: MobilePanelView, host: PaneHost | null): boolean {
+  if (target === "agent-list") return true;
+  if (host === null) return false;
+  return target !== (host === "explorer" ? "file-explorer" : "agent");
+}
+
 export function Composer({ isPaneFocused, ...props }: ComposerProps) {
   // A compact overlay panel (agent list, explorer) covers the pane without taking its
   // focus. The composer gives up input from the moment the user asks for the panel,
@@ -1224,16 +1278,22 @@ export function Composer({ isPaneFocused, ...props }: ComposerProps) {
   // Pane focus stays put, so the keyboard the panel dismisses is a blur in the
   // user's own pane: closing the panel does not bring focus back.
   const isCompact = useIsCompactFormFactor();
-  const overlayPanelRequested = usePanelStore((state) => state.mobilePanel.target !== "agent");
-  const coveredByOverlayPanel = isCompact && overlayPanelRequested;
+  const paneHost = usePaneHost();
+  const overlayPanelRequested = usePanelStore((state) =>
+    isMobilePanelCoveringHost(state.mobilePanel.target, paneHost),
+  );
+  // THOR(bottom-composer): the upper panel never covers the lower screen's own composer.
+  const coveredByOverlayPanel = !props.isBottomSurface && isCompact && overlayPanelRequested;
   return (
     <ComposerKeyboardScopeProvider
       isPaneFocused={isPaneFocused}
       isActiveComposer={isPaneFocused && !coveredByOverlayPanel}
     >
-      <RenderProfile id="ComposerContent">
-        <ComposerContent {...props} />
-      </RenderProfile>
+      <OverlayDismissalScope>
+        <RenderProfile id="ComposerContent">
+          <ComposerContent {...props} />
+        </RenderProfile>
+      </OverlayDismissalScope>
     </ComposerKeyboardScopeProvider>
   );
 }
@@ -1247,6 +1307,8 @@ function ComposerContentImpl({
   agentId,
   serverId,
   workspaceId,
+  isBottomSurface = false,
+  surfaceHeight,
   onSubmitMessage,
   onClientSlashCommand,
   hasExternalContent = false,
@@ -1274,6 +1336,7 @@ function ComposerContentImpl({
   onFocusInput,
   commandDraft,
   onMessageSent,
+  onSendStart,
   onComposerHeightChange,
   onAttentionInputFocus,
   onAttentionPromptSend,
@@ -1281,10 +1344,13 @@ function ComposerContentImpl({
   inputWrapperStyle,
   isCompactLayout: isCompactLayoutOverride,
   inputMode = "chat",
+  inputLeading,
   editingSession: providedEditingSession,
   readOnly = false,
   submitLabel,
   placeholder,
+  singleLine = false,
+  collapseWhenIdle = false,
 }: ComposerContentProps) {
   const mode = resolveComposerInputMode(inputMode);
   const { t } = useTranslation();
@@ -1316,13 +1382,21 @@ function ComposerContentImpl({
 
   const isCompactFormFactor = useIsCompactFormFactor();
   const isCompactLayout = resolveCompactLayout(isCompactLayoutOverride, isCompactFormFactor);
-  const controlSizing = controlSizingForLayout(isCompactFormFactor);
+  // THOR(bottom-overlays): the lower surface's overlays are always sheets, whatever it measures;
+  // its layout keeps the measured value (`isCompactLayout`) above.
+  const overlayCompactLayout = resolveOverlayCompactLayout(isBottomSurface);
+  // THOR(bottom-composer): Size controls from the lower surface, not the upper window.
+  const controlSizing = controlSizingForLayout(
+    isBottomSurface ? isCompactLayout : isCompactFormFactor,
+  );
   const toolbarGlyph = toolbarGlyphsFor(controlSizing).icon;
   const discGlyphSize = TOOLBAR_DISC_GLYPH_SIZES[controlSizing];
   const isDesktopWebBreakpoint = resolveIsDesktopWebBreakpoint(isCompactFormFactor);
   const { finePointer: hasFinePointer } = usePointerCapabilities();
   const isDesktopLayout = resolveIsDesktopWebBreakpoint(isCompactLayout);
   const messagePlaceholder = resolveMessagePlaceholder(inputMode, isDesktopLayout, t, placeholder);
+  // THOR(ux-v2 R-01): the lower screen's dock collapses to one line while the draft is empty, so the
+  // composer still needs a text-emptiness signal now that sending reads its own snapshot.
   const hasText = useSyncExternalStore(
     textSource.subscribe,
     () => textSource.getSnapshot().trim().length > 0,
@@ -1406,6 +1480,8 @@ function ComposerContentImpl({
     attachments,
     onChangeAttachments: setSelectedAttachments,
     anchorRef: attachButtonRef,
+    // THOR(bottom-overlays): the picker resolves its sheet from this surface, not the window.
+    overlayCompactLayout,
   });
   const pluginClientSlashCommands = usePluginClientSlashCommands({
     serverId,
@@ -1426,6 +1502,95 @@ function ComposerContentImpl({
       onChangeText(text);
     },
     [onChangeText],
+  );
+
+  const insertUserInput = useCallback(
+    (text: string) => {
+      const input = messageInputRef.current;
+      if (!input) {
+        onChangeText(textSource.getSnapshot() + text);
+        return;
+      }
+      const inserted = insertAtSelection(input.getInputSnapshot(), text);
+      input.replaceText(inserted.text, inserted.selection);
+    },
+    [onChangeText, textSource],
+  );
+  const isInputLive = useIsInputLive(messageInputRef);
+  const isPanelActive = useRetainedPanelActive();
+  const { isActiveComposer } = useComposerKeyboardScope();
+  const inputRevealed = isPanelActive && isActiveComposer;
+  const isActiveComposerRef = useRef(isActiveComposer);
+  isActiveComposerRef.current = isActiveComposer;
+  const isInputRevealed = useCallback(
+    () => isInputLive() && isActiveComposerRef.current,
+    [isInputLive],
+  );
+  const dismissOverlays = useDismissOverlays();
+  const latestFocusRef = useRef<Promise<void> | null>(null);
+  const takeInputFocus = useCallback(
+    (options?: ComposerFocusOptions) => {
+      const isFocused = () => messageInputRef.current?.isFocused() ?? false;
+      const place = () => {
+        messageInputRef.current?.focus();
+        if (options?.selection) messageInputRef.current?.setSelection(options.selection);
+      };
+      // The sheets, menus and modals this composer opened would otherwise cover the cursor, or take
+      // focus back as they close.
+      const request: Promise<void> = closedWithin(dismissOverlays(), OVERLAY_CLOSE_TIMEOUT_MS).then(
+        () => {
+          // A newer request decides where the cursor goes, and this one ends with it.
+          const latest = latestFocusRef.current;
+          if (latest && latest !== request) return latest;
+          if (isNative) {
+            place();
+            // A native input refuses focus without saying so, such as while dictation holds it.
+            if (!isFocused()) throw new Error("The composer input could not take focus.");
+            return;
+          }
+          return new Promise<void>((resolve, reject) => {
+            focusWithRetries({
+              focus: place,
+              isFocused,
+              onSuccess: resolve,
+              onTimeout: () => reject(new Error("The composer input could not take focus.")),
+            });
+          });
+        },
+      );
+      latestFocusRef.current = request;
+      return request;
+    },
+    [dismissOverlays],
+  );
+  const isComposerLockedRef = useRef(isComposerLocked);
+  isComposerLockedRef.current = isComposerLocked;
+  const composerInput = useMemo<ComposerInput>(
+    () => ({
+      locked: isComposerLocked,
+      isLocked: () => isComposerLockedRef.current,
+      isLive: isInputLive,
+      revealed: inputRevealed,
+      isRevealed: isInputRevealed,
+      focus: takeInputFocus,
+      textSource,
+      setText: replaceUserInput,
+      insertText: insertUserInput,
+      attachments,
+      changeAttachments: setSelectedAttachments,
+    }),
+    [
+      attachments,
+      inputRevealed,
+      insertUserInput,
+      isComposerLocked,
+      isInputLive,
+      isInputRevealed,
+      replaceUserInput,
+      setSelectedAttachments,
+      takeInputFocus,
+      textSource,
+    ],
   );
 
   const runClientSlashCommand = useCallback(
@@ -1544,6 +1709,18 @@ function ComposerContentImpl({
   useEffect(() => {
     onFocusInput?.(focusInput);
   }, [focusInput, onFocusInput]);
+
+  // THOR(bottom-keys): the one composer on the lower surface is what X focuses; the upper root's
+  // composers never register here.
+  // THOR(smallfix-1): the second argument is what lets a caller retry a show request the IME
+  // dropped, without guessing whether the press even reached an editor.
+  useEffect(() => {
+    if (!isBottomSurface || readOnly) return;
+    return bottomSurfaceFocus.register(
+      () => messageInputRef.current?.focus(),
+      () => messageInputRef.current?.isFocused() ?? false,
+    );
+  }, [isBottomSurface, readOnly]);
 
   const submitMessage = useCallback(
     async (text: string, submitAttachments: ComposerAttachment[]) => {
@@ -1667,7 +1844,8 @@ function ComposerContentImpl({
       outgoingMessage: string,
       outgoingAttachments: ComposerAttachment[],
       forceSend?: boolean,
-    ) => {
+    ): Promise<void> => {
+      let report: ReturnType<NonNullable<typeof onSendStart>> | undefined;
       const result = await submitAgentInput({
         message: outgoingMessage,
         attachments: outgoingAttachments,
@@ -1683,6 +1861,7 @@ function ComposerContentImpl({
           queueMessage(queuedText, queuedAttachments);
         },
         submitMessage: async ({ message: submitText, attachments: submitAttachments }) => {
+          report = onSendStart?.();
           if (submitBehavior !== "preserve-and-lock") {
             beginSubmit(submitAttachments);
           }
@@ -1704,6 +1883,9 @@ function ComposerContentImpl({
         result,
         outgoingAttachments,
       });
+      if (report && (result === "submitted" || result === "failed")) {
+        report(result, { text: outgoingMessage, attachments: outgoingAttachments });
+      }
     },
     [
       allowEmptySubmit,
@@ -1713,12 +1895,22 @@ function ComposerContentImpl({
       hasExternalContent,
       isAgentRunning,
       queueMessage,
+      onSendStart,
       setSelectedAttachments,
       replaceUserInput,
       submitBehavior,
       submitMessage,
       t,
     ],
+  );
+
+  // THOR(bottom-composer): Retry through the currently mounted editor and submit path.
+  useEffect(
+    () =>
+      onSendStart?.register(({ text, attachments: retryAttachments }) => {
+        void sendMessageWithContent(text, retryAttachments, true);
+      }),
+    [onSendStart, sendMessageWithContent],
   );
 
   const handleSubmit = useCallback(
@@ -1755,13 +1947,17 @@ function ComposerContentImpl({
   );
 
   const handlePickImage = useCallback(async () => {
-    const newImages = await pickAndPersistImages({
-      pickImages,
-      persister: composerImageAttachmentPersister,
-    });
+    // THOR(bottom-overlays): a chosen image, a cancelled picker and a failed persist all come back
+    // from a system picker, so all three put focus back here (O5).
+    const newImages = await runWithPickerFocus({ isBottomSurface, messageInputRef }, () =>
+      pickAndPersistImages({
+        pickImages,
+        persister: composerImageAttachmentPersister,
+      }),
+    );
     if (newImages.length === 0) return;
     addImages(newImages);
-  }, [addImages, pickImages]);
+  }, [addImages, isBottomSurface, pickImages]);
 
   const handlePasteImage = useCallback(async () => {
     try {
@@ -1838,7 +2034,9 @@ function ComposerContentImpl({
       return;
     }
     try {
-      const files = await pickFiles();
+      // THOR(bottom-overlays): the document picker is a top-display activity; focus comes back
+      // here whether it returns files, is cancelled or throws.
+      const files = await runWithPickerFocus({ isBottomSurface, messageInputRef }, pickFiles);
       if (!files) return;
       await uploadSelectedFiles(files);
     } catch (error) {
@@ -1847,7 +2045,7 @@ function ComposerContentImpl({
         error instanceof Error ? error.message : t("composer.errors.uploadFailed"),
       );
     }
-  }, [client, pickFiles, t, uploadSelectedFiles]);
+  }, [client, isBottomSurface, pickFiles, t, uploadSelectedFiles]);
 
   const handleGenericFilesDropped = useCallback(
     async (items: DroppedItem[]) => {
@@ -2002,7 +2200,15 @@ function ComposerContentImpl({
     ],
   );
 
-  const hasSendableContent = hasText || selectedAttachments.length > 0;
+  // THOR(ux-v2 R-01): the lower screen's resting dock is the same one-line shape a request card
+  // forces; the only difference is what decides it.
+  const oneLineDock = resolveOneLineDock({
+    forced: singleLine,
+    collapseWhenIdle,
+    inputFocused: isMessageInputFocused,
+    hasText,
+    attachmentCount: selectedAttachments.length,
+  });
 
   // An open autocomplete owns the arrows; otherwise they may recall sent messages.
   const handleCommandKeyPress = useCallback(
@@ -2058,11 +2264,10 @@ function ComposerContentImpl({
 
   const voiceModeContent = useMemo(
     () =>
-      showsVoiceModeButton({
+      offersVoiceMode({
         isVoiceModeForAgent,
         hasAgent,
         isAgentRunning,
-        hasSendableContent,
         showVoice: mode.showVoice,
       }) ? (
         <View style={styles.rightControls}>
@@ -2081,7 +2286,6 @@ function ComposerContentImpl({
       toolbarGlyph,
       handleToggleRealtimeVoice,
       hasAgent,
-      hasSendableContent,
       isAgentRunning,
       isConnected,
       isVoiceModeForAgent,
@@ -2234,18 +2438,29 @@ function ComposerContentImpl({
     [attachments, setSelectedAttachments, setGithubSearchQuery, setIsGithubPickerOpen],
   );
 
-  const leftContent = useMemo(
-    () =>
-      renderLeftContent({
-        agentControls,
-        agentId,
-        serverId,
-        focusInput,
-        isCompactLayout,
-        showAgentControls: mode.showAgentControls,
-      }),
-    [agentControls, agentId, focusInput, isCompactLayout, mode.showAgentControls, serverId],
-  );
+  const leftContent = useMemo(() => {
+    const controls = renderLeftContent({
+      agentControls,
+      agentId,
+      serverId,
+      focusInput,
+      isCompactLayout,
+      overlayCompactLayout,
+      showAgentControls: mode.showAgentControls,
+    });
+    return controls ? (
+      <ComposerInputProvider value={composerInput}>{controls}</ComposerInputProvider>
+    ) : null;
+  }, [
+    agentControls,
+    agentId,
+    composerInput,
+    focusInput,
+    isCompactLayout,
+    mode.showAgentControls,
+    overlayCompactLayout,
+    serverId,
+  ]);
 
   const handleAttachButtonRef = useCallback((node: View | null) => {
     attachButtonRef.current = node;
@@ -2319,8 +2534,12 @@ function ComposerContentImpl({
       styles.inputAreaContainer,
       isComposerLocked && styles.inputAreaLocked,
       isFullscreen && styles.inputAreaFullscreen,
+      // THOR(compact-actions): a one-line dock is one row tall, but the footer floor below is the
+      // toolbar row's height. Left in place it put 23dp of empty box under the frame, so the lower
+      // screen's input area looked like it hovered 30dp above the screen edge (card R2-05).
+      oneLineDock && !isFullscreen && styles.inputAreaSingleLine,
     ],
-    [isComposerLocked, isFullscreen],
+    [isComposerLocked, isFullscreen, oneLineDock],
   );
   const inputAreaContentStyle = useMemo(
     () => [styles.inputAreaContent, isFullscreen && styles.fullscreenFill],
@@ -2474,6 +2693,9 @@ function ComposerContentImpl({
                 <StableMessageInput
                   ref={messageInputRef}
                   editingSession={editingSession}
+                  compactLayout={isBottomSurface ? isCompactLayout : undefined}
+                  overlayCompactLayout={overlayCompactLayout}
+                  surfaceHeight={surfaceHeight}
                   submissionError={sendErrorNode}
                   value={textSource.getSnapshot()}
                   onChangeText={setUserInput}
@@ -2515,10 +2737,15 @@ function ComposerContentImpl({
                   onHeightChange={onComposerHeightChange}
                   inputWrapperStyle={inputWrapperStyle}
                   attachmentSlot={attachmentTray}
+                  inputLeading={inputLeading}
                   inputMode={inputMode}
                   readOnly={readOnly}
+                  // THOR(ux-v2 R1-06): tells the input which surface it belongs to, so the
+                  // read-only rule above it stops at the lower screen.
+                  isBottomSurface={isBottomSurface}
                   textReplacement={textReplacement}
                   submitLabel={submitLabel}
+                  singleLine={oneLineDock}
                 />
               </RenderProfile>
               <Combobox
@@ -2540,6 +2767,7 @@ function ComposerContentImpl({
                 anchorRef={attachButtonRef}
                 emptyText={githubEmptyText}
                 renderOption={renderGithubPickerOption}
+                isCompactLayout={overlayCompactLayout}
               />
               {pluginAttachments.picker}
             </ComposerAutocompleteBinding>
@@ -2589,6 +2817,10 @@ const styles = StyleSheet.create((theme: Theme) => ({
     alignItems: "stretch",
     paddingHorizontal: 0,
   },
+  // THOR(compact-actions): the one-line dock is its own box; no toolbar row needs room under it.
+  inputAreaSingleLine: {
+    minHeight: 0,
+  },
   fullscreenFill: {
     flex: 1,
     minHeight: 0,
@@ -2607,7 +2839,7 @@ const styles = StyleSheet.create((theme: Theme) => ({
     gap: theme.spacing[3],
   },
   cancelButton: {
-    ...toolbarSlot(COMPOSER_TOOLBAR_SHAPES.disc),
+    ...toolbarSlot(),
     alignItems: "center",
     justifyContent: "center",
   },
@@ -2625,7 +2857,7 @@ const styles = StyleSheet.create((theme: Theme) => ({
     gap: TOOLBAR_CONTROL_GAP,
   },
   contextWindowMeterSlot: {
-    ...toolbarSlot(COMPOSER_TOOLBAR_SHAPES.ring),
+    ...toolbarSlot(),
     flexShrink: 0,
     alignItems: "center",
     justifyContent: "center",
@@ -2639,7 +2871,7 @@ const styles = StyleSheet.create((theme: Theme) => ({
     justifyContent: "center",
   },
   realtimeVoiceButton: {
-    ...toolbarSlot(COMPOSER_TOOLBAR_SHAPES.disc),
+    ...toolbarSlot(),
     borderRadius: theme.borderRadius.full,
     alignItems: "center",
     justifyContent: "center",

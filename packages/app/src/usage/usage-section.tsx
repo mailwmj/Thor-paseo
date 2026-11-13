@@ -10,6 +10,7 @@ import type { UsageDisplay } from "./display";
 import { useUsageSetting } from "./setting";
 import { UsageControls } from "./controls";
 import { UsageList } from "./list";
+import type { FocusSlot, UsageCardVariant } from "./card";
 import type { UsageView } from "./types";
 
 export function UsageSection({
@@ -45,11 +46,17 @@ export function UsageBody({
   view,
   display,
   onRefresh,
+  variant = "default",
+  focusSlot,
 }: {
   serverId: string;
   view: UsageView;
   display: UsageDisplay;
   onRefresh: () => void;
+  /** THOR(ux-v2) S-09: `console` draws the lower screen's own card frame. */
+  variant?: UsageCardVariant;
+  /** THOR(ux-v2) S-12: wraps each card's refresh button for the lower screen's cursor. */
+  focusSlot?: FocusSlot;
 }) {
   const { t } = useTranslation();
   const setting = useUsageSetting(serverId);
@@ -88,7 +95,15 @@ export function UsageBody({
     return <UsageMessage text={t("providerUsage.empty")} />;
   }
 
-  return <UsageList serverId={serverId} reports={view.reports} display={display} />;
+  return (
+    <UsageList
+      serverId={serverId}
+      reports={view.reports}
+      display={display}
+      variant={variant}
+      focusSlot={focusSlot}
+    />
+  );
 }
 
 export function UsageMessage({ text }: { text: string }) {

@@ -40,6 +40,7 @@ const backdropColorMappings: Record<SurfaceBackdrop, (theme: Theme) => { color: 
   surface0: (theme) => ({ color: theme.colors.surface0 }),
   surface1: (theme) => ({ color: theme.colors.surface1 }),
   surface2: (theme) => ({ color: theme.colors.surface2 }),
+  surface3: (theme) => ({ color: theme.colors.surface3 }),
   surfaceSidebar: (theme) => ({ color: theme.colors.surfaceSidebar }),
   surfaceSidebarHover: (theme) => ({ color: theme.colors.surfaceSidebarHover }),
   surfaceSidebarSelected: (theme) => ({ color: theme.colors.surfaceSidebarSelected }),
@@ -58,7 +59,9 @@ export function TrailingActionScrim({
 }) {
   // React-generated ids contain characters that are invalid inside SVG fragment references.
   const gradientId = `trailing-action-scrim-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
-  const solidOffset = `${Math.round((SCRIM_FADE_WIDTH / width) * 100)}%`;
+  // THOR(ux-v2) R2-08: a scrim that only covers the trailing action is narrower than the fixed
+  // fade, so cap the solid stop instead of asking for an offset past the end of the gradient.
+  const solidOffset = `${Math.min(100, Math.round((SCRIM_FADE_WIDTH / width) * 100))}%`;
   return (
     <View style={styles.scrim(width)} pointerEvents="none" testID={testID}>
       <ThemedTrailingActionScrimSvg

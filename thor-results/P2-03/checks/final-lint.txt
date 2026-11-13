@@ -1,0 +1,6 @@
+
+> paseo@0.15.3 lint
+> oxlint packages/app/index.ts packages/app/src/app/_layout.tsx packages/app/src/command-center/provider.test.tsx packages/app/src/command-center/provider.tsx packages/app/src/composer/editing-session/index.test.ts packages/app/src/composer/editing-session/index.tsx packages/app/src/composer/editing-session/provider.test.tsx packages/app/src/dual-screen/shared/instances.ts packages/app/src/dual-screen/shared/visible-workspace.test.ts packages/app/src/dual-screen/shared/visible-workspace.ts packages/app/src/keyboard/keyboard-action-dispatcher-context.test.tsx packages/app/src/keyboard/keyboard-action-dispatcher-context.tsx packages/app/src/screens/workspace/workspace-screen.tsx
+
+Found 0 warnings and 0 errors.
+Finished in 508ms on 13 files with 177 rules using 12 threads.

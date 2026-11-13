@@ -16,15 +16,21 @@ export function resolveWorkspaceTabChipBackdrop({
   rail,
   isActiveFocused,
   isFilled,
+  isDualActive = false,
 }: {
   rail: WorkspaceTabRailSurface;
   isActiveFocused: boolean;
   isFilled: boolean;
+  /**
+   * THOR(ux-v2) U-02: the top rail is the only thing naming the current tab in dual-screen mode,
+   * so the selected chip climbs one more step (`surface3`) there.
+   */
+  isDualActive?: boolean;
 }): SurfaceBackdrop {
   if (rail === "sidebar") {
     if (isActiveFocused) return "surfaceSidebarSelected";
     return isFilled ? "surfaceSidebarHover" : "surfaceSidebar";
   }
-  if (isActiveFocused) return "surface2";
+  if (isActiveFocused) return isDualActive ? "surface3" : "surface2";
   return isFilled ? "surface1" : "surface0";
 }

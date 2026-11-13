@@ -1,0 +1,1 @@
+11-08 13:17:53.810 I/PaseoDual(18637): ime client claimed field=ReactEditText

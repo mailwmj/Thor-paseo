@@ -1,4 +1,9 @@
 export const en = {
+  pluginCombobox: {
+    searching: "Searching…",
+    empty: "No results",
+    failed: "Search failed: {{message}}",
+  },
   paneFind: {
     connectionFailure: "Could not search this chat. Check the host connection and retry.",
     historyChangedFailure: "The chat changed while searching. Search again.",
@@ -21,6 +26,64 @@ export const en = {
     position: "{{current}} of {{total}}",
     total: "{{total}} matches",
   },
+  // THOR(i18n): Thor's cards added keys throughout this file — the lower screen's console tabs and
+  // approval labels (ux-v2 console), relative-time and usage wording (T-06), approval card titles
+  // (R1-10), the workspace menu's read/unread pair (R2-09). Upstream owns the file: regenerate
+  // rather than hand-merging, then re-check these keys.
+  console: {
+    approval: {
+      tool: {
+        runCommand: "Run command",
+        editFile: "Edit file",
+        writeFile: "Write file",
+        readFile: "Read file",
+        networkRequest: "Network request",
+      },
+    },
+    files: {
+      sortBy: "Sort by",
+      moreActions: "File actions",
+    },
+    tabs: {
+      input: "Input",
+      projects: "Projects",
+      status: "Status",
+      usage: "Usage",
+      more: "More",
+      files: "Files",
+      newAgent: "New agent",
+      git: "Git",
+    },
+    git: {
+      commitsToPush: "{{count}} commits",
+      filesChanged: "{{count}} files changed",
+      commitMessageAuto: "Commit message is generated automatically",
+    },
+    browser: {
+      openUrl: "Open URL",
+      addressPlaceholder: "devbox.example.ts.net:3000",
+      invalidAddress: "That is not an address",
+    },
+    newAgent: {
+      chooseWorkspace: "Choose workspace",
+    },
+    conversation: {
+      openOnTop: "Open on top",
+    },
+    reminder: {
+      needsAnswer: "Waiting for your answer",
+      needsApproval: "Waiting for your approval",
+      failed: "Failed",
+      readyToReview: "Ready to review",
+      more: "{{count}} more",
+    },
+    time: {
+      now: "just now",
+      minutesAgo: "{{count}}m ago",
+      hoursAgo: "{{count}}h ago",
+      daysAgo: "{{count}}d ago",
+    },
+  },
   common: {
     bottomSheetBackdrop: "Bottom sheet backdrop",
     back: "Back",
@@ -29,6 +92,7 @@ export const en = {
       save: "Save",
       back: "Back",
       cancel: "Cancel",
+      confirm: "Confirm",
       close: "Close",
       copy: "Copy",
       copyLine: "Copy line",
@@ -38,6 +102,12 @@ export const en = {
       search: "Search",
       select: "Select",
       selectAll: "Select all",
+    },
+    relativeTime: {
+      justNow: "just now",
+      minutesAgo: "{{value}}m ago",
+      hoursAgo: "{{value}}h ago",
+      daysAgo: "{{value}}d ago",
     },
     placeholders: {
       search: "Search...",
@@ -112,6 +182,15 @@ export const en = {
     },
   },
   composer: {
+    bottom: {
+      reply: "Reply to {{agent}}",
+      sending: "Sending",
+      sent: "Delivered ✓",
+      failed: "Failed, tap to retry",
+      draftPlaceholder: "First instruction for the new agent…",
+      noTarget: "No reply target",
+      start: "Start",
+    },
     placeholders: {
       desktop: "Message the agent, tag @files, or use /commands and /skills",
       mobile: "Message, @files, /commands",
@@ -368,6 +447,12 @@ export const en = {
       insertAndSend: "Insert transcription and send",
       failed: "Dictation failed: {{error}}",
       failedRetry: "Dictation failed. Tap retry.",
+    },
+    speech: {
+      unavailable: "Speech recognition is unavailable",
+      permissionDenied: "Microphone permission is needed for speech",
+      noSpeech: "Nothing was heard",
+      network: "Speech recognition needs a network connection",
     },
     question: {
       responseFailed: "Could not send your response. Try again.",
@@ -1348,6 +1433,8 @@ export const en = {
         copyPath: "Copy path",
         copyBranchName: "Copy branch name",
         rename: "Rename workspace",
+        markAsRead: "Mark as read",
+        markAsUnread: "Mark as unread",
         pin: "Pin to top",
         unpin: "Unpin",
         archive: "Archive",
@@ -2213,6 +2300,12 @@ export const en = {
       saveAccessibility: "Save review comment",
     },
   },
+  schedules: {
+    new: "New schedule",
+    empty: {
+      title: "No active schedules",
+    },
+  },
   providerUsage: {
     checkUsage: "Check usage",
     checkUsageHint: "Applies to {{host}} on every device",
@@ -2261,6 +2354,8 @@ export const en = {
       codeReview: "Code review",
       credits: "Credits",
       monthlyCredits: "Monthly credits",
+      balance: "Balance",
+      granted: "Granted",
     },
     duration: {
       days: "{{value}}d",

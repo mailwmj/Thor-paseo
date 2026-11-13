@@ -144,6 +144,7 @@ describe("useAgentInputDraft live contract", () => {
       drafts: {},
       createModalDraft: null,
       attachmentFocusRequestByDraftKey: {},
+      textReplacementRequestByDraftKey: {},
     });
   });
 
@@ -243,6 +244,39 @@ describe("useAgentInputDraft live contract", () => {
 
     expect(getLatest().textSource.getSnapshot()).toBe("hello world");
     expect(getLatest().attachments).toEqual([{ kind: "image", metadata: image }]);
+  });
+
+  // THOR(bottom-composer): one draft per agent, and the lower editor switches between them.
+  it("restores each agent's text and attachments after A to B to A", async () => {
+    let latest: ReturnType<typeof useAgentInputDraft> | undefined;
+    const attachment = createWorkspaceFileAttachment({ path: "src/a.ts" });
+    function Probe({ draftKey }: { draftKey: string }) {
+      latest = useAgentInputDraft({ draftKey });
+      return null;
+    }
+    const root = createTestRoot(document.getElementById("root")!);
+    const client = new QueryClient();
+    async function show(key: string) {
+      await act(async () =>
+        root.render(
+          <QueryClientProvider client={client}>
+            <Probe key={key} draftKey={key} />
+          </QueryClientProvider>,
+        ),
+      );
+    }
+    await show("agent:host-1:a");
+    await act(async () => {
+      latest!.editText("draft A");
+      latest!.setAttachments([attachment]);
+    });
+    await show("agent:host-1:b");
+    await act(async () => {
+      latest!.editText("draft B");
+    });
+    await show("agent:host-1:a");
+    expect(latest!.textSource.getSnapshot()).toBe("draft A");
+    expect(latest!.attachments).toEqual([attachment]);
   });
 
   it("migrates legacy image drafts to image attachments on hydration", async () => {
@@ -484,6 +518,37 @@ describe("useAgentInputDraft live contract", () => {
         createWorkspaceFileAttachment({ path: "src/app.ts" }),
       ],
     });
+  });
+
+  it("shows text another module put in the draft while the input is retained off screen", async () => {
+    let latest: ReturnType<typeof useAgentInputDraft> | null = null;
+    function getLatest(): ReturnType<typeof useAgentInputDraft> {
+      if (!latest) throw new Error("Expected hook result");
+      return latest;
+    }
+    function Probe() {
+      latest = useAgentInputDraft({ draftKey: "draft:replaced" });
+      return null;
+    }
+    const container = document.getElementById("root");
+    if (!container) throw new Error("Missing root container");
+    const root = createTestRoot(container);
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={new QueryClient()}>
+          <Probe />
+        </QueryClientProvider>,
+      );
+    });
+    const before = getLatest().textReplacement.key;
+
+    await act(async () => {
+      useDraftStore.getState().replaceDraftText({ draftKey: "draft:replaced", text: "from away" });
+    });
+
+    expect(getLatest().textReplacement).toMatchObject({ kind: "replace", text: "from away" });
+    expect(getLatest().textReplacement.key).not.toBe(before);
+    expect(getLatest().textSource.getSnapshot()).toBe("from away");
   });
 
   it("clear resets text and attachments", async () => {

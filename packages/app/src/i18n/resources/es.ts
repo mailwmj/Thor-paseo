@@ -2,6 +2,11 @@ import { en, type TranslationResources } from "./en";
 import { pluginSettings } from "./plugin-settings";
 
 export const es: TranslationResources = {
+  pluginCombobox: {
+    searching: "Buscando…",
+    empty: "Sin resultados",
+    failed: "La búsqueda falló: {{message}}",
+  },
   paneFind: {
     connectionFailure:
       "No se pudo buscar en este chat. Comprueba la conexión con el host y vuelve a intentarlo.",
@@ -26,7 +31,71 @@ export const es: TranslationResources = {
     position: "{{current}} de {{total}}",
     total: "{{total}} coincidencias",
   },
+  // THOR(i18n): Thor's cards added keys throughout this file — the lower screen's console tabs and
+  // approval labels (ux-v2 console), relative-time and usage wording (T-06), approval card titles
+  // (R1-10), the workspace menu's read/unread pair (R2-09). Upstream owns the file: regenerate
+  // rather than hand-merging, then re-check these keys.
+  console: {
+    approval: {
+      tool: {
+        runCommand: "Ejecutar comando",
+        editFile: "Editar archivo",
+        writeFile: "Escribir archivo",
+        readFile: "Leer archivo",
+        networkRequest: "Solicitud de red",
+      },
+    },
+    files: {
+      sortBy: "Ordenar por",
+      moreActions: "Acciones de archivo",
+    },
+    tabs: {
+      input: "Entrada",
+      projects: "Proyectos",
+      status: "Estado",
+      usage: "Uso",
+      more: "Más",
+      files: "Archivos",
+      newAgent: "Nuevo agente",
+      git: "Git",
+    },
+    git: {
+      commitsToPush: "{{count}} commits",
+      filesChanged: "{{count}} archivos modificados",
+      commitMessageAuto: "El mensaje del commit se genera automáticamente",
+    },
+    browser: {
+      openUrl: "Abrir URL",
+      addressPlaceholder: "devbox.example.ts.net:3000",
+      invalidAddress: "Eso no es una dirección",
+    },
+    newAgent: {
+      chooseWorkspace: "Elegir espacio de trabajo",
+    },
+    conversation: {
+      openOnTop: "Abrir arriba",
+    },
+    reminder: {
+      needsAnswer: "Esperando tu respuesta",
+      needsApproval: "Esperando tu aprobación",
+      failed: "Falló",
+      readyToReview: "Listo para revisar",
+      more: "{{count}} más",
+    },
+    time: {
+      now: "ahora mismo",
+      minutesAgo: "hace {{count}} min",
+      hoursAgo: "hace {{count}} h",
+      daysAgo: "hace {{count}} d",
+    },
+  },
   common: {
+    relativeTime: {
+      justNow: "ahora mismo",
+      minutesAgo: "hace {{value}} min",
+      hoursAgo: "hace {{value}} h",
+      daysAgo: "hace {{value}} d",
+    },
     bottomSheetBackdrop: "Fondo del panel inferior",
     back: "Atrás",
     loading: "Cargando...",
@@ -34,6 +103,7 @@ export const es: TranslationResources = {
       save: "Guardar",
       back: "Atrás",
       cancel: "Cancelar",
+      confirm: "Confirmar",
       close: "Cerrar",
       copy: "Copiar",
       copyLine: "Copiar línea",
@@ -117,6 +187,15 @@ export const es: TranslationResources = {
     },
   },
   composer: {
+    bottom: {
+      reply: "Responder a {{agent}}",
+      sending: "Enviando",
+      sent: "Entregado ✓",
+      failed: "Error, toca para reintentar",
+      draftPlaceholder: "Primera instrucción para el nuevo agente…",
+      noTarget: "Sin destinatario",
+      start: "Iniciar",
+    },
     placeholders: {
       desktop: "Envíe un mensaje al agente, etiquete@fileso use/commandsy/skills",
       mobile: "Mensaje,@files,/commands",
@@ -376,6 +455,12 @@ export const es: TranslationResources = {
       insertAndSend: "Insertar transcripción y enviar",
       failed: "Fallo en el dictado:{{error}}",
       failedRetry: "El dictado falló. Toca reintentar.",
+    },
+    speech: {
+      unavailable: "El reconocimiento de voz no está disponible",
+      permissionDenied: "Se necesita permiso de micrófono para el reconocimiento de voz",
+      noSpeech: "No se oyó nada",
+      network: "El reconocimiento de voz necesita conexión de red",
     },
     question: {
       responseFailed: "No se pudo enviar tu respuesta. Inténtalo de nuevo.",
@@ -1376,6 +1461,8 @@ export const es: TranslationResources = {
         copyPath: "Copiar ruta",
         copyBranchName: "Copiar nombre de sucursal",
         rename: "Cambiar nombre del espacio de trabajo",
+        markAsRead: "Marcar como leído",
+        markAsUnread: "Marcar como no leído",
         pin: "Anclar arriba",
         unpin: "Desanclar",
         archive: "Archivo",
@@ -2236,6 +2323,12 @@ export const es: TranslationResources = {
       saveAccessibility: "Guardar comentario de revisión",
     },
   },
+  schedules: {
+    new: "Nuevo plan",
+    empty: {
+      title: "No hay planes activos",
+    },
+  },
   providerUsage: {
     checkUsage: "Consultar uso",
     checkUsageHint: "Se aplica a {{host}} en todos los dispositivos",
@@ -2284,6 +2377,8 @@ export const es: TranslationResources = {
       codeReview: "Revisión de código",
       credits: "Créditos",
       monthlyCredits: "Créditos mensuales",
+      balance: "Saldo",
+      granted: "Concedido",
     },
     duration: {
       days: "{{value}} d",

@@ -1,0 +1,10 @@
+11-08 18:58:19.708 I/PaseoDual(21549): activity resumed MainActivity observed=2 topWindowFocused=false
+11-08 18:58:23.003 I/PaseoDual(21549): activity resumed MainActivity observed=2 topWindowFocused=false
+11-08 18:58:26.272 I/PaseoDual(21549): activity resumed MainActivity observed=2 topWindowFocused=false
+11-08 18:58:29.565 I/PaseoDual(21549): activity resumed MainActivity observed=2 topWindowFocused=false
+11-08 18:58:32.849 I/PaseoDual(21549): activity resumed MainActivity observed=2 topWindowFocused=false
+11-08 18:58:36.116 I/PaseoDual(21549): activity resumed MainActivity observed=2 topWindowFocused=false
+11-08 18:58:39.407 I/PaseoDual(21549): activity resumed MainActivity observed=2 topWindowFocused=false
+11-08 18:58:42.698 I/PaseoDual(21549): activity resumed MainActivity observed=2 topWindowFocused=false
+11-08 18:58:45.999 I/PaseoDual(21549): activity resumed MainActivity observed=2 topWindowFocused=false
+11-08 18:58:49.281 I/PaseoDual(21549): activity resumed MainActivity observed=2 topWindowFocused=false

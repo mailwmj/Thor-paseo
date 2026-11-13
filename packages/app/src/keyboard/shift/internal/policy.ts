@@ -42,8 +42,11 @@ export function resolveKeyboardLift(input: {
   "worklet";
   if (!input.enabled) return 0;
   // The gap opens over the shift's first points, so the view never rises at rest.
-  return (
-    Math.max(0, input.shift - input.bottomClearance) + Math.min(input.keyboardGap, input.shift)
+  // THOR(ux-v2 R2-01): a negative gap — a safe-area inset below zero, which a window that outlives
+  // its surface can report — must not turn into a lift in the other direction. The dock only rises.
+  return Math.max(
+    0,
+    Math.max(0, input.shift - input.bottomClearance) + Math.min(input.keyboardGap, input.shift),
   );
 }
 

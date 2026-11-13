@@ -1,0 +1,46 @@
+############ F1-5：发送后首键 ############
+
+===== 第 1 轮 =====
+截图 -> F1-5-r1-after-send-{top,bottom}.png
+  mCurTokenDisplayId=4
+  mShowRequested=false mShowExplicitlyRequested=false mShowForced=false mInputShown=false
+日志 -> F1-5-r1-logcat.txt
+11-08 13:28:34.469 I/PaseoDual(23525): key DPAD_DOWN action=down window=bottom device=Virtual repeat=0 synthetic=true
+11-08 13:28:34.469 I/PaseoDual(23525): key DPAD_DOWN action=up window=bottom device=Virtual repeat=0 synthetic=false
+11-08 13:28:35.853 I/PaseoDual(23525): key BUTTON_A action=down window=bottom device=Virtual repeat=0 synthetic=false
+11-08 13:28:35.854 I/PaseoDual(23525): key BUTTON_A action=up window=bottom device=Virtual repeat=0 synthetic=false
+DPAD_DOWN down/up 条数: 1/1
+BUTTON_A down/up 条数: 1/1
+synthetic 条数: 1
+pid: 23525  am_anr: 0
+截图 -> F1-5-r1-after-keys-{top,bottom}.png
+
+===== 第 2 轮 =====
+截图 -> F1-5-r2-after-send-{top,bottom}.png
+  mCurTokenDisplayId=4
+  mShowRequested=false mShowExplicitlyRequested=false mShowForced=false mInputShown=false
+日志 -> F1-5-r2-logcat.txt
+11-08 13:29:01.199 I/PaseoDual(23751): key DPAD_DOWN action=down window=bottom device=Virtual repeat=0 synthetic=true
+11-08 13:29:01.200 I/PaseoDual(23751): key DPAD_DOWN action=up window=bottom device=Virtual repeat=0 synthetic=false
+11-08 13:29:02.593 I/PaseoDual(23751): key BUTTON_A action=down window=bottom device=Virtual repeat=0 synthetic=false
+11-08 13:29:02.594 I/PaseoDual(23751): key BUTTON_A action=up window=bottom device=Virtual repeat=0 synthetic=false
+DPAD_DOWN down/up 条数: 1/1
+BUTTON_A down/up 条数: 1/1
+synthetic 条数: 1
+pid: 23751  am_anr: 0
+截图 -> F1-5-r2-after-keys-{top,bottom}.png
+
+===== 第 3 轮 =====
+截图 -> F1-5-r3-after-send-{top,bottom}.png
+  mCurTokenDisplayId=4
+  mShowRequested=false mShowExplicitlyRequested=false mShowForced=false mInputShown=false
+日志 -> F1-5-r3-logcat.txt
+11-08 13:29:27.850 I/PaseoDual(23974): key DPAD_DOWN action=down window=bottom device=Virtual repeat=0 synthetic=true
+11-08 13:29:27.851 I/PaseoDual(23974): key DPAD_DOWN action=up window=bottom device=Virtual repeat=0 synthetic=false
+11-08 13:29:29.234 I/PaseoDual(23974): key BUTTON_A action=down window=bottom device=Virtual repeat=0 synthetic=false
+11-08 13:29:29.235 I/PaseoDual(23974): key BUTTON_A action=up window=bottom device=Virtual repeat=0 synthetic=false
+DPAD_DOWN down/up 条数: 1/1
+BUTTON_A down/up 条数: 1/1
+synthetic 条数: 1
+pid: 23974  am_anr: 0
+截图 -> F1-5-r3-after-keys-{top,bottom}.png

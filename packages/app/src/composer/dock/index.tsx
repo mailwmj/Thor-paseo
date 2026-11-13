@@ -4,7 +4,7 @@ import { ScrollView } from "@/components/ui/scroll-view";
 import { useState, useCallback, useMemo, useRef, type ReactNode } from "react";
 import { View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
-import { resolveInlineComposerCapacity } from "./internal/capacity";
+import { resolveComposerSlotCapacity, resolveInlineComposerCapacity } from "./internal/capacity";
 import { useFullscreenSlotFrame } from "./internal/fullscreen";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { HEADER_INNER_HEIGHT } from "@/constants/layout";
@@ -14,20 +14,49 @@ interface ComposerDockProps {
   centered?: boolean;
   /** See the native dock: the same mounted composer fills the visible surface. */
   fullscreen?: boolean;
+  // THOR(bottom-composer): Use the lower window width for composer capacity.
+  compactLayout?: boolean;
+  /** See the native dock: a terminal's fixed-height editor takes the whole capacity. */
+  capacityFraction?: number;
+  /**
+   * THOR(ux-v2) R1-07: the distance from the composer's frame to the screen's bottom edge. The
+   * lower screen asks for 8dp; the upper window leaves it to the upstream spacing.
+   */
+  bottomSpacing?: number;
+  /** Native-only: epoch of the lower window the dock measures against (no web window to rebuild). */
+  surfaceGeneration?: number;
+  /** Native-only: whether a closed keyboard keeps its reserve; see the native dock. */
+  retainKeyboardReserve?: boolean;
 }
 
 export function ComposerDock({
   children: [content, composer, overlay],
   centered = false,
   fullscreen = false,
+  compactLayout,
+  capacityFraction,
+  bottomSpacing,
 }: ComposerDockProps) {
-  const compact = useIsCompactFormFactor();
+  const windowCompact = useIsCompactFormFactor();
+  const compact = compactLayout ?? windowCompact;
   const [surfaceSize, setSurfaceSize] = useState<{ width: number; height: number }>();
   const surfaceRef = useRef<View>(null);
   const fullscreenFrame = useFullscreenSlotFrame(fullscreen, surfaceRef, surfaceSize);
   const constraint = useMemo(
-    () => ({ maxHeight: resolveInlineComposerCapacity(surfaceSize?.height, compact) }),
-    [surfaceSize?.height, compact],
+    () => ({
+      maxHeight:
+        capacityFraction === undefined || surfaceSize?.height === undefined
+          ? resolveInlineComposerCapacity(surfaceSize?.height, compact)
+          : resolveComposerSlotCapacity(
+              {
+                keyboardReserve: 0,
+                capacity: surfaceSize.height,
+                viewportHeight: surfaceSize.height,
+              },
+              { compact, fullscreen: false, fraction: capacityFraction },
+            ),
+    }),
+    [capacityFraction, surfaceSize?.height, compact],
   );
   const measureViewport = useCallback((event: import("react-native").LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
@@ -59,7 +88,13 @@ export function ComposerDock({
       <View style={styles.content}>{content}</View>
       <View
         style={
-          fullscreen ? [styles.fullscreenComposer, fullscreenFrame] : [styles.composer, constraint]
+          fullscreen
+            ? [styles.fullscreenComposer, fullscreenFrame]
+            : [
+                styles.composer,
+                constraint,
+                bottomSpacing === undefined ? null : { paddingBottom: bottomSpacing },
+              ]
         }
       >
         {composer}

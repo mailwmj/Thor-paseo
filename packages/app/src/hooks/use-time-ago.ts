@@ -1,10 +1,21 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { subscribeToRelativeTimeTick, type TickResolution } from "@/utils/relative-time-ticker";
-import { describeCompactTimeAgo, describeTimeAgo, type RelativeTimeLabel } from "@/utils/time";
+import {
+  describeCompactTimeAgo,
+  describeTimeAgo,
+  type RelativeTimeLabel,
+  type TimeAgoTranslator,
+} from "@/utils/time";
 
 /** A prose relative timestamp ("5m ago") that keeps itself current. See `useCompactTimeAgo`. */
 export function useTimeAgo(date: Date | null): string {
-  return useRelativeTimeLabel(date, describeTimeAgo);
+  const translator = useTimeAgoTranslator();
+  const describe = useMemo(
+    () => (value: Date) => describeTimeAgo(value, new Date(), translator),
+    [translator],
+  );
+  return useRelativeTimeLabel(date, describe);
 }
 
 /**
@@ -24,7 +35,25 @@ export function useTimeAgo(date: Date | null): string {
  *   never changes again.
  */
 export function useCompactTimeAgo(date: Date | null): string {
-  return useRelativeTimeLabel(date, describeCompactTimeAgo);
+  const translator = useTimeAgoTranslator();
+  const describe = useMemo(
+    () => (value: Date) => describeCompactTimeAgo(value, new Date(), translator),
+    [translator],
+  );
+  return useRelativeTimeLabel(date, describe);
+}
+
+// THOR(T-06): the labels follow the app's UI language instead of staying English.
+/** The active language's wording for these labels, so they follow the app's UI language. */
+function useTimeAgoTranslator(): TimeAgoTranslator {
+  const { t, i18n } = useTranslation();
+  return useMemo(
+    () => ({
+      t: (key: string, options?: Record<string, unknown>) => t(key, options),
+      language: i18n.language,
+    }),
+    [t, i18n.language],
+  );
 }
 
 function useRelativeTimeLabel(

@@ -1,0 +1,713 @@
+--------- beginning of main
+11-08 07:51:15.156 I/PaseoDual(10604): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 07:51:15.157 I/PaseoDual(10604): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 07:51:15.157 I/PaseoDual(10604): displays reason=enabled count=2 {displayId=4 name=Screen-2 state=off 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=off 1920x1080 369dpi role=top}
+11-08 07:51:15.158 I/PaseoDual(10604): keys installed screen=top previous=sh.paseo.keyboard.KeyboardWindowCallback
+11-08 07:51:15.159 I/PaseoDual(10604): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 07:51:15.159 I/PaseoDual(10604): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 07:51:52.400 I/PaseoDual(10604): activity resumed MainActivity topWindowFocused=false
+11-08 07:51:52.410 I/PaseoDual(10604): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 07:51:52.411 I/PaseoDual(10604): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 07:51:52.908 I/PaseoDual(10604): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 07:51:52.909 I/PaseoDual(10604): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 07:51:52.909 I/PaseoDual(10604): displays reason=changed 0 count=2 {displayId=4 name=Screen-2 state=on 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 07:51:52.909 I/PaseoDual(10604): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 07:51:52.910 I/PaseoDual(10604): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 07:51:52.923 I/PaseoDual(10604): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 07:51:52.924 I/PaseoDual(10604): surface mounted id=1 live=1 displayId=4
+11-08 07:51:52.933 I/PaseoDual(10604): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 07:51:52.933 I/PaseoDual(10604): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 07:51:52.933 I/PaseoDual(10604): displays reason=changed 0 count=2 {displayId=4 name=Screen-2 state=on 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 07:51:52.934 I/PaseoDual(10604): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 07:51:52.934 I/PaseoDual(10604): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 07:51:52.935 I/PaseoDual(10604): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 07:51:52.935 I/PaseoDual(10604): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 07:51:52.935 I/PaseoDual(10604): displays reason=changed 4 count=2 {displayId=4 name=Screen-2 state=on 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 07:51:52.935 I/PaseoDual(10604): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 07:51:52.936 I/PaseoDual(10604): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 07:51:52.936 I/PaseoDual(10604): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 07:51:52.936 I/PaseoDual(10604): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 07:51:52.936 I/PaseoDual(10604): displays reason=changed 4 count=2 {displayId=4 name=Screen-2 state=on 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 07:51:52.937 I/PaseoDual(10604): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 07:51:52.937 I/PaseoDual(10604): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 07:51:53.326 I/PaseoDual(10604): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 07:51:53.326 I/PaseoDual(10604): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 07:52:46.418 I/PaseoDual(10604): key DPAD_UP action=up window=top device=Virtual repeat=0
+11-08 07:52:46.524 I/PaseoDual(10604): key DPAD_DOWN action=down window=top device=Virtual repeat=0
+11-08 07:52:46.527 I/PaseoDual(10604): key DPAD_DOWN action=up window=top device=Virtual repeat=0
+11-08 07:52:46.629 I/PaseoDual(10604): key DPAD_LEFT action=down window=top device=Virtual repeat=0
+11-08 07:52:46.630 I/PaseoDual(10604): key DPAD_LEFT action=up window=top device=Virtual repeat=0
+11-08 07:52:46.718 I/PaseoDual(10604): key DPAD_RIGHT action=down window=top device=Virtual repeat=0
+11-08 07:52:46.720 I/PaseoDual(10604): key DPAD_RIGHT action=up window=top device=Virtual repeat=0
+11-08 07:52:46.815 I/PaseoDual(10604): key BUTTON_A action=down window=top device=Virtual repeat=0
+11-08 07:52:46.816 I/PaseoDual(10604): key BUTTON_A action=up window=top device=Virtual repeat=0
+11-08 07:52:46.919 I/PaseoDual(10604): key BUTTON_B action=down window=top device=Virtual repeat=0
+11-08 07:52:46.920 I/PaseoDual(10604): key BUTTON_B action=up window=top device=Virtual repeat=0
+11-08 07:52:47.019 I/PaseoDual(10604): key BUTTON_X action=down window=top device=Virtual repeat=0
+11-08 07:52:47.021 I/PaseoDual(10604): key BUTTON_X action=up window=top device=Virtual repeat=0
+11-08 07:52:47.114 I/PaseoDual(10604): key BUTTON_Y action=down window=top device=Virtual repeat=0
+11-08 07:52:47.116 I/PaseoDual(10604): key BUTTON_Y action=up window=top device=Virtual repeat=0
+11-08 07:52:47.223 I/PaseoDual(10604): key BUTTON_L1 action=down window=top device=Virtual repeat=0
+11-08 07:52:47.226 I/PaseoDual(10604): key BUTTON_L1 action=up window=top device=Virtual repeat=0
+11-08 07:52:47.316 I/PaseoDual(10604): key BUTTON_R1 action=down window=top device=Virtual repeat=0
+11-08 07:52:47.317 I/PaseoDual(10604): key BUTTON_R1 action=up window=top device=Virtual repeat=0
+11-08 07:52:47.412 I/PaseoDual(10604): key BUTTON_L2 action=down window=top device=Virtual repeat=0
+11-08 07:52:47.413 I/PaseoDual(10604): key BUTTON_L2 action=up window=top device=Virtual repeat=0
+11-08 07:52:47.513 I/PaseoDual(10604): key BUTTON_R2 action=down window=top device=Virtual repeat=0
+11-08 07:52:47.514 I/PaseoDual(10604): key BUTTON_R2 action=up window=top device=Virtual repeat=0
+11-08 07:52:47.613 I/PaseoDual(10604): key BUTTON_START action=down window=top device=Virtual repeat=0
+11-08 07:52:47.614 I/PaseoDual(10604): key BUTTON_START action=up window=top device=Virtual repeat=0
+11-08 07:52:47.709 I/PaseoDual(10604): key BUTTON_SELECT action=down window=top device=Virtual repeat=0
+11-08 07:52:47.710 I/PaseoDual(10604): key BUTTON_SELECT action=up window=top device=Virtual repeat=0
+11-08 07:52:54.434 I/PaseoDual(10604): key BUTTON_B action=down window=top device=Virtual repeat=0
+11-08 07:52:54.436 I/PaseoDual(10604): key BUTTON_B action=up window=top device=Virtual repeat=0
+11-08 07:53:21.358 I/PaseoDual(10604): key BUTTON_A action=down window=top device=Virtual repeat=0
+11-08 07:53:21.359 I/PaseoDual(10604): key BUTTON_A action=up window=top device=Virtual repeat=0
+11-08 07:53:29.253 I/PaseoDual(10604): surface unmounted reason=input-mode live=0
+11-08 07:53:29.263 I/PaseoDual(10604): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 07:53:29.263 I/PaseoDual(10604): surface mounted id=2 live=1 displayId=4
+11-08 07:53:29.264 I/PaseoDual(10604): focus bottomFocusable=true topWindowFocused=true
+11-08 07:53:29.423 I/PaseoDual(10604): surface unmounted reason=input-mode live=0
+11-08 07:53:29.437 I/PaseoDual(10604): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 07:53:29.437 I/PaseoDual(10604): surface mounted id=3 live=1 displayId=4
+11-08 07:53:29.438 I/PaseoDual(10604): focus bottomFocusable=true topWindowFocused=false
+11-08 07:53:29.586 I/PaseoDual(10604): surface unmounted reason=input-mode live=0
+11-08 07:53:29.597 I/PaseoDual(10604): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 07:53:29.597 I/PaseoDual(10604): surface mounted id=4 live=1 displayId=4
+11-08 07:53:29.598 I/PaseoDual(10604): focus bottomFocusable=true topWindowFocused=false
+11-08 07:53:29.665 I/PaseoDual(10604): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 07:53:29.734 I/PaseoDual(10604): surface unmounted reason=input-mode live=0
+11-08 07:53:29.748 I/PaseoDual(10604): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 07:53:29.748 I/PaseoDual(10604): surface mounted id=5 live=1 displayId=4
+11-08 07:53:29.749 I/PaseoDual(10604): focus bottomFocusable=true topWindowFocused=false
+11-08 07:53:29.839 I/PaseoDual(10604): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 07:53:29.885 I/PaseoDual(10604): surface unmounted reason=input-mode live=0
+11-08 07:53:29.900 I/PaseoDual(10604): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 07:53:29.900 I/PaseoDual(10604): surface mounted id=6 live=1 displayId=4
+11-08 07:53:29.900 I/PaseoDual(10604): focus bottomFocusable=true topWindowFocused=false
+11-08 07:53:29.999 I/PaseoDual(10604): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 07:53:30.034 I/PaseoDual(10604): surface unmounted reason=input-mode live=0
+11-08 07:53:30.044 I/PaseoDual(10604): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 07:53:30.044 I/PaseoDual(10604): surface mounted id=7 live=1 displayId=4
+11-08 07:53:30.045 I/PaseoDual(10604): focus bottomFocusable=true topWindowFocused=false
+11-08 07:53:30.150 I/PaseoDual(10604): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 07:53:30.183 I/PaseoDual(10604): surface unmounted reason=input-mode live=0
+11-08 07:53:30.195 I/PaseoDual(10604): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 07:53:30.195 I/PaseoDual(10604): surface mounted id=8 live=1 displayId=4
+11-08 07:53:30.195 I/PaseoDual(10604): focus bottomFocusable=true topWindowFocused=false
+11-08 07:53:30.303 I/PaseoDual(10604): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 07:53:30.332 I/PaseoDual(10604): surface unmounted reason=input-mode live=0
+11-08 07:53:30.342 I/PaseoDual(10604): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 07:53:30.343 I/PaseoDual(10604): surface mounted id=9 live=1 displayId=4
+11-08 07:53:30.343 I/PaseoDual(10604): focus bottomFocusable=true topWindowFocused=false
+11-08 07:53:30.447 I/PaseoDual(10604): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 07:53:30.490 I/PaseoDual(10604): surface unmounted reason=input-mode live=0
+11-08 07:53:30.503 I/PaseoDual(10604): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 07:53:30.503 I/PaseoDual(10604): surface mounted id=10 live=1 displayId=4
+11-08 07:53:30.503 I/PaseoDual(10604): focus bottomFocusable=true topWindowFocused=false
+11-08 07:53:30.596 I/PaseoDual(10604): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 07:53:30.635 I/PaseoDual(10604): surface unmounted reason=input-mode live=0
+11-08 07:53:30.649 I/PaseoDual(10604): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 07:53:30.649 I/PaseoDual(10604): surface mounted id=11 live=1 displayId=4
+11-08 07:53:30.649 I/PaseoDual(10604): focus bottomFocusable=true topWindowFocused=false
+11-08 07:53:30.744 I/PaseoDual(10604): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 07:53:30.801 I/PaseoDual(10604): surface unmounted reason=input-mode live=0
+11-08 07:53:30.815 I/PaseoDual(10604): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 07:53:30.815 I/PaseoDual(10604): surface mounted id=12 live=1 displayId=4
+11-08 07:53:30.815 I/PaseoDual(10604): focus bottomFocusable=true topWindowFocused=false
+11-08 07:53:30.905 I/PaseoDual(10604): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 07:53:31.051 I/PaseoDual(10604): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 07:53:31.220 I/PaseoDual(10604): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 07:54:34.281 I/PaseoDual(11736): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 07:54:34.282 I/PaseoDual(11736): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 07:54:34.282 I/PaseoDual(11736): displays reason=enabled count=2 {displayId=4 name=Screen-2 state=on 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 07:54:34.282 I/PaseoDual(11736): keys installed screen=top previous=sh.paseo.keyboard.KeyboardWindowCallback
+11-08 07:54:34.282 I/PaseoDual(11736): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 07:54:34.283 I/PaseoDual(11736): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 07:54:34.289 I/PaseoDual(11736): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 07:54:34.289 I/PaseoDual(11736): surface mounted id=1 live=1 displayId=4
+11-08 07:54:34.684 I/PaseoDual(11736): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 07:54:34.685 I/PaseoDual(11736): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 07:55:01.991 I/PaseoDual(11736): surface unmounted reason=input-mode live=0
+11-08 07:55:01.998 I/PaseoDual(11736): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 07:55:01.999 I/PaseoDual(11736): surface mounted id=2 live=1 displayId=4
+11-08 07:55:01.999 I/PaseoDual(11736): focus bottomFocusable=true topWindowFocused=true
+11-08 07:55:02.138 I/PaseoDual(11736): surface unmounted reason=input-mode live=0
+11-08 07:55:02.152 I/PaseoDual(11736): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 07:55:02.152 I/PaseoDual(11736): surface mounted id=3 live=1 displayId=4
+11-08 07:55:02.152 I/PaseoDual(11736): focus bottomFocusable=true topWindowFocused=false
+11-08 07:55:02.287 I/PaseoDual(11736): surface unmounted reason=input-mode live=0
+11-08 07:55:02.301 I/PaseoDual(11736): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 07:55:02.301 I/PaseoDual(11736): surface mounted id=4 live=1 displayId=4
+11-08 07:55:02.301 I/PaseoDual(11736): focus bottomFocusable=true topWindowFocused=false
+11-08 07:55:02.401 I/PaseoDual(11736): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 07:55:02.438 I/PaseoDual(11736): surface unmounted reason=input-mode live=0
+11-08 07:55:02.454 I/PaseoDual(11736): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 07:55:02.454 I/PaseoDual(11736): surface mounted id=5 live=1 displayId=4
+11-08 07:55:02.454 I/PaseoDual(11736): focus bottomFocusable=true topWindowFocused=false
+11-08 07:55:02.553 I/PaseoDual(11736): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 07:55:02.603 I/PaseoDual(11736): surface unmounted reason=input-mode live=0
+11-08 07:55:02.615 I/PaseoDual(11736): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 07:55:02.615 I/PaseoDual(11736): surface mounted id=6 live=1 displayId=4
+11-08 07:55:02.616 I/PaseoDual(11736): focus bottomFocusable=true topWindowFocused=false
+11-08 07:55:02.703 I/PaseoDual(11736): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 07:55:02.753 I/PaseoDual(11736): surface unmounted reason=input-mode live=0
+11-08 07:55:02.770 I/PaseoDual(11736): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 07:55:02.771 I/PaseoDual(11736): surface mounted id=7 live=1 displayId=4
+11-08 07:55:02.771 I/PaseoDual(11736): focus bottomFocusable=true topWindowFocused=false
+11-08 07:55:02.857 I/PaseoDual(11736): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 07:55:02.904 I/PaseoDual(11736): surface unmounted reason=input-mode live=0
+11-08 07:55:02.918 I/PaseoDual(11736): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 07:55:02.918 I/PaseoDual(11736): surface mounted id=8 live=1 displayId=4
+11-08 07:55:02.918 I/PaseoDual(11736): focus bottomFocusable=true topWindowFocused=false
+11-08 07:55:03.017 I/PaseoDual(11736): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 07:55:03.053 I/PaseoDual(11736): surface unmounted reason=input-mode live=0
+11-08 07:55:03.066 I/PaseoDual(11736): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 07:55:03.066 I/PaseoDual(11736): surface mounted id=9 live=1 displayId=4
+11-08 07:55:03.067 I/PaseoDual(11736): focus bottomFocusable=true topWindowFocused=false
+11-08 07:55:03.172 I/PaseoDual(11736): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 07:55:03.204 I/PaseoDual(11736): surface unmounted reason=input-mode live=0
+11-08 07:55:03.219 I/PaseoDual(11736): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 07:55:03.219 I/PaseoDual(11736): surface mounted id=10 live=1 displayId=4
+11-08 07:55:03.219 I/PaseoDual(11736): focus bottomFocusable=true topWindowFocused=false
+11-08 07:55:03.320 I/PaseoDual(11736): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 07:55:03.353 I/PaseoDual(11736): surface unmounted reason=input-mode live=0
+11-08 07:55:03.364 I/PaseoDual(11736): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 07:55:03.364 I/PaseoDual(11736): surface mounted id=11 live=1 displayId=4
+11-08 07:55:03.364 I/PaseoDual(11736): focus bottomFocusable=true topWindowFocused=false
+11-08 07:55:03.469 I/PaseoDual(11736): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 07:55:03.505 I/PaseoDual(11736): surface unmounted reason=input-mode live=0
+11-08 07:55:03.519 I/PaseoDual(11736): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 07:55:03.519 I/PaseoDual(11736): surface mounted id=12 live=1 displayId=4
+11-08 07:55:03.519 I/PaseoDual(11736): focus bottomFocusable=true topWindowFocused=false
+11-08 07:55:03.621 I/PaseoDual(11736): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 07:55:03.769 I/PaseoDual(11736): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 07:55:03.923 I/PaseoDual(11736): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 07:55:55.748 I/PaseoDual(12404): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 07:55:55.748 I/PaseoDual(12404): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 07:55:55.748 I/PaseoDual(12404): displays reason=enabled count=2 {displayId=4 name=Screen-2 state=on 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 07:55:55.748 I/PaseoDual(12404): keys installed screen=top previous=sh.paseo.keyboard.KeyboardWindowCallback
+11-08 07:55:55.749 I/PaseoDual(12404): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 07:55:55.749 I/PaseoDual(12404): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 07:55:55.756 I/PaseoDual(12404): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 07:55:55.756 I/PaseoDual(12404): surface mounted id=1 live=1 displayId=4
+11-08 07:55:56.146 I/PaseoDual(12404): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 07:55:56.146 I/PaseoDual(12404): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 07:56:21.512 I/PaseoDual(12404): surface unmounted reason=input-mode live=0
+11-08 07:56:21.520 I/PaseoDual(12404): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 07:56:21.521 I/PaseoDual(12404): surface mounted id=2 live=1 displayId=4
+11-08 07:56:21.521 I/PaseoDual(12404): focus bottomFocusable=true topWindowFocused=true
+11-08 07:56:21.664 I/PaseoDual(12404): surface unmounted reason=input-mode live=0
+11-08 07:56:21.678 I/PaseoDual(12404): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 07:56:21.678 I/PaseoDual(12404): surface mounted id=3 live=1 displayId=4
+11-08 07:56:21.678 I/PaseoDual(12404): focus bottomFocusable=true topWindowFocused=false
+11-08 07:56:21.826 I/PaseoDual(12404): surface unmounted reason=input-mode live=0
+11-08 07:56:21.841 I/PaseoDual(12404): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 07:56:21.841 I/PaseoDual(12404): surface mounted id=4 live=1 displayId=4
+11-08 07:56:21.841 I/PaseoDual(12404): focus bottomFocusable=true topWindowFocused=false
+11-08 07:56:21.922 I/PaseoDual(12404): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 07:56:21.976 I/PaseoDual(12404): surface unmounted reason=input-mode live=0
+11-08 07:56:21.990 I/PaseoDual(12404): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 07:56:21.990 I/PaseoDual(12404): surface mounted id=5 live=1 displayId=4
+11-08 07:56:21.990 I/PaseoDual(12404): focus bottomFocusable=true topWindowFocused=false
+11-08 07:56:22.080 I/PaseoDual(12404): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 07:56:22.142 I/PaseoDual(12404): surface unmounted reason=input-mode live=0
+11-08 07:56:22.157 I/PaseoDual(12404): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 07:56:22.157 I/PaseoDual(12404): surface mounted id=6 live=1 displayId=4
+11-08 07:56:22.157 I/PaseoDual(12404): focus bottomFocusable=true topWindowFocused=false
+11-08 07:56:22.243 I/PaseoDual(12404): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 07:56:22.311 I/PaseoDual(12404): surface unmounted reason=input-mode live=0
+11-08 07:56:22.322 I/PaseoDual(12404): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 07:56:22.323 I/PaseoDual(12404): surface mounted id=7 live=1 displayId=4
+11-08 07:56:22.323 I/PaseoDual(12404): focus bottomFocusable=true topWindowFocused=false
+11-08 07:56:22.392 I/PaseoDual(12404): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 07:56:22.460 I/PaseoDual(12404): surface unmounted reason=input-mode live=0
+11-08 07:56:22.477 I/PaseoDual(12404): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 07:56:22.477 I/PaseoDual(12404): surface mounted id=8 live=1 displayId=4
+11-08 07:56:22.477 I/PaseoDual(12404): focus bottomFocusable=true topWindowFocused=false
+11-08 07:56:22.559 I/PaseoDual(12404): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 07:56:22.611 I/PaseoDual(12404): surface unmounted reason=input-mode live=0
+11-08 07:56:22.627 I/PaseoDual(12404): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 07:56:22.628 I/PaseoDual(12404): surface mounted id=9 live=1 displayId=4
+11-08 07:56:22.628 I/PaseoDual(12404): focus bottomFocusable=true topWindowFocused=false
+11-08 07:56:22.725 I/PaseoDual(12404): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 07:56:22.777 I/PaseoDual(12404): surface unmounted reason=input-mode live=0
+11-08 07:56:22.792 I/PaseoDual(12404): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 07:56:22.792 I/PaseoDual(12404): surface mounted id=10 live=1 displayId=4
+11-08 07:56:22.792 I/PaseoDual(12404): focus bottomFocusable=true topWindowFocused=false
+11-08 07:56:22.878 I/PaseoDual(12404): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 07:56:22.927 I/PaseoDual(12404): surface unmounted reason=input-mode live=0
+11-08 07:56:22.945 I/PaseoDual(12404): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 07:56:22.945 I/PaseoDual(12404): surface mounted id=11 live=1 displayId=4
+11-08 07:56:22.946 I/PaseoDual(12404): focus bottomFocusable=true topWindowFocused=false
+11-08 07:56:23.029 I/PaseoDual(12404): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 07:56:23.093 I/PaseoDual(12404): surface unmounted reason=input-mode live=0
+11-08 07:56:23.109 I/PaseoDual(12404): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 07:56:23.110 I/PaseoDual(12404): surface mounted id=12 live=1 displayId=4
+11-08 07:56:23.110 I/PaseoDual(12404): focus bottomFocusable=true topWindowFocused=false
+11-08 07:56:23.195 I/PaseoDual(12404): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 07:56:23.351 I/PaseoDual(12404): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 07:56:23.512 I/PaseoDual(12404): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 07:57:22.006 I/PaseoDual(12404): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 07:57:22.007 I/PaseoDual(12404): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 07:57:22.007 I/PaseoDual(12404): displays reason=changed 4 count=2 {displayId=4 name=Screen-2 state=off 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 07:57:22.014 I/PaseoDual(12404): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 07:57:22.016 I/PaseoDual(12404): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 07:57:22.029 I/PaseoDual(12404): surface unmounted reason=bottom-off reason=changed 4 live=0
+11-08 07:57:22.212 I/PaseoDual(12404): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 07:57:22.213 I/PaseoDual(12404): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 07:57:22.213 I/PaseoDual(12404): displays reason=changed 4 count=2 {displayId=4 name=Screen-2 state=off 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=off 1920x1080 369dpi role=top}
+11-08 07:57:22.216 I/PaseoDual(12404): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 07:57:22.217 I/PaseoDual(12404): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 07:57:22.218 I/PaseoDual(12404): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 07:57:22.220 I/PaseoDual(12404): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 07:57:22.220 I/PaseoDual(12404): displays reason=changed 0 count=2 {displayId=4 name=Screen-2 state=off 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=off 1920x1080 369dpi role=top}
+11-08 07:57:22.498 I/PaseoDual(12404): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 07:57:22.517 I/PaseoDual(12404): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 07:57:22.519 I/PaseoDual(12404): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 07:57:22.519 I/PaseoDual(12404): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 07:57:22.520 I/PaseoDual(12404): displays reason=changed 0 count=2 {displayId=4 name=Screen-2 state=off 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=off 1920x1080 369dpi role=top}
+11-08 07:57:22.523 I/PaseoDual(12404): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 07:57:22.524 I/PaseoDual(12404): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 07:59:15.205 I/PaseoDual(12922): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 07:59:15.207 I/PaseoDual(12922): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 07:59:15.207 I/PaseoDual(12922): displays reason=enabled count=2 {displayId=4 name=Screen-2 state=off 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=off 1920x1080 369dpi role=top}
+11-08 07:59:15.209 I/PaseoDual(12922): keys installed screen=top previous=sh.paseo.keyboard.KeyboardWindowCallback
+11-08 07:59:15.209 I/PaseoDual(12922): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 07:59:15.210 I/PaseoDual(12922): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:00:27.976 I/PaseoDual(13062): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:00:27.977 I/PaseoDual(13062): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:00:27.977 I/PaseoDual(13062): displays reason=enabled count=2 {displayId=4 name=Screen-2 state=off 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=off 1920x1080 369dpi role=top}
+11-08 08:00:27.979 I/PaseoDual(13062): keys installed screen=top previous=sh.paseo.keyboard.KeyboardWindowCallback
+11-08 08:00:27.980 I/PaseoDual(13062): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:00:27.980 I/PaseoDual(13062): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:01:20.201 I/PaseoDual(13160): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:01:20.203 I/PaseoDual(13160): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:01:20.203 I/PaseoDual(13160): displays reason=enabled count=2 {displayId=4 name=Screen-2 state=off 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=off 1920x1080 369dpi role=top}
+11-08 08:01:20.204 I/PaseoDual(13160): keys installed screen=top previous=sh.paseo.keyboard.KeyboardWindowCallback
+11-08 08:01:20.205 I/PaseoDual(13160): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:01:20.205 I/PaseoDual(13160): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:02:32.983 I/PaseoDual(13294): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:02:32.984 I/PaseoDual(13294): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:02:32.984 I/PaseoDual(13294): displays reason=enabled count=2 {displayId=4 name=Screen-2 state=off 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=off 1920x1080 369dpi role=top}
+11-08 08:02:32.985 I/PaseoDual(13294): keys installed screen=top previous=sh.paseo.keyboard.KeyboardWindowCallback
+11-08 08:02:32.986 I/PaseoDual(13294): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:02:32.986 I/PaseoDual(13294): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:03:31.243 I/PaseoDual(13389): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:03:31.244 I/PaseoDual(13389): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:03:31.244 I/PaseoDual(13389): displays reason=enabled count=2 {displayId=4 name=Screen-2 state=off 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=off 1920x1080 369dpi role=top}
+11-08 08:03:31.246 I/PaseoDual(13389): keys installed screen=top previous=sh.paseo.keyboard.KeyboardWindowCallback
+11-08 08:03:31.247 I/PaseoDual(13389): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:03:31.247 I/PaseoDual(13389): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:04:19.453 I/PaseoDual(13389): activity resumed MainActivity topWindowFocused=false
+11-08 08:04:19.454 I/PaseoDual(13389): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:04:19.455 I/PaseoDual(13389): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:04:19.957 I/PaseoDual(13389): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:04:19.958 I/PaseoDual(13389): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:04:19.958 I/PaseoDual(13389): displays reason=changed 0 count=2 {displayId=4 name=Screen-2 state=on 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 08:04:19.958 I/PaseoDual(13389): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:04:19.959 I/PaseoDual(13389): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:04:19.973 I/PaseoDual(13389): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:04:19.974 I/PaseoDual(13389): surface mounted id=1 live=1 displayId=4
+11-08 08:04:19.986 I/PaseoDual(13389): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:04:19.988 I/PaseoDual(13389): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:04:19.988 I/PaseoDual(13389): displays reason=changed 0 count=2 {displayId=4 name=Screen-2 state=on 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 08:04:19.988 I/PaseoDual(13389): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:04:19.988 I/PaseoDual(13389): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:04:19.989 I/PaseoDual(13389): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:04:19.989 I/PaseoDual(13389): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:04:19.989 I/PaseoDual(13389): displays reason=changed 4 count=2 {displayId=4 name=Screen-2 state=on 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 08:04:19.989 I/PaseoDual(13389): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:04:19.990 I/PaseoDual(13389): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:04:19.990 I/PaseoDual(13389): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:04:19.990 I/PaseoDual(13389): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:04:19.990 I/PaseoDual(13389): displays reason=changed 4 count=2 {displayId=4 name=Screen-2 state=on 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 08:04:19.991 I/PaseoDual(13389): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:04:19.991 I/PaseoDual(13389): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:04:20.355 I/PaseoDual(13389): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:04:20.355 I/PaseoDual(13389): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:04:34.356 I/PaseoDual(13612): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:04:34.356 I/PaseoDual(13612): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:04:34.356 I/PaseoDual(13612): displays reason=enabled count=2 {displayId=4 name=Screen-2 state=on 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 08:04:34.356 I/PaseoDual(13612): keys installed screen=top previous=sh.paseo.keyboard.KeyboardWindowCallback
+11-08 08:04:34.357 I/PaseoDual(13612): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:04:34.357 I/PaseoDual(13612): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:04:34.362 I/PaseoDual(13612): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:04:34.363 I/PaseoDual(13612): surface mounted id=1 live=1 displayId=4
+11-08 08:04:34.753 I/PaseoDual(13612): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:04:34.753 I/PaseoDual(13612): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:04:58.607 I/PaseoDual(13612): surface unmounted reason=input-mode live=0
+11-08 08:04:58.622 I/PaseoDual(13612): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:04:58.622 I/PaseoDual(13612): surface mounted id=2 live=1 displayId=4
+11-08 08:04:58.622 I/PaseoDual(13612): focus bottomFocusable=true topWindowFocused=true
+11-08 08:04:58.770 I/PaseoDual(13612): surface unmounted reason=input-mode live=0
+11-08 08:04:58.785 I/PaseoDual(13612): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:04:58.785 I/PaseoDual(13612): surface mounted id=3 live=1 displayId=4
+11-08 08:04:58.785 I/PaseoDual(13612): focus bottomFocusable=true topWindowFocused=false
+11-08 08:04:58.937 I/PaseoDual(13612): surface unmounted reason=input-mode live=0
+11-08 08:04:58.952 I/PaseoDual(13612): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:04:58.952 I/PaseoDual(13612): surface mounted id=4 live=1 displayId=4
+11-08 08:04:58.953 I/PaseoDual(13612): focus bottomFocusable=true topWindowFocused=false
+11-08 08:04:59.023 I/PaseoDual(13612): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:04:59.102 I/PaseoDual(13612): surface unmounted reason=input-mode live=0
+11-08 08:04:59.116 I/PaseoDual(13612): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:04:59.117 I/PaseoDual(13612): surface mounted id=5 live=1 displayId=4
+11-08 08:04:59.117 I/PaseoDual(13612): focus bottomFocusable=true topWindowFocused=false
+11-08 08:04:59.195 I/PaseoDual(13612): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:04:59.250 I/PaseoDual(13612): surface unmounted reason=input-mode live=0
+11-08 08:04:59.260 I/PaseoDual(13612): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:04:59.261 I/PaseoDual(13612): surface mounted id=6 live=1 displayId=4
+11-08 08:04:59.261 I/PaseoDual(13612): focus bottomFocusable=true topWindowFocused=false
+11-08 08:04:59.354 I/PaseoDual(13612): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:04:59.405 I/PaseoDual(13612): surface unmounted reason=input-mode live=0
+11-08 08:04:59.418 I/PaseoDual(13612): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:04:59.418 I/PaseoDual(13612): surface mounted id=7 live=1 displayId=4
+11-08 08:04:59.418 I/PaseoDual(13612): focus bottomFocusable=true topWindowFocused=false
+11-08 08:04:59.519 I/PaseoDual(13612): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:04:59.551 I/PaseoDual(13612): surface unmounted reason=input-mode live=0
+11-08 08:04:59.566 I/PaseoDual(13612): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:04:59.567 I/PaseoDual(13612): surface mounted id=8 live=1 displayId=4
+11-08 08:04:59.567 I/PaseoDual(13612): focus bottomFocusable=true topWindowFocused=false
+11-08 08:04:59.662 I/PaseoDual(13612): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:04:59.718 I/PaseoDual(13612): surface unmounted reason=input-mode live=0
+11-08 08:04:59.733 I/PaseoDual(13612): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:04:59.733 I/PaseoDual(13612): surface mounted id=9 live=1 displayId=4
+11-08 08:04:59.733 I/PaseoDual(13612): focus bottomFocusable=true topWindowFocused=false
+11-08 08:04:59.821 I/PaseoDual(13612): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:04:59.870 I/PaseoDual(13612): surface unmounted reason=input-mode live=0
+11-08 08:04:59.885 I/PaseoDual(13612): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:04:59.885 I/PaseoDual(13612): surface mounted id=10 live=1 displayId=4
+11-08 08:04:59.885 I/PaseoDual(13612): focus bottomFocusable=true topWindowFocused=false
+11-08 08:04:59.968 I/PaseoDual(13612): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:05:00.034 I/PaseoDual(13612): surface unmounted reason=input-mode live=0
+11-08 08:05:00.047 I/PaseoDual(13612): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:05:00.047 I/PaseoDual(13612): surface mounted id=11 live=1 displayId=4
+11-08 08:05:00.048 I/PaseoDual(13612): focus bottomFocusable=true topWindowFocused=false
+11-08 08:05:00.136 I/PaseoDual(13612): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:05:00.186 I/PaseoDual(13612): surface unmounted reason=input-mode live=0
+11-08 08:05:00.201 I/PaseoDual(13612): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:05:00.202 I/PaseoDual(13612): surface mounted id=12 live=1 displayId=4
+11-08 08:05:00.202 I/PaseoDual(13612): focus bottomFocusable=true topWindowFocused=false
+11-08 08:05:00.286 I/PaseoDual(13612): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:05:00.452 I/PaseoDual(13612): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:05:00.606 I/PaseoDual(13612): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:05:26.668 I/PaseoDual(14033): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:05:26.669 I/PaseoDual(14033): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:05:26.669 I/PaseoDual(14033): displays reason=enabled count=2 {displayId=4 name=Screen-2 state=on 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 08:05:26.670 I/PaseoDual(14033): keys installed screen=top previous=sh.paseo.keyboard.KeyboardWindowCallback
+11-08 08:05:26.670 I/PaseoDual(14033): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:05:26.670 I/PaseoDual(14033): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:05:26.676 I/PaseoDual(14033): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:05:26.676 I/PaseoDual(14033): surface mounted id=1 live=1 displayId=4
+11-08 08:05:27.059 I/PaseoDual(14033): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:05:27.059 I/PaseoDual(14033): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:05:53.989 I/PaseoDual(14033): key DPAD_DOWN action=up window=top device=Virtual repeat=0
+11-08 08:05:55.342 I/PaseoDual(14033): key BUTTON_A action=down window=top device=Virtual repeat=0
+11-08 08:05:55.343 I/PaseoDual(14033): key BUTTON_A action=up window=top device=Virtual repeat=0
+11-08 08:06:04.729 I/PaseoDual(14033): surface unmounted reason=input-mode live=0
+11-08 08:06:04.738 I/PaseoDual(14033): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:06:04.738 I/PaseoDual(14033): surface mounted id=2 live=1 displayId=4
+11-08 08:06:04.739 I/PaseoDual(14033): focus bottomFocusable=true topWindowFocused=true
+11-08 08:06:04.894 I/PaseoDual(14033): surface unmounted reason=input-mode live=0
+11-08 08:06:04.909 I/PaseoDual(14033): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:06:04.909 I/PaseoDual(14033): surface mounted id=3 live=1 displayId=4
+11-08 08:06:04.909 I/PaseoDual(14033): focus bottomFocusable=true topWindowFocused=false
+11-08 08:06:05.058 I/PaseoDual(14033): surface unmounted reason=input-mode live=0
+11-08 08:06:05.077 I/PaseoDual(14033): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:06:05.077 I/PaseoDual(14033): surface mounted id=4 live=1 displayId=4
+11-08 08:06:05.077 I/PaseoDual(14033): focus bottomFocusable=true topWindowFocused=false
+11-08 08:06:05.141 I/PaseoDual(14033): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:06:05.209 I/PaseoDual(14033): surface unmounted reason=input-mode live=0
+11-08 08:06:05.223 I/PaseoDual(14033): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:06:05.224 I/PaseoDual(14033): surface mounted id=5 live=1 displayId=4
+11-08 08:06:05.224 I/PaseoDual(14033): focus bottomFocusable=true topWindowFocused=false
+11-08 08:06:05.310 I/PaseoDual(14033): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:06:05.376 I/PaseoDual(14033): surface unmounted reason=input-mode live=0
+11-08 08:06:05.390 I/PaseoDual(14033): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:06:05.390 I/PaseoDual(14033): surface mounted id=6 live=1 displayId=4
+11-08 08:06:05.390 I/PaseoDual(14033): focus bottomFocusable=true topWindowFocused=false
+11-08 08:06:05.478 I/PaseoDual(14033): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:06:05.525 I/PaseoDual(14033): surface unmounted reason=input-mode live=0
+11-08 08:06:05.538 I/PaseoDual(14033): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:06:05.539 I/PaseoDual(14033): surface mounted id=7 live=1 displayId=4
+11-08 08:06:05.539 I/PaseoDual(14033): focus bottomFocusable=true topWindowFocused=false
+11-08 08:06:05.625 I/PaseoDual(14033): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:06:05.678 I/PaseoDual(14033): surface unmounted reason=input-mode live=0
+11-08 08:06:05.692 I/PaseoDual(14033): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:06:05.692 I/PaseoDual(14033): surface mounted id=8 live=1 displayId=4
+11-08 08:06:05.692 I/PaseoDual(14033): focus bottomFocusable=true topWindowFocused=false
+11-08 08:06:05.792 I/PaseoDual(14033): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:06:05.827 I/PaseoDual(14033): surface unmounted reason=input-mode live=0
+11-08 08:06:05.843 I/PaseoDual(14033): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:06:05.843 I/PaseoDual(14033): surface mounted id=9 live=1 displayId=4
+11-08 08:06:05.843 I/PaseoDual(14033): focus bottomFocusable=true topWindowFocused=false
+11-08 08:06:05.941 I/PaseoDual(14033): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:06:05.978 I/PaseoDual(14033): surface unmounted reason=input-mode live=0
+11-08 08:06:06.000 I/PaseoDual(14033): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:06:06.000 I/PaseoDual(14033): surface mounted id=10 live=1 displayId=4
+11-08 08:06:06.000 I/PaseoDual(14033): focus bottomFocusable=true topWindowFocused=false
+11-08 08:06:06.095 I/PaseoDual(14033): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:06:06.142 I/PaseoDual(14033): surface unmounted reason=input-mode live=0
+11-08 08:06:06.155 I/PaseoDual(14033): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:06:06.155 I/PaseoDual(14033): surface mounted id=11 live=1 displayId=4
+11-08 08:06:06.155 I/PaseoDual(14033): focus bottomFocusable=true topWindowFocused=false
+11-08 08:06:06.245 I/PaseoDual(14033): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:06:06.294 I/PaseoDual(14033): surface unmounted reason=input-mode live=0
+11-08 08:06:06.309 I/PaseoDual(14033): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:06:06.310 I/PaseoDual(14033): surface mounted id=12 live=1 displayId=4
+11-08 08:06:06.310 I/PaseoDual(14033): focus bottomFocusable=true topWindowFocused=false
+11-08 08:06:06.401 I/PaseoDual(14033): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:06:06.559 I/PaseoDual(14033): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:06:06.714 I/PaseoDual(14033): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:06:33.533 I/PaseoDual(14396): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:06:33.534 I/PaseoDual(14396): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:06:33.535 I/PaseoDual(14396): displays reason=enabled count=2 {displayId=4 name=Screen-2 state=on 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 08:06:33.535 I/PaseoDual(14396): keys installed screen=top previous=sh.paseo.keyboard.KeyboardWindowCallback
+11-08 08:06:33.536 I/PaseoDual(14396): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:06:33.536 I/PaseoDual(14396): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:06:33.542 I/PaseoDual(14396): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:06:33.542 I/PaseoDual(14396): surface mounted id=1 live=1 displayId=4
+11-08 08:06:33.912 I/PaseoDual(14396): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:06:33.912 I/PaseoDual(14396): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:06:58.514 I/PaseoDual(14396): surface unmounted reason=input-mode live=0
+11-08 08:06:58.523 I/PaseoDual(14396): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:06:58.523 I/PaseoDual(14396): surface mounted id=2 live=1 displayId=4
+11-08 08:06:58.523 I/PaseoDual(14396): focus bottomFocusable=true topWindowFocused=true
+11-08 08:06:58.662 I/PaseoDual(14396): surface unmounted reason=input-mode live=0
+11-08 08:06:58.675 I/PaseoDual(14396): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:06:58.675 I/PaseoDual(14396): surface mounted id=3 live=1 displayId=4
+11-08 08:06:58.675 I/PaseoDual(14396): focus bottomFocusable=true topWindowFocused=false
+11-08 08:06:58.815 I/PaseoDual(14396): surface unmounted reason=input-mode live=0
+11-08 08:06:58.828 I/PaseoDual(14396): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:06:58.828 I/PaseoDual(14396): surface mounted id=4 live=1 displayId=4
+11-08 08:06:58.828 I/PaseoDual(14396): focus bottomFocusable=true topWindowFocused=false
+11-08 08:06:58.925 I/PaseoDual(14396): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:06:58.964 I/PaseoDual(14396): surface unmounted reason=input-mode live=0
+11-08 08:06:58.980 I/PaseoDual(14396): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:06:58.980 I/PaseoDual(14396): surface mounted id=5 live=1 displayId=4
+11-08 08:06:58.981 I/PaseoDual(14396): focus bottomFocusable=true topWindowFocused=false
+11-08 08:06:59.077 I/PaseoDual(14396): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:06:59.111 I/PaseoDual(14396): surface unmounted reason=input-mode live=0
+11-08 08:06:59.124 I/PaseoDual(14396): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:06:59.124 I/PaseoDual(14396): surface mounted id=6 live=1 displayId=4
+11-08 08:06:59.125 I/PaseoDual(14396): focus bottomFocusable=true topWindowFocused=false
+11-08 08:06:59.230 I/PaseoDual(14396): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:06:59.265 I/PaseoDual(14396): surface unmounted reason=input-mode live=0
+11-08 08:06:59.277 I/PaseoDual(14396): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:06:59.278 I/PaseoDual(14396): surface mounted id=7 live=1 displayId=4
+11-08 08:06:59.278 I/PaseoDual(14396): focus bottomFocusable=true topWindowFocused=false
+11-08 08:06:59.382 I/PaseoDual(14396): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:06:59.415 I/PaseoDual(14396): surface unmounted reason=input-mode live=0
+11-08 08:06:59.433 I/PaseoDual(14396): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:06:59.433 I/PaseoDual(14396): surface mounted id=8 live=1 displayId=4
+11-08 08:06:59.433 I/PaseoDual(14396): focus bottomFocusable=true topWindowFocused=false
+11-08 08:06:59.526 I/PaseoDual(14396): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:06:59.579 I/PaseoDual(14396): surface unmounted reason=input-mode live=0
+11-08 08:06:59.593 I/PaseoDual(14396): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:06:59.594 I/PaseoDual(14396): surface mounted id=9 live=1 displayId=4
+11-08 08:06:59.594 I/PaseoDual(14396): focus bottomFocusable=true topWindowFocused=false
+11-08 08:06:59.679 I/PaseoDual(14396): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:06:59.731 I/PaseoDual(14396): surface unmounted reason=input-mode live=0
+11-08 08:06:59.746 I/PaseoDual(14396): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:06:59.747 I/PaseoDual(14396): surface mounted id=10 live=1 displayId=4
+11-08 08:06:59.747 I/PaseoDual(14396): focus bottomFocusable=true topWindowFocused=false
+11-08 08:06:59.835 I/PaseoDual(14396): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:06:59.895 I/PaseoDual(14396): surface unmounted reason=input-mode live=0
+11-08 08:06:59.911 I/PaseoDual(14396): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:06:59.911 I/PaseoDual(14396): surface mounted id=11 live=1 displayId=4
+11-08 08:06:59.911 I/PaseoDual(14396): focus bottomFocusable=true topWindowFocused=false
+11-08 08:06:59.995 I/PaseoDual(14396): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:07:00.046 I/PaseoDual(14396): surface unmounted reason=input-mode live=0
+11-08 08:07:00.058 I/PaseoDual(14396): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:07:00.059 I/PaseoDual(14396): surface mounted id=12 live=1 displayId=4
+11-08 08:07:00.059 I/PaseoDual(14396): focus bottomFocusable=true topWindowFocused=false
+11-08 08:07:00.148 I/PaseoDual(14396): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:07:00.315 I/PaseoDual(14396): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:07:00.461 I/PaseoDual(14396): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:07:26.444 I/PaseoDual(14812): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:07:26.444 I/PaseoDual(14812): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:07:26.444 I/PaseoDual(14812): displays reason=enabled count=2 {displayId=4 name=Screen-2 state=on 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 08:07:26.445 I/PaseoDual(14812): keys installed screen=top previous=sh.paseo.keyboard.KeyboardWindowCallback
+11-08 08:07:26.445 I/PaseoDual(14812): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:07:26.445 I/PaseoDual(14812): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:07:26.452 I/PaseoDual(14812): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:07:26.452 I/PaseoDual(14812): surface mounted id=1 live=1 displayId=4
+11-08 08:07:26.824 I/PaseoDual(14812): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:07:26.825 I/PaseoDual(14812): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:07:54.122 I/PaseoDual(14812): key DPAD_DOWN action=up window=top device=Virtual repeat=0
+11-08 08:07:55.490 I/PaseoDual(14812): key BUTTON_A action=down window=top device=Virtual repeat=0
+11-08 08:07:55.492 I/PaseoDual(14812): key BUTTON_A action=up window=top device=Virtual repeat=0
+11-08 08:08:00.309 I/PaseoDual(15018): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:08:00.309 I/PaseoDual(15018): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:08:00.309 I/PaseoDual(15018): displays reason=enabled count=2 {displayId=4 name=Screen-2 state=on 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 08:08:00.310 I/PaseoDual(15018): keys installed screen=top previous=sh.paseo.keyboard.KeyboardWindowCallback
+11-08 08:08:00.310 I/PaseoDual(15018): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:08:00.310 I/PaseoDual(15018): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:08:00.317 I/PaseoDual(15018): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:08:00.317 I/PaseoDual(15018): surface mounted id=1 live=1 displayId=4
+11-08 08:08:00.684 I/PaseoDual(15018): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:08:00.685 I/PaseoDual(15018): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:08:25.260 I/PaseoDual(15018): surface unmounted reason=input-mode live=0
+11-08 08:08:25.270 I/PaseoDual(15018): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:08:25.270 I/PaseoDual(15018): surface mounted id=2 live=1 displayId=4
+11-08 08:08:25.271 I/PaseoDual(15018): focus bottomFocusable=true topWindowFocused=true
+11-08 08:08:25.429 I/PaseoDual(15018): surface unmounted reason=input-mode live=0
+11-08 08:08:25.444 I/PaseoDual(15018): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:08:25.444 I/PaseoDual(15018): surface mounted id=3 live=1 displayId=4
+11-08 08:08:25.444 I/PaseoDual(15018): focus bottomFocusable=true topWindowFocused=false
+11-08 08:08:25.585 I/PaseoDual(15018): surface unmounted reason=input-mode live=0
+11-08 08:08:25.602 I/PaseoDual(15018): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:08:25.602 I/PaseoDual(15018): surface mounted id=4 live=1 displayId=4
+11-08 08:08:25.602 I/PaseoDual(15018): focus bottomFocusable=true topWindowFocused=false
+11-08 08:08:25.672 I/PaseoDual(15018): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:08:25.751 I/PaseoDual(15018): surface unmounted reason=input-mode live=0
+11-08 08:08:25.765 I/PaseoDual(15018): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:08:25.765 I/PaseoDual(15018): surface mounted id=5 live=1 displayId=4
+11-08 08:08:25.765 I/PaseoDual(15018): focus bottomFocusable=true topWindowFocused=false
+11-08 08:08:25.847 I/PaseoDual(15018): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:08:25.902 I/PaseoDual(15018): surface unmounted reason=input-mode live=0
+11-08 08:08:25.920 I/PaseoDual(15018): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:08:25.920 I/PaseoDual(15018): surface mounted id=6 live=1 displayId=4
+11-08 08:08:25.920 I/PaseoDual(15018): focus bottomFocusable=true topWindowFocused=false
+11-08 08:08:26.004 I/PaseoDual(15018): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:08:26.066 I/PaseoDual(15018): surface unmounted reason=input-mode live=0
+11-08 08:08:26.082 I/PaseoDual(15018): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:08:26.082 I/PaseoDual(15018): surface mounted id=7 live=1 displayId=4
+11-08 08:08:26.082 I/PaseoDual(15018): focus bottomFocusable=true topWindowFocused=false
+11-08 08:08:26.166 I/PaseoDual(15018): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:08:26.219 I/PaseoDual(15018): surface unmounted reason=input-mode live=0
+11-08 08:08:26.236 I/PaseoDual(15018): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:08:26.236 I/PaseoDual(15018): surface mounted id=8 live=1 displayId=4
+11-08 08:08:26.236 I/PaseoDual(15018): focus bottomFocusable=true topWindowFocused=false
+11-08 08:08:26.322 I/PaseoDual(15018): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:08:26.387 I/PaseoDual(15018): surface unmounted reason=input-mode live=0
+11-08 08:08:26.403 I/PaseoDual(15018): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:08:26.403 I/PaseoDual(15018): surface mounted id=9 live=1 displayId=4
+11-08 08:08:26.404 I/PaseoDual(15018): focus bottomFocusable=true topWindowFocused=false
+11-08 08:08:26.483 I/PaseoDual(15018): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:08:26.549 I/PaseoDual(15018): surface unmounted reason=input-mode live=0
+11-08 08:08:26.563 I/PaseoDual(15018): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:08:26.563 I/PaseoDual(15018): surface mounted id=10 live=1 displayId=4
+11-08 08:08:26.564 I/PaseoDual(15018): focus bottomFocusable=true topWindowFocused=false
+11-08 08:08:26.638 I/PaseoDual(15018): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:08:26.717 I/PaseoDual(15018): surface unmounted reason=input-mode live=0
+11-08 08:08:26.728 I/PaseoDual(15018): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:08:26.728 I/PaseoDual(15018): surface mounted id=11 live=1 displayId=4
+11-08 08:08:26.728 I/PaseoDual(15018): focus bottomFocusable=true topWindowFocused=false
+11-08 08:08:26.806 I/PaseoDual(15018): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:08:26.869 I/PaseoDual(15018): surface unmounted reason=input-mode live=0
+11-08 08:08:26.885 I/PaseoDual(15018): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:08:26.885 I/PaseoDual(15018): surface mounted id=12 live=1 displayId=4
+11-08 08:08:26.886 I/PaseoDual(15018): focus bottomFocusable=true topWindowFocused=false
+11-08 08:08:26.965 I/PaseoDual(15018): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:08:27.133 I/PaseoDual(15018): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:08:27.290 I/PaseoDual(15018): focus bottomIme shown=false windowFocused=true field=ReactEditText
+11-08 08:08:53.368 I/PaseoDual(15459): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:08:53.369 I/PaseoDual(15459): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:08:53.369 I/PaseoDual(15459): displays reason=enabled count=2 {displayId=4 name=Screen-2 state=on 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 08:08:53.369 I/PaseoDual(15459): keys installed screen=top previous=sh.paseo.keyboard.KeyboardWindowCallback
+11-08 08:08:53.369 I/PaseoDual(15459): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:08:53.369 I/PaseoDual(15459): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:08:53.375 I/PaseoDual(15459): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:08:53.375 I/PaseoDual(15459): surface mounted id=1 live=1 displayId=4
+11-08 08:08:53.772 I/PaseoDual(15459): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:08:53.772 I/PaseoDual(15459): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:09:21.059 I/PaseoDual(15459): key DPAD_DOWN action=up window=top device=Virtual repeat=0
+11-08 08:09:22.406 I/PaseoDual(15459): key BUTTON_A action=down window=top device=Virtual repeat=0
+11-08 08:09:22.408 I/PaseoDual(15459): key BUTTON_A action=up window=top device=Virtual repeat=0
+11-08 08:09:48.376 I/PaseoDual(15459): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:09:48.377 I/PaseoDual(15459): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:09:48.377 I/PaseoDual(15459): displays reason=changed 0 count=2 {displayId=4 name=Screen-2 state=on 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 08:09:48.377 I/PaseoDual(15459): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:09:48.378 I/PaseoDual(15459): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:09:48.411 I/PaseoDual(15459): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:09:48.436 I/PaseoDual(15459): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:09:48.442 I/PaseoDual(15459): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:09:48.444 I/PaseoDual(15459): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:09:48.444 I/PaseoDual(15459): displays reason=changed 0 count=2 {displayId=4 name=Screen-2 state=on 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 08:09:48.444 I/PaseoDual(15459): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:09:48.445 I/PaseoDual(15459): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:09:48.470 I/PaseoDual(15459): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:09:48.470 I/PaseoDual(15459): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:09:48.470 I/PaseoDual(15459): displays reason=changed 4 count=2 {displayId=4 name=Screen-2 state=on 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 08:09:48.471 I/PaseoDual(15459): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:09:48.471 I/PaseoDual(15459): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:09:48.494 I/PaseoDual(15459): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:09:48.494 I/PaseoDual(15459): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:09:48.494 I/PaseoDual(15459): displays reason=changed 4 count=2 {displayId=4 name=Screen-2 state=on 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 08:09:48.495 I/PaseoDual(15459): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:09:48.495 I/PaseoDual(15459): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:10:08.276 I/PaseoDual(15459): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:10:08.276 I/PaseoDual(15459): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:10:08.276 I/PaseoDual(15459): displays reason=changed 0 count=2 {displayId=4 name=Screen-2 state=on 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 08:10:08.277 I/PaseoDual(15459): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:10:08.277 I/PaseoDual(15459): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:10:08.310 I/PaseoDual(15459): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:10:08.311 I/PaseoDual(15459): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:10:08.311 I/PaseoDual(15459): displays reason=changed 0 count=2 {displayId=4 name=Screen-2 state=on 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 08:10:08.311 I/PaseoDual(15459): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:10:08.313 I/PaseoDual(15459): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:10:08.326 I/PaseoDual(15459): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:10:08.328 I/PaseoDual(15459): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:10:08.357 I/PaseoDual(15459): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:10:08.357 I/PaseoDual(15459): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:10:08.357 I/PaseoDual(15459): displays reason=changed 4 count=2 {displayId=4 name=Screen-2 state=on 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 08:10:08.358 I/PaseoDual(15459): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:10:08.358 I/PaseoDual(15459): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:10:08.382 I/PaseoDual(15459): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:10:08.383 I/PaseoDual(15459): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:10:08.383 I/PaseoDual(15459): displays reason=changed 4 count=2 {displayId=4 name=Screen-2 state=on 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 08:10:08.383 I/PaseoDual(15459): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:10:08.384 I/PaseoDual(15459): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:10:27.675 I/PaseoDual(15459): activity resumed MainActivity topWindowFocused=false
+11-08 08:10:27.685 I/PaseoDual(15459): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:10:27.686 I/PaseoDual(15459): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:10:47.469 I/PaseoDual(15459): activity resumed MainActivity topWindowFocused=false
+11-08 08:10:47.470 I/PaseoDual(15459): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:10:47.475 I/PaseoDual(15459): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:11:07.280 I/PaseoDual(15459): activity resumed MainActivity topWindowFocused=false
+11-08 08:11:07.282 I/PaseoDual(15459): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:11:07.282 I/PaseoDual(15459): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:11:27.137 I/PaseoDual(15459): activity resumed MainActivity topWindowFocused=false
+11-08 08:11:27.138 I/PaseoDual(15459): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:11:27.139 I/PaseoDual(15459): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:11:46.960 I/PaseoDual(15459): activity resumed MainActivity topWindowFocused=false
+11-08 08:11:46.966 I/PaseoDual(15459): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:11:46.966 I/PaseoDual(15459): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:12:17.060 I/PaseoDual(16592): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:12:17.060 I/PaseoDual(16592): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:12:17.060 I/PaseoDual(16592): displays reason=enabled count=2 {displayId=4 name=Screen-2 state=on 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 08:12:17.060 I/PaseoDual(16592): keys installed screen=top previous=sh.paseo.keyboard.KeyboardWindowCallback
+11-08 08:12:17.060 I/PaseoDual(16592): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:12:17.061 I/PaseoDual(16592): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:12:17.067 I/PaseoDual(16592): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation
+11-08 08:12:17.067 I/PaseoDual(16592): surface mounted id=1 live=1 displayId=4
+11-08 08:12:17.456 I/PaseoDual(16592): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:12:17.456 I/PaseoDual(16592): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:13:04.299 I/PaseoDual(16592): activity resumed MainActivity topWindowFocused=false
+11-08 08:13:04.309 I/PaseoDual(16592): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:13:04.321 I/PaseoDual(16592): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:13:30.762 I/PaseoDual(16592): activity resumed MainActivity topWindowFocused=false
+11-08 08:13:30.766 I/PaseoDual(16592): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:13:30.767 I/PaseoDual(16592): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:19:03.458 I/PaseoDual(16592): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:19:03.459 I/PaseoDual(16592): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:19:03.459 I/PaseoDual(16592): displays reason=changed 4 count=2 {displayId=4 name=Screen-2 state=off 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 08:19:03.462 I/PaseoDual(16592): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:19:03.467 I/PaseoDual(16592): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:19:03.489 I/PaseoDual(16592): surface unmounted reason=bottom-off reason=changed 4 live=0
+11-08 08:19:03.689 I/PaseoDual(16592): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:19:03.690 I/PaseoDual(16592): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:19:03.690 I/PaseoDual(16592): displays reason=changed 4 count=2 {displayId=4 name=Screen-2 state=off 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=off 1920x1080 369dpi role=top}
+11-08 08:19:03.691 I/PaseoDual(16592): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:19:03.692 I/PaseoDual(16592): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:19:03.694 I/PaseoDual(16592): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:19:03.695 I/PaseoDual(16592): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:19:03.695 I/PaseoDual(16592): displays reason=changed 0 count=2 {displayId=4 name=Screen-2 state=off 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=off 1920x1080 369dpi role=top}
+11-08 08:19:03.698 I/PaseoDual(16592): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:19:03.700 I/PaseoDual(16592): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:19:03.924 I/PaseoDual(16592): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:19:03.925 I/PaseoDual(16592): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 08:19:03.925 I/PaseoDual(16592): displays reason=changed 0 count=2 {displayId=4 name=Screen-2 state=off 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=off 1920x1080 369dpi role=top}
+11-08 08:19:03.926 I/PaseoDual(16592): display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 08:19:03.927 I/PaseoDual(16592): display id=0 mode=1080x1920 rotation=1 bounds=1920x1080

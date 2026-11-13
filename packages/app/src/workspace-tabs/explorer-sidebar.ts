@@ -3,6 +3,8 @@ import {
   selectIsExplorerSidebarVisible,
   useWorkspaceLayoutStore,
 } from "@/stores/workspace-layout-store";
+// THOR(top-clean): In dual-screen mode, explorer sidebar show/toggle does not write store.
+import { getIsThorDualActive, shouldPreventSidebarToggle } from "@/dual-top-clean";
 import type { WorkspaceTabTarget } from "@/workspace-tabs/model";
 
 export type ExplorerSidebarView = "changes" | "files" | "pr";
@@ -32,6 +34,10 @@ export function resolveExplorerSidebarPresentation(
 export function openExplorerSidebarView(
   input: ExplorerSidebarQuery & { view: ExplorerSidebarView },
 ): void {
+  // THOR(top-clean): In dual-screen mode, do not open or reveal explorer sidebar.
+  if (shouldPreventSidebarToggle(getIsThorDualActive())) {
+    return;
+  }
   if (!input.workspaceKey) return;
   const store = useWorkspaceLayoutStore.getState();
   const paneId = showExplorerSidebar(input);
@@ -44,6 +50,10 @@ export function openExplorerSidebarView(
 }
 
 export function showExplorerSidebar(input: ExplorerSidebarQuery): string | null {
+  // THOR(top-clean): In dual-screen mode, do not write open state or show mobile explorer.
+  if (shouldPreventSidebarToggle(getIsThorDualActive())) {
+    return null;
+  }
   if (input.isCompact) {
     usePanelStore.getState().showMobileFileExplorer();
   }
@@ -67,6 +77,10 @@ export function hideExplorerSidebar(input: ExplorerSidebarQuery): void {
 }
 
 export function toggleExplorerSidebar(input: ExplorerSidebarQuery): void {
+  // THOR(top-clean): In dual-screen mode, do not toggle explorer sidebar.
+  if (shouldPreventSidebarToggle(getIsThorDualActive())) {
+    return;
+  }
   if (input.isCompact) {
     if (isExplorerSidebarOpen(input)) hideExplorerSidebar(input);
     else showExplorerSidebar(input);

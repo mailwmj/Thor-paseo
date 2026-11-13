@@ -38,6 +38,12 @@ export function ParentAgentPill({
     () => [composerPillStyles.label, styles.label, isHovered && composerPillStyles.labelActive],
     [isHovered],
   );
+  // THOR(ux-v2 P2-28): the approval takeover opens the parent from the lower conversation, which
+  // needs a stable press handler identity while the takeover re-renders.
+  const openParent = parent.open;
+  const open = useCallback(() => {
+    openParent();
+  }, [openParent]);
   const label = parent.label ?? t("subagents.parent.backToParent");
 
   return (
@@ -45,7 +51,7 @@ export function ParentAgentPill({
       testID="composer-parent-agent-pill"
       accessibilityRole="button"
       accessibilityLabel={t("subagents.parent.backTo", { label })}
-      onPress={parent.open}
+      onPress={open}
       onHoverIn={handleHoverIn}
       onHoverOut={handleHoverOut}
       style={bodyStyle}

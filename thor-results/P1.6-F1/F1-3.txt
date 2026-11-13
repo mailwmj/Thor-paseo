@@ -1,0 +1,57 @@
+############ F1-3 ############
+
+===== E1 键盘已打开时再点输入框 =====
+前置条件：点一次输入框后键盘是否打开（应为 true）:
+mCurTokenDisplayId=4
+mShowRequested=true
+mInputShown=true
+截图 -> F1-3-e1-typed-{top,bottom}.png
+点前 IME:
+mCurTokenDisplayId=4
+mShowRequested=true
+mInputShown=true
+再点后 IME:
+mCurTokenDisplayId=4
+mShowRequested=true
+mInputShown=true
+重新认领次数: 0
+0
+截图 -> F1-3-e1-retap-{top,bottom}.png
+
+===== E2 快速连点输入框 5 次（第 1 次）=====
+连点后 IME:
+mCurTokenDisplayId=4
+mShowRequested=true
+mInputShown=true
+重新认领次数: 1
+surface 重挂载行数: 0
+am_anr 行数: 0
+截图 -> F1-3-e2-1-taps-{top,bottom}.png
+
+===== E2 快速连点输入框 5 次（第 2 次）=====
+连点后 IME:
+mCurTokenDisplayId=4
+mShowRequested=true
+mInputShown=true
+重新认领次数: 1
+surface 重挂载行数: 0
+am_anr 行数: 0
+截图 -> F1-3-e2-2-taps-{top,bottom}.png
+
+===== E3 下屏 → 上屏 → 下屏 =====
+步骤 1 点下屏输入框:
+mCurTokenDisplayId=4
+mShowRequested=true
+mInputShown=true
+截图 -> F1-3-e3-step1-{top,bottom}.png
+步骤 2 点上屏空白:
+mCurTokenDisplayId=4
+mShowRequested=false
+mInputShown=false
+截图 -> F1-3-e3-step2-{top,bottom}.png
+步骤 3 再点下屏输入框:
+mCurTokenDisplayId=4
+mShowRequested=true
+mInputShown=true
+截图 -> F1-3-e3-step3-{top,bottom}.png
+mTopFocusedDisplayId: mTopFocusedDisplayId=4

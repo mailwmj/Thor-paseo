@@ -2,6 +2,11 @@ import { en, type TranslationResources } from "./en";
 import { pluginSettings } from "./plugin-settings";
 
 export const ptBR: TranslationResources = {
+  pluginCombobox: {
+    searching: "Pesquisando…",
+    empty: "Nenhum resultado",
+    failed: "Falha na pesquisa: {{message}}",
+  },
   paneFind: {
     connectionFailure:
       "Não foi possível pesquisar nesta conversa. Verifique a conexão com o host e tente novamente.",
@@ -26,7 +31,71 @@ export const ptBR: TranslationResources = {
     position: "{{current}} de {{total}}",
     total: "{{total}} correspondências",
   },
+  // THOR(i18n): Thor's cards added keys throughout this file — the lower screen's console tabs and
+  // approval labels (ux-v2 console), relative-time and usage wording (T-06), approval card titles
+  // (R1-10), the workspace menu's read/unread pair (R2-09). Upstream owns the file: regenerate
+  // rather than hand-merging, then re-check these keys.
+  console: {
+    approval: {
+      tool: {
+        runCommand: "Executar comando",
+        editFile: "Editar arquivo",
+        writeFile: "Escrever arquivo",
+        readFile: "Ler arquivo",
+        networkRequest: "Requisição de rede",
+      },
+    },
+    files: {
+      sortBy: "Ordenar por",
+      moreActions: "Ações de arquivo",
+    },
+    tabs: {
+      input: "Entrada",
+      projects: "Projetos",
+      status: "Status",
+      usage: "Uso",
+      more: "Mais",
+      files: "Arquivos",
+      newAgent: "Novo agente",
+      git: "Git",
+    },
+    git: {
+      commitsToPush: "{{count}} commits",
+      filesChanged: "{{count}} arquivos alterados",
+      commitMessageAuto: "A mensagem do commit é gerada automaticamente",
+    },
+    browser: {
+      openUrl: "Abrir URL",
+      addressPlaceholder: "devbox.example.ts.net:3000",
+      invalidAddress: "Isso não é um endereço",
+    },
+    newAgent: {
+      chooseWorkspace: "Escolher espaço de trabalho",
+    },
+    conversation: {
+      openOnTop: "Abrir na tela superior",
+    },
+    reminder: {
+      needsAnswer: "Aguardando sua resposta",
+      needsApproval: "Aguardando sua aprovação",
+      failed: "Falhou",
+      readyToReview: "Pronto para revisar",
+      more: "mais {{count}}",
+    },
+    time: {
+      now: "agora mesmo",
+      minutesAgo: "há {{count}} min",
+      hoursAgo: "há {{count}} h",
+      daysAgo: "há {{count}} d",
+    },
+  },
   common: {
+    relativeTime: {
+      justNow: "agora mesmo",
+      minutesAgo: "há {{value}} min",
+      hoursAgo: "há {{value}} h",
+      daysAgo: "há {{value}} d",
+    },
     bottomSheetBackdrop: "Fundo do painel inferior",
     back: "Voltar",
     loading: "Carregando...",
@@ -34,6 +103,7 @@ export const ptBR: TranslationResources = {
       save: "Salvar",
       back: "Voltar",
       cancel: "Cancelar",
+      confirm: "Confirmar",
       close: "Fechar",
       copy: "Copiar",
       copyLine: "Copiar linha",
@@ -117,6 +187,15 @@ export const ptBR: TranslationResources = {
     },
   },
   composer: {
+    bottom: {
+      reply: "Responder a {{agent}}",
+      sending: "Enviando",
+      sent: "Entregue ✓",
+      failed: "Falhou, toque para tentar novamente",
+      draftPlaceholder: "Primeira instrução para o novo agente…",
+      noTarget: "Sem destinatário",
+      start: "Iniciar",
+    },
     placeholders: {
       desktop: "Envie uma mensagem ao agente, marque @files ou use /commands e /skills",
       mobile: "Mensagem, @files, /commands",
@@ -375,6 +454,12 @@ export const ptBR: TranslationResources = {
       insertAndSend: "Inserir transcrição e enviar",
       failed: "Falha no ditado: {{error}}",
       failedRetry: "Falha no ditado. Toque para tentar novamente.",
+    },
+    speech: {
+      unavailable: "O reconhecimento de voz não está disponível",
+      permissionDenied: "É preciso permissão do microfone para o reconhecimento de voz",
+      noSpeech: "Nada foi ouvido",
+      network: "O reconhecimento de voz precisa de conexão de rede",
     },
     question: {
       responseFailed: "Não foi possível enviar sua resposta. Tente novamente.",
@@ -1366,6 +1451,8 @@ export const ptBR: TranslationResources = {
         copyPath: "Copiar caminho",
         copyBranchName: "Copiar nome da branch",
         rename: "Renomear workspace",
+        markAsRead: "Marcar como lido",
+        markAsUnread: "Marcar como não lido",
         pin: "Fixar no topo",
         unpin: "Desafixar",
         archive: "Arquivar",
@@ -2221,6 +2308,12 @@ export const ptBR: TranslationResources = {
       saveAccessibility: "Salvar comentário de revisão",
     },
   },
+  schedules: {
+    new: "Novo agendamento",
+    empty: {
+      title: "Nenhum agendamento ativo",
+    },
+  },
   providerUsage: {
     checkUsage: "Consultar uso",
     checkUsageHint: "Aplica-se a {{host}} em todos os dispositivos",
@@ -2269,6 +2362,8 @@ export const ptBR: TranslationResources = {
       codeReview: "Revisão de código",
       credits: "Créditos",
       monthlyCredits: "Créditos mensais",
+      balance: "Saldo",
+      granted: "Concedido",
     },
     duration: {
       days: "{{value}} d",

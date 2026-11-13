@@ -9,11 +9,22 @@ import { AdaptiveModalSheet } from "@/components/adaptive-modal-sheet";
 import { PairScanContent } from "./internal/scan";
 import { createAddHostFlow, type AddHostOptions, type AddHostSession } from "./internal/model";
 
-const Context = createContext<ReturnType<typeof createAddHostFlow> | null>(null);
+type AddHostFlow = ReturnType<typeof createAddHostFlow>;
+
+const Context = createContext<AddHostFlow | null>(null);
 
 /** Owns the flow outside screen and appearance lifetimes. Callers own success navigation. */
-export function AddHostProvider({ children }: { children: ReactNode }) {
-  const [flow] = useState(createAddHostFlow);
+export function AddHostProvider({
+  children,
+  flow: sharedFlow,
+}: {
+  children: ReactNode;
+  // THOR(cross-root-shared): 下屏是第二个 RN root，它的“更多 → 历史”页会经 `useImportSession`
+  // 调到 `useAddHost`。双屏模式下由 `sharedRootInstances` 注入上屏那个流程实例，添加主机的
+  // 弹层仍由上屏的 `AddHostFlowHost` 画；不传时每个 provider 自建流程。
+  flow?: AddHostFlow;
+}) {
+  const [flow] = useState(() => sharedFlow ?? createAddHostFlow());
   return <Context.Provider value={flow}>{children}</Context.Provider>;
 }
 

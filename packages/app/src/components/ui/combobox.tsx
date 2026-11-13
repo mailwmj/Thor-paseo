@@ -63,6 +63,7 @@ import {
 } from "@/components/adaptive-modal-sheet";
 import { FloatingSurface } from "@/components/ui/floating";
 import { useDismissKeyboardOnOpen } from "@/components/ui/keyboard-dismiss";
+import { useDismissibleOverlay } from "@/components/ui/overlay-dismissal";
 import { getOverlayRoot, OverlayLayerProvider, useOverlayLayer } from "@/lib/overlay-root";
 import { density, densityIconBox } from "@/styles/density";
 import { DensityIcon } from "@/components/ui/density-icon";
@@ -87,6 +88,8 @@ export interface ComboboxProps {
   }) => ReactElement;
   onSearchQueryChange?: (query: string) => void;
   searchable?: boolean;
+  /** The caller answers the search query itself, so the options are shown as given. */
+  remoteSearch?: boolean;
   placeholder?: string;
   searchPlaceholder?: string;
   emptyText?: string;
@@ -133,6 +136,17 @@ export interface ComboboxProps {
   keepOpenOnSelect?: boolean;
   anchorRef: React.RefObject<View | null>;
   children?: ReactNode;
+  /**
+   * Form factor of the surface the picker belongs to. The lower screen passes its own measure: the
+   * shared window breakpoint reports the upper display, which would pick the desktop popover and
+   * its `Modal` (that opens on the upper window).
+   */
+  isCompactLayout?: boolean;
+}
+
+/** A surface may measure itself as compact even when the shared window breakpoint says wide. */
+function resolveSurfaceCompact(override: boolean | undefined, windowCompact: boolean): boolean {
+  return override ?? windowCompact;
 }
 
 function resolveControlledOpen(
@@ -1280,6 +1294,10 @@ function DesktopComboboxBody(props: DesktopBodyProps): ReactElement | null {
   );
 }
 
+function filtersLocally(input: { searchable: boolean; remoteSearch?: boolean }): boolean {
+  return input.searchable && !input.remoteSearch;
+}
+
 export function Combobox({
   options,
   value,
@@ -1287,6 +1305,7 @@ export function Combobox({
   renderOption,
   onSearchQueryChange,
   searchable = true,
+  remoteSearch,
   placeholder,
   searchPlaceholder,
   emptyText,
@@ -1313,13 +1332,15 @@ export function Combobox({
   keepOpenOnSelect = false,
   anchorRef,
   children,
+  isCompactLayout,
 }: ComboboxProps): ReactElement | null {
   const { t } = useTranslation();
   const { theme } = useUnistyles();
   const resolvedPlaceholder = placeholder ?? t("common.placeholders.search");
   const resolvedEmptyText = emptyText ?? t("common.empty.noOptionsMatchSearch");
   const resolvedTitle = title ?? t("common.actions.select");
-  const isMobile = useIsCompactFormFactor();
+  // THOR(bottom-overlays): the lower screen's own measure picks the sheet over the window's.
+  const isMobile = resolveSurfaceCompact(isCompactLayout, useIsCompactFormFactor());
   const active = useRetainedPanelActive();
   const floatingLayer = useOverlayLayer("floating");
   const titleColor = theme.colors.foreground;
@@ -1362,6 +1383,7 @@ export function Combobox({
   useEffect(() => {
     if (!active && isOpen) handleClose();
   }, [active, isOpen, handleClose]);
+  useDismissibleOverlay(isOpen, handleClose);
 
   useResetSearchOnOpen(isOpen, setSearchQueryWithCallback, bumpSearchResetKey);
 
@@ -1446,7 +1468,7 @@ export function Combobox({
       buildVisibleComboboxOptions({
         options,
         searchQuery,
-        searchable,
+        searchable: filtersLocally({ searchable, remoteSearch }),
         allowCustomValue,
         customValuePrefix,
         customValueDescription,
@@ -1458,6 +1480,7 @@ export function Combobox({
       customValueKind,
       customValuePrefix,
       options,
+      remoteSearch,
       searchQuery,
       searchable,
     ],

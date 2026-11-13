@@ -1,0 +1,14 @@
+=== V3 回归：下屏点亮后一轮合盖→开盖（APK 37b14467… / e74852d58）===
+11-08 21:18:49.566 I/PaseoDual(31368): surface resumed reason=bottom-panel generation=5
+11-08 21:18:49.568 I/PaseoDual(31368): key routing dual=true reason=state observed=1
+11-08 21:18:49.570 I/PaseoDual(31368): state reason=bottom-panel mounted=true displayOn=true foreground=true generation=5
+11-08 21:18:49.572 I/ReactNativeJS(31368): PaseoDual: state reason=bottom-panel active=true mounted=true displayOn=true foreground=true displayId=4 epoch=5
+11-08 21:18:55.700 I/PaseoDual(31368): surface suspended reason=activity-stopped generation=5 live=1
+11-08 21:18:55.701 I/PaseoDual(31368): key routing dual=false reason=state observed=1
+11-08 21:18:55.701 I/PaseoDual(31368): state reason=activity-stopped mounted=true displayOn=true foreground=false generation=5
+11-08 21:18:55.704 I/ReactNativeJS(31368): PaseoDual: state reason=activity-stopped active=false mounted=true displayOn=true foreground=false displayId=4 epoch=5
+11-08 21:19:00.565 I/PaseoDual(31368): state reason=activity-started mounted=true displayOn=true foreground=true generation=5
+11-08 21:19:00.565 I/ReactNativeJS(31368): PaseoDual: state reason=activity-started active=true mounted=true displayOn=true foreground=true displayId=4 epoch=5
+11-08 21:19:00.568 I/PaseoDual(31368): surface resumed reason=activity-resumed generation=5
+11-08 21:19:00.568 I/PaseoDual(31368): key routing dual=true reason=state observed=1
+PRESENTATION 窗口数: 1

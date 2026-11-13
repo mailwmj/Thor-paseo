@@ -1,0 +1,304 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { SpeechErrorCode, SpeechHandlers } from "../native-contract";
+import { thorFocus } from "../focus/focus-store";
+import { useBottomApprovalStore } from "../console/approval/bottom-approval-store";
+
+/**
+ * The session is a wire between native and one text box: native says what was heard, the box shows
+ * it. Native is mocked so the test states what the engine reported, not how it reported it.
+ */
+const mocks = vi.hoisted(() => ({
+  supported: true,
+  /** What native answers `startSpeech` with: `false` means nothing started. */
+  startResult: true,
+  handlers: null as SpeechHandlers | null,
+  start: 0,
+  stop: 0,
+  cancel: 0,
+}));
+
+vi.mock("../native", () => ({
+  isSpeechSupported: () => mocks.supported,
+  subscribeSpeech: (handlers: SpeechHandlers) => {
+    mocks.handlers = handlers;
+    return () => {
+      mocks.handlers = null;
+    };
+  },
+  startSpeech: () => {
+    mocks.start += 1;
+    return Promise.resolve(mocks.startResult);
+  },
+  stopSpeech: () => {
+    mocks.stop += 1;
+  },
+  cancelSpeech: () => {
+    mocks.cancel += 1;
+  },
+}));
+
+import {
+  cancelSpeechSession,
+  isSpeechListening,
+  registerSpeechSink,
+  startSpeechSession,
+  stopSpeechSession,
+  subscribeSpeechListening,
+} from "./speech-session";
+
+function engine(): SpeechHandlers {
+  const handlers = mocks.handlers;
+  if (!handlers) throw new Error("the session did not subscribe to native speech");
+  return handlers;
+}
+
+/** A text box: the whole text and a caret, exactly what the session is allowed to touch. */
+function createBox(text: string, caret = text.length) {
+  let state = { text, caret };
+  const errors: SpeechErrorCode[] = [];
+  const unregister = registerSpeechSink(
+    {
+      read: () => state,
+      write: (next, nextCaret) => {
+        state = { text: next, caret: nextCaret };
+      },
+    },
+    (code) => errors.push(code),
+  );
+  boxes.push(unregister);
+  return {
+    read: () => state,
+    errors,
+    unregister,
+    /** The user typing in the box: the session has to treat this text as theirs. */
+    type: (nextText: string, nextCaret: number) => {
+      state = { text: nextText, caret: nextCaret };
+    },
+  };
+}
+
+/** Every box a test registered, so a test that fails mid-way cannot leave a sink behind. */
+const boxes: Array<() => void> = [];
+
+afterEach(() => {
+  thorFocus.reset();
+  useBottomApprovalStore.getState().publish(null);
+  boxes.splice(0).forEach((unregister) => unregister());
+  // A test that fails mid-session must not leave the next one listening.
+  cancelSpeechSession();
+  mocks.supported = true;
+  mocks.startResult = true;
+  mocks.start = 0;
+  mocks.stop = 0;
+  mocks.cancel = 0;
+});
+
+/** Lets the promise a start returns settle. */
+async function settle(): Promise<void> {
+  await Promise.resolve();
+  await Promise.resolve();
+}
+
+describe("speech session", () => {
+  it("cancels immediately on a focus trap and ignores late recognition", () => {
+    const box = createBox("before");
+    expect(startSpeechSession()).toBe(true);
+    thorFocus.openTrap("card");
+    expect(mocks.cancel).toBe(1);
+    expect(isSpeechListening()).toBe(false);
+    engine().onPartial({ text: "late" });
+    expect(box.read().text).toBe("before");
+    expect(startSpeechSession()).toBe(false);
+    thorFocus.closeTrap("card");
+    expect(startSpeechSession()).toBe(true);
+  });
+
+  it("cancels when an approval becomes visible", () => {
+    createBox("before");
+    expect(startSpeechSession()).toBe(true);
+    useBottomApprovalStore.setState({ current: { item: {} as never, position: 1, total: 1 } });
+    expect(mocks.cancel).toBe(1);
+    expect(isSpeechListening()).toBe(false);
+    expect(startSpeechSession()).toBe(false);
+  });
+
+  it("cancels the old session when the active editor changes", () => {
+    const oldBox = createBox("old");
+    expect(startSpeechSession()).toBe(true);
+    const newBox = createBox("new");
+    engine().onResult({ text: "late" });
+    expect(oldBox.read().text).toBe("old");
+    expect(newBox.read().text).toBe("new");
+    expect(isSpeechListening()).toBe(false);
+  });
+
+  it("cancels and ignores late results when the editor unmounts", () => {
+    const box = createBox("before");
+    expect(startSpeechSession()).toBe(true);
+    box.unregister();
+    engine().onResult({ text: "late" });
+    expect(box.read().text).toBe("before");
+    expect(isSpeechListening()).toBe(false);
+    expect(startSpeechSession()).toBe(false);
+  });
+  it("writes partial results and replaces them with the final one", () => {
+    const box = createBox("reply: ", 7);
+    expect(startSpeechSession()).toBe(true);
+    engine().onPartial({ text: "send" });
+    expect(box.read()).toStrictEqual({ text: "reply: send", caret: 11 });
+    engine().onPartial({ text: "send it" });
+    expect(box.read()).toStrictEqual({ text: "reply: send it", caret: 14 });
+    engine().onResult({ text: "send it now" });
+    expect(box.read()).toStrictEqual({ text: "reply: send it now", caret: 18 });
+    engine().onEnd();
+    expect(isSpeechListening()).toBe(false);
+    box.unregister();
+  });
+
+  it("starts and stops with the press without touching the text", () => {
+    const box = createBox("hello", 5);
+    startSpeechSession();
+    stopSpeechSession();
+    expect(mocks.start).toBe(1);
+    expect(mocks.stop).toBe(1);
+    expect(box.read()).toStrictEqual({ text: "hello", caret: 5 });
+    engine().onEnd();
+    box.unregister();
+  });
+
+  it("keeps the box's own text when the engine reports an error", () => {
+    const box = createBox("untouched", 9);
+    startSpeechSession();
+    engine().onError({ code: "no-speech" });
+    expect(box.read()).toStrictEqual({ text: "untouched", caret: 9 });
+    expect(box.errors).toStrictEqual(["no-speech"]);
+    expect(isSpeechListening()).toBe(false);
+    box.unregister();
+  });
+
+  it("keeps a half-heard sentence instead of throwing it away", () => {
+    const box = createBox("", 0);
+    startSpeechSession();
+    engine().onPartial({ text: "打开文件" });
+    engine().onError({ code: "network" });
+    expect(box.read()).toStrictEqual({ text: "打开文件", caret: 4 });
+    expect(box.errors).toStrictEqual(["network"]);
+    box.unregister();
+  });
+
+  it("keeps the words a cancelled session already wrote, and adds nothing", () => {
+    const box = createBox("keep me", 7);
+    startSpeechSession();
+    engine().onPartial({ text: " and this" });
+    expect(box.read().text).toBe("keep me and this");
+    cancelSpeechSession();
+    // What was said is the user's text now; cancelling ends the session, it does not edit the box.
+    expect(box.read()).toStrictEqual({ text: "keep me and this", caret: 16 });
+    expect(mocks.cancel).toBe(1);
+    expect(isSpeechListening()).toBe(false);
+    box.unregister();
+  });
+
+  it("does not start without a box to talk into", () => {
+    expect(startSpeechSession()).toBe(false);
+    expect(mocks.start).toBe(0);
+  });
+
+  it("reports a build without the recognizer instead of pretending to listen", () => {
+    const box = createBox("", 0);
+    mocks.supported = false;
+    expect(startSpeechSession()).toBe(false);
+    // A build without the recognizer is not a failure to read about: the mic falls back to the app's
+    // own dictation, which is what the caller does with `false`.
+    expect(box.errors).toStrictEqual([]);
+    expect(isSpeechListening()).toBe(false);
+    box.unregister();
+  });
+
+  it("ends a session native refused to start, instead of leaving the mic on", async () => {
+    const box = createBox("", 0);
+    mocks.startResult = false;
+    expect(startSpeechSession()).toBe(true);
+    await settle();
+    expect(isSpeechListening()).toBe(false);
+    expect(box.errors).toStrictEqual(["unknown"]);
+    // The next press starts a fresh session: the refusal did not lock the session up.
+    mocks.startResult = true;
+    expect(startSpeechSession()).toBe(true);
+    engine().onEnd();
+    box.unregister();
+  });
+
+  it("does not hijack the session while the last sentence is still finishing", () => {
+    const box = createBox("", 0);
+    startSpeechSession();
+    stopSpeechSession();
+    // The engine has not sent its final result yet; a second press must not start on top of it.
+    expect(startSpeechSession()).toBe(false);
+    expect(mocks.start).toBe(1);
+    engine().onResult({ text: "第一句" });
+    engine().onEnd();
+    expect(box.read()).toStrictEqual({ text: "第一句", caret: 3 });
+    // Once the sentence is over, the next press talks again.
+    expect(startSpeechSession()).toBe(true);
+    engine().onEnd();
+    box.unregister();
+  });
+
+  it("keeps the words when the box is unregistered after a result", () => {
+    const box = createBox("", 0);
+    startSpeechSession();
+    engine().onResult({ text: "说了话" });
+    // The composer goes away before the engine's end arrives (a tab switch, the panel closing).
+    box.unregister();
+    expect(box.read()).toStrictEqual({ text: "说了话", caret: 3 });
+  });
+
+  it("keeps what the user typed after its own words while it was listening", () => {
+    const box = createBox("", 0);
+    startSpeechSession();
+    engine().onPartial({ text: "打开" });
+    expect(box.read()).toStrictEqual({ text: "打开", caret: 2 });
+    // The user typed after the partial. The session may only ever replace its own words, so the
+    // typed text survives the next partial instead of being swallowed.
+    box.type("打开文件", 4);
+    engine().onPartial({ text: "打开文档" });
+    expect(box.read()).toStrictEqual({ text: "打开文档文件", caret: 4 });
+    engine().onEnd();
+    box.unregister();
+  });
+
+  it("stops rewriting in place once the user edited inside its words", () => {
+    const box = createBox("", 0);
+    startSpeechSession();
+    engine().onPartial({ text: "打开" });
+    // Edited inside the run: nothing there is safely ours any more, so the next partial goes in at
+    // the caret and deletes nothing.
+    box.type("打X开", 2);
+    engine().onPartial({ text: "打开文档" });
+    expect(box.read()).toStrictEqual({ text: "打X打开文档开", caret: 6 });
+    engine().onEnd();
+    box.unregister();
+  });
+
+  it("ends silently when the session was interrupted from outside", () => {
+    const box = createBox("", 0);
+    startSpeechSession();
+    engine().onError({ code: "interrupted" });
+    // Being backgrounded or losing the microphone is not a failure the user reads about.
+    expect(box.errors).toStrictEqual([]);
+    expect(isSpeechListening()).toBe(false);
+    box.unregister();
+  });
+
+  it("tells the mic when a session starts and ends", () => {
+    const box = createBox("", 0);
+    const seen: boolean[] = [];
+    const unsubscribe = subscribeSpeechListening(() => seen.push(isSpeechListening()));
+    startSpeechSession();
+    engine().onEnd();
+    expect(seen).toStrictEqual([true, false]);
+    unsubscribe();
+    box.unregister();
+  });
+});

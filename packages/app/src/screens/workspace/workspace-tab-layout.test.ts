@@ -12,6 +12,7 @@ import {
   selectWorkspaceChrome,
   computeWorkspaceTabLayout,
   retainWorkspaceTabMeasuredWidth,
+  shouldShowTabCloseControl,
 } from "@/screens/workspace/workspace-tab-layout";
 
 const metrics = {
@@ -81,6 +82,37 @@ describe("computeWorkspaceTabLayout", () => {
     expect(result.requiresHorizontalScrollFallback).toBe(false);
     expect(result.items.map((item) => item.width)).toEqual([132, 102, 82]);
     expect(result.items.every((item) => item.showLabel)).toBe(true);
+  });
+
+  // THOR(ux-v2 U-02): the selected top tab is wider in dual-screen mode.
+  it("lets only the selected chip grow to its wider dual-screen cap", () => {
+    const dualMetrics = { ...metrics, activeTabMaxWidth: 280, activeTabIndex: 1 };
+    const fitted = computeWorkspaceTabLayout({
+      viewportWidth: 1200,
+      tabLabelWidths: [280, 280, 280],
+      metrics: dualMetrics,
+      compact: false,
+    });
+    expect(fitted.items.map((item) => item.width)).toEqual([160, 280, 160]);
+
+    const squeezed = computeWorkspaceTabLayout({
+      viewportWidth: 620,
+      tabLabelWidths: [280, 280, 280],
+      metrics: dualMetrics,
+      compact: false,
+    });
+    expect(squeezed.requiresHorizontalScrollFallback).toBe(false);
+    expect(squeezed.items.map((item) => item.width)).toEqual([131, 214, 131]);
+  });
+
+  it("keeps every chip on the plain cap when no selected-cap is supplied", () => {
+    const result = computeWorkspaceTabLayout({
+      viewportWidth: 1200,
+      tabLabelWidths: [280, 280, 280],
+      metrics: { ...metrics, activeTabIndex: 1 },
+      compact: false,
+    });
+    expect(result.items.map((item) => item.width)).toEqual([160, 160, 160]);
   });
 
   it("caps long tabs at the maximum width", () => {
@@ -250,6 +282,40 @@ describe("resolveWorkspaceTabChipBackdrop", () => {
     }
   });
 
+  it("climbs one step for the selected chip in dual-screen mode, where the rail names it", () => {
+    expect(
+      resolveWorkspaceTabChipBackdrop({
+        rail: "surface",
+        isActiveFocused: true,
+        isFilled: true,
+        isDualActive: true,
+      }),
+    ).toBe("surface3");
+    for (const [, theme] of Object.entries(themes)) {
+      expect(theme.colors.surface3).not.toBe(theme.colors.surface2);
+      expect(theme.colors.surface3).not.toBe(theme.colors.surface0);
+    }
+  });
+
+  it("keeps the sidebar rail and the hovered chip on their own rungs", () => {
+    expect(
+      resolveWorkspaceTabChipBackdrop({
+        rail: "sidebar",
+        isActiveFocused: true,
+        isFilled: true,
+        isDualActive: true,
+      }),
+    ).toBe("surfaceSidebarSelected");
+    expect(
+      resolveWorkspaceTabChipBackdrop({
+        rail: "surface",
+        isActiveFocused: false,
+        isFilled: true,
+        isDualActive: true,
+      }),
+    ).toBe("surface1");
+  });
+
   it("rests on the rail surface when the chip is neither active nor hovered", () => {
     expect(
       resolveWorkspaceTabChipBackdrop({ rail: "sidebar", isActiveFocused: false, isFilled: false }),
@@ -292,4 +358,33 @@ it("gives the tab switcher a readable popover width independent of its 16pt coun
     availableHeight: 600,
   }) as Array<{ minWidth?: number }>;
   expect(frame[0].minWidth).toBeGreaterThanOrEqual(320);
+});
+
+// THOR(ux-v2 R2-08): the chip keeps room for the ellipsis and the close control.
+describe("tab chip close control", () => {
+  // R2-08: the top rail is a native surface, where the control is always drawn — that is why the
+  // label has to stop in front of it instead of fading out underneath.
+  const base = {
+    showCloseButton: true,
+    isHovered: false,
+    isNative: false,
+    isCompact: false,
+    isClosingTab: false,
+  };
+
+  it("draws the control on a native surface without waiting for hover", () => {
+    expect(shouldShowTabCloseControl({ ...base, isNative: true })).toBe(true);
+  });
+
+  it("draws the control under the pointer on the web", () => {
+    expect(shouldShowTabCloseControl(base)).toBe(false);
+    expect(shouldShowTabCloseControl({ ...base, isHovered: true })).toBe(true);
+    expect(shouldShowTabCloseControl({ ...base, isClosingTab: true })).toBe(true);
+  });
+
+  it("keeps the control off when the layout gives the chip no close button", () => {
+    expect(shouldShowTabCloseControl({ ...base, showCloseButton: false, isNative: true })).toBe(
+      false,
+    );
+  });
 });

@@ -1,0 +1,7 @@
+--------- beginning of main
+11-08 04:16:57.689 30349 30349 I PaseoDual: display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 04:16:57.690 30349 30349 I PaseoDual: display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 04:16:57.690 30349 30349 I PaseoDual: displays reason=enabled count=2 {displayId=4 name=Screen-2 state=on 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 04:16:57.690 30349 30349 I PaseoDual: display id=4 mode=1080x1240 rotation=1 bounds=1920x1080
+11-08 04:16:57.690 30349 30349 I PaseoDual: display id=0 mode=1080x1920 rotation=1 bounds=1920x1080
+11-08 04:16:57.697 30349 30349 I PaseoDual: surface mounted id=1 live=1 displayId=4

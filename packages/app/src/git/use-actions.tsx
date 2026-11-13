@@ -316,10 +316,23 @@ function useWorkspaceScreenArchiveController({
   };
 }
 
-export function useGitActions({ serverId, cwd, icons }: UseGitActionsInput): UseGitActionsResult {
+export function useGitActions(input: UseGitActionsInput): UseGitActionsResult {
+  const activeWorkspaceSelection = useActiveWorkspaceSelection();
+  return useGitActionsController({ ...input, activeWorkspaceSelection });
+}
+
+// THOR(git-console): the body of `useGitActions` without the route read, so the lower screen
+// (no Router context) can pass the selection the upper screen published.
+export function useGitActionsController({
+  serverId,
+  cwd,
+  icons,
+  activeWorkspaceSelection,
+}: UseGitActionsInput & {
+  activeWorkspaceSelection: ActiveWorkspaceSelection | null;
+}): UseGitActionsResult {
   const { t } = useTranslation();
   const toast = useToast();
-  const activeWorkspaceSelection = useActiveWorkspaceSelection();
   const [postShipArchiveSuggested, setPostShipArchiveSuggested] = useState(false);
   const [shipDefault, setShipDefault] = useState<"merge" | "pr">("pr");
 

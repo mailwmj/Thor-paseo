@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 
 export type LucideIcon = ComponentType<{
   size?: number;
@@ -7,6 +7,9 @@ export type LucideIcon = ComponentType<{
 }>;
 
 const StubIcon: LucideIcon = () => null;
+
+/** The real provider only publishes a stroke width; nothing in a test reads it. */
+export const LucideProvider = ({ children }: { children?: ReactNode }) => children ?? null;
 
 export const Activity = StubIcon;
 export const AlertTriangle = StubIcon;
@@ -22,6 +25,7 @@ export const AudioLines = StubIcon;
 export const Blocks = StubIcon;
 export const Bot = StubIcon;
 export const Brain = StubIcon;
+export const CalendarClock = StubIcon;
 export const Check = StubIcon;
 export const CheckCircle = StubIcon;
 export const CheckCircle2 = StubIcon;
@@ -31,12 +35,15 @@ export const ChevronRight = StubIcon;
 export const CircleAlert = StubIcon;
 export const CircleCheck = StubIcon;
 export const CircleDot = StubIcon;
+// THOR(lower-tabs): the usage and "more" console tabs use the upstream sidebar icons.
+export const CircleGauge = StubIcon;
 export const CircleSlash = StubIcon;
 export const CircleX = StubIcon;
 export const ClipboardPaste = StubIcon;
 export const Copy = StubIcon;
 export const CornerDownLeft = StubIcon;
 export const Download = StubIcon;
+export const Ellipsis = StubIcon;
 export const ExternalLink = StubIcon;
 export const Eye = StubIcon;
 export const EyeOff = StubIcon;
@@ -46,6 +53,7 @@ export const Folder = StubIcon;
 export const FolderPlus = StubIcon;
 export const FolderTree = StubIcon;
 export const Gift = StubIcon;
+export const Gamepad2 = StubIcon;
 export const GitBranch = StubIcon;
 export const GitCommitHorizontal = StubIcon;
 export const GitMerge = StubIcon;
@@ -65,6 +73,7 @@ export const Link = StubIcon;
 export const Link2 = StubIcon;
 export const MessageSquare = StubIcon;
 export const MessageSquarePlus = StubIcon;
+export const MessageCircleQuestion = StubIcon;
 export const Mic = StubIcon;
 export const MicOff = StubIcon;
 export const Monitor = StubIcon;
@@ -95,6 +104,7 @@ export const Settings2 = StubIcon;
 export const ShieldAlert = StubIcon;
 export const ShieldCheck = StubIcon;
 export const ShieldOff = StubIcon;
+export const ShieldQuestion = StubIcon;
 export const ShieldQuestionMark = StubIcon;
 export const Smartphone = StubIcon;
 export const Split = StubIcon;
@@ -113,7 +123,21 @@ export const Wrench = StubIcon;
 export const X = StubIcon;
 export const XCircle = StubIcon;
 export const Code = StubIcon;
+export const Maximize = StubIcon;
 export const Maximize2 = StubIcon;
 export const Workflow = StubIcon;
 export const ZoomIn = StubIcon;
 export const ZoomOut = StubIcon;
+export const ListTodo = StubIcon;
+export const Shield = StubIcon;
+export const ShieldEllipsis = StubIcon;
+export const ShieldPlus = StubIcon;
+export const Zap = StubIcon;
+export const CheckSquare = StubIcon;
+export const Circle = StubIcon;
+export const FileSymlink = StubIcon;
+export const MessageSquareCode = StubIcon;
+export const MicVocal = StubIcon;
+export const Scissors = StubIcon;
+export const Sparkles = StubIcon;
+export const TriangleAlertIcon = StubIcon;

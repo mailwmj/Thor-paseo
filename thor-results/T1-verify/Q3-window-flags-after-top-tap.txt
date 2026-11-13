@@ -1,0 +1,12 @@
+  Display: mDisplayId=4 (organized)
+  mCurrentFocus=Window{882731a u0 sh.paseo.debug}
+  Display: mDisplayId=0 (organized)
+  mCurrentFocus=null
+  Window #13 Window{4fe61b2 u0 sh.paseo.debug/sh.paseo.debug.MainActivity}:
+    mDisplayId=0 rootTaskId=105 mSession=Session{5d32f8b 14033:u0a10128} mClient=android.os.BinderProxy@e2497bd
+      fl=NOT_FOCUSABLE LAYOUT_IN_SCREEN LAYOUT_INSET_DECOR SPLIT_TOUCH HARDWARE_ACCELERATED DRAWS_SYSTEM_BAR_BACKGROUNDS
+      pfl=NO_MOVE_ANIMATION FORCE_DRAW_STATUS_BAR_BACKGROUND USE_BLAST FIT_INSETS_CONTROLLED
+  Window #20 Window{882731a u0 sh.paseo.debug}:
+    mDisplayId=4 rootTaskId=52 mSession=Session{5d32f8b 14033:u0a10128} mClient=android.os.BinderProxy@161edc5
+      fl=NOT_TOUCH_MODAL LAYOUT_IN_SCREEN FULLSCREEN LAYOUT_INSET_DECOR SPLIT_TOUCH HARDWARE_ACCELERATED DRAWS_SYSTEM_BAR_BACKGROUNDS
+      pfl=NO_MOVE_ANIMATION FORCE_DRAW_STATUS_BAR_BACKGROUND USE_BLAST FIT_INSETS_CONTROLLED

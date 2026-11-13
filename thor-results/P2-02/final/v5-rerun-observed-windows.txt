@@ -1,0 +1,13 @@
+=== V5 回归：10 次 HOME（APK 37b14467… / e74852d58）===
+11-08 21:16:35.427 I/PaseoDual(31368): activity resumed MainActivity observed=0 topWindowFocused=false
+11-08 21:16:42.437 I/PaseoDual(31368): activity resumed MainActivity observed=0 topWindowFocused=false
+11-08 21:16:45.735 I/PaseoDual(31368): activity resumed MainActivity observed=0 topWindowFocused=false
+11-08 21:16:49.031 I/PaseoDual(31368): activity resumed MainActivity observed=0 topWindowFocused=false
+11-08 21:16:52.332 I/PaseoDual(31368): activity resumed MainActivity observed=0 topWindowFocused=false
+11-08 21:16:55.640 I/PaseoDual(31368): activity resumed MainActivity observed=0 topWindowFocused=false
+11-08 21:16:58.948 I/PaseoDual(31368): activity resumed MainActivity observed=0 topWindowFocused=false
+11-08 21:17:02.249 I/PaseoDual(31368): activity resumed MainActivity observed=0 topWindowFocused=false
+11-08 21:17:05.551 I/PaseoDual(31368): activity resumed MainActivity observed=0 topWindowFocused=false
+11-08 21:17:08.859 I/PaseoDual(31368): activity resumed MainActivity observed=0 topWindowFocused=false
+11-08 21:17:12.179 I/PaseoDual(31368): activity resumed MainActivity observed=0 topWindowFocused=false
+PRESENTATION 窗口数: 1

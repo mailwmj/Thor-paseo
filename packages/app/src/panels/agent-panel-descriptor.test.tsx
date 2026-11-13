@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { buildAgentDescriptor, resolveAgentLabel } from "@/agent-presentation";
 import { i18n } from "@/i18n/i18next";
-import { buildDraftPanelDescriptor } from "@/panels/draft-panel-descriptor";
+import {
+  buildDraftPanelDescriptor,
+  formatDraftWorkspaceIdentity,
+} from "@/panels/draft-panel-descriptor";
+import type { WorkspaceDescriptor } from "@/stores/session-store";
 
 function TestIcon() {
   return null;
@@ -42,6 +46,81 @@ describe("buildDraftPanelDescriptor", () => {
       titleState: "ready",
       statusBucket: null,
     });
+  });
+
+  it("names the workspace a draft is created in", () => {
+    // THOR(new-agent-draft): P2-UX D3 — the draft says where it will land.
+    const descriptor = buildDraftPanelDescriptor({
+      isCreating: false,
+      icon: TestIcon,
+      workspaceIdentity: "PaseoCore/main",
+    });
+
+    expect(descriptor).toMatchObject({
+      label: "New Agent @ PaseoCore/main",
+      subtitle: "New Agent @ PaseoCore/main",
+      tooltip: "New Agent @ PaseoCore/main",
+    });
+  });
+
+  it("ignores a blank workspace identity", () => {
+    const descriptor = buildDraftPanelDescriptor({
+      isCreating: false,
+      icon: TestIcon,
+      workspaceIdentity: "   ",
+    });
+
+    expect(descriptor.label).toBe("New Agent");
+  });
+
+  it("names a draft's workspace the way the sidebar names it", () => {
+    function workspace(overrides: Partial<WorkspaceDescriptor>): WorkspaceDescriptor {
+      return {
+        id: "ws-1",
+        projectId: "proj-1",
+        projectDisplayName: "PaseoCore",
+        projectRootPath: "/repo/p1",
+        workspaceDirectory: "/repo/p1/feature-x",
+        projectKind: "git",
+        workspaceKind: "worktree",
+        name: "feature-x",
+        status: "done",
+        statusEnteredAt: null,
+        archivingAt: null,
+        diffStat: null,
+        scripts: [],
+        createdAt: null,
+        lastUserMessageAt: null,
+        ...overrides,
+      };
+    }
+
+    // THOR(new-agent-draft): project name first, then the workspace's own name.
+    expect(formatDraftWorkspaceIdentity(workspace({}))).toBe("PaseoCore/feature-x");
+
+    // A renamed project wins, exactly as in the sidebar row.
+    expect(
+      formatDraftWorkspaceIdentity(workspace({ projectCustomName: "Core", name: "main" })),
+    ).toBe("Core/main");
+
+    // THOR(ux-v2 R1-17): once git reports the checkout, that branch is what the agent lands on —
+    // the workspace's name is the branch it was created from and can be out of date.
+    expect(
+      formatDraftWorkspaceIdentity(
+        workspace({
+          name: "feature-x",
+          gitRuntime: {
+            currentBranch: "main",
+            remoteUrl: null,
+            isPaseoOwnedWorktree: true,
+            isDirty: false,
+            aheadBehind: null,
+            aheadOfOrigin: null,
+            behindOfOrigin: null,
+          },
+        }),
+      ),
+    ).toBe("PaseoCore/main");
   });
 
   it("uses the active language for draft descriptor chrome", async () => {

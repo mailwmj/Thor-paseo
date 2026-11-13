@@ -32,6 +32,10 @@ interface ComposerViewportProps extends ViewProps {
   bottomInset?: number;
   keyboardGap?: number;
   centered?: boolean;
+  /** Epoch of the window this viewport belongs to; a rebuild starts the measurements over. */
+  surfaceGeneration?: number;
+  /** See `ComposerGeometry.retainKeyboardReserve`. */
+  retainKeyboardReserve?: boolean;
 }
 
 /** Measure the stationary space below the header, outside keyboard translation. */
@@ -41,6 +45,8 @@ function ComposerViewport({
   bottomInset = 0,
   keyboardGap = 0,
   centered = false,
+  surfaceGeneration = 0,
+  retainKeyboardReserve,
   ...props
 }: ComposerViewportProps) {
   const measuredHeight = useSharedValue(0);
@@ -54,6 +60,8 @@ function ComposerViewport({
       keyboardShift: layoutShift.value,
       keyboardGap,
       centered,
+      generation: surfaceGeneration,
+      retainKeyboardReserve,
     }),
     (geometry) => {
       if (geometry.height <= 0) return;
@@ -80,15 +88,22 @@ function ComposerViewport({
 function ComposerViewportContent({
   style,
   fullscreen = false,
+  compactLayout,
+  capacityFraction,
   ...props
-}: ViewProps & { fullscreen?: boolean }) {
-  const compact = useIsCompactFormFactor();
+}: ViewProps & { fullscreen?: boolean; compactLayout?: boolean; capacityFraction?: number }) {
+  const windowCompact = useIsCompactFormFactor();
+  const compact = compactLayout ?? windowCompact;
   const sizing = useContext(ViewportSizing);
   if (!sizing) throw new Error("ComposerViewportContent requires ComposerViewport");
   const constraint = useAnimatedStyle(() => ({
     // Only viewport changes and keyboard start/end events trigger layout. Motion
     // stays in KeyboardTranslateView and never changes this constraint per frame.
-    maxHeight: resolveComposerSlotCapacity(sizing.value, { compact, fullscreen }),
+    maxHeight: resolveComposerSlotCapacity(sizing.value, {
+      compact,
+      fullscreen,
+      fraction: capacityFraction,
+    }),
   }));
 
   return (
@@ -123,6 +138,30 @@ interface ComposerDockProps {
    * surface stops translating. The screen that owns the chrome hides it.
    */
   fullscreen?: boolean;
+  // THOR(bottom-composer): Dock capacity follows the window containing the editor.
+  compactLayout?: boolean;
+  /**
+   * THOR(terminal-composer): the share of the dock capacity this slot may take. The upper-screen
+   * terminal's key bar plus line editor is fixed-height chrome with no conversation above it to
+   * keep room for, so a terminal target takes the whole capacity instead of the compact 60%.
+   */
+  capacityFraction?: number;
+  /**
+   * THOR(ux-v2) R1-07: the distance from the composer's frame to the screen's bottom edge, which
+   * is also the gap it keeps above the keyboard. The lower screen asks for 8dp; the upper window
+   * leaves it to the upstream spacing.
+   */
+  bottomSpacing?: number;
+  /**
+   * THOR(ux-v2 R2-01): epoch of the window this dock lives in. A rebuilt lower surface measures its
+   * viewport and keyboard reserve again instead of reusing the previous one's numbers.
+   */
+  surfaceGeneration?: number;
+  /**
+   * THOR(ux-v2 R2-01): whether a closed keyboard keeps its reserve. The lower screen must not: see
+   * `ComposerGeometry.retainKeyboardReserve`. Defaults to the upstream behaviour.
+   */
+  retainKeyboardReserve?: boolean;
 }
 
 /** The stationary viewport, translated surface, and bounded composer are one owner. */
@@ -130,13 +169,18 @@ export function ComposerDock({
   children: [content, composer, overlay],
   centered = false,
   fullscreen = false,
+  compactLayout,
+  capacityFraction,
+  bottomSpacing,
+  surfaceGeneration = 0,
+  retainKeyboardReserve,
 }: ComposerDockProps) {
   const insets = useSafeAreaInsets();
   const contentMaxWidth = resolveContentMaxWidth(useAppSettings().settings);
   const centeredClearance = useCenteredClearance(insets.bottom);
   const placement = resolveComposerBottomPlacement({
     safeAreaBottom: insets.bottom,
-    contentSpacing: SPACING[4],
+    contentSpacing: bottomSpacing ?? SPACING[4],
   });
   // Preserve the existing centered form's visual balance on tablets.
   const bottomInset = centered && !fullscreen ? HEADER_INNER_HEIGHT + 24 : 0;
@@ -161,6 +205,8 @@ export function ComposerDock({
         }
         bottomInset={bottomInset}
         centered
+        surfaceGeneration={surfaceGeneration}
+        retainKeyboardReserve={retainKeyboardReserve}
         onLayout={centeredClearance.measureViewport}
       >
         <KeyboardTranslateView
@@ -174,6 +220,7 @@ export function ComposerDock({
           <ComposerViewportContent
             style={fullscreen ? dockStyles.surface : dockStyles.composer}
             fullscreen={fullscreen}
+            compactLayout={compactLayout}
           >
             <ScrollView
               style={fullscreen ? dockStyles.hiddenSetup : dockStyles.setup}
@@ -184,6 +231,7 @@ export function ComposerDock({
             <ComposerViewportContent
               style={fullscreen ? dockStyles.surface : dockStyles.centeredComposer}
               fullscreen={fullscreen}
+              compactLayout={compactLayout}
             >
               <View style={fullscreen ? fullscreenSurface : dockStyles.centeredComposerSurface}>
                 {composer}
@@ -196,7 +244,12 @@ export function ComposerDock({
     );
   }
   return (
-    <ComposerViewport style={dockStyles.viewport} keyboardGap={placement.keyboardGap}>
+    <ComposerViewport
+      style={dockStyles.viewport}
+      keyboardGap={placement.keyboardGap}
+      surfaceGeneration={surfaceGeneration}
+      retainKeyboardReserve={retainKeyboardReserve}
+    >
       <KeyboardTranslateView
         style={dockStyles.surface}
         enabled={!fullscreen}
@@ -218,6 +271,8 @@ export function ComposerDock({
         <ComposerViewportContent
           style={fullscreen ? dockStyles.fullscreenSlot : dockStyles.composer}
           fullscreen={fullscreen}
+          compactLayout={compactLayout}
+          capacityFraction={capacityFraction}
         >
           <View
             style={

@@ -1,0 +1,11 @@
+=== V3 3 轮（L6 修正后的构包）===
+APK sha256: 696e8c5038897003b47e729ff1daff91b35216ba22b4fa186717958e5b653f59  提交: 75152cc8a
+generation 变化（mount/unmount 行）:
+11-08 19:54:35.630 I/PaseoDual(25765): surface mounted id=1 generation=1 live=1 displayId=4 1240x1080px @369dpi
+11-08 19:55:34.595 I/PaseoDual(25765): surface suspended reason=activity-stopped generation=1 live=1
+11-08 19:55:48.938 I/PaseoDual(25765): surface resumed reason=changed 4 generation=1
+11-08 19:56:20.027 I/PaseoDual(25765): surface suspended reason=activity-stopped generation=1 live=1
+11-08 19:56:22.255 I/PaseoDual(25765): surface resumed reason=changed 4 generation=1
+11-08 19:56:29.118 I/PaseoDual(25765): surface suspended reason=bottom-off reason=changed 4 generation=1 live=1
+11-08 19:56:33.803 I/PaseoDual(25765): surface resumed reason=changed 4 generation=1
+PRESENTATION 窗口数: 1

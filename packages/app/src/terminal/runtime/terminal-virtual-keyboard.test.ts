@@ -46,10 +46,31 @@ function controlsByType(
 
 describe("terminal virtual keyboard policy", () => {
   it("keeps terminal controls on wide native touch screens with either IME state", () => {
-    expect(shouldShowTerminalVirtualKeyBar({ isNative: true, isCompact: false })).toBe(true);
-    expect(shouldShowTerminalVirtualKeyBar({ isNative: true, isCompact: true })).toBe(true);
-    expect(shouldShowTerminalVirtualKeyBar({ isNative: false, isCompact: true })).toBe(true);
-    expect(shouldShowTerminalVirtualKeyBar({ isNative: false, isCompact: false })).toBe(false);
+    expect(
+      shouldShowTerminalVirtualKeyBar({ isNative: true, isCompact: false, dualActive: false }),
+    ).toBe(true);
+    expect(
+      shouldShowTerminalVirtualKeyBar({ isNative: true, isCompact: true, dualActive: false }),
+    ).toBe(true);
+    expect(
+      shouldShowTerminalVirtualKeyBar({ isNative: false, isCompact: true, dualActive: false }),
+    ).toBe(true);
+    expect(
+      shouldShowTerminalVirtualKeyBar({ isNative: false, isCompact: false, dualActive: false }),
+    ).toBe(false);
+  });
+
+  // THOR(ux-v2 U-01): the lower screen has the only key bar while both screens are live.
+  it("drops the upper key bar in dual-screen mode, where the lower screen owns it", () => {
+    expect(
+      shouldShowTerminalVirtualKeyBar({ isNative: true, isCompact: false, dualActive: true }),
+    ).toBe(false);
+    expect(
+      shouldShowTerminalVirtualKeyBar({ isNative: true, isCompact: true, dualActive: true }),
+    ).toBe(false);
+    expect(
+      shouldShowTerminalVirtualKeyBar({ isNative: false, isCompact: true, dualActive: true }),
+    ).toBe(false);
   });
 
   it("selects the same controls in narrow and wide row arrangements", () => {

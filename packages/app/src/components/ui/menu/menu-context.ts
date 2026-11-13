@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
 import { Platform, type View } from "react-native";
 import { useIsCompactFormFactor } from "@/constants/layout";
+import { isWeb } from "@/constants/platform";
+import { useFloatingPanelLowerSurface } from "@/components/ui/floating-panel-portal";
 import { useDismissKeyboardOnOpen } from "@/components/ui/keyboard-dismiss";
 import {
   closeSubPage,
@@ -11,6 +13,7 @@ import {
   type MenuPath,
 } from "./menu-navigation";
 import type { Rect } from "../anchor";
+import { useDismissibleOverlay } from "../overlay-dismissal";
 
 /**
  * How a menu draws itself once it is open.
@@ -103,20 +106,39 @@ export function useMenuState({
   defaultOpen,
   onOpenChange,
   compactMode = "popover",
+  isCompactLayout,
 }: {
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
   compactMode?: MenuCompactMode;
+  /** Form factor of the surface this menu belongs to; defaults to the window breakpoint. */
+  isCompactLayout?: boolean;
 }): MenuContextValue {
   const triggerRef = useRef<View>(null);
   const [anchorRect, setAnchorRect] = useState<Rect | null>(null);
   const [path, setPath] = useState<MenuPath>(MENU_ROOT_PATH);
-  const isCompact = useIsCompactFormFactor();
-  const presentation: MenuPresentation = isCompact && compactMode === "sheet" ? "sheet" : "popover";
+  const windowCompact = useIsCompactFormFactor();
+  // THOR(bottom-overlays): a surface may be compact while the shared window measures wide.
+  const isCompact = isCompactLayout ?? windowCompact;
+  // THOR(ux-v2 R1-05): a menu opened on the lower surface is always a sheet. That surface's
+  // `DropdownMenu`s used the anchored popover, whose native layer is an RN `Modal` — and a `Modal`
+  // opened there presents on the Activity's display, so the menu painted on the upper screen (at
+  // the lower screen's coordinates) over a dim layer, and nothing appeared on the lower screen at
+  // all. The sheet is drawn into this surface's own portal host, the same path the attachment menu
+  // already takes.
+  // THOR(ux-v2 R2-02): the signal is the lower-surface flag, not the portal host name. Both screens
+  // have their own host, and a provider inside a surface may rename it (`screens/workspace` does),
+  // so a name comparison can sheet an upper-screen menu or leave a lower-screen one on the popover
+  // path — the two failures round 2 reported on the upper screen.
+  const lowerSurface = useFloatingPanelLowerSurface();
+  const bottomSurface = !isWeb && lowerSurface;
+  const presentation: MenuPresentation =
+    bottomSurface || (isCompact && compactMode === "sheet") ? "sheet" : "popover";
 
   const [isOpen, setIsOpenState] = useControllableOpenState({ open, defaultOpen, onOpenChange });
   useDismissKeyboardOnOpen(isOpen);
+  useDismissibleOverlay(isOpen, () => setOpen(false));
 
   // A menu always reopens on its root page, against a freshly measured anchor. Keeping either
   // would reopen the surface three levels deep, or at the coordinates of the last right click.

@@ -2,6 +2,11 @@ import { en, type TranslationResources } from "./en";
 import { pluginSettings } from "./plugin-settings";
 
 export const ja: TranslationResources = {
+  pluginCombobox: {
+    searching: "検索中…",
+    empty: "結果がありません",
+    failed: "検索に失敗しました: {{message}}",
+  },
   paneFind: {
     connectionFailure:
       "このチャットを検索できませんでした。ホストへの接続を確認して再試行してください。",
@@ -26,7 +31,71 @@ export const ja: TranslationResources = {
     position: "{{current}} / {{total}}",
     total: "{{total}} 件の一致",
   },
+  // THOR(i18n): Thor's cards added keys throughout this file — the lower screen's console tabs and
+  // approval labels (ux-v2 console), relative-time and usage wording (T-06), approval card titles
+  // (R1-10), the workspace menu's read/unread pair (R2-09). Upstream owns the file: regenerate
+  // rather than hand-merging, then re-check these keys.
+  console: {
+    approval: {
+      tool: {
+        runCommand: "コマンド実行",
+        editFile: "ファイル編集",
+        writeFile: "ファイル書き込み",
+        readFile: "ファイル読み込み",
+        networkRequest: "ネットワーク要求",
+      },
+    },
+    files: {
+      sortBy: "並べ替え",
+      moreActions: "ファイル操作",
+    },
+    tabs: {
+      input: "入力",
+      projects: "プロジェクト",
+      status: "ステータス",
+      usage: "使用量",
+      more: "その他",
+      files: "ファイル",
+      newAgent: "新規エージェント",
+      git: "Git",
+    },
+    git: {
+      commitsToPush: "{{count}} 件のコミット",
+      filesChanged: "{{count}} 件のファイルを変更",
+      commitMessageAuto: "コミットメッセージは自動生成されます",
+    },
+    browser: {
+      openUrl: "URL を開く",
+      addressPlaceholder: "devbox.example.ts.net:3000",
+      invalidAddress: "URL として認識できません",
+    },
+    newAgent: {
+      chooseWorkspace: "ワークスペースを選択",
+    },
+    conversation: {
+      openOnTop: "上画面で開く",
+    },
+    reminder: {
+      needsAnswer: "回答待ち",
+      needsApproval: "承認待ち",
+      failed: "失敗",
+      readyToReview: "確認待ち",
+      more: "他 {{count}} 件",
+    },
+    time: {
+      now: "たった今",
+      minutesAgo: "{{count}} 分前",
+      hoursAgo: "{{count}} 時間前",
+      daysAgo: "{{count}} 日前",
+    },
+  },
   common: {
+    relativeTime: {
+      justNow: "たった今",
+      minutesAgo: "{{value}} 分前",
+      hoursAgo: "{{value}} 時間前",
+      daysAgo: "{{value}} 日前",
+    },
     bottomSheetBackdrop: "ボトムシートの背景",
     back: "戻る",
     loading: "読み込み中...",
@@ -34,6 +103,7 @@ export const ja: TranslationResources = {
       save: "保存",
       back: "戻る",
       cancel: "キャンセル",
+      confirm: "確認",
       close: "閉じる",
       copy: "コピー",
       copyLine: "行をコピー",
@@ -117,6 +187,15 @@ export const ja: TranslationResources = {
     },
   },
   composer: {
+    bottom: {
+      reply: "{{agent}} に返信",
+      sending: "送信中",
+      sent: "送信済み ✓",
+      failed: "失敗しました。タップして再試行",
+      draftPlaceholder: "新しいエージェントへの最初の指示…",
+      noTarget: "返信先がありません",
+      start: "開始",
+    },
     placeholders: {
       desktop: "エージェントにメッセージ、@ファイル、/コマンドや/スキルを入力",
       mobile: "メッセージ、@ファイル、/コマンド",
@@ -376,6 +455,12 @@ export const ja: TranslationResources = {
       insertAndSend: "文字起こしを挿入して送信",
       failed: "音声入力に失敗しました: {{error}}",
       failedRetry: "音声入力に失敗しました。再試行をタップしてください。",
+    },
+    speech: {
+      unavailable: "音声認識を利用できません",
+      permissionDenied: "音声認識にはマイクの権限が必要です",
+      noSpeech: "音声が聞き取れませんでした",
+      network: "音声認識にはネットワーク接続が必要です",
     },
     question: {
       responseFailed: "回答を送信できませんでした。もう一度お試しください。",
@@ -1354,6 +1439,8 @@ export const ja: TranslationResources = {
         copyPath: "パスをコピー",
         copyBranchName: "ブランチ名をコピー",
         rename: "ワークスペースの名前を変更",
+        markAsRead: "既読にする",
+        markAsUnread: "未読にする",
         pin: "上部に固定",
         unpin: "固定解除",
         archive: "アーカイブ",
@@ -2210,6 +2297,12 @@ export const ja: TranslationResources = {
       saveAccessibility: "レビューコメントを保存",
     },
   },
+  schedules: {
+    new: "新しいスケジュール",
+    empty: {
+      title: "有効なスケジュールはありません",
+    },
+  },
   providerUsage: {
     checkUsage: "使用状況を確認",
     checkUsageHint: "すべてのデバイスで {{host}} に適用",
@@ -2258,6 +2351,8 @@ export const ja: TranslationResources = {
       codeReview: "コードレビュー",
       credits: "クレジット",
       monthlyCredits: "月間クレジット",
+      balance: "残高",
+      granted: "付与分",
     },
     duration: {
       days: "{{value}}日",

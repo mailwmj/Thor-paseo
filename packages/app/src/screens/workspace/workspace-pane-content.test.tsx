@@ -38,7 +38,7 @@ function ProbePanel() {
 }
 
 // The workspace screen registers the real panels; this probe stands in for each kind the tests open.
-for (const kind of ["agent", "draft"] as const) {
+for (const kind of ["agent", "draft", "file"] as const) {
   registerPanel(
     definePanel(kind, {
       component: ProbePanel,
@@ -89,6 +89,18 @@ describe("WorkspacePaneContent", () => {
     snapshots.length = 0;
     mountCount.mockClear();
     unmountCount.mockClear();
+  });
+
+  // THOR(preview-binding): the panel sees the app's own state, never the Thor agent binding.
+  it("passes the original preview state to its panel without the Thor binding", () => {
+    const content = buildContent({
+      key: "file",
+      tabId: "file",
+      kind: "file",
+      target: { kind: "file", path: "a.ts" },
+      state: { __thorBottomComposer: { agentId: "a", value: ["cursor", 4] } },
+    });
+    expect(content.paneContextValue.state).toEqual(["cursor", 4]);
   });
 
   it("updates focus without remounting panel content or replacing pane identity", () => {

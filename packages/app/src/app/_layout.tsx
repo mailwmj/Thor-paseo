@@ -48,6 +48,18 @@ import { KeyboardShortcutsDialog } from "@/components/keyboard-shortcuts-dialog"
 import { ChangelogHost } from "@/changelog";
 import { OnboardingHost, useIsSetupDecisionPending } from "@/onboarding";
 import { AppDiagnosticHost } from "@/components/app-diagnostic-host";
+import { ThorDualMount } from "@/dual-build-mount";
+// THOR(top-clean): Dual-screen clean layout helpers for the top screen
+import {
+  resolveThorCleanExplorerVisible,
+  resolveThorCleanGestureEnabled,
+  resolveThorCleanSidebarControlsEnabled,
+  resolveThorCleanSidebarMount,
+  resolveThorCleanSidebarPresentation,
+  shouldPreventSidebarToggle,
+  useIsThorDualActive,
+  useThorCleanSidebarCollapseOnDualExit,
+} from "@/dual-top-clean";
 import { AppearanceStyleBoundary } from "@/components/appearance-style-boundary";
 import { LeftSidebar } from "@/components/left-sidebar";
 import { WindowSidebarMenuToggle } from "@/components/headers/sidebar-menu-toggle";
@@ -156,6 +168,14 @@ export interface HostRuntimeBootstrapState {
   storeReady: boolean;
   startupBlocker: StartupBlocker;
 }
+
+// THOR(cross-root-shared): Compile-time guards keep every Thor module unevaluated when disabled.
+const thorSharedRootInstances =
+  process.env.EXPO_PUBLIC_THOR_DUAL === "1"
+    ? // oxlint-disable-next-line import/no-commonjs -- Sharing across RN roots requires a gated module singleton.
+      (require("@/dual-screen/shared/instances") as typeof import("@/dual-screen/shared/instances"))
+        .sharedRootInstances
+    : undefined;
 
 const HostRuntimeBootstrapContext = createContext<HostRuntimeBootstrapState>({
   splashError: null,
@@ -416,10 +436,28 @@ function AppContainer({ children, chromeEnabled: chromeEnabledOverride }: AppCon
   const pathname = usePathname();
   const isWorkspaceRoute = parseHostWorkspaceRouteFromPathname(pathname) !== null;
   const isWorkspaceFocusModeEnabled = isWorkspaceRoute && isFocusModeEnabled;
+  // THOR(top-clean): Reactive indicator for Thor active dual-screen mode
+  const isThorDualActive = useIsThorDualActive();
+  // THOR(ux-v2): R-03 The bottom screen switching off leaves the left sidebar collapsed.
+  useThorCleanSidebarCollapseOnDualExit({
+    isDualActive: isThorDualActive,
+    isCompact: isCompactLayout,
+  });
   const chromeEnabled = chromeEnabledOverride ?? daemons.length > 0;
   const hasMountedDesktopSidebar = useLatchedBoolean(chromeEnabled);
-  const toggleAgentList = isCompactLayout ? toggleMobileAgentList : toggleDesktopAgentList;
+  const rawToggleAgentList = isCompactLayout ? toggleMobileAgentList : toggleDesktopAgentList;
+  const toggleAgentList = useCallback(() => {
+    // THOR(top-clean): Prevent opening agent list sidebar in dual-screen mode.
+    if (shouldPreventSidebarToggle(isThorDualActive)) {
+      return;
+    }
+    rawToggleAgentList();
+  }, [isThorDualActive, rawToggleAgentList]);
   const toggleDesktopSidebars = useCallback(() => {
+    // THOR(top-clean): Prevent opening sidebars in dual-screen mode.
+    if (shouldPreventSidebarToggle(isThorDualActive)) {
+      return;
+    }
     // The focused workspace owns its layout key, its checkout, and therefore the
     // only correct answer to "is the explorer open". Let it decide when there is
     // one: the pathname alone cannot identify the active workspace, because
@@ -429,7 +467,7 @@ function AppContainer({ children, chromeEnabled: chromeEnabledOverride }: AppCon
     }
     // Off a workspace route there is no explorer — only the agent list.
     toggleAgentList();
-  }, [keyboardActionDispatcher, toggleAgentList]);
+  }, [isThorDualActive, keyboardActionDispatcher, toggleAgentList]);
   // TODO: stop matching pathname here as a branch. `chromeEnabled` should not
   // conflate workspace/project-specific chrome (sidebar, mobile gesture) with
   // global concerns like keyboard shortcuts. Split those out so settings (and
@@ -457,10 +495,18 @@ function AppContainer({ children, chromeEnabled: chromeEnabledOverride }: AppCon
       : null,
   });
   const appContentMinimumWidth = resolveDesktopAppContentMinimum({
-    explorerVisible: isWorkspaceRoute && explorerVisible,
+    // THOR(top-clean): Explorer is hidden on the top screen in dual-screen mode.
+    explorerVisible: resolveThorCleanExplorerVisible({
+      isDualActive: isThorDualActive,
+      explorerShowing: isWorkspaceRoute && explorerVisible,
+    }),
     isSettingsRoute: pathname.includes("/settings"),
   });
-  const desktopSidebarMounted = hasMountedDesktopSidebar && !isWorkspaceFocusModeEnabled;
+  // THOR(top-clean): In dual-screen mode, desktop sidebar mounting is disabled.
+  const desktopSidebarMounted = resolveThorCleanSidebarMount({
+    isDualActive: isThorDualActive,
+    mounted: hasMountedDesktopSidebar && !isWorkspaceFocusModeEnabled,
+  });
   const desktopSidebarVisible = resolveDesktopSidebarVisibility({
     chromeEnabled,
     isCompactLayout,
@@ -473,11 +519,16 @@ function AppContainer({ children, chromeEnabled: chromeEnabledOverride }: AppCon
       viewportWidth,
     }),
   });
-  const sidebarPresentation = resolveLeftSidebarPresentation({
+  // THOR(top-clean): In dual-screen mode, the left sidebar presentation is always hidden.
+  const standardSidebarPresentation = resolveLeftSidebarPresentation({
     chromeEnabled,
     isCompactLayout,
     isFocusModeEnabled: isWorkspaceFocusModeEnabled,
     desktopSidebarVisible,
+  });
+  const sidebarPresentation = resolveThorCleanSidebarPresentation({
+    isDualActive: isThorDualActive,
+    standardPresentation: standardSidebarPresentation,
   });
   const applyPanelLayout = usePanelStore((state) => state.applyPanelLayout);
   // Publishes the layout to the store, which owns the panel targets each layout allows.
@@ -485,16 +536,24 @@ function AppContainer({ children, chromeEnabled: chromeEnabledOverride }: AppCon
     applyPanelLayout({ isCompact: isCompactLayout, leftSidebar: sidebarPresentation });
   }, [applyPanelLayout, isCompactLayout, sidebarPresentation]);
   const hasTopLeftWindowControls = useHasWindowChromeObstruction("top-left");
+  // THOR(top-clean): In dual-screen mode, sidebar controls on window chrome are disabled.
   const appChromeLayout = resolveDesktopAppChromeLayout({
     desktopSidebarRendered: desktopSidebarVisible,
     hasTopLeftWindowControls,
-    sidebarControlsEnabled: chromeEnabled && !isWorkspaceFocusModeEnabled,
+    sidebarControlsEnabled: resolveThorCleanSidebarControlsEnabled({
+      isDualActive: isThorDualActive,
+      controlsEnabled: chromeEnabled && !isWorkspaceFocusModeEnabled,
+    }),
   });
   const sidebarChrome = (
     <SidebarChrome
-      mounted={isCompactLayout ? chromeEnabled : desktopSidebarMounted}
+      mounted={resolveThorCleanSidebarMount({
+        isDualActive: isThorDualActive,
+        mounted: isCompactLayout ? chromeEnabled : desktopSidebarMounted,
+      })}
       presentation={sidebarPresentation}
-      keyboardShortcutsEnabled={keyboardShortcutsEnabled}
+      // THOR(top-clean): Disable left sidebar keyboard shortcuts in dual-screen mode.
+      keyboardShortcutsEnabled={keyboardShortcutsEnabled && !isThorDualActive}
     />
   );
   let themedSidebarChrome = sidebarChrome;
@@ -514,7 +573,13 @@ function AppContainer({ children, chromeEnabled: chromeEnabledOverride }: AppCon
         sidebarVisible={desktopSidebarVisible}
         compact={isCompactLayout}
       />
-      <WorkspaceExplorerOpenGesture enabled={chromeEnabled && isCompactLayout}>
+      {/* THOR(top-clean): Disable edge gesture in dual-screen mode. */}
+      <WorkspaceExplorerOpenGesture
+        enabled={resolveThorCleanGestureEnabled({
+          isDualActive: isThorDualActive,
+          gestureEnabled: chromeEnabled && isCompactLayout,
+        })}
+      >
         <WindowChromeRegion
           corners={isCompactLayout && chromeEnabled ? "both" : appChromeLayout.contentCorners}
         >
@@ -567,6 +632,7 @@ function AppContainer({ children, chromeEnabled: chromeEnabledOverride }: AppCon
         <WorkspaceSetupDialog />
         <KeyboardShortcutsDialog />
         <AppDiagnosticHost />
+        <ThorDualMount />
         <ChangelogHost />
         <QuittingOverlay />
       </AppearanceStyleBoundary>
@@ -592,8 +658,9 @@ function AppContainerLifetime({
   sidebarGesturesEnabled: boolean;
 }) {
   return (
-    <ComposerEditingSessionsProvider>
-      <CommandCenterProvider>
+    // THOR(cross-root-shared): The upper lifetime borrows shared state only in dual-screen builds.
+    <ComposerEditingSessionsProvider sessions={thorSharedRootInstances?.sessions}>
+      <CommandCenterProvider registry={thorSharedRootInstances?.registry}>
         <MobileGestureWrapper chromeEnabled={sidebarGesturesEnabled}>
           {children}
         </MobileGestureWrapper>
@@ -957,7 +1024,8 @@ function RootOverlayProviders({ children }: { children: ReactNode }) {
 
 function RootProviders({ children }: { children: ReactNode }) {
   return (
-    <KeyboardActionDispatcherProvider>
+    // THOR(cross-root-shared): Lower-root actions must reach the existing upper workspace handlers.
+    <KeyboardActionDispatcherProvider dispatcher={thorSharedRootInstances?.dispatcher}>
       <WindowLayoutProvider>
         <WindowChromeProvider>
           <KeyboardProvider>
@@ -976,7 +1044,9 @@ function RootAppTree() {
     <GestureHandlerRootView style={flexStyle}>
       <View style={layoutStyles.surfaceFill}>
         <LucideProvider strokeWidth={ICON_STROKE_WIDTH}>
-          <AddHostProvider>
+          {/* THOR(cross-root-shared): 双屏构建里上屏交出共享的添加主机流程，下屏第二个 RN root
+              借同一个实例，才不会在“更多 → 历史”页里抛 useAddHost requires AddHostProvider。 */}
+          <AddHostProvider flow={thorSharedRootInstances?.addHost}>
             <RootProviders>
               <RuntimeProviders>
                 <AppShell />

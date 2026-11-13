@@ -1,15 +1,19 @@
 import { revealWorkspaceTab } from "./navigation";
 import type { OpenInSidePanePreferences } from "@/hooks/use-settings";
+// THOR(files-dual): the dual-screen top never draws the Explorer pane.
+import { getIsThorDualActive } from "@/dual-top-clean";
 import {
   collectAllTabs,
   collectAllPanes,
   DEFAULT_PANE_ID,
   findPaneById,
   findPaneContainingTab,
+  selectExplorerSidebarPaneId,
   selectSheetTab,
   useWorkspaceLayoutStore,
   type WorkspaceTabPlacement,
 } from "@/stores/workspace-layout-store";
+import { resolveDualFileTargetPlacement } from "./dual-main-placement";
 import { getPanelInstanceAttributes } from "@/panels/panel-instance-attributes";
 import { workspaceTabTargetsEqual } from "@/workspace-tabs/identity";
 import type { WorkspaceTabTarget } from "@/workspace-tabs/model";
@@ -119,6 +123,15 @@ export function openWorkspaceTargetAtLocation(
     const parentPane = findPaneContainingTab(layout.root, input.parentTabId);
     placement = parentPane ? { mode: "prefer", paneId: parentPane.id } : undefined;
   }
+  // THOR(files-dual): in dual-screen mode a file target belongs to the upper main pane, so a
+  // preview the hidden Explorer holds is moved out instead of being revealed inside it.
+  placement =
+    resolveDualFileTargetPlacement({
+      isDualActive: getIsThorDualActive(),
+      layout,
+      target: input.target,
+      explorerSidebarPaneId: selectExplorerSidebarPaneId(store, input.workspaceKey),
+    }) ?? placement;
   return revealWorkspaceTab(
     input.workspaceKey,
     store.openTab({

@@ -102,7 +102,30 @@ Windows 上的环境准备、编译和调试都走这几个受版本管理的脚
 
 本机特有的值（mise 数据目录、`HOME`、`GRADLE_USER_HOME`）放在**被 git 忽略**的 `scripts/thor/local.ps1`，变量清单见受跟踪的 `local.example.ps1`；被跟踪的文件里不写任何本机路径。增量编译的 stamp 在 `scripts/thor/.state/build-stamp.json`，同样不提交。
 
+开关关闭的对照包用 `build-poc.ps1 -NoDual`（不设 `EXPO_PUBLIC_THOR_DUAL`），验收前必须核对设备上的包：
+`adb.ps1 shell "sha256sum $(pm path sh.paseo.debug | sed s/package://)"`，签名校验失败时 `install -r` 只会留下旧包，
+看起来像"开关没生效"。
+
+V2 的"关下屏 → 开下屏"可以直接用命令做，不用手按：`adb.ps1 shell "settings put system dual_screen_display_mode 1"`
+关、`... 0` 开（间隔 2 秒）。**测完必须恢复原值**：先 `settings get system dual_screen_display_mode` 记下，测完写回；
+原来是 null 就用 `settings delete system dual_screen_display_mode`。
+
 `build-fast.ps1` 判断"要不要重新 prebuild"看的是内容哈希：`package-lock.json`、`packages/app/app.config.js`、`packages/app/metro.config.cjs`、`packages/app/plugins/**`，以及 `packages/app/modules/*/` 下的 `expo-module.config.json`、`app.plugin.js`、`package.json`。Kotlin/C++ 源码不算在内——改它们由 Gradle 增量处理，不需要重新 prebuild（脚本会打印"跳过 build:app-deps 和 expo prebuild"）。`-Full` 可以强制全部重跑。
+
+```powershell
+.\scripts\thor\smoke.ps1 shots -Name sample -Out thor-results/shots
+.\scripts\thor\smoke.ps1 crash
+.\scripts\thor\smoke.ps1 crash -Clear
+.\scripts\thor\smoke.ps1 cold
+.\scripts\thor\smoke.ps1 keys "X,DPAD_DOWN,A,B"
+.\scripts\thor\smoke.ps1 wait-log "PaseoDual" -Timeout 60
+.\scripts\thor\smoke.ps1 ime-en
+.\scripts\thor\smoke.ps1 ime-restore
+.\scripts\thor\smoke.ps1 settings-save
+.\scripts\thor\smoke.ps1 settings-restore
+.\scripts\thor\smoke.ps1 apk-sha -Apk artifacts/paseo-dogfood-arm64.apk
+.\scripts\thor\smoke.ps1 cold -DryRun
+```
 
 ### 快速迭代的实测时间（2026-11-08，同一台电脑）
 
@@ -170,9 +193,9 @@ git checkout -- .
 
 设备屏幕睡着时 `am start` 会成功但界面上什么都不会发生，先 `adb.ps1 shell input keyevent KEYCODE_WAKEUP`。`dev-loop.ps1` 里已经处理了这一点。
 
-## Thor PoC 构建
+## Thor 双屏构建
 
-Thor 版 PoC 用一条命令构建，固定 `APP_VARIANT=development`（包名 `sh.paseo.debug`，显示名 Paseo Debug，可以和商店版 `sh.paseo` 并存）加 `EXPO_PUBLIC_THOR_POC=1`。这些值和 Metro 缓存、Gradle 参数都由脚本处理，不用手敲：
+Thor 双屏版用一条命令构建，固定 `APP_VARIANT=development`（包名 `sh.paseo.debug`，显示名 Paseo Debug，可以和商店版 `sh.paseo` 并存）加 `EXPO_PUBLIC_THOR_DUAL=1`。这些值和 Metro 缓存、Gradle 参数都由脚本处理，不用手敲：
 
 ```powershell
 # 最终验收、发布：完整编译（约 6 分 45 秒）
@@ -185,11 +208,11 @@ Thor 版 PoC 用一条命令构建，固定 `APP_VARIANT=development`（包名 `
 .\scripts\thor\dev-loop.ps1
 ```
 
-产物都在 `artifacts/paseo-dogfood-arm64.apk`（`dev-loop.ps1` 装的是 debug 版，不覆盖它），脚本结束时会打印路径、大小、sha256 和当前提交号。`EXPO_PUBLIC_THOR_POC` 在打包时内联，不设这个变量编出的 APK 与上游行为一致。
+产物都在 `artifacts/paseo-dogfood-arm64.apk`（`dev-loop.ps1` 装的是 debug 版，不覆盖它），脚本结束时会打印路径、大小、sha256 和当前提交号。`EXPO_PUBLIC_THOR_DUAL` 在打包时内联：不设这个变量编出的 APK 与上游行为一致，`src/dual-screen/` 下的模块和原生模块的 Activity 回调都不会被求值或注册，logcat 里也不会出现 `PaseoDual`。
 
 **切换 variant 前必须先删掉 `packages/app/android`**，否则 prebuild 残留的旧包名不会更新。`build-poc.ps1` 和 `build-fast.ps1` 会先读生成工程里的 `applicationId`，不一致时直接报错并给出该跑的命令（`npm run android:clear --workspace=@getpaseo/app`），不会在错误的工程上编下去。
 
-`EXPO_PUBLIC_*` 是在打包时由 Babel 内联的，**改动这个变量后必须清 Metro 缓存**（`<临时目录>/metro-cache`），否则会编出沿用旧内联值、依旧带 PoC 的包。`build-poc.ps1` 每次都清；`build-fast.ps1` 在发现 `EXPO_PUBLIC_THOR_POC` 的值和上次不同时自动清，并删掉上一次的 JS 产物强制重打。
+`EXPO_PUBLIC_*` 是在打包时由 Babel 内联的，**改动这个变量后必须清 Metro 缓存**（`<临时目录>/metro-cache`），否则会编出沿用旧内联值、依旧带双屏的包。`build-poc.ps1` 每次都清；`build-fast.ps1` 在发现 `EXPO_PUBLIC_THOR_DUAL` 的值和上次不同时自动清，并删掉上一次的 JS 产物强制重打。
 
 验包名（APK 已装上设备时最省事）：
 

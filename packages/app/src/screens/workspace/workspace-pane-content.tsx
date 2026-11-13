@@ -1,3 +1,4 @@
+import { unwrapPreviewState } from "@/workspace-tabs/bottom-composer-target";
 import { ComposerEditingScope } from "@/composer/editing-session";
 import React, { useMemo, type ComponentType } from "react";
 import invariant from "tiny-invariant";
@@ -66,7 +67,8 @@ export function buildWorkspacePaneContentModel({
       host,
       tabId: tab.tabId,
       target: tab.target,
-      state: tab.state,
+      // THOR(bottom-composer): The panel sees its own state, not the preview binding envelope.
+      state: unwrapPreviewState(tab.target, tab.state),
       panelRevision,
       openTab: onOpenTab,
       openPreferredTarget: onOpenPreferredTarget,
@@ -101,7 +103,8 @@ export function WorkspacePaneContent({
   const retargetCurrentTab = useStableEvent(paneContextValue.retargetCurrentTab);
   const setCurrentTabState = useStableEvent(paneContextValue.setCurrentTabState);
   const openFileInWorkspace = useStableEvent(paneContextValue.openFileInWorkspace);
-  const openImportSheet = useStableEvent(paneContextValue.openImportSheet);
+  // THOR(ux-v2 F-01): kept optional so a surface can opt out of the import pill.
+  const openImportSheet = useStableEvent(paneContextValue.openImportSheet ?? (() => undefined));
   const stablePaneContextValue = useMemo(
     () => ({
       serverId: paneContextValue.serverId,
@@ -118,7 +121,7 @@ export function WorkspacePaneContent({
       retargetCurrentTab,
       setCurrentTabState,
       openFileInWorkspace,
-      openImportSheet,
+      openImportSheet: paneContextValue.openImportSheet ? openImportSheet : undefined,
     }),
     [
       closeCurrentTab,
@@ -135,6 +138,7 @@ export function WorkspacePaneContent({
       paneContextValue.workspaceId,
       paneContextValue.host,
       paneContextValue.openTargetToSide,
+      paneContextValue.openImportSheet,
       retargetCurrentTab,
       setCurrentTabState,
     ],

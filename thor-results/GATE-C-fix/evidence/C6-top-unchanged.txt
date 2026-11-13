@@ -1,0 +1,4 @@
+上屏逐像素对比（裁剪掉顶部 110 px 状态栏，1920x1080 原图）：
+C6-1-top-before-arrival.png  与  C6-4-top-after-second-arrival.png
+ffmpeg psnr: PSNR r:inf g:inf b:inf a:inf average:inf min:inf max:inf
+=> IDENTICAL below y=110（两条请求到达、弹层被关掉、卡片显示 1/2 的整个过程中上屏没有任何像素变化）

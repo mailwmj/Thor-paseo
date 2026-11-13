@@ -1,6 +1,6 @@
 import {
   AdaptiveWorkspaceChrome,
-  type WorkspaceCompactHeaderActions,
+  type WorkspaceCompactHeaderTabs,
 } from "./adaptive-workspace-chrome";
 import { planTimelineTailFetch } from "@/timeline/timeline-sync-plan";
 import { useHostFeature } from "@/runtime/host-features";
@@ -81,6 +81,18 @@ import {
   toggleExplorerSidebar,
   useIsExplorerSidebarOpen,
 } from "@/workspace-tabs/explorer-sidebar";
+// THOR(top-clean): Dual-screen clean layout helpers for the top screen
+import {
+  resolveThorCleanExplorerIsOpen,
+  resolveThorCleanExplorerVisible,
+  resolveThorCleanFocusModeEnabled,
+  resolveThorCleanShowScreenHeader,
+  resolveThorCleanTopInset,
+  shouldPreventSidebarToggle,
+  useIsThorDualActive,
+  resolveTopComposerFullscreen,
+} from "@/dual-top-clean";
+import { requestOpenBrowserUrl } from "@/dual-overlays";
 import {
   openPreferredWorkspacePreview,
   openPreferredWorkspaceTarget,
@@ -164,7 +176,11 @@ import {
   WorkspaceExplorerSidebarToggle,
   WorkspaceHeaderExplorerToggle,
 } from "@/screens/workspace/workspace-explorer-toggle";
-import { useHasWindowChromeObstruction } from "@/utils/desktop-window";
+import {
+  useHasWindowChromeObstruction,
+  WindowChromeRegion,
+  WindowChromeSafeArea,
+} from "@/utils/desktop-window";
 import {
   resolveWorkspaceHeaderRenderState,
   type WorkspaceHeaderCheckoutState,
@@ -1029,13 +1045,30 @@ function useLastMainPane(input: {
   return lastMainPaneRef;
 }
 
+/** The docked explorer beside the center column takes the top-right window-chrome corner. */
+function DesktopCenterColumnChrome({
+  explorerOpen,
+  focusModeEnabled,
+  children,
+}: {
+  explorerOpen: boolean;
+  focusModeEnabled: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <WindowChromeRegion corners={explorerOpen && !focusModeEnabled ? "top-left" : "both"}>
+      <View style={styles.centerColumn}>{children}</View>
+    </WindowChromeRegion>
+  );
+}
+
 function WorkspaceScreenContent({
   serverId,
   workspaceId,
   isRouteFocused,
 }: WorkspaceScreenContentProps) {
   const { t } = useTranslation();
-  const _insets = useSafeAreaInsets();
+  const insets = useSafeAreaInsets();
   const workspaceActionsInBar =
     resolveWorkspaceActionPlacement(useWindowLayout()) === "vertical-bar";
   const toast = useToast();
@@ -1050,6 +1083,21 @@ function WorkspaceScreenContent({
   });
   const isFocusModeEnabled = usePanelStore((state) => state.desktop.focusModeEnabled);
   const toggleFocusMode = usePanelStore((state) => state.toggleFocusMode);
+  // THOR(top-clean): Reactive indicator for Thor active dual-screen mode
+  const isThorDualActive = useIsThorDualActive();
+  // THOR(top-clean): In dual-screen mode, ScreenHeader is hidden, so top safe area inset
+  // is preserved on the tab chrome container to keep tabs below the system status bar.
+  const thorCleanTopInset = resolveThorCleanTopInset({
+    isDualActive: isThorDualActive,
+    topInset: insets.top,
+  });
+  const adaptiveChromeStyle = useMemo(
+    () =>
+      thorCleanTopInset > 0
+        ? [styles.thorCleanTopBar, { paddingTop: thorCleanTopInset }]
+        : undefined,
+    [thorCleanTopInset],
+  );
 
   const normalizedServerId = useMemo(() => trimNonEmpty(decodeSegment(serverId)) ?? "", [serverId]);
 
@@ -1290,7 +1338,11 @@ function WorkspaceScreenContent({
     workspaceActive: isRouteFocused,
     isGit: isGitCheckout,
     layoutMode,
-    explorerOpen: isExplorerSidebarShowing,
+    // THOR(top-clean): In dual-screen mode, explorer is not considered open.
+    explorerOpen: resolveThorCleanExplorerVisible({
+      isDualActive: isThorDualActive,
+      explorerShowing: isExplorerSidebarShowing,
+    }),
   });
 
   const explorerSidebarToggleAccessibilityState = useMemo(
@@ -1333,6 +1385,31 @@ function WorkspaceScreenContent({
   });
   const lastMainPaneId = lastMainPaneRef.current.paneId;
   const hasHydratedWorkspaceLayoutStore = useWorkspaceLayoutStoreHydrated();
+  // THOR(cross-root-shared): Only the matched, focused upper route publishes; old cleanup cannot clear a new owner.
+  useEffect(() => {
+    if (process.env.EXPO_PUBLIC_THOR_DUAL !== "1") return;
+    if (!isRouteFocused || !normalizedServerId || !normalizedWorkspaceId) return;
+    const isVisibleWorkspaceReady =
+      workspaceRouteState.kind === "ready" &&
+      hasHydratedWorkspaces &&
+      hasHydratedWorkspaceLayoutStore &&
+      !isMissingWorkspaceDirectory;
+    // oxlint-disable-next-line import/no-commonjs -- Keep Thor modules unevaluated in ordinary builds.
+    const { visibleWorkspaceStore } =
+      require("@/dual-screen/shared/visible-workspace") as typeof import("@/dual-screen/shared/visible-workspace");
+    return visibleWorkspaceStore.publish({
+      selection: { serverId: normalizedServerId, workspaceId: normalizedWorkspaceId },
+      ready: isVisibleWorkspaceReady,
+    });
+  }, [
+    isRouteFocused,
+    normalizedServerId,
+    normalizedWorkspaceId,
+    workspaceRouteState.kind,
+    hasHydratedWorkspaces,
+    hasHydratedWorkspaceLayoutStore,
+    isMissingWorkspaceDirectory,
+  ]);
   const workspaceSetupStatus = getWorkspaceSetupStatus(workspaceDescriptor);
   const claimFailedSetupSurface = useWorkspaceSetupStore((state) => state.claimFailedSetupSurface);
   const supportsSetupObservation = useHostFeature(normalizedServerId, "workspaceSetupObservation");
@@ -1376,11 +1453,15 @@ function WorkspaceScreenContent({
   const moveWorkspaceTabToPane = useWorkspaceLayoutStore((state) => state.moveTabToPane);
   const closeWorkspacePane = useWorkspaceLayoutStore((state) => state.closePane);
   const handleToggleExplorerSidebar = useCallback(() => {
+    // THOR(top-clean): Disable toggling explorer sidebar in dual-screen mode.
+    if (shouldPreventSidebarToggle(isThorDualActive)) {
+      return;
+    }
     toggleExplorerSidebar({
       isCompact: isMobile,
       workspaceKey: persistenceKey,
     });
-  }, [isMobile, persistenceKey]);
+  }, [isMobile, isThorDualActive, persistenceKey]);
   const paneFocusSuppressedRef = useRef(false);
   const resizeWorkspaceSplit = useWorkspaceLayoutStore((state) => state.resizeSplit);
   const reorderWorkspaceTabsInPane = useWorkspaceLayoutStore((state) => state.reorderTabsInPane);
@@ -1441,7 +1522,11 @@ function WorkspaceScreenContent({
     routeFocused: isRouteFocused,
     focusedPaneOnly: syncFocusedPaneOnly,
     explorerPaneId: explorerSidebarPaneId,
-    explorerVisible: isExplorerSidebarShowing,
+    // THOR(top-clean): Explorer is hidden in dual-screen mode.
+    explorerVisible: resolveThorCleanExplorerVisible({
+      isDualActive: isThorDualActive,
+      explorerShowing: isExplorerSidebarShowing,
+    }),
   });
   useEffect(() => {
     for (const agentId of visibleAgentIds) {
@@ -2452,6 +2537,10 @@ function WorkspaceScreenContent({
       const target = resolveCommandCenterPanelTarget(action.target);
       if (action.placement === "supporting") {
         if (action.target === "files" || action.target === "changes") {
+          // THOR(top-clean): Do not open explorer sidebar in dual-screen mode.
+          if (shouldPreventSidebarToggle(isThorDualActive)) {
+            return true;
+          }
           openExplorerSidebarView({
             isCompact: isMobile,
             workspaceKey: persistenceKey,
@@ -2488,6 +2577,7 @@ function WorkspaceScreenContent({
     [
       focusedPaneTabState.pane?.id,
       isMobile,
+      isThorDualActive,
       openWorkspaceTabFocused,
       persistenceKey,
       pullRequestOpenLocation,
@@ -2623,6 +2713,10 @@ function WorkspaceScreenContent({
           return true;
         case "workspace.tab.target.changes":
           if (persistenceKey && isGitCheckout) {
+            // THOR(top-clean): Do not open explorer sidebar in dual-screen mode.
+            if (shouldPreventSidebarToggle(isThorDualActive)) {
+              return true;
+            }
             openExplorerSidebarView({
               isCompact: isMobile,
               workspaceKey: persistenceKey,
@@ -2632,6 +2726,10 @@ function WorkspaceScreenContent({
           return true;
         case "workspace.tab.target.files":
           if (persistenceKey) {
+            // THOR(top-clean): Do not open explorer sidebar in dual-screen mode.
+            if (shouldPreventSidebarToggle(isThorDualActive)) {
+              return true;
+            }
             openExplorerSidebarView({
               isCompact: isMobile,
               workspaceKey: persistenceKey,
@@ -2649,12 +2747,17 @@ function WorkspaceScreenContent({
       handleCreateDraftTab,
       isGitCheckout,
       isMobile,
+      isThorDualActive,
       persistenceKey,
     ],
   );
 
   const handleWorkspaceSidebarAction = useCallback(
     (action: KeyboardActionDefinition): boolean => {
+      // THOR(top-clean): Sidebar toggle shortcuts are consumed without opening sidebars in dual-screen mode.
+      if (shouldPreventSidebarToggle(isThorDualActive)) {
+        return action.id === "sidebar.toggle.right" || action.id === "sidebar.toggle.both";
+      }
       if (action.id === "sidebar.toggle.right") {
         handleToggleExplorerSidebar();
         return true;
@@ -2677,7 +2780,7 @@ function WorkspaceScreenContent({
       });
       return true;
     },
-    [handleToggleExplorerSidebar, isMobile, persistenceKey],
+    [handleToggleExplorerSidebar, isMobile, isThorDualActive, persistenceKey],
   );
 
   const handleWorkspacePaneAction = useCallback(
@@ -3273,10 +3376,15 @@ function WorkspaceScreenContent({
     ],
   );
 
-  const showScreenHeader = useMemo(
+  // THOR(top-clean): In dual-screen mode, screen header is hidden so only tabs remain.
+  const standardShowScreenHeader = useMemo(
     () => shouldShowWorkspaceScreenHeader({ isFocusModeEnabled, isMobile }),
     [isFocusModeEnabled, isMobile],
   );
+  const showScreenHeader = resolveThorCleanShowScreenHeader({
+    isDualActive: isThorDualActive,
+    standardShowHeader: standardShowScreenHeader,
+  });
   const renderExplorerSidebarHeaderAction = useCallback(
     () => (
       <WorkspaceExplorerSidebarToggle
@@ -3301,11 +3409,18 @@ function WorkspaceScreenContent({
     [createTerminalMutation.isPending, pendingTerminalCreateInput],
   );
   const showCreateBrowserTab = getIsElectron();
+  // THOR(browser): the tab strip's "+" asks the lower screen for an address (card P2-15). The
+  // question lives on that screen, so a build without one offers no such row.
+  const openBrowserUrl = useMemo(
+    () => (isThorDualActive ? requestOpenBrowserUrl : undefined),
+    [isThorDualActive],
+  );
   const newTabLauncher = useMemo<NewTabLauncher>(
     () => ({
       showChanges: isGitCheckout,
       showPullRequest: hasPullRequest,
       showBrowser: showCreateBrowserTab,
+      openBrowserUrl,
       terminalDisabled: createTerminalDisabled,
       launch: launchWorkspaceTab,
     }),
@@ -3314,6 +3429,7 @@ function WorkspaceScreenContent({
       hasPullRequest,
       isGitCheckout,
       launchWorkspaceTab,
+      openBrowserUrl,
       showCreateBrowserTab,
     ],
   );
@@ -3389,11 +3505,11 @@ function WorkspaceScreenContent({
     ],
   );
   const renderWorkspaceTabSwitcher = useCallback(
-    (
-      headerTabs: WorkspaceTabDescriptor[],
-      headerActiveTabKey: string,
-      actions: WorkspaceCompactHeaderActions,
-    ) => {
+    ({
+      tabs: headerTabs,
+      activeTabKey: headerActiveTabKey,
+      actions,
+    }: WorkspaceCompactHeaderTabs) => {
       return (
         <MobileWorkspaceTabSwitcher
           paneId={actions.pane?.id}
@@ -3434,14 +3550,11 @@ function WorkspaceScreenContent({
       handleCloseTabById,
     ],
   );
+  // Without a pane's tabs (above a split) the header carries workspace controls only: split panes
+  // keep their tab rails.
   const renderCompactWorkspaceHeader = useCallback(
-    (
-      headerTabs: WorkspaceTabDescriptor[],
-      headerActiveTabKey: string,
-      actions: WorkspaceCompactHeaderActions,
-      actionsOnly = false,
-    ) => {
-      const tabSwitcher = renderWorkspaceTabSwitcher(headerTabs, headerActiveTabKey, actions);
+    (paneTabs: WorkspaceCompactHeaderTabs | null, actionsOnly = false) => {
+      const tabSwitcher = paneTabs ? renderWorkspaceTabSwitcher(paneTabs) : null;
       return (
         <CompactWorkspaceHeader
           headerVariant={actionsOnly ? "full" : "compact"}
@@ -3457,7 +3570,7 @@ function WorkspaceScreenContent({
           explorerToggleAccessibilityState={explorerSidebarToggleAccessibilityState}
         >
           <WorkspaceHeaderMenuMobile
-            pane={actions.pane}
+            pane={paneTabs?.actions.pane}
             onExitFocusMode={isFocusModeEnabled ? toggleFocusMode : undefined}
             normalizedServerId={normalizedServerId}
             normalizedWorkspaceId={normalizedWorkspaceId}
@@ -3509,21 +3622,22 @@ function WorkspaceScreenContent({
       workspacePanelActive,
     ],
   );
-  const compactWorkspaceHeader = renderCompactWorkspaceHeader(tabs, activeTabKey, {
-    closeAbove: handleCloseTabsToLeft,
-    closeBelow: handleCloseTabsToRight,
-    closeOthers: handleCloseOtherTabs,
-  });
-  const fullWorkspaceActions = renderCompactWorkspaceHeader(
+  const workspaceCompactHeaderTabs = {
     tabs,
     activeTabKey,
-    {
+    actions: {
       closeAbove: handleCloseTabsToLeft,
       closeBelow: handleCloseTabsToRight,
       closeOthers: handleCloseOtherTabs,
     },
-    true,
+  };
+  const compactWorkspaceHeader = renderCompactWorkspaceHeader(workspaceCompactHeaderTabs);
+  // SplitContainer reserves the corner around its own compact headers; this is the column's.
+  const centerColumnCompactHeader = useMemo(
+    () => <WindowChromeSafeArea placement="inline">{compactWorkspaceHeader}</WindowChromeSafeArea>,
+    [compactWorkspaceHeader],
   );
+  const fullWorkspaceActions = renderCompactWorkspaceHeader(workspaceCompactHeaderTabs, true);
   const desktopSplitContent = useMemo(() => {
     if (!canRenderDesktopPaneSplits || !workspaceLayout || !persistenceKey) {
       return null;
@@ -3533,7 +3647,10 @@ function WorkspaceScreenContent({
         layout={workspaceLayout}
         renderMainHeader={renderWorkspaceScreenHeader}
         renderCompactHeader={renderCompactWorkspaceHeader}
-        focusModeEnabled={desktopFocusModeEnabled}
+        focusModeEnabled={resolveThorCleanFocusModeEnabled({
+          isDualActive: isThorDualActive,
+          focusModeEnabled: desktopFocusModeEnabled,
+        })}
         onExitFocusMode={toggleFocusMode}
         workspaceKey={persistenceKey}
         normalizedServerId={normalizedServerId}
@@ -3572,6 +3689,7 @@ function WorkspaceScreenContent({
     renderCompactWorkspaceHeader,
     persistenceKey,
     desktopFocusModeEnabled,
+    isThorDualActive,
     toggleFocusMode,
     normalizedServerId,
     normalizedWorkspaceId,
@@ -3627,7 +3745,11 @@ function WorkspaceScreenContent({
   const compactHeaderLayout = resolveCompactHeaderLayout({
     header: compactWorkspaceHeader,
     activeTab: activeTabDescriptor,
-    composerFullscreen: useComposerTabFullscreen(workspacePanelKey, activeTabId),
+    // THOR(bottom-composer): Lower fullscreen must not hide upper workspace chrome.
+    composerFullscreen: resolveTopComposerFullscreen(
+      useComposerTabFullscreen(workspacePanelKey, activeTabId),
+      isThorDualActive,
+    ),
   });
 
   // Compact sheets escape to the app overlay host, above both sidebars.
@@ -3646,9 +3768,15 @@ function WorkspaceScreenContent({
       <SheetTabs onCloseTab={handleCloseTabById} />
     </View>
   ) : (
-    <View style={styles.centerColumn}>
+    <DesktopCenterColumnChrome
+      explorerOpen={isExplorerSidebarShowing}
+      focusModeEnabled={desktopFocusModeEnabled}
+    >
       {rendersDesktopSplitContent ? null : (
-        <AdaptiveWorkspaceChrome compactHeader={compactWorkspaceHeader}>
+        <AdaptiveWorkspaceChrome
+          compactHeader={centerColumnCompactHeader}
+          style={adaptiveChromeStyle}
+        >
           {fullWorkspaceActions}
           {renderWorkspaceScreenHeader()}
 
@@ -3675,7 +3803,10 @@ function WorkspaceScreenContent({
                 onCloseOtherTabs={handleCloseOtherTabs}
                 onCreateNewTab={handleCreateNewTab}
                 onReorderTabs={handleReorderTabsInFocusedPane}
-                focusModeEnabled={desktopFocusModeEnabled}
+                focusModeEnabled={resolveThorCleanFocusModeEnabled({
+                  isDualActive: isThorDualActive,
+                  focusModeEnabled: desktopFocusModeEnabled,
+                })}
                 onExitFocusMode={toggleFocusMode}
               />
             </NewTabLauncherProvider>
@@ -3685,7 +3816,7 @@ function WorkspaceScreenContent({
       <View style={styles.centerContent}>
         <View style={styles.content}>{desktopContent}</View>
       </View>
-    </View>
+    </DesktopCenterColumnChrome>
   );
 
   const [workspaceViewportWidth, setWorkspaceViewportWidth] = useState(0);
@@ -3704,6 +3835,7 @@ function WorkspaceScreenContent({
         normalizedServerId={normalizedServerId}
         normalizedWorkspaceId={normalizedWorkspaceId}
         isWorkspaceFocused={isRouteFocused}
+        paneFocusSuspended={paneFocusSuspended}
         closingTabIds={closingTabIds}
         hoveredCloseTabKey={hoveredCloseTabKey}
         setHoveredCloseTabKey={setHoveredCloseTabKey}
@@ -3731,7 +3863,11 @@ function WorkspaceScreenContent({
         isWorkspaceActive={isRouteFocused}
         persistenceKey={persistenceKey}
         containerWidth={workspaceViewportWidth}
-        isOpen={isExplorerSidebarShowing && !desktopFocusModeEnabled}
+        // THOR(top-clean): In dual-screen mode, Explorer dock is closed without pruning tabs.
+        isOpen={resolveThorCleanExplorerIsOpen({
+          isDualActive: isThorDualActive,
+          standardIsOpen: isExplorerSidebarShowing && !desktopFocusModeEnabled,
+        })}
       >
         {dock}
       </ExplorerFrame>
@@ -3741,10 +3877,12 @@ function WorkspaceScreenContent({
     explorerSidebarPaneId,
     persistenceKey,
     isMobile,
+    isThorDualActive,
     uiTabs,
     normalizedServerId,
     normalizedWorkspaceId,
     isRouteFocused,
+    paneFocusSuspended,
     isExplorerSidebarShowing,
     closingTabIds,
     hoveredCloseTabKey,
@@ -3778,6 +3916,10 @@ function WorkspaceScreenContent({
   });
   const openMarkdownDirectory = useStableEvent((directoryPath: string) => {
     void revealDirectory(directoryPath);
+    // THOR(top-clean): Do not open explorer sidebar on the top screen in dual-screen mode.
+    if (shouldPreventSidebarToggle(isThorDualActive)) {
+      return;
+    }
     openExplorerSidebarView({
       isCompact: isMobile,
       workspaceKey: persistenceKey,
@@ -3921,6 +4063,9 @@ const styles = StyleSheet.create((theme) => ({
   centerColumn: {
     flex: 1,
     minHeight: 0,
+  },
+  thorCleanTopBar: {
+    backgroundColor: theme.colors.surface0,
   },
   headerTitleContainer: {
     flex: 1,

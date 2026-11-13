@@ -18,12 +18,14 @@ import { useTimeAgo } from "@/hooks/use-time-ago";
 import { type AggregatedAgent } from "@/hooks/use-aggregated-agents";
 import { useSessionStore } from "@/stores/session-store";
 import { Archive, ChevronRight } from "lucide-react-native";
-import { useProviderIcon } from "@/components/provider-icons";
+import { useProviderIcon, type ProviderIconComponent } from "@/components/provider-icons";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
 import { useArchiveAgent } from "@/hooks/use-archive-agent";
 import { HighlightedText } from "@/components/ui/highlighted-text";
 import { StatusBadge, type StatusBadgeVariant } from "@/components/ui/status-badge";
 import { findHighlightRanges } from "@/components/ui/highlighted-text-segments";
+
+export type AgentListLayout = "columns" | "stacked";
 
 interface AgentListProps {
   agents: AggregatedAgent[];
@@ -36,6 +38,11 @@ interface AgentListProps {
   showAttentionIndicator?: boolean;
   showHostColumn?: boolean;
   search?: string;
+  /**
+   * `columns` is the desktop three-column row. `stacked` puts the session title on its own line
+   * and its metadata underneath, for the narrow lower screen where the fixed columns overflow.
+   */
+  layout?: AgentListLayout;
 }
 
 type DateSectionKey = "today" | "yesterday" | "thisWeek" | "thisMonth" | "older";
@@ -162,62 +169,109 @@ function SessionRowTrailingAttention({
   );
 }
 
-function SessionRow({
+type MatchRanges = Record<
+  "workspace" | "project" | "branch" | "title",
+  ReturnType<typeof findHighlightRanges>
+>;
+
+/** The lower screen's two-line row: session title, then host · project · branch · time. */
+function StackedSessionContent({
   agent,
-  search,
-  isMobile,
-  selectedAgentId,
+  ranges,
   showAttentionIndicator,
   showHostColumn,
-  onPress,
-  onLongPress,
+  ProviderIcon,
+  archivedIcon,
 }: {
   agent: AggregatedAgent;
-  search?: string;
-  isMobile: boolean;
-  selectedAgentId?: string;
+  ranges: MatchRanges;
   showAttentionIndicator: boolean;
   showHostColumn: boolean;
-  onPress: (agent: AggregatedAgent) => void;
-  onLongPress: (agent: AggregatedAgent) => void;
+  ProviderIcon: ProviderIconComponent;
+  archivedIcon: ReactElement;
 }) {
   const { theme } = useUnistyles();
   const { t } = useTranslation();
-  const agentKey = `${agent.serverId}:${agent.id}`;
-  const isSelected = selectedAgentId === agentKey;
+  const projectName = agent.projectPlacement?.projectName ?? "";
+  const branch = agent.projectPlacement?.checkout.currentBranch ?? "";
+  const pendingPermissionCount = agent.pendingPermissionCount ?? 0;
+  const showDesktopAttention = showAttentionIndicator && Boolean(agent.requiresAttention);
+
+  return (
+    <View style={styles.rowContent}>
+      <View style={styles.rowTitleRow}>
+        <View style={styles.providerIconWrap}>
+          <ProviderIcon size={theme.iconSize.sm} color={theme.colors.foregroundMuted} />
+        </View>
+        <HighlightedText
+          text={agent.title || t("agentList.fallbackTitle")}
+          ranges={ranges.title}
+          style={styles.stackedTitle}
+          numberOfLines={1}
+          testID={`agent-row-title-${agent.serverId}-${agent.id}`}
+        />
+        <SessionRowBadges
+          agent={agent}
+          archivedIcon={archivedIcon}
+          pendingPermissionCount={pendingPermissionCount}
+          showDesktopAttention={showDesktopAttention}
+        />
+      </View>
+      <View style={styles.stackedMetaRow}>
+        {showHostColumn && agent.serverLabel ? (
+          <>
+            <Text style={styles.stackedMetaText} numberOfLines={1}>
+              {agent.serverLabel}
+            </Text>
+            <Text style={styles.sessionMetaSeparator}>·</Text>
+          </>
+        ) : null}
+        <HighlightedText
+          text={projectName}
+          ranges={ranges.project}
+          style={styles.stackedMetaText}
+          numberOfLines={1}
+          testID={`agent-row-project-${agent.serverId}-${agent.id}`}
+        />
+        <Text style={styles.sessionMetaSeparator}>·</Text>
+        <HighlightedText
+          text={branch}
+          ranges={ranges.branch}
+          style={styles.stackedMetaText}
+          numberOfLines={1}
+          testID={`agent-row-branch-${agent.serverId}-${agent.id}`}
+        />
+        <Text style={styles.sessionMetaSeparator}>·</Text>
+        <AgentActivityTime date={agent.lastActivityAt} isMobile />
+      </View>
+    </View>
+  );
+}
+
+/** The `columns` row: one line with fixed meta columns, or two on a phone's compact form factor. */
+function ColumnSessionContent({
+  agent,
+  ranges,
+  isMobile,
+  showAttentionIndicator,
+  showHostColumn,
+  ProviderIcon,
+  archivedIcon,
+}: {
+  agent: AggregatedAgent;
+  ranges: MatchRanges;
+  isMobile: boolean;
+  showAttentionIndicator: boolean;
+  showHostColumn: boolean;
+  ProviderIcon: ProviderIconComponent;
+  archivedIcon: ReactElement;
+}) {
+  const { theme } = useUnistyles();
+  const { t } = useTranslation();
   const projectName = agent.projectPlacement?.projectName ?? "";
   const branch = agent.projectPlacement?.checkout.currentBranch ?? "";
   const workspaceName = agent.projectPlacement?.workspaceName ?? "";
-  const ProviderIcon = useProviderIcon(agent.provider, agent.serverId);
   const pendingPermissionCount = agent.pendingPermissionCount ?? 0;
-  const ranges = useMemo(
-    () => ({
-      // History search matches typo-tolerantly on the daemon, so the marks do too.
-      workspace: findHighlightRanges(search ?? "", workspaceName, HISTORY_MATCH_OPTIONS),
-      title: findHighlightRanges(search ?? "", agent.title ?? "", HISTORY_MATCH_OPTIONS),
-      branch: findHighlightRanges(search ?? "", branch, HISTORY_MATCH_OPTIONS),
-      project: findHighlightRanges(search ?? "", projectName, HISTORY_MATCH_OPTIONS),
-    }),
-    [search, workspaceName, agent.title, branch, projectName],
-  );
-
-  const pressableStyle = useCallback(
-    ({ pressed, hovered = false }: PressableStateCallbackType & { hovered?: boolean }) => [
-      styles.row,
-      isSelected && styles.rowSelected,
-      Boolean(hovered) && styles.rowHovered,
-      pressed && styles.rowPressed,
-    ],
-    [isSelected],
-  );
-
-  const handlePress = useCallback(() => onPress(agent), [onPress, agent]);
-  const handleLongPress = useCallback(() => onLongPress(agent), [onLongPress, agent]);
-
-  const archivedIcon = useMemo(
-    () => <Archive size={theme.fontSize.sm} color={theme.colors.foregroundMuted} />,
-    [theme.fontSize.sm, theme.colors.foregroundMuted],
-  );
   const showDesktopAttention =
     !isMobile && showAttentionIndicator && Boolean(agent.requiresAttention);
 
@@ -237,13 +291,7 @@ function SessionRow({
   );
 
   return (
-    <Pressable
-      style={pressableStyle}
-      onPress={handlePress}
-      onLongPress={handleLongPress}
-      accessibilityRole="button"
-      testID={`agent-row-${agent.serverId}-${agent.id}`}
-    >
+    <>
       <View style={styles.rowContent}>
         <View style={styles.rowTitleRow}>
           <HighlightedText
@@ -321,6 +369,96 @@ function SessionRow({
           <AgentActivityTime date={agent.lastActivityAt} isMobile={false} />
         </View>
       ) : null}
+    </>
+  );
+}
+
+function SessionRow({
+  agent,
+  search,
+  isMobile,
+  layout,
+  selectedAgentId,
+  showAttentionIndicator,
+  showHostColumn,
+  onPress,
+  onLongPress,
+}: {
+  agent: AggregatedAgent;
+  search?: string;
+  isMobile: boolean;
+  layout: AgentListLayout;
+  selectedAgentId?: string;
+  showAttentionIndicator: boolean;
+  showHostColumn: boolean;
+  onPress: (agent: AggregatedAgent) => void;
+  onLongPress: (agent: AggregatedAgent) => void;
+}) {
+  const { theme } = useUnistyles();
+  const agentKey = `${agent.serverId}:${agent.id}`;
+  const isSelected = selectedAgentId === agentKey;
+  const projectName = agent.projectPlacement?.projectName ?? "";
+  const branch = agent.projectPlacement?.checkout.currentBranch ?? "";
+  const workspaceName = agent.projectPlacement?.workspaceName ?? "";
+  const ProviderIcon = useProviderIcon(agent.provider, agent.serverId);
+  const ranges = useMemo(
+    () => ({
+      // History search matches typo-tolerantly on the daemon, so the marks do too.
+      workspace: findHighlightRanges(search ?? "", workspaceName, HISTORY_MATCH_OPTIONS),
+      title: findHighlightRanges(search ?? "", agent.title ?? "", HISTORY_MATCH_OPTIONS),
+      branch: findHighlightRanges(search ?? "", branch, HISTORY_MATCH_OPTIONS),
+      project: findHighlightRanges(search ?? "", projectName, HISTORY_MATCH_OPTIONS),
+    }),
+    [search, workspaceName, agent.title, branch, projectName],
+  );
+
+  const pressableStyle = useCallback(
+    ({ pressed, hovered = false }: PressableStateCallbackType & { hovered?: boolean }) => [
+      styles.row,
+      layout === "stacked" && styles.rowStacked,
+      isSelected && styles.rowSelected,
+      Boolean(hovered) && styles.rowHovered,
+      pressed && styles.rowPressed,
+    ],
+    [isSelected, layout],
+  );
+
+  const handlePress = useCallback(() => onPress(agent), [onPress, agent]);
+  const handleLongPress = useCallback(() => onLongPress(agent), [onLongPress, agent]);
+
+  const archivedIcon = useMemo(
+    () => <Archive size={theme.fontSize.sm} color={theme.colors.foregroundMuted} />,
+    [theme.fontSize.sm, theme.colors.foregroundMuted],
+  );
+
+  return (
+    <Pressable
+      style={pressableStyle}
+      onPress={handlePress}
+      onLongPress={handleLongPress}
+      accessibilityRole="button"
+      testID={`agent-row-${agent.serverId}-${agent.id}`}
+    >
+      {layout === "stacked" ? (
+        <StackedSessionContent
+          agent={agent}
+          ranges={ranges}
+          showAttentionIndicator={showAttentionIndicator}
+          showHostColumn={showHostColumn}
+          ProviderIcon={ProviderIcon}
+          archivedIcon={archivedIcon}
+        />
+      ) : (
+        <ColumnSessionContent
+          agent={agent}
+          ranges={ranges}
+          isMobile={isMobile}
+          showAttentionIndicator={showAttentionIndicator}
+          showHostColumn={showHostColumn}
+          ProviderIcon={ProviderIcon}
+          archivedIcon={archivedIcon}
+        />
+      )}
       <SessionRowTrailingAttention
         isMobile={isMobile}
         showAttentionIndicator={showAttentionIndicator}
@@ -349,6 +487,7 @@ export function AgentList({
   showAttentionIndicator = true,
   showHostColumn = false,
   search,
+  layout = "columns",
 }: AgentListProps) {
   const { theme } = useUnistyles();
   const { t } = useTranslation();
@@ -442,8 +581,12 @@ export function AgentList({
     ({ item }) => {
       if (item.type === "header") {
         return (
-          <View style={styles.sectionHeading}>
-            <Text style={styles.sectionTitle}>{formatDateSectionLabel(t, item.section)}</Text>
+          <View
+            style={[styles.sectionHeading, layout === "stacked" && styles.sectionHeadingStacked]}
+          >
+            <Text style={[styles.sectionTitle, layout === "stacked" && styles.sectionTitleStacked]}>
+              {formatDateSectionLabel(t, item.section)}
+            </Text>
           </View>
         );
       }
@@ -452,6 +595,7 @@ export function AgentList({
           agent={item.agent}
           search={search}
           isMobile={isMobile}
+          layout={layout}
           selectedAgentId={selectedAgentId}
           showAttentionIndicator={showAttentionIndicator}
           showHostColumn={showHostColumn}
@@ -464,6 +608,7 @@ export function AgentList({
       handleAgentLongPress,
       handleAgentPress,
       isMobile,
+      layout,
       search,
       selectedAgentId,
       showAttentionIndicator,
@@ -575,10 +720,20 @@ const styles = StyleSheet.create((theme) => ({
     paddingHorizontal: theme.spacing[3],
     marginBottom: theme.spacing[2],
   },
+  // THOR(ux-v2) R1-16: the lower screen's date header is one 32dp band, not a spaced-out label.
+  sectionHeadingStacked: {
+    height: 32,
+    marginTop: 0,
+    marginBottom: 0,
+  },
   sectionTitle: {
     fontSize: theme.fontSize.base,
     fontWeight: theme.fontWeight.medium,
     color: theme.colors.foregroundMuted,
+  },
+  // THOR(ux-v2) R1-16: same size as the row's secondary line.
+  sectionTitleStacked: {
+    fontSize: theme.fontSize.sm,
   },
   row: {
     flexDirection: "row",
@@ -593,6 +748,12 @@ const styles = StyleSheet.create((theme) => ({
       xs: theme.spacing[1],
       md: 0,
     },
+  },
+  // THOR(ux-v2): two-line history row for the lower screen; 56dp mirrors
+  // THOR_BOTTOM.rowHeightTwoLine (not imported: upstream files stay free of dual-screen imports).
+  rowStacked: {
+    minHeight: 56,
+    justifyContent: "center",
   },
   rowContent: {
     flex: 1,
@@ -646,6 +807,28 @@ const styles = StyleSheet.create((theme) => ({
     minWidth: 0,
     fontSize: theme.fontSize.base,
     fontWeight: "400",
+    color: theme.colors.foregroundMuted,
+  },
+  // THOR(ux-v2): the stacked row's title and metadata. R1-08 收回"下屏升一级"后，历史行回到
+  // 上游字号：标题 `base`，次行 `sm`。
+  stackedTitle: {
+    flexShrink: 1,
+    minWidth: 0,
+    fontSize: theme.fontSize.base,
+    color: theme.colors.foreground,
+  },
+  stackedMetaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "nowrap",
+    gap: theme.spacing[1],
+    marginTop: 2,
+    overflow: "hidden",
+  },
+  stackedMetaText: {
+    flexShrink: 1,
+    minWidth: 0,
+    fontSize: theme.fontSize.sm,
     color: theme.colors.foregroundMuted,
   },
   sessionMetaText: {

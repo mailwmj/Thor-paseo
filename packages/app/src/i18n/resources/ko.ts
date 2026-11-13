@@ -2,6 +2,11 @@ import { en, type TranslationResources } from "./en";
 import { pluginSettings } from "./plugin-settings";
 
 export const ko: TranslationResources = {
+  pluginCombobox: {
+    searching: "검색 중…",
+    empty: "결과 없음",
+    failed: "검색 실패: {{message}}",
+  },
   paneFind: {
     connectionFailure: "이 채팅을 검색할 수 없습니다. 호스트 연결을 확인하고 다시 시도하세요.",
     historyChangedFailure: "검색 중에 채팅이 변경되었습니다. 다시 검색하세요.",
@@ -25,7 +30,71 @@ export const ko: TranslationResources = {
     position: "{{current}} / {{total}}",
     total: "일치 항목 {{total}}개",
   },
+  // THOR(i18n): Thor's cards added keys throughout this file — the lower screen's console tabs and
+  // approval labels (ux-v2 console), relative-time and usage wording (T-06), approval card titles
+  // (R1-10), the workspace menu's read/unread pair (R2-09). Upstream owns the file: regenerate
+  // rather than hand-merging, then re-check these keys.
+  console: {
+    approval: {
+      tool: {
+        runCommand: "명령 실행",
+        editFile: "파일 편집",
+        writeFile: "파일 쓰기",
+        readFile: "파일 읽기",
+        networkRequest: "네트워크 요청",
+      },
+    },
+    files: {
+      sortBy: "정렬 기준",
+      moreActions: "파일 작업",
+    },
+    tabs: {
+      input: "입력",
+      projects: "프로젝트",
+      status: "상태",
+      usage: "사용량",
+      more: "더 보기",
+      files: "파일",
+      newAgent: "새 에이전트",
+      git: "Git",
+    },
+    git: {
+      commitsToPush: "{{count}}개 커밋",
+      filesChanged: "변경된 파일 {{count}}개",
+      commitMessageAuto: "커밋 메시지는 자동으로 생성됩니다",
+    },
+    browser: {
+      openUrl: "URL 열기",
+      addressPlaceholder: "devbox.example.ts.net:3000",
+      invalidAddress: "주소로 인식할 수 없습니다",
+    },
+    newAgent: {
+      chooseWorkspace: "워크스페이스 선택",
+    },
+    conversation: {
+      openOnTop: "위 화면에서 열기",
+    },
+    reminder: {
+      needsAnswer: "답변 대기",
+      needsApproval: "승인 대기",
+      failed: "실패",
+      readyToReview: "확인 대기",
+      more: "{{count}}개 더",
+    },
+    time: {
+      now: "방금",
+      minutesAgo: "{{count}}분 전",
+      hoursAgo: "{{count}}시간 전",
+      daysAgo: "{{count}}일 전",
+    },
+  },
   common: {
+    relativeTime: {
+      justNow: "방금",
+      minutesAgo: "{{value}}분 전",
+      hoursAgo: "{{value}}시간 전",
+      daysAgo: "{{value}}일 전",
+    },
     bottomSheetBackdrop: "하단 시트 배경",
     back: "뒤로",
     loading: "불러오는 중...",
@@ -33,6 +102,7 @@ export const ko: TranslationResources = {
       save: "저장",
       back: "뒤로",
       cancel: "취소",
+      confirm: "확인",
       close: "닫기",
       copy: "복사",
       copyLine: "줄 복사",
@@ -116,6 +186,15 @@ export const ko: TranslationResources = {
     },
   },
   composer: {
+    bottom: {
+      reply: "{{agent}}에게 답장",
+      sending: "보내는 중",
+      sent: "전달됨 ✓",
+      failed: "실패, 눌러서 다시 시도",
+      draftPlaceholder: "새 에이전트의 첫 번째 지시…",
+      noTarget: "응답 대상이 없습니다",
+      start: "시작",
+    },
     placeholders: {
       desktop: "에이전트에게 메시지를 보내거나 @files 태그, /commands, /skills를 사용하세요",
       mobile: "메시지, @files, /commands",
@@ -372,6 +451,12 @@ export const ko: TranslationResources = {
       insertAndSend: "전사 삽입 후 보내기",
       failed: "받아쓰기 실패: {{error}}",
       failedRetry: "받아쓰기에 실패했습니다. 다시 시도하려면 누르세요.",
+    },
+    speech: {
+      unavailable: "음성 인식을 사용할 수 없습니다",
+      permissionDenied: "음성 인식에는 마이크 권한이 필요합니다",
+      noSpeech: "아무 소리도 들리지 않았습니다",
+      network: "음성 인식에는 네트워크 연결이 필요합니다",
     },
     question: {
       responseFailed: "응답을 보내지 못했습니다. 다시 시도해 주세요.",
@@ -1347,6 +1432,8 @@ export const ko: TranslationResources = {
         copyPath: "경로 복사",
         copyBranchName: "브랜치 이름 복사",
         rename: "워크스페이스 이름 변경",
+        markAsRead: "읽음으로 표시",
+        markAsUnread: "읽지 않음으로 표시",
         pin: "상단에 고정",
         unpin: "고정 해제",
         archive: "보관",
@@ -2198,6 +2285,12 @@ export const ko: TranslationResources = {
       saveAccessibility: "리뷰 댓글 저장",
     },
   },
+  schedules: {
+    new: "새 일정",
+    empty: {
+      title: "활성 일정 없음",
+    },
+  },
   providerUsage: {
     checkUsage: "사용량 확인",
     checkUsageHint: "모든 기기에서 {{host}}에 적용",
@@ -2246,6 +2339,8 @@ export const ko: TranslationResources = {
       codeReview: "코드 검토",
       credits: "크레딧",
       monthlyCredits: "월간 크레딧",
+      balance: "잔액",
+      granted: "지급량",
     },
     duration: {
       days: "{{value}}일",

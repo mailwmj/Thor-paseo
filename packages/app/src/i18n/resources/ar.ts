@@ -2,6 +2,11 @@ import { en, type TranslationResources } from "./en";
 import { pluginSettings } from "./plugin-settings";
 
 export const ar: TranslationResources = {
+  pluginCombobox: {
+    searching: "جارٍ البحث…",
+    empty: "لا توجد نتائج",
+    failed: "فشل البحث: {{message}}",
+  },
   paneFind: {
     connectionFailure: "تعذر البحث في هذه المحادثة. تحقق من الاتصال بالمضيف وأعد المحاولة.",
     historyChangedFailure: "تغيّرت المحادثة أثناء البحث. أعد البحث.",
@@ -25,7 +30,71 @@ export const ar: TranslationResources = {
     position: "{{current}} من {{total}}",
     total: "{{total}} تطابقات",
   },
+  // THOR(i18n): Thor's cards added keys throughout this file — the lower screen's console tabs and
+  // approval labels (ux-v2 console), relative-time and usage wording (T-06), approval card titles
+  // (R1-10), the workspace menu's read/unread pair (R2-09). Upstream owns the file: regenerate
+  // rather than hand-merging, then re-check these keys.
+  console: {
+    approval: {
+      tool: {
+        runCommand: "تشغيل أمر",
+        editFile: "تحرير ملف",
+        writeFile: "كتابة ملف",
+        readFile: "قراءة ملف",
+        networkRequest: "طلب شبكة",
+      },
+    },
+    files: {
+      sortBy: "Sort by",
+      moreActions: "File actions",
+    },
+    tabs: {
+      input: "إدخال",
+      projects: "المشاريع",
+      status: "الحالة",
+      usage: "الاستخدام",
+      more: "المزيد",
+      files: "الملفات",
+      newAgent: "وكيل جديد",
+      git: "Git",
+    },
+    git: {
+      commitsToPush: "{{count}} commits",
+      filesChanged: "{{count}} ملفات معدّلة",
+      commitMessageAuto: "تُنشأ رسالة الـ commit تلقائيًا",
+    },
+    browser: {
+      openUrl: "فتح عنوان URL",
+      addressPlaceholder: "devbox.example.ts.net:3000",
+      invalidAddress: "هذا ليس عنوانًا",
+    },
+    newAgent: {
+      chooseWorkspace: "اختيار مساحة العمل",
+    },
+    conversation: {
+      openOnTop: "فتح في الشاشة العلوية",
+    },
+    reminder: {
+      needsAnswer: "بانتظار إجابتك",
+      needsApproval: "بانتظار موافقتك",
+      failed: "فشل",
+      readyToReview: "جاهز للمراجعة",
+      more: "{{count}} أخرى",
+    },
+    time: {
+      now: "الآن",
+      minutesAgo: "قبل {{count}} دقيقة",
+      hoursAgo: "قبل {{count}} ساعة",
+      daysAgo: "قبل {{count}} يوم",
+    },
+  },
   common: {
+    relativeTime: {
+      justNow: "الآن",
+      minutesAgo: "قبل {{value}} دقيقة",
+      hoursAgo: "قبل {{value}} ساعة",
+      daysAgo: "قبل {{value}} يوم",
+    },
     bottomSheetBackdrop: "خلفية اللوحة السفلية",
     back: "خلف",
     loading: "تحميل...",
@@ -33,6 +102,7 @@ export const ar: TranslationResources = {
       save: "حفظ",
       back: "خلف",
       cancel: "يلغي",
+      confirm: "تأكيد",
       close: "يغلق",
       copy: "ينسخ",
       copyLine: "نسخ السطر",
@@ -116,6 +186,15 @@ export const ar: TranslationResources = {
     },
   },
   composer: {
+    bottom: {
+      reply: "الرد على {{agent}}",
+      sending: "جارٍ الإرسال",
+      sent: "تم التسليم ✓",
+      failed: "فشل، اضغط لإعادة المحاولة",
+      draftPlaceholder: "التعليمة الأولى للوكيل الجديد…",
+      noTarget: "لا يوجد مستلم",
+      start: "بدء",
+    },
     placeholders: {
       desktop: "أرسل رسالة إلى الوكيل أو ضع علامة على @files أو استخدم /commands و /skills",
       mobile: "الرسالة، @files ، /commands",
@@ -371,6 +450,12 @@ export const ar: TranslationResources = {
       insertAndSend: "أدخل النسخ وأرسل",
       failed: "فشل الإملاء:{{error}}",
       failedRetry: "فشل الإملاء. اضغط على إعادة المحاولة.",
+    },
+    speech: {
+      unavailable: "التعرف على الكلام غير متاح",
+      permissionDenied: "يلزم إذن الميكروفون للتعرف على الكلام",
+      noSpeech: "لم يتم سماع أي صوت",
+      network: "يحتاج التعرف على الكلام إلى اتصال بالشبكة",
     },
     question: {
       responseFailed: "تعذر إرسال ردك. حاول مرة أخرى.",
@@ -1340,6 +1425,8 @@ export const ar: TranslationResources = {
         copyPath: "نسخ المسار",
         copyBranchName: "انسخ اسم الفرع",
         rename: "إعادة تسمية مساحة العمل",
+        markAsRead: "تحديد كمقروء",
+        markAsUnread: "تحديد كغير مقروء",
         pin: "تثبيت في الأعلى",
         unpin: "إلغاء التثبيت",
         archive: "أرشيف",
@@ -2187,6 +2274,12 @@ export const ar: TranslationResources = {
       saveAccessibility: "حفظ تعليق المراجعة",
     },
   },
+  schedules: {
+    new: "جدولة جديدة",
+    empty: {
+      title: "لا توجد جدولة نشطة",
+    },
+  },
   providerUsage: {
     checkUsage: "التحقق من الاستخدام",
     checkUsageHint: "ينطبق على {{host}} على جميع الأجهزة",
@@ -2235,6 +2328,8 @@ export const ar: TranslationResources = {
       codeReview: "مراجعة التعليمات البرمجية",
       credits: "الأرصدة",
       monthlyCredits: "أرصدة شهرية",
+      balance: "الرصيد",
+      granted: "الممنوح",
     },
     duration: {
       days: "{{value}} يوم",

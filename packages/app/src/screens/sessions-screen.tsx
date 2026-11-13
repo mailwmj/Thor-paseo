@@ -9,7 +9,7 @@ import type { TFunction } from "i18next";
 import { MenuHeader } from "@/components/headers/menu-header";
 import { Button } from "@/components/ui/button";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
-import { AgentList } from "@/components/agent-list";
+import { AgentList, type AgentListLayout } from "@/components/agent-list";
 import { SearchField } from "@/components/ui/search-field";
 import { HostFilter } from "@/components/hosts/host-filter";
 import { ALL_HOSTS_OPTION_ID } from "@/components/hosts/host-picker";
@@ -60,17 +60,33 @@ function resolveEmptyText(input: {
   return "No sessions for this host";
 }
 
+/** THOR(ux-v2): the stacked row names the host only when there is more than one to pick from. */
+function resolveShowHostColumn(layout: AgentListLayout, hostCount: number): boolean {
+  return layout === "stacked" ? hostCount > 1 : true;
+}
+
 export function SessionsScreen() {
   const isFocused = useIsFocused();
+  const { t } = useTranslation();
 
   if (!isFocused) {
     return <View style={styles.container} />;
   }
 
-  return <SessionsScreenContent />;
+  return (
+    // THOR(more-tab): the route header moved out of the content, so the lower screen can reuse the
+    // list without a Router; that page draws its own back header.
+    <View style={styles.container}>
+      <MenuHeader title={t("sessions.title")} />
+      <SessionsScreenContent listLayout="columns" />
+    </View>
+  );
 }
 
-function SessionsScreenContent() {
+// THOR(more-tab): exported for the lower screen's "More → History" page, which has no Router.
+// THOR(ux-v2): that page asks for `listLayout="stacked"`; the upper screen and single-screen stay
+// on the three-column rows.
+export function SessionsScreenContent({ listLayout }: { listLayout: AgentListLayout }) {
   const { theme } = useUnistyles();
   const { t } = useTranslation();
   const importSession = useImportSession();
@@ -152,9 +168,14 @@ function SessionsScreenContent() {
 
   return (
     <View style={styles.container}>
-      <MenuHeader title={t("sessions.title")} />
       {showFilterRow ? (
-        <View style={styles.filterContainer}>
+        <View
+          style={[
+            styles.filterContainer,
+            // THOR(ux-v2) R1-16: the lower screen's history page puts the field on the 12dp gutter.
+            listLayout === "stacked" && styles.filterContainerStacked,
+          ]}
+        >
           {isSearchSupported ? (
             <SearchField
               value={searchInput}
@@ -163,6 +184,7 @@ function SessionsScreenContent() {
               clearAccessibilityLabel={t("sessions.actions.clearSearch")}
               testID="sessions-search-input"
               clearTestID="sessions-search-clear"
+              fullWidth={listLayout === "stacked"}
             />
           ) : null}
           {showHostFilter ? (
@@ -215,7 +237,8 @@ function SessionsScreenContent() {
           onRefresh={handleRefresh}
           listFooterComponent={listFooterComponent}
           showAttentionIndicator={false}
-          showHostColumn
+          showHostColumn={resolveShowHostColumn(listLayout, hosts.length)}
+          layout={listLayout}
           search={isSearching ? search : undefined}
         />
       ) : null}
@@ -238,6 +261,10 @@ const styles = StyleSheet.create((theme) => ({
       md: theme.spacing[6],
     },
     paddingTop: theme.spacing[4],
+  },
+  // THOR(ux-v2) R1-16: `gutter` on the lower screen, where nothing shares the row with the field.
+  filterContainerStacked: {
+    paddingHorizontal: theme.spacing[3],
   },
   emptyContainer: {
     flex: 1,

@@ -1,0 +1,37 @@
+﻿engaged: LOG  PaseoDual: bottom tree engaged=true
+--- focus ---
+  mCurrentFocus=Window{38aa2d8 u0 sh.paseo.debug}
+  mFocusedApp=ActivityRecord{547293f u0 com.android.launcher3/.secondarydisplay.SecondaryDisplayLauncher} t407}
+  mCurrentFocus=Window{a62501 u0 sh.paseo.debug/sh.paseo.debug.MainActivity}
+  mFocusedApp=ActivityRecord{8c4f1d0 u0 sh.paseo.debug/.MainActivity} t414}
+--- paseo presentation window ---
+    mDisplayId=4 rootTaskId=406 mSession=Session{6fa2646 12948:u0a10128} mClient=android.os.BinderProxy@3be2dbb
+    mAttrs={(0,0)(fillxfill) gr=FILL CENTER sim={adjust=nothing forwardNavigation} ty=PRESENTATION wanim=0x10302fd
+    mViewVisibility=0x0 mHaveFrame=true mObscured=false
+    mHasSurface=true isReadyForDisplay()=true mWindowRemovalAllowed=false
+--- ime ---
+  mCurClient=ClientState{68c075c uid=10128 pid=12948 displayId=0} mCurSeq=24
+  mCurFocusedWindow=android.os.BinderProxy@db52ae8 softInputMode=STATE_UNSPECIFIED|ADJUST_RESIZE|IS_FORWARD_NAVIGATION client=ClientState{68c075c uid=10128 pid=12948 displayId=0}
+  mCurId=com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME mHaveConnection=true mBoundToMethod=true mVisibleBound=false
+  mCurToken=android.os.Binder@bf71662
+  mCurTokenDisplayId=0
+  mShowRequested=false mShowExplicitlyRequested=false mShowForced=false mInputShown=false
+  mFallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@f6ba14d finished=false mParentInputMethodManager.isActive()=true mServedView=null}
+  mActive=true mRestartOnNextWindowFocus=false mBindSequence=24 mCurId=com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME
+  mServedView=DecorView@3718478[MainActivity]
+  mServedInputConnection=null
+  mServedInputConnectionHandler=null
+  mIsInputViewShown=false mStatusIcon=0
+--- after X ---
+key log:
+ime log:
+  mCurClient=ClientState{68c075c uid=10128 pid=12948 displayId=0} mCurSeq=24
+  mCurFocusedWindow=android.os.BinderProxy@db52ae8 softInputMode=STATE_UNSPECIFIED|ADJUST_RESIZE|IS_FORWARD_NAVIGATION client=ClientState{68c075c uid=10128 pid=12948 displayId=0}
+  mCurToken=android.os.Binder@bf71662
+  mCurTokenDisplayId=0
+  mShowRequested=false mShowExplicitlyRequested=false mShowForced=false mInputShown=false
+  mFallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@f6ba14d finished=false mParentInputMethodManager.isActive()=true mServedView=null}
+  mServedView=DecorView@3718478[MainActivity]
+  mServedInputConnection=null
+  mServedInputConnectionHandler=null
+  mIsInputViewShown=false mStatusIcon=0

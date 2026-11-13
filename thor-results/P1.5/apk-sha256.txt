@@ -1,0 +1,1 @@
+95266f1b6b0898d3b346a5ba7c29e7f1d01e947f21ae4ee0b235d71df92d377e *artifacts/paseo-dogfood-arm64.apk

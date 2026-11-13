@@ -2,6 +2,11 @@ import { en, type TranslationResources } from "./en";
 import { pluginSettings } from "./plugin-settings";
 
 export const fr: TranslationResources = {
+  pluginCombobox: {
+    searching: "Recherche…",
+    empty: "Aucun résultat",
+    failed: "Échec de la recherche : {{message}}",
+  },
   paneFind: {
     connectionFailure:
       "Impossible de rechercher dans cette conversation. Vérifiez la connexion à l’hôte et réessayez.",
@@ -26,7 +31,71 @@ export const fr: TranslationResources = {
     position: "{{current}} sur {{total}}",
     total: "{{total}} résultats",
   },
+  // THOR(i18n): Thor's cards added keys throughout this file — the lower screen's console tabs and
+  // approval labels (ux-v2 console), relative-time and usage wording (T-06), approval card titles
+  // (R1-10), the workspace menu's read/unread pair (R2-09). Upstream owns the file: regenerate
+  // rather than hand-merging, then re-check these keys.
+  console: {
+    approval: {
+      tool: {
+        runCommand: "Exécuter une commande",
+        editFile: "Modifier le fichier",
+        writeFile: "Écrire un fichier",
+        readFile: "Lire le fichier",
+        networkRequest: "Requête réseau",
+      },
+    },
+    files: {
+      sortBy: "Trier par",
+      moreActions: "Actions de fichier",
+    },
+    tabs: {
+      input: "Saisie",
+      projects: "Projets",
+      status: "État",
+      usage: "Utilisation",
+      more: "Plus",
+      files: "Fichiers",
+      newAgent: "Nouvel agent",
+      git: "Git",
+    },
+    git: {
+      commitsToPush: "{{count}} commits",
+      filesChanged: "{{count}} fichiers modifiés",
+      commitMessageAuto: "Le message de commit est généré automatiquement",
+    },
+    browser: {
+      openUrl: "Ouvrir une URL",
+      addressPlaceholder: "devbox.example.ts.net:3000",
+      invalidAddress: "Ce n’est pas une adresse",
+    },
+    newAgent: {
+      chooseWorkspace: "Choisir l'espace de travail",
+    },
+    conversation: {
+      openOnTop: "Ouvrir en haut",
+    },
+    reminder: {
+      needsAnswer: "En attente de votre réponse",
+      needsApproval: "En attente de votre validation",
+      failed: "Échec",
+      readyToReview: "Prêt à relire",
+      more: "{{count}} de plus",
+    },
+    time: {
+      now: "à l'instant",
+      minutesAgo: "il y a {{count}} min",
+      hoursAgo: "il y a {{count}} h",
+      daysAgo: "il y a {{count}} j",
+    },
+  },
   common: {
+    relativeTime: {
+      justNow: "à l'instant",
+      minutesAgo: "il y a {{value}} min",
+      hoursAgo: "il y a {{value}} h",
+      daysAgo: "il y a {{value}} j",
+    },
     bottomSheetBackdrop: "Arrière-plan du panneau inférieur",
     back: "Retour",
     loading: "Chargement…",
@@ -34,6 +103,7 @@ export const fr: TranslationResources = {
       save: "Enregistrer",
       back: "Retour",
       cancel: "Annuler",
+      confirm: "Confirmer",
       close: "Fermer",
       copy: "Copier",
       copyLine: "Copier la ligne",
@@ -118,6 +188,15 @@ export const fr: TranslationResources = {
     },
   },
   composer: {
+    bottom: {
+      reply: "Répondre à {{agent}}",
+      sending: "Envoi en cours",
+      sent: "Envoyé ✓",
+      failed: "Échec, toucher pour réessayer",
+      draftPlaceholder: "Première instruction pour le nouvel agent…",
+      noTarget: "Aucun destinataire",
+      start: "Démarrer",
+    },
     placeholders: {
       desktop: "Écrivez à l’agent, mentionnez des @fichiers ou utilisez les /commandes et /skills",
       mobile: "Message, @fichiers, /commandes",
@@ -376,6 +455,12 @@ export const fr: TranslationResources = {
       insertAndSend: "Insérer la transcription et envoyer",
       failed: "Échec de la dictée : {{error}}",
       failedRetry: "La dictée a échoué. Appuyez sur Réessayer.",
+    },
+    speech: {
+      unavailable: "La reconnaissance vocale n’est pas disponible",
+      permissionDenied: "L’autorisation du microphone est nécessaire pour la reconnaissance vocale",
+      noSpeech: "Rien n’a été entendu",
+      network: "La reconnaissance vocale nécessite une connexion réseau",
     },
     question: {
       responseFailed: "Impossible d’envoyer votre réponse. Réessayez.",
@@ -1370,6 +1455,8 @@ export const fr: TranslationResources = {
         copyPath: "Copier le chemin",
         copyBranchName: "Copier le nom de la branche",
         rename: "Renommer l’espace de travail",
+        markAsRead: "Marquer comme lu",
+        markAsUnread: "Marquer comme non lu",
         pin: "Épingler en haut",
         unpin: "Désépingler",
         archive: "Archiver",
@@ -2237,6 +2324,12 @@ export const fr: TranslationResources = {
       saveAccessibility: "Enregistrer le commentaire de revue",
     },
   },
+  schedules: {
+    new: "Nouveau plan",
+    empty: {
+      title: "Aucun plan actif",
+    },
+  },
   providerUsage: {
     checkUsage: "Vérifier l’utilisation",
     checkUsageHint: "S’applique à {{host}} sur tous les appareils",
@@ -2285,6 +2378,8 @@ export const fr: TranslationResources = {
       codeReview: "Révision de code",
       credits: "Crédits",
       monthlyCredits: "Crédits mensuels",
+      balance: "Solde",
+      granted: "Accordé",
     },
     duration: {
       days: "{{value}} j",

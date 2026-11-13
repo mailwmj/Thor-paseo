@@ -1,0 +1,5 @@
+﻿baseline list hash=7F575A52241276A34D4C81313DA0025E
+row=236 attempt=1 opened=True hash=0C36B40B6B8071BAF3B8F38015727645 shot=release-wsrow-row236-1
+row=236 attempt=2 opened=True hash=0C36B40B6B8071BAF3B8F38015727645 shot=release-wsrow-row236-2
+row=236 attempt=3 opened=True hash=0C36B40B6B8071BAF3B8F38015727645 shot=release-wsrow-row236-3
+RESULT pass=3 fail=0

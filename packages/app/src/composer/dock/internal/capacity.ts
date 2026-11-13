@@ -7,6 +7,19 @@ interface ComposerGeometry {
   /** A docked composer rises this much beyond the keyboard shift; see the placement. */
   keyboardGap: number;
   centered: boolean;
+  /**
+   * Epoch of the window this geometry belongs to, when the caller has one. A rebuilt surface must
+   * not inherit the reserve measured against the previous one (UX-v2 card R2-01).
+   */
+  generation?: number;
+  /**
+   * THOR(ux-v2 R2-01): keep the last keyboard reserve while the keyboard is closed. Upstream does,
+   * so the conversation above a closed keyboard does not grow into the space it will take again.
+   * The lower screen turns it off: its own window is 468dp tall and its IME covers 261dp of it, so
+   * a reserve kept after the keyboard closes caps the composer's slot below the composer itself and
+   * the dock slides off the bottom edge until the app restarts. Defaults to keeping it.
+   */
+  retainKeyboardReserve?: boolean;
 }
 
 export interface ComposerCapacity {
@@ -14,6 +27,8 @@ export interface ComposerCapacity {
   capacity: number;
   /** The stationary viewport; a fullscreen composer fills it and lays out the keyboard itself. */
   viewportHeight: number;
+  /** The window this capacity was measured against; see `ComposerGeometry.generation`. */
+  generation?: number;
 }
 
 export function resolveComposerCapacity(input: ComposerGeometry): number {
@@ -52,7 +67,9 @@ export function resolveComposerBottomPlacement(input: {
   const restingPadding = Math.max(input.safeAreaBottom, input.contentSpacing);
   return {
     restingPadding,
-    keyboardGap: input.safeAreaBottom + input.contentSpacing - restingPadding,
+    // THOR(ux-v2 R2-01): an inset below zero (a window that outlives its surface can report one)
+    // would come out as a negative gap, which the dock reads as "move down".
+    keyboardGap: Math.max(0, input.safeAreaBottom + input.contentSpacing - restingPadding),
   };
 }
 
@@ -70,15 +87,21 @@ export function updateComposerCapacity(
   input: ComposerGeometry,
 ): ComposerCapacity {
   "worklet";
-  if (input.height <= 0 && previous) return previous;
+  // THOR(ux-v2 R2-01): measurements belong to the window that made them. A different generation is
+  // a different window, so its viewport height and keyboard reserve start from nothing.
+  const inherited = previous?.generation === input.generation ? previous : undefined;
+  if (input.height <= 0 && inherited) return inherited;
   // Closing the keyboard moves the composer; it does not enlarge its editing
   // capacity. A subsequent keyboard opening supplies the next reservation.
-  const keyboardReserve =
-    input.keyboardShift > 0 ? input.keyboardShift : (previous?.keyboardReserve ?? 0);
+  let keyboardReserve = 0;
+  if (input.keyboardShift > 0) keyboardReserve = input.keyboardShift;
+  else if (inherited !== undefined && input.retainKeyboardReserve !== false)
+    keyboardReserve = inherited.keyboardReserve;
   return {
     keyboardReserve,
     capacity: resolveComposerCapacity({ ...input, keyboardShift: keyboardReserve }),
     viewportHeight: input.height,
+    generation: input.generation,
   };
 }
 
@@ -95,6 +118,11 @@ export function resolveInlineComposerCapacity(
 export interface ComposerSlotLayout {
   compact: boolean;
   fullscreen: boolean;
+  /**
+   * Share of the capacity the slot may take, when the caller knows better than `compact` does.
+   * Defaults to the compact/wide split of `resolveInlineComposerCapacity`.
+   */
+  fraction?: number;
 }
 
 /** The bound on the composer slot: inline capacity, or the whole viewport in fullscreen. */
@@ -105,5 +133,6 @@ export function resolveComposerSlotCapacity(
   "worklet";
   if (sizing === undefined) return undefined;
   if (layout.fullscreen) return sizing.viewportHeight;
+  if (layout.fraction !== undefined) return sizing.capacity * layout.fraction;
   return resolveInlineComposerCapacity(sizing.capacity, layout.compact);
 }

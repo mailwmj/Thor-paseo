@@ -40,12 +40,12 @@ import {
   type ToolbarGlyph,
   toolbarSlot,
 } from "@/components/ui/control-geometry";
+import { bySizing } from "@/components/ui/control-sizing";
 import {
   COMPOSER_PADDING_BOTTOM,
   COMPOSER_PADDING_HORIZONTAL,
   COMPOSER_CORNER_RADIUS,
   COMPOSER_PADDING_TOP,
-  COMPOSER_TOOLBAR_SHAPES,
   composerToolbarOverhang,
   resolveComposerLeadingEdge,
 } from "@/composer/input/toolbar-rails";
@@ -59,6 +59,8 @@ import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { useSessionStore } from "@/stores/session-store";
 import { useVoiceOptional } from "@/contexts/voice-context";
 import { useToast } from "@/contexts/toast-context";
+// THOR(speech): the lower screen's mic asks the phone for words; a no-op in an ordinary build.
+import { resolveMicRecording, useSystemSpeech } from "@/dual-overlays";
 import { resolveVoiceUnavailableMessage } from "@/utils/server-info-capabilities";
 import {
   collectImageFilesFromClipboardData,
@@ -97,6 +99,8 @@ import {
 } from "@/components/ui/text-input";
 
 const ComposerTextInput = withUnistyles(EditingTextInput, (theme) => ({
+  // THOR(ux-v2) R1-06: keep in sync with `styles.readOnlyText` — the read-only label reads as a
+  // placeholder, so both empty states share one colour.
   placeholderTextColor: theme.colors.surface4,
 }));
 import {
@@ -109,10 +113,12 @@ import {
 import {
   applyDictationTranscript,
   computeCanStartDictation,
+  hasSendableComposerContent,
   resolveAlternateSendAction,
   resolveComposerSurfacePresentation,
   resolveComposerSurfaceText,
   resolveMessageInputEnterAction,
+  resolvePresentationSendDisabled,
   resolveRetainedSelection,
   runAlternateSendAction,
   runDefaultSendAction,
@@ -151,6 +157,21 @@ export interface ComposerKeyPressEvent {
 
 export interface MessageInputProps {
   editingSession?: ComposerEditingSession;
+  // THOR(bottom-composer): Input sizing follows the Presentation window.
+  compactLayout?: boolean;
+  /**
+   * Form factor for the menus this input opens. The lower screen fixes it to a sheet whatever the
+   * surface measures (`surface-compact.ts`), while `compactLayout` above keeps sizing by width.
+   */
+  overlayCompactLayout?: boolean;
+  // THOR(ux-v2 R1-06): the lower screen's read-only composer must not offer a pressable Send.
+  isBottomSurface?: boolean;
+  /**
+   * THOR(compact-actions): one line tall, with the send disc inside the box and no toolbar row.
+   * The lower screen's dock takes this shape while a request card owns the page; nothing else does.
+   */
+  singleLine?: boolean;
+  surfaceHeight?: number;
   submissionError?: React.ReactNode;
   value: string;
   onChangeText: (text: string) => void;
@@ -185,7 +206,7 @@ export interface MessageInputProps {
   leftContent?: React.ReactNode;
   /** Content to render on the right side before the voice button (e.g., context window meter) */
   beforeVoiceContent?: React.ReactNode;
-  /** The realtime voice mode button after the dictation button, or null when the row hides it. */
+  /** The realtime voice mode button, which takes the trailing disc while there is nothing to send. */
   voiceModeContent?: React.ReactNode;
   /** Primary action to render when the agent is active and the composer has no sendable content. */
   activeActionContent?: React.ReactNode;
@@ -212,6 +233,11 @@ export interface MessageInputProps {
   inputWrapperStyle?: import("react-native").ViewStyle;
   /** Content rendered inside the bordered input surface, above the text input (e.g. attachment pills). */
   attachmentSlot?: React.ReactNode;
+  /**
+   * THOR(ux-v2) S-11: a glyph at the text column's left edge, inside the input box (the lower
+   * screen marks a terminal pass-through with it). Absent, the text column starts where it always did.
+   */
+  inputLeading?: React.ReactNode;
   /** What this composer is for. See `@/composer/input-mode` for what each mode implies. */
   inputMode?: ComposerInputMode;
   /** Renders `value` as static text on the same surface, for content there is nothing to type into. */
@@ -225,9 +251,16 @@ export interface MessageInputProps {
 export interface MessageInputRef {
   focus: () => void;
   blur: () => void;
+  /**
+   * THOR(smallfix-1): whether the editor itself holds focus. A caller that has to retry an IME show
+   * request needs to tell "focused, keyboard dropped" apart from "nothing was focused".
+   */
+  isFocused: () => boolean;
   getText: () => string;
   getInputSnapshot: () => ComposerInputSnapshot;
   replaceText: (text: string, selection?: { start: number; end: number }) => void;
+  /** Clamped to the text the input holds. */
+  setSelection: (selection: { start: number; end: number }) => void;
   runKeyboardAction: (action: MessageInputKeyboardActionKind) => boolean;
   /**
    * Web-only: return the underlying DOM element for focus assertions/retries.
@@ -319,6 +352,7 @@ function AttachmentDropdown({
   renderAttachButtonIcon,
   attachmentMenuItems,
   addAttachmentLabel,
+  overlayCompactLayout,
 }: {
   visible: boolean;
   isConnected: boolean;
@@ -327,11 +361,14 @@ function AttachmentDropdown({
   renderAttachButtonIcon: (input: { hovered?: boolean }) => React.ReactElement;
   attachmentMenuItems: AttachmentMenuItem[];
   addAttachmentLabel: string;
+  /** Surface form factor for the menu only; omitted falls back to the window breakpoint. */
+  overlayCompactLayout?: boolean;
 }) {
   const isButtonDisabled = !isConnected || disabled;
   if (!visible) return null;
   return (
-    <DropdownMenu compactMode="sheet">
+    // THOR(bottom-overlays): the attachment menu opens on the surface this input lives on.
+    <DropdownMenu compactMode="sheet" isCompactLayout={overlayCompactLayout}>
       <Tooltip delayDuration={0} enabledOnDesktop enabledOnMobile={false}>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger
@@ -898,37 +935,33 @@ function SendButtonTooltip({
   );
 }
 
-type PrimaryActionKind = "send" | "active" | "none";
-
-function hasSendableComposerContent(input: {
-  hasText: boolean;
-  attachments: readonly ComposerAttachment[];
-  hasExternalContent: boolean;
-}): boolean {
-  return input.hasText || input.attachments.length > 0 || input.hasExternalContent;
-}
+type PrimaryActionKind = "send" | "active" | "voiceMode" | "none";
 
 function resolvePrimaryActionKind(input: {
   hasSendableContent: boolean;
   allowEmptySubmit: boolean;
   isAgentRunning: boolean;
   isSubmitLoading: boolean;
+  offersVoiceMode: boolean;
 }): PrimaryActionKind {
   if (input.hasSendableContent || input.allowEmptySubmit) return "send";
   if (input.isAgentRunning) return "active";
   if (input.isSubmitLoading) return "send";
-  return "none";
+  return input.offersVoiceMode ? "voiceMode" : "none";
 }
 
 function PrimaryAction({
   kind,
   activeActionContent,
+  voiceModeContent,
   ...sendButtonProps
 }: {
   kind: PrimaryActionKind;
   activeActionContent: React.ReactNode;
+  voiceModeContent: React.ReactNode;
 } & React.ComponentProps<typeof SendButtonTooltip>) {
   if (kind === "active") return activeActionContent;
+  if (kind === "voiceMode") return voiceModeContent;
   if (kind === "send") return <SendButtonTooltip {...sendButtonProps} />;
   return null;
 }
@@ -1195,6 +1228,7 @@ interface ResolvedMessageInputProps {
   onHeightChange: ((height: number) => void) | undefined;
   inputWrapperStyle: import("react-native").ViewStyle | undefined;
   attachmentSlot: React.ReactNode;
+  inputLeading: React.ReactNode;
   inputMode: ComposerInputMode;
   readOnly: boolean;
   textReplacement: TextReplacement;
@@ -1243,6 +1277,7 @@ function resolveMessageInputProps(props: MessageInputProps): ResolvedMessageInpu
     onHeightChange: props.onHeightChange,
     inputWrapperStyle: props.inputWrapperStyle,
     attachmentSlot: props.attachmentSlot,
+    inputLeading: props.inputLeading,
     inputMode: props.inputMode ?? "chat",
     readOnly: props.readOnly ?? false,
     textReplacement: props.textReplacement,
@@ -1256,23 +1291,6 @@ function extractErrorMessage(error: unknown): string | null {
   return null;
 }
 
-/**
- * Send that stands in for the trailing disc, in fullscreen or while there is nothing to send, is
- * disabled until there is content.
- */
-function resolvePresentationSendDisabled(input: {
-  standsIn: boolean;
-  disabled: boolean;
-  hasText: boolean;
-  attachments: ComposerAttachment[];
-  hasExternalContent: boolean;
-  allowEmpty: boolean;
-}): boolean {
-  return (
-    input.disabled || (input.standsIn && !input.allowEmpty && !hasSendableComposerContent(input))
-  );
-}
-
 function shouldShowFullscreenControl(
   compact: boolean,
   readOnly: boolean,
@@ -1280,6 +1298,18 @@ function shouldShowFullscreenControl(
   renderedLines: number,
 ) {
   return compact && !readOnly && !overlayVisible && renderedLines > 2;
+}
+
+// THOR(bottom-composer): Geometry may come from the lower window instead of Dimensions.
+function resolveInputSurface(
+  props: MessageInputProps,
+  windowCompact: boolean,
+  windowHeight: number,
+) {
+  return {
+    compact: props.compactLayout ?? windowCompact,
+    height: props.surfaceHeight ?? windowHeight,
+  };
 }
 
 export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
@@ -1325,6 +1355,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
       onHeightChange,
       inputWrapperStyle,
       attachmentSlot,
+      inputLeading,
       inputMode,
       readOnly,
       textReplacement,
@@ -1333,12 +1364,14 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
     const { isPaneFocused } = useComposerKeyboardScope();
     const mode = resolveComposerInputMode(inputMode);
     const { t } = useTranslation();
-    const isCompact = useIsCompactFormFactor();
+    const windowCompact = useIsCompactFormFactor();
     const { height: windowHeight } = useWindowDimensions();
+    const surface = resolveInputSurface(props, windowCompact, windowHeight);
+    const isCompact = surface.compact;
     const editingSession = useComposerEditingSession(inputMode, props.editingSession);
     const isFullscreen = useComposerFullscreen(editingSession);
     const [renderedLines, setRenderedLines] = useState(1);
-    const maxInputHeight = resolveMaxInputHeight(windowHeight, isCompact);
+    const maxInputHeight = resolveMaxInputHeight(surface.height, isCompact);
     const controlSizing = controlSizingForLayout(isCompact);
     const toolbarGlyph = toolbarGlyphsFor(controlSizing).icon;
     const discGlyphSize = TOOLBAR_DISC_GLYPH_SIZES[controlSizing];
@@ -1468,6 +1501,17 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
       [onChangeText, updateComposerHeightForText, updateLiveTextPresence],
     );
 
+    // THOR(speech): on the lower screen the mic speaks to the phone's own recognizer, and the words
+    // land at the caret of this box — after what is already there, never instead of it.
+    const readSpeechText = useCallback(
+      () => ({ text: valueRef.current, caret: selectionRef.current.start }),
+      [],
+    );
+    const writeSpeechText = useCallback(
+      (text: string, caret: number) => replaceText(text, { start: caret, end: caret }),
+      [replaceText],
+    );
+
     useLayoutEffect(
       () =>
         editingSession.attachEditor({
@@ -1482,6 +1526,10 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
       focus: () => {
         textInputRef.current?.focus();
       },
+      // THOR(smallfix-1): the native editor's own answer, because the state this has to catch is
+      // exactly the one where JS asked for focus and the field has it while the keyboard does not.
+      // The tracked focus is the fallback, not `false`: that is the state being caught.
+      isFocused: () => textInputRef.current?.isFocused() ?? isInputFocusedRef.current,
       blur: () => {
         textInputRef.current?.blur();
       },
@@ -1489,6 +1537,12 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
       getInputSnapshot: () =>
         getComposerInputSnapshot(textInputRef.current, valueRef.current, selectionRef.current),
       replaceText,
+      setSelection: (selection) => {
+        const text = textInputRef.current?.getText() ?? valueRef.current;
+        const clamped = resolveRetainedSelection(selection, text.length);
+        selectionRef.current = clamped;
+        textInputRef.current?.setSelection(clamped);
+      },
       runKeyboardAction: (action) =>
         runMessageInputKeyboardAction(action, {
           focusInput: () => textInputRef.current?.focus(),
@@ -1623,6 +1677,20 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
       voiceServerId,
       voiceAgentId,
     );
+    // THOR(speech): the mic's owner is decided here, once. A realtime call already holds the
+    // microphone, so the press stays the app's own (mute/stop) and the recognizer is not asked at
+    // all; elsewhere on the lower screen the words come from the phone.
+    const systemSpeech = useSystemSpeech({
+      bottomSurface: props.isBottomSurface,
+      readOnly,
+      disabled: isRealtimeVoiceForCurrentAgent,
+      inputDisabled: disabled,
+      read: readSpeechText,
+      write: writeSpeechText,
+    });
+    // THOR(speech): the mic shows the app's recording state for either source of words, so the disc
+    // and the "stop" label are the same whether the phone or the daemon is listening.
+    const isMicRecording = resolveMicRecording(isDictating, systemSpeech);
     const showDictationOverlay = computeShouldShowDictationOverlay(
       isDictating,
       isDictationProcessing,
@@ -1651,23 +1719,28 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
       [canStartDictation, dictationUnavailableMessage, startDictation, toast, exitFullscreen],
     );
 
-    const handleVoicePress = useCallback(
-      () =>
-        handleVoicePressImpl({
-          isRealtimeVoiceForCurrentAgent,
-          voice,
-          isDictating,
-          cancelDictation,
-          startDictationIfAvailable,
-        }),
-      [
-        cancelDictation,
-        isDictating,
+    // THOR(speech): one press of the mic, whichever pipeline this surface uses.
+    const pressMic = systemSpeech.press;
+
+    const handleVoicePress = useCallback(() => {
+      // THOR(speech): on the lower screen the mic starts the phone's recognizer instead of the
+      // daemon's dictation; a second press stops it.
+      if (pressMic()) return;
+      handleVoicePressImpl({
         isRealtimeVoiceForCurrentAgent,
-        startDictationIfAvailable,
         voice,
-      ],
-    );
+        isDictating,
+        cancelDictation,
+        startDictationIfAvailable,
+      });
+    }, [
+      cancelDictation,
+      isDictating,
+      isRealtimeVoiceForCurrentAgent,
+      pressMic,
+      startDictationIfAvailable,
+      voice,
+    ]);
 
     const handleCancelRecording = useCallback(async () => {
       await cancelDictation();
@@ -1791,6 +1864,9 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
         handleSendMessage,
         handleQueueMessage,
       });
+      if (hasFinePointer()) {
+        textInputRef.current?.focus();
+      }
     }, [defaultSendBehavior, isAgentRunning, onQueue, handleQueueMessage, handleSendMessage]);
 
     const handleAlternateSendAction = useCallback(() => {
@@ -1883,6 +1959,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
       allowEmptySubmit,
       isAgentRunning,
       isSubmitLoading,
+      offersVoiceMode: voiceModeContent != null,
     });
     const { canPressLoadingButton, isSendButtonDisabled, defaultActionQueues } =
       computeSendButtonState({
@@ -1914,7 +1991,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
     const voiceButtonAccessibilityLabel = resolveVoiceAccessibilityLabel({
       isRealtimeVoiceForCurrentAgent,
       isMuted: Boolean(voice?.isMuted),
-      isDictating,
+      isDictating: isMicRecording,
       t,
     });
 
@@ -1975,12 +2052,11 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
     const voiceButtonStyle = useCallback(
       ({ hovered, pressed }: { hovered?: boolean; pressed?: boolean }) => [
         styles.voiceButton,
-        isDictating && styles.voiceButtonRecording,
-        Boolean(hovered || pressed) && !isDictating && styles.iconButtonHovered,
-        Boolean(pressed) && isDictating && styles.discPressed,
-        !isDictationStartEnabled && styles.buttonDisabled,
+        Boolean(hovered || pressed) && !isMicRecording && styles.iconButtonHovered,
+        Boolean(pressed) && isMicRecording && styles.discPressed,
+        !isDictationStartEnabled && !systemSpeech.enabled && styles.buttonDisabled,
       ],
-      [isDictating, isDictationStartEnabled],
+      [isDictationStartEnabled, isMicRecording, systemSpeech.enabled],
     );
 
     const handleRealtimeVoiceStop = useCallback(() => {
@@ -1993,9 +2069,18 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
         Platform.OS !== "ios" && isCompact && !isFullscreen && styles.inputWrapperCompact,
         readOnly && styles.inputWrapperReadOnly,
         inputWrapperStyle,
+        // THOR(compact-actions): the card's dock is one line tall, so the box is a row.
+        props.singleLine && !isFullscreen && styles.singleLineWrapper,
         { opacity: surfacePresentation.input.opacity },
       ],
-      [inputWrapperStyle, isCompact, isFullscreen, readOnly, surfacePresentation.input.opacity],
+      [
+        inputWrapperStyle,
+        isCompact,
+        isFullscreen,
+        props.singleLine,
+        readOnly,
+        surfacePresentation.input.opacity,
+      ],
     );
     // `withUnistyles` maps this component's `style` into a `.hash > *` child
     // rule, which ties on specificity with react-native-web's own
@@ -2008,8 +2093,10 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
         mode.isMonospace && styles.textInputMonospace,
         isFullscreen ? styles.fullscreenTextInput : composerHeightStyle,
         isCompact && !isFullscreen && styles.compactTextInput,
+        // THOR(compact-actions): one line holds itself; the box's height is the frame's.
+        props.singleLine && !isFullscreen && styles.singleLineTextInput,
       ],
-      [composerHeightStyle, mode.isMonospace, isFullscreen, isCompact],
+      [composerHeightStyle, mode.isMonospace, isFullscreen, isCompact, props.singleLine],
     );
     // Static content has no textarea to mirror, so it grows with its own text
     // instead of the measured input height.
@@ -2020,7 +2107,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
     // Fullscreen always shows Send; without content it is disabled, and looks it.
     // With nothing to send and no voice mode, a disabled Send holds the trailing disc so the row
     // does not shift when typing starts.
-    const sendStandsIn = isFullscreen || (primaryActionKind === "none" && voiceModeContent == null);
+    const sendStandsIn = isFullscreen || primaryActionKind === "none";
     const presentedActionKind: PrimaryActionKind = sendStandsIn ? "send" : primaryActionKind;
     const isPresentedSendDisabled = resolvePresentationSendDisabled({
       standsIn: sendStandsIn,
@@ -2029,6 +2116,9 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
       attachments,
       hasExternalContent,
       allowEmpty: allowEmptySubmit,
+      // The empty dock is the lower screen's; other read-only composers (the new-workspace
+      // terminal launch) keep their upstream presentation.
+      readOnly: readOnly && props.isBottomSurface === true,
     });
     const sendButtonCombinedStyle = useCallback(
       ({ pressed }: { pressed?: boolean }) => [
@@ -2058,13 +2148,13 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
       ({ hovered }: { hovered?: boolean }) => (
         <VoiceButtonIcon
           hovered={Boolean(hovered)}
-          isDictating={isDictating}
+          isDictating={isMicRecording}
           isMutedRealtime={Boolean(isRealtimeVoiceForCurrentAgent && voice?.isMuted)}
           glyph={toolbarGlyph}
           discGlyphSize={discGlyphSize}
         />
       ),
-      [isDictating, isRealtimeVoiceForCurrentAgent, voice?.isMuted, toolbarGlyph, discGlyphSize],
+      [isMicRecording, isRealtimeVoiceForCurrentAgent, voice?.isMuted, toolbarGlyph, discGlyphSize],
     );
 
     const sendButton = useMemo(
@@ -2072,6 +2162,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
         <PrimaryAction
           kind={presentedActionKind}
           activeActionContent={activeActionContent}
+          voiceModeContent={voiceModeContent}
           shouldShow
           canPressLoadingButton={canPressLoadingButton}
           onSubmitLoadingPress={onSubmitLoadingPress}
@@ -2093,6 +2184,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
       [
         presentedActionKind,
         activeActionContent,
+        voiceModeContent,
         canPressLoadingButton,
         onSubmitLoadingPress,
         handleDefaultSendAction,
@@ -2109,6 +2201,14 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
         sendShortcut,
         sendTooltipLabel,
       ],
+    );
+    // THOR(ux-v2 R-01): the resting one-line dock still ends in one disc — the stop while the agent
+    // runs, Send once there is text, and upstream's voice disc when there is neither. The toolbar
+    // row, which is where the voice disc normally lives, is not rendered in this shape.
+    const singleLineTrailing = useMemo(
+      () =>
+        primaryActionKind === "none" && voiceModeContent != null ? voiceModeContent : sendButton,
+      [primaryActionKind, voiceModeContent, sendButton],
     );
     const textSurface = useMemo(
       () => (
@@ -2143,7 +2243,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
             fullscreen={isFullscreen}
             compact={isCompact}
             onRenderedLinesChange={setRenderedLines}
-            focusHintVisible={!isFullscreen && isWeb && !isInputFocused && !value}
+            focusHintVisible={!isFullscreen && isWeb && !isInputFocused && !hasLiveText}
             focusInputKeys={focusInputKeys}
             focusHintLabel={t("composer.input.focusHint", {
               shortcut: focusInputKeys ? formatShortcut(focusInputKeys[0], getShortcutOs()) : "",
@@ -2175,6 +2275,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
         isFullscreen,
         isCompact,
         isInputFocused,
+        hasLiveText,
         value,
         focusInputKeys,
       ],
@@ -2196,42 +2297,46 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
       [controlSizing, leadingEdge, trailingEdge],
     );
     const toolbar = useMemo(
-      () => (
-        <View style={buttonRowStyle}>
-          {/* Toolbar left: attachment button + agent controls */}
-          <View style={styles.leftButtonGroup}>
-            <AttachmentDropdown
-              visible={mode.showAttachments}
-              isConnected={isConnected}
-              disabled={disabled}
-              attachButtonStyle={attachButtonStyle}
-              renderAttachButtonIcon={renderAttachButtonIcon}
-              attachmentMenuItems={attachmentMenuItems}
-              addAttachmentLabel={t("composer.input.addAttachment")}
-            />
-            {leftContent}
-          </View>
+      () =>
+        // THOR(compact-actions): the card's dock drops the toolbar row; its send disc moves inside
+        // the box (`ComposerInputPresentation`), so "+", the model chips and the mic are gone.
+        props.singleLine ? null : (
+          <View style={buttonRowStyle}>
+            {/* Toolbar left: attachment button + agent controls */}
+            <View style={styles.leftButtonGroup}>
+              <AttachmentDropdown
+                visible={mode.showAttachments}
+                isConnected={isConnected}
+                disabled={disabled}
+                attachButtonStyle={attachButtonStyle}
+                renderAttachButtonIcon={renderAttachButtonIcon}
+                attachmentMenuItems={attachmentMenuItems}
+                addAttachmentLabel={t("composer.input.addAttachment")}
+                // THOR(bottom-overlays): the attach menu opens on the surface this input lives on.
+                overlayCompactLayout={props.overlayCompactLayout}
+              />
+              {leftContent}
+            </View>
 
-          {/* Right: voice button, contextual button (realtime/send/cancel) */}
-          <View style={styles.rightButtonGroup}>
-            {beforeVoiceContent}
-            <VoiceButtonTooltip
-              visible={mode.showVoice}
-              onVoicePress={handleVoicePress}
-              isDictationStartEnabled={isDictationStartEnabled}
-              voiceButtonAccessibilityLabel={voiceButtonAccessibilityLabel}
-              voiceButtonStyle={voiceButtonStyle}
-              renderVoiceButtonIcon={renderVoiceButtonIcon}
-              voiceTooltipText={voiceTooltipText}
-              isRealtimeVoiceForCurrentAgent={isRealtimeVoiceForCurrentAgent}
-              voiceMuteToggleKeys={voiceMuteToggleKeys}
-              dictationToggleKeys={dictationToggleKeys}
-            />
-            {voiceModeContent}
-            {sendButton}
+            {/* Right: dictation, then the trailing action (voice mode, send or stop) */}
+            <View style={styles.rightButtonGroup}>
+              {beforeVoiceContent}
+              <VoiceButtonTooltip
+                visible={mode.showVoice}
+                onVoicePress={handleVoicePress}
+                isDictationStartEnabled={isDictationStartEnabled || systemSpeech.enabled}
+                voiceButtonAccessibilityLabel={voiceButtonAccessibilityLabel}
+                voiceButtonStyle={voiceButtonStyle}
+                renderVoiceButtonIcon={renderVoiceButtonIcon}
+                voiceTooltipText={voiceTooltipText}
+                isRealtimeVoiceForCurrentAgent={isRealtimeVoiceForCurrentAgent}
+                voiceMuteToggleKeys={voiceMuteToggleKeys}
+                dictationToggleKeys={dictationToggleKeys}
+              />
+              <View style={styles.trailingDisc}>{sendButton}</View>
+            </View>
           </View>
-        </View>
-      ),
+        ),
       [
         buttonRowStyle,
         mode.showAttachments,
@@ -2240,12 +2345,16 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
         attachButtonStyle,
         renderAttachButtonIcon,
         attachmentMenuItems,
+        props.overlayCompactLayout,
+        props.singleLine,
         t,
         leftContent,
         beforeVoiceContent,
         mode.showVoice,
         handleVoicePress,
         isDictationStartEnabled,
+        // THOR(speech): the mic stays pressable while the phone's recognizer owns it.
+        systemSpeech.enabled,
         voiceButtonAccessibilityLabel,
         voiceButtonStyle,
         renderVoiceButtonIcon,
@@ -2253,7 +2362,6 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
         isRealtimeVoiceForCurrentAgent,
         voiceMuteToggleKeys,
         dictationToggleKeys,
-        voiceModeContent,
         sendButton,
       ],
     );
@@ -2331,6 +2439,9 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
           inputWrapperStyle={inputWrapperCombinedStyle}
           inputPointerEvents={surfacePresentation.input.pointerEvents}
           attachmentSlot={attachmentSlot}
+          inputLeading={inputLeading}
+          singleLine={props.singleLine}
+          singleLineTrailing={singleLineTrailing}
           showFullscreenButton={shouldShowFullscreenControl(
             isCompact,
             readOnly,
@@ -2388,6 +2499,25 @@ const styles = StyleSheet.create((theme: Theme) => ({
   // editor: it focuses, shows the keyboard, and places the caret. Reserved whether
   // or not the glyph shows, so text never reflows when it appears.
   compactTextInput: { paddingRight: 36 },
+  // THOR(compact-actions, ux-v2 R-01): the one-line dock — the terminal editor's one-line frame
+  // (card R1-12) with the send disc inside it. R-01 states 56dp for the resting dock; a request
+  // card that owns the page takes the same frame, so there is one one-line shape, not two.
+  singleLineWrapper: {
+    height: 56,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.spacing[2],
+    paddingTop: 0,
+    paddingBottom: 0,
+    paddingLeft: theme.spacing[3],
+    paddingRight: theme.spacing[2],
+  },
+  singleLineTextInput: {
+    height: "100%",
+    paddingVertical: 0,
+    paddingRight: 0,
+    textAlignVertical: "center",
+  },
   fullscreenTextSurface: { flex: 1, minHeight: 0 },
   fullscreenTextInput: { flex: 1, height: "100%", textAlignVertical: "top" },
   lineMeasurement: {
@@ -2403,6 +2533,11 @@ const styles = StyleSheet.create((theme: Theme) => ({
   textInputScrollWrapper: {
     flexShrink: 1,
     position: "relative",
+    // THOR(ux-v2): the text row is floored here, not only on the input itself. A native multiline
+    // input with no text reports a zero-height row inside a shrinkable wrapper, so the lower
+    // screen's composer collapsed to padding + toolbar and the placeholder painted over the
+    // toolbar. The read-only text already had this floor, which made the two states 30dp apart.
+    minHeight: MIN_INPUT_HEIGHT,
   },
   focusHintText: {
     position: "absolute",
@@ -2437,7 +2572,9 @@ const styles = StyleSheet.create((theme: Theme) => ({
   },
   readOnlyText: {
     minHeight: MIN_INPUT_HEIGHT,
-    color: theme.colors.foregroundMuted,
+    // THOR(ux-v2) R1-06: the read-only label is a placeholder, not content. It used to be
+    // `foregroundMuted`, which read darker than the "回复 …" placeholder beside it.
+    color: theme.colors.surface4,
   },
   // The row keeps a full touch target's height; its disc-sized controls centre in it.
   buttonRow: {
@@ -2461,8 +2598,16 @@ const styles = StyleSheet.create((theme: Theme) => ({
     alignItems: "center",
     gap: TOOLBAR_CONTROL_GAP,
   },
+  // Touch-sized the row's highlights touch, but the disc is always painted, so a pressed neighbour
+  // keeps clear of it instead of merging with it.
+  trailingDisc: {
+    marginLeft: bySizing({ touch: theme.spacing[1.5], pointer: 0 }),
+  },
+  // Touch-sized the plus is all thin arms, so beside the picker's glyph the same gap reads wider.
+  // Its highlight can overlap the picker's: only one control is ever pressed.
   attachButton: {
-    ...toolbarSlot(COMPOSER_TOOLBAR_SHAPES.attach),
+    ...toolbarSlot(),
+    marginRight: bySizing({ touch: -2, pointer: 0 }),
     borderRadius: theme.borderRadius.full,
     alignItems: "center",
     justifyContent: "center",
@@ -2474,13 +2619,10 @@ const styles = StyleSheet.create((theme: Theme) => ({
     justifyContent: "center",
   },
   voiceButton: {
-    ...toolbarSlot(COMPOSER_TOOLBAR_SHAPES.dictation),
+    ...toolbarSlot(),
     borderRadius: theme.borderRadius.full,
     alignItems: "center",
     justifyContent: "center",
-  },
-  voiceButtonRecording: {
-    marginHorizontal: toolbarSlot(COMPOSER_TOOLBAR_SHAPES.disc).marginHorizontal,
   },
   voiceButtonRecordingDisc: {
     width: TOOLBAR_DISC_SIZE,
@@ -2492,7 +2634,6 @@ const styles = StyleSheet.create((theme: Theme) => ({
   },
   sendButton: {
     minWidth: TOOLBAR_DISC_SIZE,
-    marginHorizontal: toolbarSlot(COMPOSER_TOOLBAR_SHAPES.disc).marginHorizontal,
     height: TOOLBAR_DISC_SIZE,
     alignItems: "center",
     justifyContent: "center",

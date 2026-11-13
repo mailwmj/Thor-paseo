@@ -233,7 +233,7 @@ QuestionFormCard 的本地答案在 packages/app/src/components/question-form-ca
 
 832dp 的正确复用是**原生 single-pane 宽屏**，不是 SplitContainer：packages/app/src/constants/layout.ts:59 “return isWeb”；workspace-tabs/layout-mode-publisher.tsx:7 原生得到 single-pane。现有宽屏 fallback 在 workspace-screen.tsx:3651 用 AdaptiveWorkspaceChrome，后者 :21 以容器宽度选 chrome；workspace-tab-layout.ts:3–4 的 compact header 阈值是 500。清掉两侧后上屏可用宽度充足，保留标签行；仍要核对屏幕 safe area 和实际中心宽度，不强开 web splits。
 
-最少上游入口是 A/app/\_layout.tsx 与 A/screens/workspace/workspace-screen.tsx。另加 A/panels/agent-panel.tsx 的输入显示/定位接口、A/components/terminal-pane.tsx 的下屏控制接口，这是内容搬迁所需，不应改 Expo route 拓扑。关闭侧边栏后 SidebarModel 可移到下屏，但 workspace keyboard shortcut target 的数据 owner 要保留（§2.2、§4.4）。
+最少上游入口是 A/app/\_layout.tsx、A/screens/workspace/workspace-screen.tsx 与 A/workspace-tabs/explorer-sidebar.ts（Explorer 开启与切换收口守卫）。另加 A/panels/agent-panel.tsx 的输入显示/定位接口、A/components/terminal-pane.tsx 的下屏控制接口，这是内容搬迁所需，不应改 Expo route 拓扑。关闭侧边栏后 SidebarModel 可移到下屏，但 workspace keyboard shortcut target 的数据 owner 要保留（§2.2、§4.4）。
 
 ## 6. 确实需要新做的四部分
 

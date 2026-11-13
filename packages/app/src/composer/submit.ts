@@ -1,4 +1,17 @@
+import type { ComposerAttachment } from "@/attachments/types";
 import { i18n } from "@/i18n/i18next";
+
+// THOR(bottom-composer): What a failed submit reports back, and the mounted editor that can
+// re-submit it. The retry never outlives the composer it belongs to.
+export interface ComposerRetryPayload {
+  text: string;
+  attachments: ComposerAttachment[];
+}
+
+export interface ComposerSendFeedback {
+  (): (result: "submitted" | "failed", payload: ComposerRetryPayload) => void;
+  register(retry: (payload: ComposerRetryPayload) => void): () => void;
+}
 
 export type AgentInputSubmitResult = "noop" | "queued" | "submitted" | "failed";
 

@@ -1,0 +1,12 @@
+11-08 18:58:04.290 I/PaseoDual(21549): displays reason=enabled count=2 {displayId=4 name=Screen-2 state=on 1240x1080 369dpi role=bottom} {displayId=0 name=内置屏幕 state=on 1920x1080 369dpi role=top}
+11-08 18:58:04.291 I/PaseoDual(21549): main activity resolved name=sh.paseo.debug.MainActivity
+11-08 18:58:04.291 I/PaseoDual(21549): keys installed screen=top observed=1 previous=sh.paseo.keyboard.KeyboardWindowCallback
+11-08 18:58:04.300 I/PaseoDual(21549): keys installed screen=bottom observed=2 previous=sh.paseo.dualdisplay.BottomScreenHost$keepKeyboardInline$touchCallback$1
+11-08 18:58:04.300 I/PaseoDual(21549): surface mounted id=1 generation=1 live=1 displayId=4 1240x1080px @369dpi
+11-08 18:58:04.301 I/PaseoDual(21549): surface state reason=mounted displayId=4
+11-08 18:58:04.301 I/PaseoDual(21549): state reason=mounted mounted=true displayOn=true foreground=true generation=1
+11-08 18:58:04.301 I/PaseoDual(21549): state reason=enabled mounted=true displayOn=true foreground=true generation=1
+11-08 18:58:04.304 I/PaseoDual(21549): ime inset generation=1 bottom=0 densityDpi=369
+11-08 18:58:04.595 I/ReactNativeJS(21549): PaseoDual: bottom ime hook 0.0dp
+11-08 18:58:04.667 I/ReactNativeJS(21549): PaseoDual: state snapshot active=true mounted=true displayOn=true foreground=true displayId=4 epoch=1
+11-08 18:58:04.667 I/ReactNativeJS(21549): PaseoDual: bottom metrics hook epoch=1 537.7x468.3dp @369dpi

@@ -17,6 +17,14 @@ export interface WorkspaceTabLayoutMetrics {
   tabContentGap: number;
   tabHorizontalPadding: number;
   closeButtonWidth: number;
+  /**
+   * THOR(ux-v2) U-02: in dual-screen mode the selected chip may be wider than the rest, so the
+   * rail's only selection cue is also the longest title on it. Omit both fields to keep every
+   * chip on `maxTabWidth`.
+   */
+  activeTabMaxWidth?: number;
+  /** Index into `tabLabelWidths` of the selected chip. */
+  activeTabIndex?: number;
 }
 
 export interface WorkspaceTabLayoutInput {
@@ -40,6 +48,26 @@ export interface WorkspaceTabLayoutResult {
   items: WorkspaceTabLayoutItem[];
   closeButtonPolicy: WorkspaceTabCloseButtonPolicy;
   requiresHorizontalScrollFallback: boolean;
+}
+
+/**
+ * THOR(ux-v2) R2-08: whether a chip draws its inline close control.
+ *
+ * Native surfaces have no hover, so the control is always there and the label has to leave room
+ * for it; on the web it only appears under the pointer. Kept out of the chip component so the
+ * rule can be pinned down without rendering the whole tab rail.
+ */
+export function shouldShowTabCloseControl(input: {
+  showCloseButton: boolean;
+  isHovered: boolean;
+  isNative: boolean;
+  isCompact: boolean;
+  isClosingTab: boolean;
+}): boolean {
+  return (
+    input.showCloseButton &&
+    (input.isHovered || input.isNative || input.isCompact || input.isClosingTab)
+  );
 }
 
 export function retainWorkspaceTabMeasuredWidth(
@@ -87,8 +115,12 @@ export function computeWorkspaceTabLayout(
     input.metrics.tabContentGap +
     input.metrics.tabHorizontalPadding * 2 +
     input.metrics.closeButtonWidth;
-  const naturalWidths = input.tabLabelWidths.map((labelWidth) =>
-    clamp(tabChromeWidth + labelWidth, input.metrics.minTabWidth, input.metrics.maxTabWidth),
+  const maxWidthFor = (index: number): number =>
+    index === input.metrics.activeTabIndex && input.metrics.activeTabMaxWidth !== undefined
+      ? input.metrics.activeTabMaxWidth
+      : input.metrics.maxTabWidth;
+  const naturalWidths = input.tabLabelWidths.map((labelWidth, index) =>
+    clamp(tabChromeWidth + labelWidth, input.metrics.minTabWidth, maxWidthFor(index)),
   );
   const naturalTotalWidth = naturalWidths.reduce((total, width) => total + width, 0);
   const minimumTotalWidth = input.metrics.minTabWidth * tabCount;
@@ -113,8 +145,8 @@ export function computeWorkspaceTabLayout(
     );
   }
 
-  const roundedWidths = resolvedWidths.map((width) =>
-    Math.round(clamp(width, input.metrics.minTabWidth, input.metrics.maxTabWidth)),
+  const roundedWidths = resolvedWidths.map((width, index) =>
+    Math.round(clamp(width, input.metrics.minTabWidth, maxWidthFor(index))),
   );
 
   return {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   applyBrowserPatch,
+  browserTabLabel,
   type BrowserIndexState,
   createFixedBrowserViewport,
   createBrowserRecord,
@@ -39,6 +40,29 @@ describe("normalizeBrowserUrl", () => {
   it("falls back to a default URL when input is blank", () => {
     expect(normalizeBrowserUrl(null)).toBe("https://example.com");
     expect(normalizeBrowserUrl("   ")).toBe("https://example.com");
+  });
+});
+
+// THOR(browser): the browser tab's own label, shared by the desktop pane descriptor and the native
+// pane that reports the page's title back into the record (card P2-15).
+describe("browserTabLabel", () => {
+  it("uses the page's title when it has one", () => {
+    expect(
+      browserTabLabel({ title: "  Dev server  ", url: "http://devbox.example.ts.net:3000/" }),
+    ).toBe("Dev server");
+  });
+
+  it("falls back to the host when the page has no title", () => {
+    expect(browserTabLabel({ title: "", url: "http://devbox.example.ts.net:3000/" })).toBe(
+      "devbox.example.ts.net",
+    );
+    expect(browserTabLabel({ title: "   ", url: "https://other.example/app" })).toBe(
+      "other.example",
+    );
+  });
+
+  it("keeps the address itself when it cannot be parsed", () => {
+    expect(browserTabLabel({ title: "", url: "about:blank" })).toBe("about:blank");
   });
 });
 

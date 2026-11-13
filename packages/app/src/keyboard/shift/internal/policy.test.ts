@@ -104,6 +104,15 @@ describe("resolveKeyboardLift", () => {
     expect(resolveKeyboardLift({ ...docked, shift: 276 })).toBe(292);
   });
 
+  it("never moves a docked view down, even when the gap comes out negative", () => {
+    // THOR(ux-v2 R2-01): a window that outlives its surface can report an inset below zero, which
+    // makes the gap negative. A negative gap may only eat into the shift; it never lifts downward.
+    const docked = { enabled: true, bottomClearance: 0, keyboardGap: -29.5 };
+    expect(resolveKeyboardLift({ ...docked, shift: 0 })).toBe(0);
+    expect(resolveKeyboardLift({ ...docked, shift: 8 })).toBe(0);
+    expect(resolveKeyboardLift({ ...docked, shift: 276 })).toBe(246.5);
+  });
+
   it("measures the shift from the window's bottom clearance, not the rectangular inset", () => {
     // iPhone Duo outer screen: the bar guide rests 24pt up where safeAreaInsets reports 34.
     const shift = resolveKeyboardShift({

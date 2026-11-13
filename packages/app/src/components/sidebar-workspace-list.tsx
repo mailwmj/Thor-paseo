@@ -12,6 +12,8 @@ import {
 import {
   memo,
   useCallback,
+  useContext,
+  createContext,
   useMemo,
   useState,
   useEffect,
@@ -41,27 +43,18 @@ import { ExternalLink, Settings, MoreVertical, Plus, Trash2 } from "lucide-react
 import { NestableScrollContainer } from "react-native-draggable-flatlist";
 import { DraggableList, type DraggableRenderItemInfo } from "./draggable-list";
 import type { DraggableListDragHandleProps } from "./draggable-list.types";
-import {
-  getHostRuntimeStore,
-  useHosts,
-  useHostRuntimeConnectionStatus,
-} from "@/runtime/host-runtime";
+import { getHostRuntimeStore, useHostRuntimeConnectionStatus } from "@/runtime/host-runtime";
 import type { PinnedSidebarGroups } from "@/hooks/use-sidebar-pins";
-import {
-  useSidebarWorkspacePinController,
-  type ToggleSidebarWorkspacePin,
-} from "@/hooks/use-sidebar-workspace-pin";
+import type { ToggleSidebarWorkspacePin } from "@/hooks/use-sidebar-workspace-pin";
 import { useSidebarCollapsedSectionsStore } from "@/stores/sidebar-collapsed-sections-store";
-import { useHostFeatureMap } from "@/runtime/host-features";
 import { useIsCompactFormFactor } from "@/constants/layout";
-import { useProjectIcons } from "@/projects/icons";
+import { useSidebarRowInputs } from "@/components/sidebar/use-sidebar-row-inputs";
 import {
   buildNewWorkspaceRoute,
   buildProjectSettingsRoute,
   parseHostWorkspaceRouteFromPathname,
 } from "@/utils/host-routes";
 import {
-  shouldShowSidebarHostLabels,
   useSidebarProjectStatusBucket,
   type SidebarProjectEntry,
   type SidebarWorkspaceEntry,
@@ -77,12 +70,7 @@ import {
   ContextMenuTrigger,
   useContextMenu,
 } from "@/components/ui/context-menu";
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { ProjectLeadingVisual } from "@/components/sidebar/project-leading-visual";
 import { useToast } from "@/contexts/toast-context";
 import { getForgePresentation, normalizeForge } from "@/git/forge";
@@ -111,6 +99,14 @@ import {
   SidebarWorkspaceTrailingActionSlot,
 } from "@/components/sidebar/sidebar-workspace-row-content";
 import { useOpenKebabMenuVisibility } from "@/components/sidebar/use-open-kebab-menu-visibility";
+import {
+  SidebarMenuTrigger,
+  sidebarRowFocusId,
+  useSidebarRowFocus,
+  type SidebarRowFocusHook,
+  // THOR(ux-11): the scroll region a surface hands the list (see `SidebarScrollRegion`).
+  type SidebarScrollRegion,
+} from "@/components/sidebar/sidebar-row-focus";
 import {
   SidebarFilterEmptyState,
   SidebarProjectEmptyState,
@@ -151,12 +147,31 @@ import { getDesktopHost } from "@/desktop/host";
 import { OpenInFileManagerMenuItem } from "@/workspace/open-in-file-manager/menu-item";
 import { useLocalDaemonServerId } from "@/hooks/use-is-local-daemon";
 import type { HostBadgeModel } from "@/hosts/appearance";
-import { useHostBadges } from "@/hosts/use-host-badges";
-import { useSidebarRowItems } from "@/components/sidebar/display-preferences/model";
 import { PullRequestStateIcon } from "@/git/pull-request-state-icon";
 import { bySizing } from "@/components/ui/control-geometry";
 
 const workspaceKeyExtractor = (workspace: SidebarWorkspacePlacement) => workspace.workspaceKey;
+
+/**
+ * THOR(ux-11): what a surface wants the shared rows to do differently. The sidebar itself passes
+ * neither, so its rows keep navigating the upper screen and register no cursor.
+ */
+interface SidebarRowInteraction {
+  /** Where a pressed workspace row goes. `null`: the row navigates the upper screen itself. */
+  workspacePress: ((workspace: SidebarWorkspaceEntry) => void) | null;
+  /** The surface's cursor. `undefined`: no cursor, nothing to register. */
+  useRowFocus: SidebarRowFocusHook | undefined;
+}
+
+const EMPTY_ROW_INTERACTION: SidebarRowInteraction = {
+  workspacePress: null,
+  useRowFocus: undefined,
+};
+const SidebarRowInteractionContext = createContext<SidebarRowInteraction>(EMPTY_ROW_INTERACTION);
+
+function useSidebarRowInteraction(): SidebarRowInteraction {
+  return useContext(SidebarRowInteractionContext);
+}
 
 const projectViewKeyExtractor = (project: SidebarProjectEntry) => project.viewKey;
 
@@ -219,6 +234,8 @@ interface SidebarWorkspaceListProps {
   /** What `useProjectIcons` is asked for, straight from the projection. See `SidebarProjection`. */
   projectIconTargets: SidebarProjectIconTarget[];
   pinnedGroups: PinnedSidebarGroups;
+  // THOR(status-tab): 置顶行条目，投影已经拍平，下屏共用同一份。
+  pinnedWorkspaceEntries: SidebarWorkspaceEntry[];
   projects: SidebarProjectEntry[];
   hasProjectsBeforeFilter: boolean;
   /** Whether a project filter is actually being applied — the resolved list, not the stored one. */
@@ -240,6 +257,14 @@ interface SidebarWorkspaceListProps {
   /** Gesture ref for coordinating with parent gestures (e.g., sidebar close) */
   parentGestureRef?: MutableRefObject<GestureType | undefined>;
   dragGestureHostActive?: boolean;
+  // THOR(ux-11): the lower screen's "项目" tab draws this list. Its rows open the lower screen's
+  // conversation instead of navigating the upper one, and take part in that screen's cursor. Both
+  // are absent on the sidebar, which keeps the rows exactly as they were.
+  workspacePressOverride?: (workspace: SidebarWorkspaceEntry) => void;
+  useRowFocus?: SidebarRowFocusHook;
+  // THOR(ux-11): the surface's scroller, so a row the cross moves to past the fold can be scrolled
+  // into view. The sidebar passes nothing and the list keeps its own unreferenced `ScrollView`.
+  scrollRegion?: SidebarScrollRegion;
 }
 
 interface ProjectHeaderRowProps {
@@ -437,6 +462,7 @@ function ProjectRowTrailingActions({
           onPress={onBeginWorkspaceSetup}
           visible={actionsVisible}
           showShortcutHint={isProjectActive}
+          projectViewKey={projectViewKey}
           testID={`sidebar-project-new-worktree-${projectViewKey}`}
         />
       ) : null}
@@ -487,17 +513,21 @@ function ProjectKebabMenu({
   removeProjectStatus: "idle" | "pending" | "success";
 }) {
   const { t } = useTranslation();
+  // THOR(ux-11): the project kebab is a cursor stop on a surface that has one.
+  const { useRowFocus } = useSidebarRowInteraction();
   return (
     <DropdownMenu compactMode="sheet">
-      <DropdownMenuTrigger
+      <SidebarMenuTrigger
         hitSlop={8}
         style={projectKebabStyle}
         accessibilityRole={platformIsWeb ? undefined : "button"}
         accessibilityLabel={t("sidebar.project.actions.menu")}
         testID={`sidebar-project-kebab-${projectViewKey}`}
+        useRowFocus={useRowFocus}
+        focusId={sidebarRowFocusId.projectMenu(projectViewKey)}
       >
         {renderKebabTriggerIcon}
-      </DropdownMenuTrigger>
+      </SidebarMenuTrigger>
       <DropdownMenuContent align="end" width={220} sheetTitle={t("sidebar.project.actions.menu")}>
         <ProjectMenuItems
           surface="dropdown"
@@ -662,6 +692,7 @@ function WorkspaceRowRightGroup({
     showShortcut,
   });
   const kebab = useOpenKebabMenuVisibility(showKebabInSlot);
+  const { useRowFocus } = useSidebarRowInteraction();
 
   return (
     <>
@@ -699,6 +730,9 @@ function WorkspaceRowRightGroup({
                 isPinned={isPinned}
                 onTogglePin={onTogglePin}
                 openInFileManagerPath={workspacePath}
+                // THOR(ux-11): the kebab is a stop of a surface that has a cursor.
+                useRowFocus={useRowFocus}
+                focusId={sidebarRowFocusId.workspaceMenu(workspace.workspaceKey)}
               />
             ) : null}
           </SidebarWorkspaceTrailingActionOverlay>
@@ -715,6 +749,7 @@ function NewWorktreeButton({
   loading = false,
   testID,
   showShortcutHint = false,
+  projectViewKey,
 }: {
   displayName: string;
   onPress: () => void;
@@ -722,6 +757,7 @@ function NewWorktreeButton({
   loading?: boolean;
   testID: string;
   showShortcutHint?: boolean;
+  projectViewKey: string;
 }) {
   const { t } = useTranslation();
   const newWorktreeKeys = useShortcutKeys("new-worktree");
@@ -742,12 +778,21 @@ function NewWorktreeButton({
     },
     [onPress],
   );
+  // THOR(ux-11): a cursor stop on a surface that has one; A runs the same "new workspace" press.
+  const { useRowFocus } = useSidebarRowInteraction();
+  const focus = useSidebarRowFocus(useRowFocus, {
+    id: sidebarRowFocusId.projectNewWorkspace(projectViewKey),
+    onActivate: onPress,
+    radius: 8,
+  });
 
   return (
     <View style={styles.projectTrailingControlSlot} pointerEvents={visible ? "auto" : "none"}>
       <Tooltip delayDuration={0} enabledOnDesktop enabledOnMobile={false}>
         <TooltipTrigger asChild disabled={!visible}>
           <Pressable
+            ref={focus.ref}
+            onLayout={focus.onLayout}
             style={pressableStyle}
             onPress={handlePress}
             disabled={loading}
@@ -915,6 +960,15 @@ function ProjectHeaderRow({
     onPress();
   }, [interaction.didLongPressRef, onPress]);
 
+  // THOR(ux-11): the project row is a cursor stop on a surface that has one; A collapses and
+  // expands the project exactly like a tap does.
+  const { useRowFocus } = useSidebarRowInteraction();
+  const focus = useSidebarRowFocus(useRowFocus, {
+    id: sidebarRowFocusId.projectRow(project.viewKey),
+    onActivate: handlePress,
+    radius: 8,
+  });
+
   const handlePointerEnter = useCallback(() => {
     if (!contextMenuOpen) setIsHovered(true);
   }, [contextMenuOpen]);
@@ -997,6 +1051,8 @@ function ProjectHeaderRow({
         onPointerLeave={handlePointerLeave}
       >
         <PressHighlight
+          ref={focus.ref}
+          onLayout={focus.onLayout}
           accessibilityRole="button"
           style={projectRowStyle}
           highlightStyle={styles.projectRowPressed}
@@ -1023,6 +1079,8 @@ function ProjectHeaderRow({
       >
         <ContextMenuTrigger
           enabledOnMobile={false}
+          triggerRef={focus.ref}
+          onLayout={focus.onLayout}
           accessibilityRole="button"
           style={projectRowStyle}
           highlightStyle={styles.projectRowPressed}
@@ -1116,6 +1174,13 @@ function WorkspaceRowInner({
   }, [interaction]);
 
   const accessibilityState = useMemo(() => ({ selected }), [selected]);
+  // THOR(ux-11): the row is a cursor stop on a surface that has one, and A presses the row.
+  const { useRowFocus } = useSidebarRowInteraction();
+  const focus = useSidebarRowFocus(useRowFocus, {
+    id: sidebarRowFocusId.workspaceRow(workspace.workspaceKey),
+    onActivate: handlePress,
+    radius: 8,
+  });
 
   return (
     <SidebarWorkspaceRowFrame workspace={workspace} isDragging={isDragging}>
@@ -1161,6 +1226,8 @@ function WorkspaceRowInner({
               aria-selected={selected}
               accessibilityRole="button"
               accessibilityState={accessibilityState}
+              triggerRef={focus.ref}
+              onLayout={focus.onLayout}
               style={workspaceRowStyle}
               highlightStyle={styles.workspaceRowPressed}
               onPressIn={handleWorkspacePressIn}
@@ -1410,12 +1477,19 @@ function WorkspaceRowItem({
   isDragging = false,
   dragHandleProps,
 }: WorkspaceRowItemProps) {
+  const { workspacePress } = useSidebarRowInteraction();
   const handlePress = useCallback(() => {
+    // THOR(ux-11): a surface with its own conversation (the lower screen) answers the press there
+    // instead of moving the upper screen to this workspace.
+    if (workspacePress && workspaceEntry) {
+      workspacePress(workspaceEntry);
+      return;
+    }
     if (!workspace.serverId) {
       return;
     }
     navigateToWorkspace({ serverId: workspace.serverId, workspaceId: workspace.workspaceId });
-  }, [workspace.serverId, workspace.workspaceId]);
+  }, [workspace, workspaceEntry, workspacePress]);
 
   return (
     <WorkspaceRow
@@ -1946,6 +2020,7 @@ export function SidebarWorkspaceList({
   workspaceGroups,
   projectIconTargets,
   pinnedGroups,
+  pinnedWorkspaceEntries,
   projects,
   hasProjectsBeforeFilter,
   hasActiveProjectFilter,
@@ -1963,49 +2038,21 @@ export function SidebarWorkspaceList({
   listHeaderComponent,
   parentGestureRef,
   dragGestureHostActive,
+  workspacePressOverride,
+  useRowFocus,
+  // THOR(ux-11): `scrollRegion` is passed down unchanged to whichever list draws the rows.
+  scrollRegion,
 }: SidebarWorkspaceListProps) {
   const pathname = usePathname();
-  const hosts = useHosts();
-  const rowItems = useSidebarRowItems();
-  // Host badge visibility is a lattice, not three competing switches: this gate is the global
-  // "off", `shouldShowSidebarHostLabels` is the automatic "there is only one host so it says
-  // nothing", and each host's own `badgeDisplay` decides name vs icon vs hidden. Turning the
-  // item off here removes the badge everywhere; leaving it on defers to the per-host setting.
-  const hostBadgeByServerId = useHostBadges({
-    enabled: rowItems.host && shouldShowSidebarHostLabels(projects),
-  });
-  const serverIds = useMemo(() => hosts.map((host) => host.serverId), [hosts]);
-  const supportsMultiplicityByServerId = useHostFeatureMap(serverIds, "workspaceMultiplicity");
-  const supportsPinningByServerId = useHostFeatureMap(serverIds, "workspacePinning");
-  const onToggleWorkspacePin = useSidebarWorkspacePinController();
-  const getPinnedWorkspaceOrder = useSidebarOrderStore((state) => state.getPinnedWorkspaceOrder);
-  const setPinnedWorkspaceOrder = useSidebarOrderStore((state) => state.setPinnedWorkspaceOrder);
-  const handlePinnedWorkspaceReorder = useCallback(
-    (reorderedWorkspaces: SidebarWorkspacePlacement[]) => {
-      const reorderedWorkspaceKeys = reorderedWorkspaces.map((workspace) => workspace.workspaceKey);
-      const currentOrder = getPinnedWorkspaceOrder();
-      if (
-        !hasVisibleOrderChanged({
-          currentOrder,
-          reorderedVisibleKeys: reorderedWorkspaceKeys,
-        })
-      ) {
-        return;
-      }
-
-      setPinnedWorkspaceOrder(
-        mergeWithRemainder({
-          currentOrder,
-          reorderedVisibleKeys: reorderedWorkspaceKeys,
-        }),
-      );
-    },
-    [getPinnedWorkspaceOrder, setPinnedWorkspaceOrder],
-  );
-  // One fetch, one map, every mode — project mode paints icons on its headers and status mode
-  // paints them on each row, all keyed by `projectViewKey`. The targets come from the projection
-  // that produced the rows, so the question "what is on screen" is answered once.
-  const projectIconByProjectViewKey = useProjectIcons({ projects: projectIconTargets });
+  // THOR(status-tab): 行级输入由 `useSidebarRowInputs` 统一提供，和下方下屏“状态”标签共用一份。
+  const {
+    hostBadgeByServerId,
+    supportsMultiplicityByServerId,
+    supportsPinningByServerId,
+    onToggleWorkspacePin,
+    onPinnedWorkspaceReorder: handlePinnedWorkspaceReorder,
+    projectIconByProjectViewKey,
+  } = useSidebarRowInputs({ projects, projectIconTargets });
 
   // A filter that matches nothing swaps the list's body and nothing above it. It used to replace
   // this whole subtree, which unmounted the header — and the header is where the display menu's
@@ -2023,8 +2070,7 @@ export function SidebarWorkspaceList({
     groupMode !== "project" ? (
       <SidebarGroupedModeList
         workspaceGroups={workspaceGroups}
-        pinnedGroups={pinnedGroups}
-        workspaceEntriesByKey={workspaceEntriesByKey}
+        pinnedWorkspaces={pinnedWorkspaceEntries}
         projectIconByProjectViewKey={projectIconByProjectViewKey}
         shortcutIndexByWorkspaceKey={shortcutIndexByWorkspaceKey}
         onWorkspacePress={onWorkspacePress}
@@ -2036,6 +2082,10 @@ export function SidebarWorkspaceList({
         sidebarFilterEmpty={sidebarFilterEmpty}
         parentGestureRef={parentGestureRef}
         dragGestureHostActive={dragGestureHostActive}
+        workspacePressOverride={workspacePressOverride}
+        useRowFocus={useRowFocus}
+        // THOR(ux-11): the same region, whichever grouping mode drew the rows.
+        scrollRegion={scrollRegion}
       />
     ) : (
       <ProjectModeList
@@ -2061,10 +2111,23 @@ export function SidebarWorkspaceList({
         supportsPinningByServerId={supportsPinningByServerId}
         onToggleWorkspacePin={onToggleWorkspacePin}
         onPinnedWorkspaceReorder={handlePinnedWorkspaceReorder}
+        // THOR(ux-11): forwarded to the project-mode list's own `ScrollView`.
+        scrollRegion={scrollRegion}
       />
     );
 
-  return content;
+  // THOR(ux-11): one provider for the whole list, so a row, a "+" and a "⋮" deep inside it read the
+  // surface's behaviour without every level threading the same two values.
+  const interaction = useMemo<SidebarRowInteraction>(
+    () => ({ workspacePress: workspacePressOverride ?? null, useRowFocus }),
+    [workspacePressOverride, useRowFocus],
+  );
+
+  return (
+    <SidebarRowInteractionContext.Provider value={interaction}>
+      {content}
+    </SidebarRowInteractionContext.Provider>
+  );
 }
 
 /**
@@ -2075,8 +2138,7 @@ export function SidebarWorkspaceList({
  */
 function SidebarGroupedModeList({
   workspaceGroups,
-  pinnedGroups,
-  workspaceEntriesByKey,
+  pinnedWorkspaces,
   projectIconByProjectViewKey,
   shortcutIndexByWorkspaceKey: _projectShortcutIndex,
   onWorkspacePress,
@@ -2088,10 +2150,13 @@ function SidebarGroupedModeList({
   sidebarFilterEmpty,
   parentGestureRef,
   dragGestureHostActive,
+  workspacePressOverride,
+  useRowFocus,
+  // THOR(ux-11): the lower screen's scroll region; the sidebar passes none.
+  scrollRegion,
 }: {
   workspaceGroups: SidebarWorkspaceGroup[];
-  pinnedGroups: PinnedSidebarGroups;
-  workspaceEntriesByKey: ReadonlyMap<string, SidebarWorkspaceEntry>;
+  pinnedWorkspaces: SidebarWorkspaceEntry[];
   projectIconByProjectViewKey: ReadonlyMap<string, string | null>;
   shortcutIndexByWorkspaceKey: Map<string, number>;
   onWorkspacePress?: () => void;
@@ -2103,16 +2168,11 @@ function SidebarGroupedModeList({
   sidebarFilterEmpty: boolean;
   parentGestureRef?: MutableRefObject<GestureType | undefined>;
   dragGestureHostActive?: boolean;
+  workspacePressOverride?: (workspace: SidebarWorkspaceEntry) => void;
+  useRowFocus?: SidebarRowFocusHook;
+  scrollRegion?: SidebarScrollRegion;
 }) {
   const showShortcutBadges = useShowShortcutBadges();
-  const pinnedWorkspaces = useMemo(
-    () =>
-      pinnedGroups.pinnedChats.flatMap((workspace) => {
-        const entry = workspaceEntriesByKey.get(workspace.workspaceKey);
-        return entry ? [entry] : [];
-      }),
-    [pinnedGroups.pinnedChats, workspaceEntriesByKey],
-  );
 
   return (
     <SidebarStatusWorkspaceList
@@ -2130,6 +2190,10 @@ function SidebarGroupedModeList({
       sidebarFilterEmpty={sidebarFilterEmpty}
       parentGestureRef={parentGestureRef}
       dragGestureHostActive={dragGestureHostActive}
+      workspacePressOverride={workspacePressOverride}
+      useRowFocus={useRowFocus}
+      // THOR(ux-11): the grouped rows are the same shared status list; the region goes with them.
+      scrollRegion={scrollRegion}
     />
   );
 }
@@ -2157,10 +2221,13 @@ function ProjectModeList({
   supportsPinningByServerId,
   onToggleWorkspacePin,
   onPinnedWorkspaceReorder,
+  // THOR(ux-11): the surface's scroll region, attached to the scroller below.
+  scrollRegion,
 }: Omit<
   SidebarWorkspaceListProps,
   | "workspaceGroups"
   | "projectIconTargets"
+  | "pinnedWorkspaceEntries"
   | "groupMode"
   | "hasProjectsBeforeFilter"
   | "isRefreshing"
@@ -2551,11 +2618,24 @@ function ProjectModeList({
     </>
   );
 
+  // THOR(ux-11): the region's ref and events for whichever scroller is drawn, or none at all on
+  // the sidebar. One memoised object so the scroller's props keep their identity across renders.
+  const scrollRegionProps = useMemo(
+    () => ({
+      ref: scrollRegion?.setNode ?? null,
+      onLayout: scrollRegion?.onLayout,
+      onScroll: scrollRegion?.onScroll,
+      onContentSizeChange: scrollRegion?.onContentSizeChange,
+    }),
+    [scrollRegion],
+  );
+
   return (
     <View style={styles.container}>
       {platformIsNative ? (
         <NestableScrollContainer
           {...nativeScrollGestureProps}
+          {...scrollRegionProps}
           style={styles.list}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
@@ -2565,6 +2645,7 @@ function ProjectModeList({
         </NestableScrollContainer>
       ) : (
         <ScrollView
+          {...scrollRegionProps}
           style={styles.list}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}

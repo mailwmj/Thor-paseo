@@ -47,6 +47,9 @@ export interface TerminalEmulatorHandle {
   claimSize: () => void;
   showKeyboard: () => void;
   blur: () => void;
+  // THOR(right-stick): declared for the shared pane that calls it (card P2-14b). The native renderer
+  // implements it; on web there is no second screen, so the pane's call is skipped.
+  scrollBy?: (deltaDp: number) => void;
 }
 
 const HOST_DIV_STYLE: CSSProperties = {

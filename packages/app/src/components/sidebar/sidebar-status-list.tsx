@@ -1,6 +1,8 @@
 import {
+  createContext,
   memo,
   useCallback,
+  useContext,
   useMemo,
   useState,
   type MutableRefObject,
@@ -20,10 +22,18 @@ import { NestableScrollContainer } from "react-native-draggable-flatlist";
 import type { GestureType } from "react-native-gesture-handler";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
 import { useActiveWorkspaceSelection } from "@/stores/navigation-active-workspace-store";
+import type { ActiveWorkspaceSelection } from "@/stores/last-workspace-selection";
 import { type SidebarWorkspaceEntry } from "@/hooks/use-sidebar-workspaces-list";
 import type { StatusBucket } from "@/hooks/sidebar-status-view-model";
 import type { SidebarWorkspaceGroup } from "@/components/sidebar/sidebar-labels";
 import { SidebarFilterEmptyState } from "@/components/sidebar/empty-states";
+import {
+  sidebarRowFocusId,
+  useSidebarRowFocus,
+  type SidebarRowFocusHook,
+  // THOR(ux-11): the scroll region a surface hands this list (see `SidebarScrollRegion`).
+  type SidebarScrollRegion,
+} from "@/components/sidebar/sidebar-row-focus";
 import type { HostBadgeModel } from "@/hosts/appearance";
 import { isWeb as platformIsWeb, isNative as platformIsNative } from "@/constants/platform";
 import { useIsCompactFormFactor } from "@/constants/layout";
@@ -128,9 +138,45 @@ interface StatusWorkspaceListProps {
   sidebarFilterEmpty?: boolean;
   parentGestureRef?: MutableRefObject<GestureType | undefined>;
   dragGestureHostActive?: boolean;
+  // THOR(status-tab): 下屏是第二个 RN root，但按键 dispatcher 与上屏共享。行级 handlerId 需要
+  // 窗口前缀，否则同一个工作区的归档快捷键会在两个窗口之间互相覆盖。侧边栏不传，id 保持不变。
+  handlerScope?: string;
+  // THOR(bottom-conversation): 下屏“状态”标签的行打开下屏对话，不再让上屏跳过去。侧边栏不传，
+  // 行保持原有的 navigateToWorkspace。
+  workspacePressOverride?: StatusWorkspacePressOverride;
+  // THOR(ux-11): 下屏“项目”标签在按状态分组时也画这份列表，行和 ⋮ 要参与下屏的十字键焦点。
+  // 侧边栏不传，行和触发的注册是空操作。
+  useRowFocus?: SidebarRowFocusHook;
+  // THOR(ux-11): 同一标签的滚动区，十字键落到可视范围外的行时把行滚进来。侧边栏不传。
+  scrollRegion?: SidebarScrollRegion;
 }
 
-export function SidebarStatusWorkspaceList({
+// THOR(status-tab): 行级按键 handler 的窗口作用域。侧边栏不提供（保持原有 handlerId），下屏传入自己的前缀。
+const StatusRowHandlerScopeContext = createContext<string | null>(null);
+
+// THOR(bottom-conversation): 行按下后的去向。侧边栏不提供，行自己导航。
+export type StatusWorkspacePressOverride = (workspace: SidebarWorkspaceEntry) => void;
+const StatusWorkspacePressOverrideContext = createContext<StatusWorkspacePressOverride | null>(
+  null,
+);
+
+// THOR(ux-11): 行和 ⋮ 的十字键注册。侧边栏不提供，`useSidebarRowFocus` 退化成空操作。
+const StatusRowFocusHookContext = createContext<SidebarRowFocusHook | undefined>(undefined);
+
+export function SidebarStatusWorkspaceList(props: StatusWorkspaceListProps) {
+  const activeWorkspaceSelection = useActiveWorkspaceSelection();
+  return (
+    <SidebarStatusWorkspaceListContent
+      {...props}
+      activeWorkspaceSelection={activeWorkspaceSelection}
+    />
+  );
+}
+
+// THOR(status-tab): 不读路由的版本——选中态由调用方注入，下屏没有 Router context，
+// 用不了 `useActiveWorkspaceSelection()`。做法同 P2-11 的 `ControlledChangesSurface`：
+// 原入口保留为读路由的 wrapper，行为不变。
+export function SidebarStatusWorkspaceListContent({
   groups,
   pinnedWorkspaces,
   projectIconByProjectViewKey,
@@ -145,9 +191,16 @@ export function SidebarStatusWorkspaceList({
   sidebarFilterEmpty = false,
   parentGestureRef,
   dragGestureHostActive,
-}: StatusWorkspaceListProps) {
+  handlerScope,
+  workspacePressOverride,
+  useRowFocus,
+  // THOR(ux-11): the lower screen's scroll region, attached to the scroller below.
+  scrollRegion,
+  activeWorkspaceSelection,
+}: StatusWorkspaceListProps & {
+  activeWorkspaceSelection: ActiveWorkspaceSelection | null;
+}) {
   const { t } = useTranslation();
-  const activeWorkspaceSelection = useActiveWorkspaceSelection();
   const collapsedWorkspaceGroupKeys = useSidebarCollapsedSectionsStore(
     (state) => state.collapsedWorkspaceGroupKeys,
   );
@@ -186,6 +239,7 @@ export function SidebarStatusWorkspaceList({
         inStatusGroup={false}
         shortcutNumber={statusShortcutIndex.get(workspace.workspaceKey) ?? null}
         showShortcutBadge={showShortcutBadges}
+        selected={isStatusRowSelected(activeWorkspaceSelection, workspace)}
         canPin={supportsPinningByServerId.get(workspace.serverId) === true}
         onToggleWorkspacePin={onToggleWorkspacePin}
         onWorkspacePress={onWorkspacePress}
@@ -195,6 +249,7 @@ export function SidebarStatusWorkspaceList({
       />
     ),
     [
+      activeWorkspaceSelection,
       hostBadgeByServerId,
       onToggleWorkspacePin,
       onWorkspacePress,
@@ -260,6 +315,7 @@ export function SidebarStatusWorkspaceList({
       ) : (
         <StatusGroupList
           groups={groups}
+          activeWorkspaceSelection={activeWorkspaceSelection}
           collapsedWorkspaceGroupKeys={collapsedWorkspaceGroupKeys}
           projectIconByProjectViewKey={projectIconByProjectViewKey}
           shortcutIndex={statusShortcutIndex}
@@ -274,32 +330,49 @@ export function SidebarStatusWorkspaceList({
   );
 
   return (
-    <View style={styles.container}>
-      {platformIsNative ? (
-        <NestableScrollContainer
-          style={styles.list}
-          contentContainerStyle={styles.listContent}
-          showsVerticalScrollIndicator={false}
-          testID="sidebar-status-list-scroll"
-        >
-          {content}
-        </NestableScrollContainer>
-      ) : (
-        <ScrollView
-          style={styles.list}
-          contentContainerStyle={styles.listContent}
-          showsVerticalScrollIndicator={false}
-          testID="sidebar-status-list-scroll"
-        >
-          {content}
-        </ScrollView>
-      )}
-    </View>
+    <StatusRowHandlerScopeContext.Provider value={handlerScope ?? null}>
+      <StatusWorkspacePressOverrideContext.Provider value={workspacePressOverride ?? null}>
+        <StatusRowFocusHookContext.Provider value={useRowFocus}>
+          <View style={styles.container}>
+            {platformIsNative ? (
+              <NestableScrollContainer
+                // THOR(ux-11): native scroller — the region's ref and events; absent on the sidebar.
+                ref={scrollRegion?.setNode}
+                onLayout={scrollRegion?.onLayout}
+                onScroll={scrollRegion?.onScroll}
+                onContentSizeChange={scrollRegion?.onContentSizeChange}
+                style={styles.list}
+                contentContainerStyle={styles.listContent}
+                showsVerticalScrollIndicator={false}
+                testID="sidebar-status-list-scroll"
+              >
+                {content}
+              </NestableScrollContainer>
+            ) : (
+              <ScrollView
+                // THOR(ux-11): the web scroller, same region, same events.
+                ref={scrollRegion?.setNode}
+                onLayout={scrollRegion?.onLayout}
+                onScroll={scrollRegion?.onScroll}
+                onContentSizeChange={scrollRegion?.onContentSizeChange}
+                style={styles.list}
+                contentContainerStyle={styles.listContent}
+                showsVerticalScrollIndicator={false}
+                testID="sidebar-status-list-scroll"
+              >
+                {content}
+              </ScrollView>
+            )}
+          </View>
+        </StatusRowFocusHookContext.Provider>
+      </StatusWorkspacePressOverrideContext.Provider>
+    </StatusRowHandlerScopeContext.Provider>
   );
 }
 
 function StatusGroupList({
   groups,
+  activeWorkspaceSelection,
   collapsedWorkspaceGroupKeys,
   projectIconByProjectViewKey,
   shortcutIndex,
@@ -310,6 +383,7 @@ function StatusGroupList({
   onToggleWorkspacePin,
 }: {
   groups: SidebarWorkspaceGroup[];
+  activeWorkspaceSelection: ActiveWorkspaceSelection | null;
   collapsedWorkspaceGroupKeys: ReadonlySet<string>;
   projectIconByProjectViewKey: ReadonlyMap<string, string | null>;
   shortcutIndex: Map<string, number>;
@@ -325,6 +399,7 @@ function StatusGroupList({
         <StatusGroupRows
           key={group.key}
           group={group}
+          activeWorkspaceSelection={activeWorkspaceSelection}
           collapsed={collapsedWorkspaceGroupKeys.has(group.key)}
           projectIconByProjectViewKey={projectIconByProjectViewKey}
           shortcutIndex={shortcutIndex}
@@ -344,8 +419,18 @@ const STATUS_GROUP_VISIBILITY = {
   getStatusBucket: (workspace: SidebarWorkspaceEntry) => workspace.statusBucket,
 };
 
+function isStatusRowSelected(
+  selection: ActiveWorkspaceSelection | null,
+  workspace: SidebarWorkspaceEntry,
+): boolean {
+  return (
+    selection?.serverId === workspace.serverId && selection?.workspaceId === workspace.workspaceId
+  );
+}
+
 function StatusGroupRows({
   group,
+  activeWorkspaceSelection,
   collapsed,
   projectIconByProjectViewKey,
   shortcutIndex,
@@ -356,6 +441,7 @@ function StatusGroupRows({
   onToggleWorkspacePin,
 }: {
   group: SidebarWorkspaceGroup;
+  activeWorkspaceSelection: ActiveWorkspaceSelection | null;
   collapsed: boolean;
   projectIconByProjectViewKey: ReadonlyMap<string, string | null>;
   shortcutIndex: Map<string, number>;
@@ -365,7 +451,6 @@ function StatusGroupRows({
   supportsPinningByServerId: ReadonlyMap<string, boolean>;
   onToggleWorkspacePin: ToggleSidebarWorkspacePin;
 }) {
-  const activeWorkspaceSelection = useActiveWorkspaceSelection();
   const {
     leadingItem: leadingWorkspace,
     visibleItems: visibleWorkspaces,
@@ -390,6 +475,7 @@ function StatusGroupRows({
         })}
         shortcutNumber={shortcutIndex.get(workspace.workspaceKey) ?? null}
         showShortcutBadge={showShortcutBadges}
+        selected={isStatusRowSelected(activeWorkspaceSelection, workspace)}
         canPin={supportsPinningByServerId.get(workspace.serverId) === true}
         onToggleWorkspacePin={onToggleWorkspacePin}
         onWorkspacePress={onWorkspacePress}
@@ -537,6 +623,7 @@ const StatusWorkspaceRow = memo(function StatusWorkspaceRow({
   hostBadge,
   projectName,
   projectIconDataUri,
+  selected,
   shortcutNumber,
   showShortcutBadge,
   canPin,
@@ -551,6 +638,8 @@ const StatusWorkspaceRow = memo(function StatusWorkspaceRow({
   hostBadge: HostBadgeModel | null;
   projectName: string;
   projectIconDataUri: string | null;
+  // THOR(status-tab): 选中态由调用方注入（下屏没有 Router context）。
+  selected: boolean;
   shortcutNumber: number | null;
   showShortcutBadge: boolean;
   canPin: boolean;
@@ -566,15 +655,15 @@ const StatusWorkspaceRow = memo(function StatusWorkspaceRow({
   isDragging?: boolean;
   dragHandleProps?: DraggableListDragHandleProps;
 }) {
-  const activeWorkspaceSelection = useActiveWorkspaceSelection();
-  const selected =
-    activeWorkspaceSelection?.serverId === workspace.serverId &&
-    activeWorkspaceSelection?.workspaceId === workspace.workspaceId;
-
+  const workspacePressOverride = useContext(StatusWorkspacePressOverrideContext);
   const handlePress = useCallback(() => {
+    if (workspacePressOverride) {
+      workspacePressOverride(workspace);
+      return;
+    }
     if (!workspace.serverId) return;
     navigateToWorkspace({ serverId: workspace.serverId, workspaceId: workspace.workspaceId });
-  }, [workspace.serverId, workspace.workspaceId]);
+  }, [workspace, workspacePressOverride]);
 
   return (
     <StatusWorkspaceRowWithMenu
@@ -699,8 +788,12 @@ function StatusWorkspaceRowWithMenu({
     });
   }, [markUnread, toast]);
 
+  const handlerScope = useContext(StatusRowHandlerScopeContext);
   useKeyboardActionHandler({
-    handlerId: `workspace-archive-${workspace.workspaceKey}`,
+    // THOR(status-tab): 带窗口前缀，避免和另一个窗口里同一工作区的行抢同一个 handlerId。
+    handlerId: handlerScope
+      ? `${handlerScope}-workspace-archive-${workspace.workspaceKey}`
+      : `workspace-archive-${workspace.workspaceKey}`,
     actions: ["workspace.archive"],
     enabled: selected && !isArchiving,
     priority: 0,
@@ -864,6 +957,12 @@ function StatusWorkspaceRowInnerContent({
     setIsPressed(false);
     endDragPress?.();
   }, [endDragPress]);
+  // THOR(ux-11): the row is a cursor stop on a surface that has one, and A presses the row.
+  const focus = useSidebarRowFocus(useContext(StatusRowFocusHookContext), {
+    id: sidebarRowFocusId.workspaceRow(workspace.workspaceKey),
+    onActivate: handlePress,
+    radius: 8,
+  });
 
   return (
     <SidebarWorkspaceRowFrame workspace={workspace} isDragging={isDragging}>
@@ -924,6 +1023,8 @@ function StatusWorkspaceRowInnerContent({
               disabled={isArchiving}
               accessibilityRole="button"
               accessibilityState={accessibilityState}
+              triggerRef={focus.ref}
+              onLayout={focus.onLayout}
               style={workspaceRowStyle}
               highlightStyle={styles.workspaceRowPressed}
               onPressIn={handlePressIn}
@@ -1022,6 +1123,7 @@ function StatusWorkspaceActionSlot({
   archiveShortcutKeys?: ShortcutKey[][] | null;
 }) {
   const kebab = useOpenKebabMenuVisibility(showKebab);
+  const useRowFocus = useContext(StatusRowFocusHookContext);
   return (
     <SidebarWorkspaceTrailingActionSlot reserveWidth={reserveSlotWidth}>
       <SidebarWorkspaceTrailingActionBase presentation={trailingPresentation}>
@@ -1052,6 +1154,9 @@ function StatusWorkspaceActionSlot({
             archiveShortcutKeys={archiveShortcutKeys}
             isPinned={isPinned}
             onTogglePin={onTogglePin}
+            // THOR(ux-11): the kebab is a stop of a surface that has a cursor.
+            useRowFocus={useRowFocus}
+            focusId={sidebarRowFocusId.workspaceMenu(workspace.workspaceKey)}
           />
         ) : null}
       </SidebarWorkspaceTrailingActionOverlay>

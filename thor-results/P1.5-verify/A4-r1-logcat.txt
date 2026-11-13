@@ -1,0 +1,4 @@
+11-08 10:27:13.375 I/PaseoDual(17480): key BUTTON_A action=down window=bottom device=Virtual repeat=0
+11-08 10:27:13.378 I/PaseoDual(17480): key BUTTON_A action=up window=bottom device=Virtual repeat=0
+11-08 10:27:15.070 I/PaseoDual(17480): key DPAD_DOWN action=down window=bottom device=Virtual repeat=0
+11-08 10:27:15.072 I/PaseoDual(17480): key DPAD_DOWN action=up window=bottom device=Virtual repeat=0

@@ -1,0 +1,209 @@
+############ P1.5 第 2 轮 ############
+## 启动（冷启动）：force-stop + am start
+--- $ adb shell am force-stop sh.paseo.debug (device 10:28:29)
+--- $ adb shell am start -n sh.paseo.debug/.MainActivity (device 10:28:30)
+Starting: Intent { cmp=sh.paseo.debug/.MainActivity }
+## pid: 18383
+
+## A1 启动后布局 + 下屏 PRESENTATION 窗口 flags
+/sdcard/_top.png: 1 file pulled, 0 skipped. 14.4 MB/s (78881 bytes in 0.005s)
+/sdcard/_bot.png: 1 file pulled, 0 skipped. 10.1 MB/s (49893 bytes in 0.005s)
+thor-results/P1.5-verify/A1-r2-top.png
+thor-results/P1.5-verify/A1-r2-bottom.png
+A1 窗口块 -> A1-r2-window-flags.txt
+  Window #20 Window{e87eb68 u0 sh.paseo.debug}:
+    mDisplayId=4 rootTaskId=52 mSession=Session{ec28fa 18383:u0a10128} mClient=android.os.BinderProxy@b57fe8b
+    mOwnerUid=10128 showForAllUsers=false package=sh.paseo.debug appop=NONE
+    mAttrs={(0,0)(fillxfill) gr=FILL CENTER sim={adjust=pan forwardNavigation} ty=PRESENTATION wanim=0x10302fd
+      fl=NOT_TOUCH_MODAL LAYOUT_IN_SCREEN FULLSCREEN LAYOUT_INSET_DECOR SPLIT_TOUCH HARDWARE_ACCELERATED DRAWS_SYSTEM_BAR_BACKGROUNDS
+      pfl=NO_MOVE_ANIMATION FORCE_DRAW_STATUS_BAR_BACKGROUND USE_BLAST FIT_INSETS_CONTROLLED
+      vsysui=HIDE_NAVIGATION FULLSCREEN LAYOUT_STABLE LAYOUT_HIDE_NAVIGATION LAYOUT_FULLSCREEN IMMERSIVE_STICKY
+      bhv=SHOW_TRANSIENT_BARS_BY_SWIPE
+      fitSides=}
+    Requested w=1240 h=1080 mLayoutSeq=237245
+    mBaseLayer=31000 mSubLayer=0    mToken=WindowToken{5083426 type=2037 android.os.BinderProxy@5ad2c49}
+    mViewVisibility=0x0 mHaveFrame=true mObscured=false
+    mGivenContentInsets=[0,0][0,0] mGivenVisibleInsets=[0,0][0,0]
+    mFullConfiguration={1.0 ?mcc?mnc [zh_CN_#Hans] ldltr sw468dp w538dp h444dp 369dpi nrml hdr widecg land finger -keyb/v/h -nav/h winConfig={ mBounds=Rect(0, 0 - 1240, 1080) mAppBounds=Rect(0, 0 - 1240, 1025) mMaxBounds=Rect(0, 0 - 1240, 1080) mDisplayRotation=ROTATION_90 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_90} s.838 fontWeightAdjustment=0}
+    mLastReportedConfiguration={1.0 ?mcc?mnc [zh_CN_#Hans] ldltr sw468dp w538dp h444dp 369dpi nrml hdr widecg land finger -keyb/v/h -nav/h winConfig={ mBounds=Rect(0, 0 - 1240, 1080) mAppBounds=Rect(0, 0 - 1240, 1025) mMaxBounds=Rect(0, 0 - 1240, 1080) mDisplayRotation=ROTATION_90 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_90} s.838 fontWeightAdjustment=0}
+    mHasSurface=true isReadyForDisplay()=true mWindowRemovalAllowed=false
+    Frames: parent=[0,0][1240,1080] display=[0,0][1240,1080] frame=[0,0][1240,1080] last=[0,0][1240,1080] insetsChanged=false
+     surface=[0,0][0,0]
+    WindowStateAnimator{c6c17d3 }:
+      mSurface=Surface(name=)/@0x97a9f10
+      Surface: shown=true layer=0 alpha=1.0 rect=(0.0,0.0)  transform=(1.0, 0.0, 0.0, 1.0)
+      mDrawState=HAS_DRAWN       mLastHidden=false
+      mEnterAnimationPending=false      mSystemDecorRect=[0,0][0,0]
+    mForceSeamlesslyRotate=false seamlesslyRotate: pending=null    isOnScreen=true
+    isVisible=true
+    keepClearAreas: restricted=[], unrestricted=[]
+A1 下屏窗口 fl 行:       fl=NOT_TOUCH_MODAL LAYOUT_IN_SCREEN FULLSCREEN LAYOUT_INSET_DECOR SPLIT_TOUCH HARDWARE_ACCELERATED DRAWS_SYSTEM_BAR_BACKGROUNDS
+A1 结果: fl 中不含 NOT_FOCUSABLE
+  Display: mDisplayId=4 (organized)
+  mCurrentFocus=Window{e87eb68 u0 sh.paseo.debug}
+  Display: mDisplayId=0 (organized)
+  mCurrentFocus=Window{e553ddd u0 sh.paseo.debug/sh.paseo.debug.MainActivity}
+mTopFocusedDisplayId: mTopFocusedDisplayId=0
+
+## A2 点下屏输入框（400,928）
+--- $ adb shell input -d 4 tap 400 928 (device 10:28:41)
+  mCurClient=ClientState{5ab6596 uid=10128 pid=18383 displayId=4} mCurSeq=689
+  mCurFocusedWindow=android.os.BinderProxy@b57fe8b softInputMode=STATE_UNSPECIFIED|ADJUST_PAN client=ClientState{5ab6596 uid=10128 pid=18383 displayId=4}
+  mCurTokenDisplayId=4
+  mShowRequested=true mShowExplicitlyRequested=true mShowForced=false mInputShown=true
+  mInFullscreenMode=true
+IME 窗口块 -> A2-r2-ime-window.txt
+    mDisplayId=4 rootTaskId=52 mSession=Session{73ec5d9 27547:u0a10077} mClient=android.os.BinderProxy@442e570
+    touchable region=SkRegion((0,477,1240,1080))
+/sdcard/_top.png: 1 file pulled, 0 skipped. 16.4 MB/s (78384 bytes in 0.005s)
+/sdcard/_bot.png: 1 file pulled, 0 skipped. 16.2 MB/s (84673 bytes in 0.005s)
+thor-results/P1.5-verify/A2-r2-top.png
+thor-results/P1.5-verify/A2-r2-bottom.png
+
+## A3 输入 hello + 点发送
+--- $ adb shell input text hello (device 10:28:47)
+/sdcard/_top.png: 1 file pulled, 0 skipped. 18.0 MB/s (78881 bytes in 0.004s)
+/sdcard/_bot.png: 1 file pulled, 0 skipped. 18.1 MB/s (79327 bytes in 0.004s)
+thor-results/P1.5-verify/A3-r2-typed-top.png
+thor-results/P1.5-verify/A3-r2-typed-bottom.png
+--- $ adb shell input -d 4 tap 1088 440 (device 10:28:51)
+/sdcard/_top.png: 1 file pulled, 0 skipped. 16.0 MB/s (81453 bytes in 0.005s)
+/sdcard/_bot.png: 1 file pulled, 0 skipped. 15.0 MB/s (49952 bytes in 0.003s)
+thor-results/P1.5-verify/A3-r2-sent-top.png
+thor-results/P1.5-verify/A3-r2-sent-bottom.png
+
+## A4 输入框聚焦时注入 BUTTON_A + DPAD_DOWN，再 input text x
+--- $ adb shell input -d 4 tap 400 928 (device 10:28:57)
+--- $ adb shell input keyevent 96 (device 10:29:01)
+--- $ adb shell input keyevent 20 (device 10:29:03)
+A4 日志 -> A4-r2-logcat.txt
+11-08 10:29:01.949 I/PaseoDual(18383): key BUTTON_A action=down window=bottom device=Virtual repeat=0
+11-08 10:29:01.951 I/PaseoDual(18383): key BUTTON_A action=up window=bottom device=Virtual repeat=0
+11-08 10:29:03.662 I/PaseoDual(18383): key DPAD_DOWN action=down window=bottom device=Virtual repeat=0
+11-08 10:29:03.664 I/PaseoDual(18383): key DPAD_DOWN action=up window=bottom device=Virtual repeat=0
+--- $ adb shell input text x (device 10:29:05)
+/sdcard/_top.png: 1 file pulled, 0 skipped. 16.8 MB/s (80907 bytes in 0.005s)
+/sdcard/_bot.png: 1 file pulled, 0 skipped. 15.0 MB/s (102773 bytes in 0.007s)
+thor-results/P1.5-verify/A4-r2-typed-x-top.png
+thor-results/P1.5-verify/A4-r2-typed-x-bottom.png
+
+## A5 点发送后不触摸，注入 DPAD_DOWN + BUTTON_A
+--- $ adb shell input -d 4 tap 1088 425 (device 10:29:09)
+/sdcard/_top.png: 1 file pulled, 0 skipped. 15.7 MB/s (80701 bytes in 0.005s)
+/sdcard/_bot.png: 1 file pulled, 0 skipped. 14.4 MB/s (73254 bytes in 0.005s)
+thor-results/P1.5-verify/A5-r2-after-send-top.png
+thor-results/P1.5-verify/A5-r2-after-send-bottom.png
+--- $ adb shell input keyevent 20 (device 10:29:15)
+--- $ adb shell input keyevent 96 (device 10:29:17)
+A5 日志 -> A5-r2-logcat.txt
+11-08 10:29:15.741 I/PaseoDual(18383): ime no-extract applied field=ReactEditText
+11-08 10:29:15.741 I/PaseoDual(18383): ime client claimed field=ReactEditText show=false
+11-08 10:29:15.744 I/PaseoDual(18383): key DPAD_DOWN action=up window=bottom device=Virtual repeat=0
+11-08 10:29:17.486 I/PaseoDual(18383): key BUTTON_A action=down window=bottom device=Virtual repeat=0
+11-08 10:29:17.488 I/PaseoDual(18383): key BUTTON_A action=up window=bottom device=Virtual repeat=0
+A5 pid 存活: 18383
+/sdcard/_top.png: 1 file pulled, 0 skipped. 14.8 MB/s (81074 bytes in 0.005s)
+/sdcard/_bot.png: 1 file pulled, 0 skipped. 14.6 MB/s (83459 bytes in 0.005s)
+thor-results/P1.5-verify/A5-r2-after-keys-top.png
+thor-results/P1.5-verify/A5-r2-after-keys-bottom.png
+
+## A6 点上屏空白（150,400）后注入 BUTTON_A
+--- $ adb shell input -d 0 tap 150 400 (device 10:29:22)
+--- $ adb shell input keyevent 96 (device 10:29:25)
+A6 日志 -> A6-r2-logcat.txt
+11-08 10:29:26.175 I/PaseoDual(18383): key BUTTON_A action=down window=top device=Virtual repeat=0
+11-08 10:29:26.176 I/PaseoDual(18383): key BUTTON_A action=up window=top device=Virtual repeat=0
+  Display: mDisplayId=4 (organized)
+  mCurrentFocus=Window{e87eb68 u0 sh.paseo.debug}
+  Display: mDisplayId=0 (organized)
+  mCurrentFocus=Window{e553ddd u0 sh.paseo.debug/sh.paseo.debug.MainActivity}
+mTopFocusedDisplayId: mTopFocusedDisplayId=0
+/sdcard/_top.png: 1 file pulled, 0 skipped. 15.7 MB/s (81004 bytes in 0.005s)
+/sdcard/_bot.png: 1 file pulled, 0 skipped. 15.1 MB/s (87270 bytes in 0.006s)
+thor-results/P1.5-verify/A6-r2-top.png
+thor-results/P1.5-verify/A6-r2-bottom.png
+
+## A7 点下屏空白（200,800）后注入 BUTTON_A
+--- $ adb shell input -d 4 tap 200 800 (device 10:29:31)
+--- $ adb shell input keyevent 96 (device 10:29:34)
+A7 日志 -> A7-r2-logcat.txt
+11-08 10:29:35.225 I/PaseoDual(18383): key BUTTON_A action=down window=bottom device=Virtual repeat=0
+11-08 10:29:35.226 I/PaseoDual(18383): key BUTTON_A action=up window=bottom device=Virtual repeat=0
+  Display: mDisplayId=0 (organized)
+  mCurrentFocus=Window{e553ddd u0 sh.paseo.debug/sh.paseo.debug.MainActivity}
+  Display: mDisplayId=4 (organized)
+  mCurrentFocus=Window{e87eb68 u0 sh.paseo.debug}
+mTopFocusedDisplayId: mTopFocusedDisplayId=4
+/sdcard/_top.png: 1 file pulled, 0 skipped. 14.8 MB/s (80636 bytes in 0.005s)
+/sdcard/_bot.png: 1 file pulled, 0 skipped. 16.8 MB/s (90509 bytes in 0.005s)
+thor-results/P1.5-verify/A7-r2-top.png
+thor-results/P1.5-verify/A7-r2-bottom.png
+
+## A8 焦点在下屏时注入 KEYCODE_BACK
+注入前:
+  Display: mDisplayId=0 (organized)
+  mCurrentFocus=Window{e553ddd u0 sh.paseo.debug/sh.paseo.debug.MainActivity}
+  Display: mDisplayId=4 (organized)
+  mCurrentFocus=Window{e87eb68 u0 sh.paseo.debug}
+mTopFocusedDisplayId: mTopFocusedDisplayId=4
+--- $ adb shell input keyevent 4 (device 10:29:41)
+A8 日志 -> A8-r2-logcat.txt
+11-08 10:29:42.268 I/PaseoDual(18383): back forwarded from bottom topWindowFocused=true
+A8 后下屏窗口数: 1
+A8 后 pid: 18383
+  Display: mDisplayId=0 (organized)
+  mCurrentFocus=Window{cb2fa25 u0 com.android.launcher3/com.android.launcher3.uioverrides.QuickstepLauncher}
+  Display: mDisplayId=4 (organized)
+  mCurrentFocus=Window{e87eb68 u0 sh.paseo.debug}
+mTopFocusedDisplayId: mTopFocusedDisplayId=4
+/sdcard/_top.png: 1 file pulled, 0 skipped. 30.8 MB/s (677942 bytes in 0.021s)
+/sdcard/_bot.png: 1 file pulled, 0 skipped. 14.7 MB/s (90509 bytes in 0.006s)
+thor-results/P1.5-verify/A8-r2-top.png
+thor-results/P1.5-verify/A8-r2-bottom.png
+
+## A9 焦点在下屏时注入 BUTTON_B
+--- $ adb shell am start -n sh.paseo.debug/.MainActivity (device 10:29:49)
+Starting: Intent { cmp=sh.paseo.debug/.MainActivity }
+Warning: Activity not started, its current task has been brought to the front
+--- $ adb shell input -d 4 tap 200 800 (device 10:29:55)
+--- $ adb shell input keyevent 97 (device 10:29:58)
+A9 日志 -> A9-r2-logcat.txt
+11-08 10:29:58.992 I/PaseoDual(18383): key BUTTON_B action=down window=bottom device=Virtual repeat=0
+11-08 10:29:58.994 I/PaseoDual(18383): key BUTTON_B action=up window=bottom device=Virtual repeat=0
+A9 后下屏窗口数: 1
+A9 pid 存活: 18383
+  Display: mDisplayId=0 (organized)
+  mCurrentFocus=Window{e553ddd u0 sh.paseo.debug/sh.paseo.debug.MainActivity}
+  Display: mDisplayId=4 (organized)
+  mCurrentFocus=Window{e87eb68 u0 sh.paseo.debug}
+mTopFocusedDisplayId: mTopFocusedDisplayId=4
+/sdcard/_top.png: 1 file pulled, 0 skipped. 15.8 MB/s (80307 bytes in 0.005s)
+/sdcard/_bot.png: 1 file pulled, 0 skipped. 15.8 MB/s (88530 bytes in 0.005s)
+thor-results/P1.5-verify/A9-r2-top.png
+thor-results/P1.5-verify/A9-r2-bottom.png
+
+## A8 对照：焦点在上屏时注入 KEYCODE_BACK
+--- $ adb shell input -d 0 tap 150 400 (device 10:30:05)
+注入前:
+  Display: mDisplayId=4 (organized)
+  mCurrentFocus=Window{e87eb68 u0 sh.paseo.debug}
+  Display: mDisplayId=0 (organized)
+  mCurrentFocus=Window{e553ddd u0 sh.paseo.debug/sh.paseo.debug.MainActivity}
+mTopFocusedDisplayId: mTopFocusedDisplayId=0
+--- $ adb shell input keyevent 4 (device 10:30:09)
+A8(top) 日志 -> A8top-r2-logcat.txt
+  Display: mDisplayId=4 (organized)
+  mCurrentFocus=Window{e87eb68 u0 sh.paseo.debug}
+  Display: mDisplayId=0 (organized)
+  mCurrentFocus=Window{cb2fa25 u0 com.android.launcher3/com.android.launcher3.uioverrides.QuickstepLauncher}
+mTopFocusedDisplayId: mTopFocusedDisplayId=0
+A8(top) 后下屏窗口数: 1
+A8(top) 后 pid: 18383
+/sdcard/_top.png: 1 file pulled, 0 skipped. 31.2 MB/s (676202 bytes in 0.021s)
+/sdcard/_bot.png: 1 file pulled, 0 skipped. 15.9 MB/s (88530 bytes in 0.005s)
+thor-results/P1.5-verify/A8top-r2-top.png
+thor-results/P1.5-verify/A8top-r2-bottom.png
+
+## 本轮 ANR / 崩溃快照
+am_anr 行数: 0
+crash 缓冲区 0 字节 -> A10-r2-crash.txt

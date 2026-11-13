@@ -16,7 +16,7 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const app = path.join(root, "packages/app");
 const env = {
   ...process.env,
-  APP_VARIANT: "production",
+  APP_VARIANT: process.env.APP_VARIANT ?? "production",
   PASEO_WATCHDOG_BUILD: "1",
   PASEO_DIAGNOSTIC_BUILD_TIME: new Date().toISOString(),
   PASEO_DIAGNOSTIC_REVISION:
@@ -25,8 +25,14 @@ const env = {
       ? "-dirty"
       : ""),
 };
+// THOR(build-tooling M0): Windows launcher shim — npm, npx and gradlew.bat are cmd scripts, so
+// Windows needs a shell to launch them.
+// Linux and macOS keep the direct exec so signals and exit codes are unchanged.
+// The Gradle wrapper is a .bat script on Windows, and current-directory lookup is disabled
+// in some shells (NoDefaultCurrentDirectoryInExePath), so point at it explicitly.
+const isWindows = process.platform === "win32";
 function run(command, args, cwd) {
-  const result = spawnSync(command, args, { cwd, env, stdio: "inherit" });
+  const result = spawnSync(command, args, { cwd, env, stdio: "inherit", shell: isWindows });
   if (result.error) throw result.error;
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
@@ -36,7 +42,7 @@ run("npx", ["expo", "prebuild", "--platform", "android", "--no-install"], app);
 // so a previous ordinary release cannot silently bypass the profiling renderer.
 rmSync(path.join(app, "android/app/build/generated/assets"), { recursive: true, force: true });
 run(
-  "./gradlew",
+  isWindows ? ".\\gradlew.bat" : "./gradlew",
   [
     "assembleRelease",
     "--no-daemon",

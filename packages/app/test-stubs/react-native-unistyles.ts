@@ -22,6 +22,9 @@ const testTheme = {
     statusDotRunning: "#268ae0",
     accent: "#2563eb",
     accentForeground: "#ffffff",
+    // UX-v2: the focus ring draws the element's highlight in these colours.
+    // THOR(ux-v2 T-04): the focus ring draws the element's highlight in this colour.
+    interactionHighlight: "rgba(0, 0, 0, 0.06)",
     destructive: "#dc2626",
     destructiveForeground: "#ffffff",
     surface1: "#fafafa",
@@ -32,8 +35,11 @@ const testTheme = {
     borderAccent: "#a1a1aa",
     palette: {
       amber: { 500: "#f59e0b" },
-      blue: { 300: "#93c5fd" },
-      green: { 500: "#22c55e" },
+      blue: { 300: "#93c5fd", 400: "#60a5fa" },
+      green: { 400: "#4ade80", 500: "#22c55e" },
+      yellow: { 400: "#facc15" },
+      // THOR(ux-v2 T-02): the lower screen's skeleton and rail greys name the zinc rung.
+      zinc: { 600: "#52525b" },
       red: { 300: "#fca5a5" },
       white: "#ffffff",
     },
@@ -44,7 +50,14 @@ const testTheme = {
     xs: 12,
     sm: 14,
     base: 16,
+    // THOR(ux-v2 T-02): the lower screen's "升一级" roles (`thorBottomType`) name `lg`/`base`/`sm`, and the
+    // focused-tab mirrors use `xl`/`2xl`; every theme tier must resolve or styles come out empty.
+    lg: 18,
+    xl: 20,
+    "2xl": 22,
   },
+  // THOR(ux-v2 T-02): the lower screen's type roles need the line-height scale to resolve.
+  lineHeight: lightTheme.lineHeight,
   fontFamily: {
     ui: "sans-serif",
     mono: "monospace",
@@ -60,7 +73,8 @@ const testTheme = {
     xl: 12,
     full: 9999,
   },
-  iconSize: { sm: 16, md: 20 },
+  // THOR(ux-v2 T-02): the lower screen's larger glyphs name the `lg` icon size.
+  iconSize: { sm: 16, md: 20, lg: 24 },
   opacity: { 50: 0.5 },
   shadow: {
     sm: {

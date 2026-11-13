@@ -1,0 +1,8 @@
+11-08 19:59:29.811 I/PaseoDual(26722): ime no-extract applied field=ReactEditText
+11-08 19:59:29.812 I/PaseoDual(26722): ime client claimed field=ReactEditText
+11-08 19:59:30.098 I/PaseoDual(26722): ime inset generation=1 bottom=603 densityDpi=369
+11-08 19:59:30.099 I/ReactNativeJS(26722): PaseoDual: ime epoch=1 bottom=603px = 261.5dp
+11-08 19:59:30.101 I/ReactNativeJS(26722): PaseoDual: bottom ime hook 261.5dp
+11-08 19:59:33.366 I/PaseoDual(26722): ime inset generation=1 bottom=0 densityDpi=369
+11-08 19:59:33.367 I/ReactNativeJS(26722): PaseoDual: ime epoch=1 bottom=0px = 0.0dp
+11-08 19:59:33.368 I/ReactNativeJS(26722): PaseoDual: bottom ime hook 0.0dp

@@ -102,6 +102,8 @@ const styles = StyleSheet.create((theme) => ({
   surface0: { borderColor: theme.colors.surface0 },
   surface1: { borderColor: theme.colors.surface1 },
   surface2: { borderColor: theme.colors.surface2 },
+  // THOR(ux-v2 U-02): the selected top tab's ring sits on the tab's own surface3 backdrop.
+  surface3: { borderColor: theme.colors.surface3 },
   surfaceSidebar: { borderColor: theme.colors.surfaceSidebar },
   surfaceSidebarHover: { borderColor: theme.colors.surfaceSidebarHover },
   surfaceSidebarSelected: { borderColor: theme.colors.surfaceSidebarSelected },
