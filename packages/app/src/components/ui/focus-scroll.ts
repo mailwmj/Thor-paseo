@@ -85,6 +85,16 @@ export function useFocusScroll(options: { bottomInset?: number } = {}): {
   reveal: (row: FocusScrollRow) => void;
   /** Back to the region's first line, for a host whose content changed under it. */
   scrollToTop: () => void;
+  /**
+   * THOR(p2-33b): one step of the right stick, in dp.
+   *
+   * The offset is the one the scroll events published, never a running total: a step clamped at the
+   * end of the content moves nothing and reports nothing, so a total that kept counting would leave
+   * the stick digging at the bottom of the page.
+   */
+  scrollBy: (deltaDp: number) => void;
+  /** The box this region scrolls in, in window coordinates — what a `scrollIntoView` reads. */
+  viewport: () => FocusScrollViewport;
 } {
   const scrollRef = useRef<ScrollView | null>(null);
   const bottomInset = options.bottomInset ?? 0;
@@ -134,5 +144,22 @@ export function useFocusScroll(options: { bottomInset?: number } = {}): {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
   }, []);
 
-  return { scrollRef, scrollProps: { onLayout, onScroll }, reveal, scrollToTop };
+  const scrollBy = useCallback((deltaDp: number) => {
+    const next = viewport.current.offset + deltaDp;
+    // Recorded before the scroll event arrives, so a second step in the same frame does not start
+    // from an offset the screen has already left (the same reason `reveal` does it).
+    viewport.current.offset = next;
+    scrollRef.current?.scrollTo({ y: next, animated: false });
+  }, []);
+
+  const viewportBox = useCallback((): FocusScrollViewport => ({ ...viewport.current }), []);
+
+  return {
+    scrollRef,
+    scrollProps: { onLayout, onScroll },
+    reveal,
+    scrollToTop,
+    scrollBy,
+    viewport: viewportBox,
+  };
 }

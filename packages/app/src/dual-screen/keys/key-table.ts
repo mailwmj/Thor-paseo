@@ -133,9 +133,8 @@ export interface ThorKeyContext {
   /** L3's switch: false means the pad drives the lower screen even while a terminal has the editor. */
   terminalPassThrough: boolean;
   /**
-   * The lower screen's tab bar position. Nothing reads it while P2-33a is the newest card: the cross
-   * no longer walks the bar (P2-33 withdrew that), and R3 always names "input". P2-33b's right stick
-   * steps from here.
+   * The lower screen's tab bar position. R3 names "input" absolutely, and P2-33b's right stick
+   * steps from here to the next tab in the bar's own order.
    */
   bottomTab: ConsoleTabId;
   /**
@@ -356,6 +355,33 @@ function terminalIntent(
  * Read once per frame of a held stick, never from a render: the lower screen can change under it.
  */
 export function canScrollUpperScreen(context: ThorKeyContext): boolean {
+  if (context.focusTrapActive) return false;
+  if (context.approvalVisible) return false;
+  if (context.overlayVisible) return false;
+  return true;
+}
+
+/**
+ * Whether the right stick may scroll the lower screen right now (P2-33b).
+ *
+ * The lower screen's own pages attach their scrollers, and a menu or a sheet attaches its own on top
+ * of them, so the stick follows whatever the user is looking at without the table choosing between
+ * them. The one surface that must not move is the approval card: it is asking a question, and a page
+ * scrolling behind it would be a page scrolling for nothing.
+ */
+export function canScrollLowerScreen(context: ThorKeyContext): boolean {
+  return !context.approvalVisible;
+}
+
+/**
+ * Whether a right-stick flick may step the lower tab bar (P2-33b).
+ *
+ * A conversation page is a page of its own — B is its way back, and a flick there would throw away
+ * what the user opened. A card, a sheet or a menu is asking something, and a flick inside one would
+ * change the page under the thing that has the user's attention.
+ */
+export function canStepLowerTab(context: ThorKeyContext): boolean {
+  if (context.conversationOpen) return false;
   if (context.focusTrapActive) return false;
   if (context.approvalVisible) return false;
   if (context.overlayVisible) return false;

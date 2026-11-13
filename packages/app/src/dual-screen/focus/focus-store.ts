@@ -1,3 +1,4 @@
+import { revealOffset, type FocusScrollViewport } from "@/components/ui/focus-scroll";
 import {
   pickInDirection,
   type ThorFocusCandidate,
@@ -139,6 +140,11 @@ export function createThorFocusStore() {
    * pass, so the rects the cursor holds would point at where the rows used to be.
    */
   const remeasureListeners = new Set<() => void>();
+  /**
+   * THOR(p2-33b): the box the right stick last scrolled the lower screen in, in window coordinates,
+   * while the ring is waiting for the next press. `null` once a press or a touch has taken over.
+   */
+  let stickScrollViewport: FocusScrollViewport | null = null;
 
   function publish(next: ThorFocusSnapshot) {
     if (
@@ -212,6 +218,38 @@ export function createThorFocusStore() {
   /** The first element of one trap, which is the stop a card's cursor arrives on. */
   function firstInTrap(trapId: string): string | null {
     return firstMatching((registration) => registration.trapId === trapId);
+  }
+
+  /**
+   * THOR(p2-33b): the first stop the viewport shows, read the way a reveal reads it (`revealOffset`
+   * returns `null` for a row that already fits whole). Reading order is the answer: the topmost row
+   * of the page, or of the card that holds the screen, is where the eye starts.
+   */
+  function firstStopInViewport(viewport: FocusScrollViewport): string | null {
+    const inScope = (registration: ThorFocusRegistration): boolean =>
+      traps.size > 0
+        ? registration.trapId !== null && traps.has(registration.trapId)
+        : registration.group === "content";
+    const stops: ThorFocusCandidate<string>[] = [];
+    for (const registration of registrations.values()) {
+      if (registration.disabled || !registration.rect || !inScope(registration)) continue;
+      stops.push({ key: registration.id, rect: registration.rect });
+    }
+    stops.sort((a, b) => a.rect.y - b.rect.y || a.rect.x - b.rect.x);
+    for (const stop of stops) {
+      if (revealOffset(stop.rect, viewport) === null) return stop.key;
+    }
+    return null;
+  }
+
+  /**
+   * THOR(p2-33b): the stop the stick's last scroll left the ring waiting for, or `null` when nothing
+   * the user can see is a stop. Read once: the press after this one is an ordinary press again.
+   */
+  function stickScrollTarget(): string | null {
+    const viewport = stickScrollViewport;
+    stickScrollViewport = null;
+    return viewport ? firstStopInViewport(viewport) : null;
   }
 
   function moveWithinGroup(
@@ -388,16 +426,35 @@ export function createThorFocusStore() {
     setPage(key: string) {
       if (key === pageKey) return;
       pageKey = key;
+      // The box the stick was scrolling belonged to the page that left.
+      stickScrollViewport = null;
       const current = snapshot.focusedId ? registrations.get(snapshot.focusedId) : undefined;
       if (showing && current?.group === "tabbar") return;
       publishFocus(null, false);
     },
 
     /**
-     * The cross. The first press shows the cursor where the page says it starts, and a card that
-     * has taken the lower screen gets it first.
+     * THOR(p2-33b): the right stick moved the lower screen. The ring goes away where it is — the
+     * element it was on has moved with the content — but the id stays: this is a touch's rule, and
+     * the history is what the press falls back to when the viewport shows nothing to land on.
+     */
+    stickScrolled(viewport: FocusScrollViewport | null) {
+      stickScrollViewport = viewport;
+      if (!showing) return;
+      publishFocus(snapshot.focusedId, false);
+    },
+
+    /**
+     * The cross. The first press shows the cursor where the page says it starts, a card that has
+     * taken the lower screen gets it first, and a page the stick just scrolled starts at the first
+     * stop the user can actually see (P2-33b).
      */
     move(direction: ThorFocusDirection) {
+      const scrolled = stickScrollTarget();
+      if (scrolled) {
+        focus(scrolled);
+        return;
+      }
       const current = snapshot.focusedId ? registrations.get(snapshot.focusedId) : undefined;
       if (!current) {
         const start = firstTrapped() ?? firstInGroup("content") ?? firstInGroup("tabbar");
@@ -494,12 +551,16 @@ export function createThorFocusStore() {
 
     /** Any touch: the ring goes away, the position stays. */
     hide() {
+      // A finger took the screen back: the stick's viewport is no longer the last thing that moved
+      // the page, so the next press restores where the user left the ring (P2-33b).
+      stickScrollViewport = null;
       if (!showing) return;
       publishFocus(snapshot.focusedId, false);
     },
 
     reset() {
       registrations.clear();
+      stickScrollViewport = null;
       const hadTrap = traps.size > 0;
       traps.clear();
       if (hadTrap) trapListeners.forEach((listener) => listener());

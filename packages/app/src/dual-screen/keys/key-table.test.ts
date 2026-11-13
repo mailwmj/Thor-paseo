@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   THOR_KEY_TABLE,
+  canScrollLowerScreen,
   canScrollUpperScreen,
+  canStepLowerTab,
   findThorKeyId,
   resolveThorKeyIntent,
   type ThorKeyContext,
@@ -430,6 +432,39 @@ describe("the right stick on the upper screen", () => {
     expect(canScrollUpperScreen({ ...FREE, overlayVisible: true })).toBe(false);
     // A question card or a sheet holding the cross is a card as well.
     expect(canScrollUpperScreen({ ...FREE, focusTrapActive: true })).toBe(false);
+  });
+});
+
+// THOR(p2-33b): the right stick is the lower screen's. A page scrolls, and a menu or a sheet on
+// top of it scrolls instead — that priority is the surfaces' (the newest attached sink wins), so
+// the table only refuses the one screen that is asking a question.
+describe("the right stick on the lower screen", () => {
+  it("scrolls the lower screen whatever the page is, but not behind an approval card", () => {
+    expect(canScrollLowerScreen(FREE)).toBe(true);
+    expect(canScrollLowerScreen({ ...FREE, conversationOpen: true })).toBe(true);
+    expect(canScrollLowerScreen({ ...FREE, moreSubpageOpen: true })).toBe(true);
+    // A menu holds the cross and scrolls itself; the page under it does not move instead.
+    expect(canScrollLowerScreen({ ...FREE, focusTrapActive: true })).toBe(true);
+    expect(canScrollLowerScreen({ ...FREE, approvalVisible: true })).toBe(false);
+  });
+});
+
+describe("the right stick's flick steps the lower tab bar", () => {
+  it("steps on a free screen, on any tab and any subpage", () => {
+    expect(canStepLowerTab(FREE)).toBe(true);
+    expect(canStepLowerTab({ ...FREE, bottomTab: "more" })).toBe(true);
+    // A subpage keeps the bar: the flick goes back to the top of the tab it opens from.
+    expect(canStepLowerTab({ ...FREE, moreSubpageOpen: true })).toBe(true);
+    expect(canStepLowerTab({ ...FREE, keyboardVisible: true })).toBe(true);
+  });
+
+  it("leaves the bar alone while a page, a card or a sheet has the lower screen", () => {
+    // The conversation page is a page of its own; leaving it with a flick would throw away what the
+    // user opened. B is that page's own way back.
+    expect(canStepLowerTab({ ...FREE, conversationOpen: true })).toBe(false);
+    expect(canStepLowerTab({ ...FREE, focusTrapActive: true })).toBe(false);
+    expect(canStepLowerTab({ ...FREE, approvalVisible: true })).toBe(false);
+    expect(canStepLowerTab({ ...FREE, overlayVisible: true })).toBe(false);
   });
 });
 

@@ -841,3 +841,134 @@ describe("the cursor's own open-on-top action (P2-30)", () => {
     expect(openOnTop).toHaveBeenCalledTimes(1);
   });
 });
+
+/**
+ * THOR(p2-33b): the right stick scrolls the lower screen, and a ring drawn where the content used to
+ * be would point at the wrong row. The stick hides it without forgetting the id — a touch's rule —
+ * and the next press lands on the first stop the viewport shows, because that is the only row the
+ * user can see.
+ */
+describe("the ring the stick scrolled away", () => {
+  /** A page whose three rows are stacked down the window: 100, 500 and 900. */
+  function pageStore() {
+    const store = createThorFocusStore();
+    for (const [id, top] of [
+      ["row-1", 100],
+      ["row-2", 500],
+      ["row-3", 900],
+    ] as const) {
+      store.register(id, {
+        group: "content",
+        trapId: null,
+        radius: 8,
+        onActivate: undefined,
+        onFocus: undefined,
+        scrollIntoView: undefined,
+      });
+      store.setRect(id, { x: 40, y: top, width: 400, height: 48 });
+    }
+    return store;
+  }
+
+  /** The page's box: 400dp tall with its top edge at 80, scrolled to the top. */
+  const VIEWPORT = { top: 80, height: 400, offset: 0 };
+
+  /** The rows re-measured after the content moved up by `scrolledDp` — what a reveal run does. */
+  function moved(store: ReturnType<typeof pageStore>, scrolledDp: number) {
+    for (const [id, top] of [
+      ["row-1", 100],
+      ["row-2", 500],
+      ["row-3", 900],
+    ] as const) {
+      store.setRect(id, { x: 40, y: top - scrolledDp, width: 400, height: 48 });
+    }
+  }
+
+  it("hides the ring where it is instead of forgetting which row it was on", () => {
+    const store = pageStore();
+    store.move("down");
+    expect(store.getSnapshot().focusedId).toBe("row-1");
+
+    store.stickScrolled(VIEWPORT);
+
+    expect(store.getSnapshot()).toMatchObject({ focusedId: "row-1", visible: false });
+  });
+
+  it("puts the next press on the first stop the viewport shows", () => {
+    const store = pageStore();
+    store.move("down");
+    expect(store.getSnapshot().focusedId).toBe("row-1");
+
+    // The stick scrolled 300dp down: row-1 is above the box now, row-2 is in it, row-3 below it.
+    store.stickScrolled({ top: 80, height: 400, offset: 300 });
+    moved(store, 300);
+    store.move("down");
+
+    expect(store.getSnapshot()).toMatchObject({ focusedId: "row-2", visible: true });
+  });
+
+  it("keeps the page's tab bar out of the stick's reach", () => {
+    const store = pageStore();
+    store.register("tab-status", {
+      group: "tabbar",
+      trapId: null,
+      radius: 22,
+      onActivate: undefined,
+      onFocus: undefined,
+      scrollIntoView: undefined,
+    });
+    // The bar sits at the top of the window, so it is always "visible"; the stick scrolled the page,
+    // so the page is where the next press belongs.
+    store.setRect("tab-status", { x: 200, y: 24, width: 90, height: 40 });
+
+    store.stickScrolled(VIEWPORT);
+    store.move("down");
+
+    expect(store.getSnapshot().focusedId).toBe("row-1");
+  });
+
+  it("lands inside the card that has the screen while one is up", () => {
+    const store = pageStore();
+    store.register("option", {
+      group: "content",
+      trapId: "card",
+      radius: 8,
+      onActivate: undefined,
+      onFocus: undefined,
+      scrollIntoView: undefined,
+    });
+    store.setRect("option", { x: 40, y: 400, width: 400, height: 48 });
+    store.openTrap("card");
+
+    store.stickScrolled(VIEWPORT);
+    store.move("down");
+
+    expect(store.getSnapshot().focusedId).toBe("option");
+  });
+
+  it("falls back to its own rule when the viewport shows no stop at all", () => {
+    const store = pageStore();
+    store.move("down");
+    expect(store.getSnapshot().focusedId).toBe("row-1");
+
+    // A box between two rows: nothing the cursor could land on is visible.
+    store.stickScrolled({ top: 200, height: 100, offset: 0 });
+    store.move("down");
+
+    // The hidden ring comes back where the user left it, exactly as after a touch.
+    expect(store.getSnapshot()).toMatchObject({ focusedId: "row-1", visible: true });
+  });
+
+  it("leaves a touch's position alone, even after the stick scrolled", () => {
+    const store = pageStore();
+    store.move("down");
+    store.stickScrolled({ top: 80, height: 400, offset: 300 });
+    moved(store, 300);
+    // A finger took the screen back: the ring stays where the user left it, not where the stick did.
+    store.hide();
+
+    store.move("down");
+
+    expect(store.getSnapshot().focusedId).toBe("row-1");
+  });
+});
