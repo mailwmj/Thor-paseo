@@ -88,8 +88,9 @@ internal data class StickReading(val x: Float, val y: Float) {
  * Axis sets per device (P2-33).
  *
  * A connected device's axes do not change, and asking the `InputDevice` for each of them on every
- * motion event is work at the pad's own rate. The cache is dropped when every window is released,
- * because a reconnect can hand the same device id to a different pad.
+ * motion event is work at the pad's own rate. The cache goes away with the device it describes — one
+ * entry when that device is removed, all of them when the app leaves the foreground — because a
+ * reconnect can hand the same device id to a different pad.
  */
 internal class GamepadStickAxes {
   private val byDeviceId = HashMap<Int, StickAxes>()
@@ -103,6 +104,11 @@ internal class GamepadStickAxes {
    */
   fun axesFor(deviceId: Int, hasAxis: (Int) -> Boolean): StickAxes =
     byDeviceId.getOrPut(deviceId) { GamepadStick.axesFor(hasAxis) }
+
+  /** Forgets one device; another device's axes are still the ones it reported. */
+  fun onDeviceRemoved(deviceId: Int) {
+    byDeviceId.remove(deviceId)
+  }
 
   fun clear() {
     byDeviceId.clear()
@@ -148,6 +154,16 @@ internal class GamepadSticks(
     left.onReleased()
     right.onReleased()
     axes.clear()
+  }
+
+  /**
+   * The pad is gone: both sticks are at rest as far as JS is concerned, because the readings that
+   * would say otherwise never arrive again, and its cached axes go with it.
+   */
+  fun onDeviceRemoved(deviceId: Int) {
+    left.onReleased()
+    right.onReleased()
+    axes.onDeviceRemoved(deviceId)
   }
 
   private fun reading(event: MotionEvent, xAxis: Int?, yAxis: Int?): StickReading {

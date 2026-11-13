@@ -47,7 +47,8 @@ internal object GamepadHat {
  * window receives motion events, so a second state would only duplicate it.
  *
  * P2-33 also remembers which devices report the cross as axes: a pad that does both would otherwise
- * send every direction twice, once as a hat reading and once as a `KEYCODE_DPAD_*` key event.
+ * send every direction twice, once as a hat reading and once as a `KEYCODE_DPAD_*` key event. That
+ * memory is dropped when the device goes away (P2-33a).
  */
 internal class GamepadHatPresses(
   private val emit: (keyCode: Int, action: Int, window: String, deviceId: Int, source: Int) -> Unit,
@@ -122,6 +123,15 @@ internal class GamepadHatPresses(
    * Releasing only the focused window would leave a press repeating into a surface nobody shows.
    */
   fun onReleased() = release()
+
+  /**
+   * The pad is gone: the direction it was holding ends here, because nothing will report the reading
+   * that would end it, and its id is forgotten for the same reason a pause forgets it.
+   */
+  fun onDeviceRemoved(deviceId: Int) {
+    hatDevices.remove(deviceId)
+    release()
+  }
 
   /** Ends whatever direction is held, on the screen that reported it. */
   private fun release() {

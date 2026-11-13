@@ -283,6 +283,41 @@ class GamepadHatTest {
     assertTrue(hat.reportsHat(DEVICE_ID))
   }
 
+  @Test
+  fun `a device that goes away is judged again when it comes back`() {
+    val hat = quietHat()
+    hat.onReading("bottom", 0f, 1f, DEVICE_ID, SOURCE)
+    assertTrue(hat.reportsHat(DEVICE_ID))
+
+    hat.onDeviceRemoved(DEVICE_ID)
+
+    assertFalse(hat.reportsHat(DEVICE_ID))
+  }
+
+  @Test
+  fun `a device that goes away lets go of the direction its hat was holding`() {
+    val presses = mutableListOf<String>()
+    val scheduler = FakeScheduler()
+    val hat = GamepadHatPresses(
+      emit = { keyCode, action, window, _, _ -> presses.add(describe(keyCode, action, window)) },
+      post = scheduler::post,
+      cancel = scheduler::cancel,
+    )
+
+    hat.onReading("bottom", 1f, 0f, DEVICE_ID, SOURCE)
+    // The pad is unplugged while the cross is still pushed: no reading will end the press.
+    hat.onDeviceRemoved(DEVICE_ID)
+
+    assertEquals(
+      listOf(
+        describe(KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.ACTION_DOWN, "bottom"),
+        describe(KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.ACTION_UP, "bottom"),
+      ),
+      presses,
+    )
+    assertNull(scheduler.pending)
+  }
+
   /** A hat nobody listens to: these tests are about what it remembers, not what it emits. */
   private fun quietHat() = GamepadHatPresses(emit = { _, _, _, _, _ -> }, post = { _, _ -> }, cancel = { })
 

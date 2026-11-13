@@ -106,6 +106,43 @@ class GamepadStickTest {
   }
 
   @Test
+  fun `a pad that goes away is asked for its axes again`() {
+    val axes = GamepadStickAxes()
+    var lookups = 0
+
+    axes.axesFor(DEVICE_ID) { axis ->
+      lookups += 1
+      axis in ALL_AXES
+    }
+    // The id it left behind may describe another pad the next time it is used.
+    axes.onDeviceRemoved(DEVICE_ID)
+    axes.axesFor(DEVICE_ID) { axis ->
+      lookups += 1
+      axis in ALL_AXES
+    }
+
+    assertEquals(ALL_AXES.size * 2, lookups)
+  }
+
+  @Test
+  fun `removing a device leaves another device's axes alone`() {
+    val axes = GamepadStickAxes()
+    var lookups = 0
+
+    axes.axesFor(DEVICE_ID) { axis ->
+      lookups += 1
+      axis in ALL_AXES
+    }
+    axes.onDeviceRemoved(DEVICE_ID + 1)
+    axes.axesFor(DEVICE_ID) { axis ->
+      lookups += 1
+      axis in ALL_AXES
+    }
+
+    assertEquals(ALL_AXES.size, lookups)
+  }
+
+  @Test
   fun `a reading is published at once, naming its stick, and repeated while held`() {
     val emissions = mutableListOf<String>()
     val scheduler = FakeScheduler()
@@ -190,6 +227,31 @@ class GamepadStickTest {
     repeat.onReleased("bottom")
 
     assertEquals(emptyList<String>(), emissions)
+  }
+
+  @Test
+  fun `the pad going away releases both sticks' repeats`() {
+    val left = mutableListOf<String>()
+    val right = mutableListOf<String>()
+    val leftScheduler = FakeScheduler()
+    val sticks = GamepadSticks(
+      left = leftRepeat(left, leftScheduler),
+      right = GamepadStickRepeat(
+        stick = GamepadStick.STICK_RIGHT,
+        emit = { stick, x, y -> right.add("$stick:$x:$y") },
+        post = { _, _ -> },
+        cancel = { },
+      ),
+    )
+
+    // The pad is unplugged mid-press: the readings that would end either stick never arrive again.
+    sticks.left.onReading("bottom", StickReading(1f, 0f))
+    sticks.right.onReading("bottom", StickReading(0f, -1f))
+    sticks.onDeviceRemoved(DEVICE_ID)
+
+    assertEquals(listOf("left:1.0:0.0", "left:0.0:0.0"), left)
+    assertEquals(listOf("right:0.0:-1.0", "right:0.0:0.0"), right)
+    assertNull(leftScheduler.pending)
   }
 
   private fun leftRepeat(emissions: MutableList<String>, scheduler: FakeScheduler) =
