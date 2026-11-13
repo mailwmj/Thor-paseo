@@ -73,7 +73,7 @@ const noop = () => {};
 const composerFocusScopeStyle = { flexGrow: 0, flexShrink: 0, flexBasis: "auto" } as const;
 
 /** The cursor id of the input dock, and the corner the ring takes around it (card S-12). */
-const COMPOSER_FOCUS_ID = "console-composer-focus";
+export const COMPOSER_FOCUS_ID = "console-composer-focus";
 const COMPOSER_FOCUS_RADIUS = 12;
 
 /** X's handler, so A on the dock and X from anywhere reach the same editor (card S-12). */

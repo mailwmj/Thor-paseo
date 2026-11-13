@@ -219,10 +219,11 @@ vi.mock("@/panels/agent-panel", () => ({
   },
 }));
 
-import { BottomComposerScreen, subpageHidesDock } from "./bottom-composer";
+import { BottomComposerScreen, subpageHidesDock, COMPOSER_FOCUS_ID } from "./bottom-composer";
 import { bottomSurfaceFocus } from "@/composer/bottom-surface-focus";
 import { usePaneContext } from "@/panels/pane-context";
 import { useConsoleTabStore } from "@/dual-screen/console/console-tab-store";
+import { thorFocus } from "@/dual-screen/focus/focus-store";
 import { useBottomApprovalStore } from "@/dual-screen/console/approval/bottom-approval-store";
 import type { ApprovalQueueItem } from "@/dual-screen/console/approval/approval-takeover-model";
 
@@ -734,6 +735,46 @@ describe("bottom composer screen", () => {
     expect(node.querySelectorAll('[data-testid="editor"]')).toHaveLength(1);
     expect(node.querySelector('[data-testid="editor"]')?.textContent).toBe("a");
     await act(async () => root.unmount());
+  });
+
+  it("is a cursor stop on a conversation page and not on a tab page (P2-30)", async () => {
+    const sessions = new ComposerEditingSessions();
+    const node = document.createElement("div");
+    const root = createRoot(node);
+    const render = async () =>
+      act(async () => {
+        root.render(
+          <ComposerEditingSessionsProvider sessions={sessions}>
+            <BottomComposerScreen />
+          </ComposerEditingSessionsProvider>,
+        );
+      });
+    state.active = true;
+    state.mounted = true;
+    state.layout = layout("agent", "a");
+    useConsoleTabStore.getState().reset();
+    thorFocus.reset();
+    await render();
+
+    // A tab page: the dock is a touch target, so the cross has nothing to land on down here.
+    act(() => thorFocus.move("down"));
+    expect(thorFocus.getSnapshot().focusedId).toBeNull();
+
+    act(() => {
+      useConsoleTabStore.getState().openConversation({
+        serverId: "host",
+        workspaceId: "ws",
+        agentId: "b",
+      });
+    });
+    await render();
+
+    // A conversation page: the dock is where the cursor arrives, and A on it raises the keyboard.
+    act(() => thorFocus.move("down"));
+    expect(thorFocus.getSnapshot().focusedId).toBe(COMPOSER_FOCUS_ID);
+    await act(async () => root.unmount());
+    useConsoleTabStore.getState().reset();
+    thorFocus.reset();
   });
 
   it("names the missing recipient in the read-only composer instead of leaving it blank", async () => {

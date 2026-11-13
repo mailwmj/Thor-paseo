@@ -454,3 +454,32 @@ describe("a row's open-on-top action that arrives after it mounted (P2-30)", () 
     expect(open).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("a stop that steps out of the cursor while the ring is on it (P2-30)", () => {
+  it("drops the ring instead of leaving it over an element the cross cannot reach", () => {
+    // The composer dock does this: on a conversation page it is where the cursor arrives, and
+    // opening a tab page turns it into a touch target only (`enabled` false). The ring must not
+    // stay behind on an element A no longer reaches.
+    const { rerender } = render(
+      <ThorFocusScope root>
+        <ThorFocusScope group="content">
+          <FocusRow id="dock" top={120} />
+        </ThorFocusScope>
+      </ThorFocusScope>,
+    );
+    act(() => thorFocus.move("down"));
+    expect(thorFocus.getSnapshot().focusedId).toBe("dock");
+    expect(screen.getByTestId("thor-focus-ring")).toBeTruthy();
+
+    rerender(
+      <ThorFocusScope root>
+        <ThorFocusScope group="content">
+          <FocusRow id="dock" top={120} enabled={false} />
+        </ThorFocusScope>
+      </ThorFocusScope>,
+    );
+
+    expect(thorFocus.getSnapshot().focusedId).toBeNull();
+    expect(screen.queryByTestId("thor-focus-ring")).toBeNull();
+  });
+});
