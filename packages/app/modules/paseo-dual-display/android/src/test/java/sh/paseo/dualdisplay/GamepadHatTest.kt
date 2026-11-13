@@ -262,7 +262,7 @@ class GamepadHatTest {
   }
 
   @Test
-  fun `a device that reports hat axes is remembered, so its dpad keys can be dropped`() {
+  fun `a device that reports a hat direction is remembered, so its dpad keys can be dropped`() {
     val hat = quietHat()
     assertFalse(hat.reportsHat(DEVICE_ID))
 
@@ -274,13 +274,63 @@ class GamepadHatTest {
   }
 
   @Test
-  fun `a hat at rest still marks its device as one that reports positions`() {
+  fun `a centred reading does not mark its device, whose cross may arrive as keys`() {
     val hat = quietHat()
 
-    // The first motion event of a press can be the centred position it started from.
+    // P2-33a: being on the list is what swallows a device's d-pad key events, so it may only say
+    // "this device has reported a direction". A pad whose descriptor carries hat axes but whose
+    // cross arrives as key events reports nothing but 0 here, and marking it would leave its cross
+    // swallowed for good.
     hat.onReading("bottom", 0f, 0f, DEVICE_ID, SOURCE)
 
+    assertFalse(hat.reportsHat(DEVICE_ID))
+  }
+
+  @Test
+  fun `a pause forgets which devices report a hat`() {
+    val hat = quietHat()
+    hat.onReading("bottom", -1f, 0f, DEVICE_ID, SOURCE)
+
+    // The app left the foreground. Nothing that was held survives, and neither does what the app
+    // had learned: the next press is judged again from its own readings.
+    hat.onReleased()
+
+    assertFalse(hat.reportsHat(DEVICE_ID))
+  }
+
+  @Test
+  fun `a device that goes away is judged again when it comes back`() {
+    val hat = quietHat()
+    hat.onReading("bottom", 0f, 1f, DEVICE_ID, SOURCE)
     assertTrue(hat.reportsHat(DEVICE_ID))
+
+    hat.onDeviceRemoved(DEVICE_ID)
+
+    assertFalse(hat.reportsHat(DEVICE_ID))
+  }
+
+  @Test
+  fun `a device that goes away lets go of the direction its hat was holding`() {
+    val presses = mutableListOf<String>()
+    val scheduler = FakeScheduler()
+    val hat = GamepadHatPresses(
+      emit = { keyCode, action, window, _, _ -> presses.add(describe(keyCode, action, window)) },
+      post = scheduler::post,
+      cancel = scheduler::cancel,
+    )
+
+    hat.onReading("bottom", 1f, 0f, DEVICE_ID, SOURCE)
+    // The pad is unplugged while the cross is still pushed: no reading will end the press.
+    hat.onDeviceRemoved(DEVICE_ID)
+
+    assertEquals(
+      listOf(
+        describe(KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.ACTION_DOWN, "bottom"),
+        describe(KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.ACTION_UP, "bottom"),
+      ),
+      presses,
+    )
+    assertNull(scheduler.pending)
   }
 
   /** A hat nobody listens to: these tests are about what it remembers, not what it emits. */

@@ -7,9 +7,9 @@
  * table's own action when it comes back up.
  *
  * What the lower screen is showing decides whether talking is allowed at all: an approval or
- * question card, a popup, or a card holding the focus cursor owns the attention. There the press is
- * passed through untouched, so a card's own key still acts on the way down instead of waiting for
- * the hand to come up.
+ * question card, a popup, a card holding the focus cursor, or a terminal the face buttons are typing
+ * into. There the press is passed through untouched, so a card's own key — or the terminal's Ctrl+C —
+ * still acts on the way down instead of waiting for the hand to come up.
  */
 import type { GamepadKeyEvent } from "../native-contract";
 import { findThorKeyId, type ThorKeyContext } from "./key-table";
@@ -54,9 +54,19 @@ function defaultSchedule(run: () => void, delayMs: number): () => void {
   return () => clearTimeout(timer);
 }
 
-/** A card or a popup is asking something, so a held Y does not start talking here. */
+/**
+ * Whether talking here belongs to somebody else: a card asking a question, a popup, a card holding the
+ * cursor, or a terminal the face buttons are typing into.
+ *
+ * The pass-through switch on its own says nothing — it only means anything while a terminal is the
+ * editor's target. P2-33: held, Y is the terminal's Ctrl+C there, and a hold that armed speech would
+ * take the interruption away from the command that is running.
+ */
 function blocksSpeechHold(context: ThorKeyContext): boolean {
-  return context.approvalVisible || context.overlayVisible || context.focusTrapActive;
+  const terminalOwnsKeys = context.terminal !== null && context.terminalPassThrough;
+  return (
+    context.approvalVisible || context.overlayVisible || context.focusTrapActive || terminalOwnsKeys
+  );
 }
 
 export function createYHold({ speech, readContext, schedule = defaultSchedule }: Options): YHold {

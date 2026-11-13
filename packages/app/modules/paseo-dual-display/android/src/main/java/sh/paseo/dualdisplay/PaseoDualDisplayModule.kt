@@ -6,6 +6,7 @@ import android.app.Application
 import android.content.Context
 import android.content.pm.PackageManager
 import android.hardware.display.DisplayManager
+import android.hardware.input.InputManager
 import android.os.Bundle
 import android.os.Handler
 import android.database.ContentObserver
@@ -143,6 +144,22 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
    */
   private val bottomPanelObserver = object : ContentObserver(mainHandler) {
     override fun onChange(selfChange: Boolean) = onMain { displayChanged("bottom-panel") }
+  }
+
+  /**
+   * A pad that goes away stops reporting, so the readings that would end a held direction or a held
+   * stick never arrive: without this the repeats run into a screen nobody can stop (P2-33a).
+   */
+  private val inputDeviceListener = object : InputManager.InputDeviceListener {
+    override fun onInputDeviceAdded(deviceId: Int) = Unit
+
+    override fun onInputDeviceChanged(deviceId: Int) = Unit
+
+    override fun onInputDeviceRemoved(deviceId: Int) = onMain {
+      Log.i(LOG_TAG, "input device removed id=$deviceId")
+      hatPresses.onDeviceRemoved(deviceId)
+      sticks.onDeviceRemoved(deviceId)
+    }
   }
 
   override fun definition() = ModuleDefinition {
@@ -388,6 +405,8 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   }
 
   private var callbacksRegistered = false
+  private var inputManager: InputManager? = null
+  private var inputDevicesObserved = false
 
   private companion object {
     /** How long a just-turned-on display needs before its density is trustworthy on this device. */
@@ -430,6 +449,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     enabled = true
     registerActivityCallbacks()
     registerBottomPanelObserver()
+    registerInputDevices()
     manager.registerDisplayListener(this, mainHandler)
     publishDisplays("enabled")
     sync("enabled")
@@ -442,11 +462,15 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     foreground = false
     displayManager?.unregisterDisplayListener(this)
     unregisterBottomPanelObserver()
+    unregisterInputDevices()
     // Unregistering from the same place that registered is what makes "module destroyed" leave no
     // lifecycle callback behind, whichever thread the module happens to be destroyed on.
     unregisterActivityCallbacks()
     clearSettleCheck()
     keyRouter.releaseAll()
+    // The windows are gone, so nothing will report the reading that ends a held stick: the pad's
+    // repeat would outlive the module that listens to it (P2-33a).
+    sticks.onReleased()
     host?.releaseAll("module-destroyed")
     host = null
     // The keep-alive service outlives the bottom window on purpose, but not the module: leaving it
@@ -894,6 +918,23 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     bottomPanelResolver?.unregisterContentObserver(bottomPanelObserver)
     bottomPanelResolver = null
     bottomPanelObserved = false
+  }
+
+  private fun registerInputDevices() {
+    if (inputDevicesObserved) return
+    val context = appContext.reactContext ?: return
+    val manager = context.getSystemService(InputManager::class.java) ?: return
+    manager.registerInputDeviceListener(inputDeviceListener, mainHandler)
+    // Kept like the resolver above: appContext.reactContext can be gone by teardown.
+    inputManager = manager
+    inputDevicesObserved = true
+  }
+
+  private fun unregisterInputDevices() {
+    if (!inputDevicesObserved) return
+    inputManager?.unregisterInputDeviceListener(inputDeviceListener)
+    inputManager = null
+    inputDevicesObserved = false
   }
 
   /** Main thread only: the setting is read here and folded into every dual-state payload. */
