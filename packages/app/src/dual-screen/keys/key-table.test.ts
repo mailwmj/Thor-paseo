@@ -392,8 +392,6 @@ describe("an approval card on the lower screen", () => {
     for (const key of [
       "BUTTON_L1",
       "BUTTON_R1",
-      "BUTTON_L2",
-      "BUTTON_R2",
       "BUTTON_THUMBR",
       "BUTTON_SELECT",
       "BUTTON_START",
@@ -402,6 +400,16 @@ describe("an approval card on the lower screen", () => {
     ]) {
       expect(press(key, approval)).toEqual({ kind: "none" });
     }
+  });
+
+  // THOR(p2-33b review): the card asks a question, and the queue of other questions is how the user
+  // answers it. Stepping is navigation — it allows nothing — so the triggers keep working.
+  it("still walks the agents that need a person with L2 / R2", () => {
+    const context = { ...approval, readReminderCount: () => 2 };
+    expect(press("BUTTON_L2", context)).toEqual({ kind: "reminder", delta: -1 });
+    expect(press("BUTTON_R2", context)).toEqual({ kind: "reminder", delta: 1 });
+    // Nobody else is waiting: the press still does nothing, exactly as on a free screen.
+    expect(press("BUTTON_R2", approval)).toEqual({ kind: "none" });
   });
 
   it("outranks an overlay that is still animating away", () => {

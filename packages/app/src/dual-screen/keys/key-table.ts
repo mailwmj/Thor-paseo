@@ -189,11 +189,18 @@ function reminderIntent(delta: 1 | -1, press: ThorKeyPress): ThorKeyIntent {
 
 /**
  * An approval card is on screen: A allows, B denies, and nothing else moves the upper screen — Y
- * would close the page the card lives in, and L/R would switch tabs behind an unanswered question.
+ * would close the page the card lives in, and L1/R1 would switch workspaces behind an unanswered
+ * question.
+ *
+ * P2-33b review: the triggers are the exception. Walking the agents that need a person is
+ * navigation, not consent — it neither allows nor denies anything — and a card being up is exactly
+ * when the user wants to see who else is waiting.
  */
-function approvalIntent(key: ThorKeyId): ThorKeyIntent {
+function approvalIntent(key: ThorKeyId, press: ThorKeyPress): ThorKeyIntent {
   if (key === "a") return { kind: "approval-allow" };
   if (key === "b") return { kind: "approval-deny" };
+  if (key === "l2") return reminderIntent(-1, press);
+  if (key === "r2") return reminderIntent(1, press);
   return NONE;
 }
 
@@ -281,7 +288,7 @@ function trappedIntent(key: ThorKeyId, press: ThorKeyPress): ThorKeyIntent {
     if (press.focusVisible) return { kind: "focus-activate" };
     return press.approvalVisible ? { kind: "approval-allow" } : NONE;
   }
-  if (press.approvalVisible) return approvalIntent(key);
+  if (press.approvalVisible) return approvalIntent(key, press);
   return overlayIntent(key, press);
 }
 
@@ -413,7 +420,7 @@ export function resolveThorKeyIntent(press: ThorKeyPress): ThorKeyIntent | null 
   // press held down.
   if (press.action !== "down" || press.repeatCount > 0) return NONE;
   if (press.focusTrapActive) return trappedIntent(key, press);
-  if (press.approvalVisible) return approvalIntent(key);
+  if (press.approvalVisible) return approvalIntent(key, press);
   if (press.overlayVisible) return overlayIntent(key, press);
   if (press.terminal) return terminalIntent(key, press, press.terminal);
   return freeScreenIntent(key, press);
