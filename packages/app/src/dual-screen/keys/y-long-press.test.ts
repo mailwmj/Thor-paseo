@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { GamepadKeyEvent } from "../native-contract";
-import type { ThorKeyContext } from "./key-table";
+import { resolveThorKeyIntent, type ThorKeyContext } from "./key-table";
 import { createYHold, Y_HOLD_MS } from "./y-long-press";
 
 /**
@@ -111,6 +111,32 @@ describe("Y held is push-to-talk", () => {
     const rig = createRig(() => ({ ...FREE_SCREEN, focusTrapActive: true }));
     expect(rig.hold.handle(key("down")).kind).toBe("pass");
     expect(rig.speech.start).not.toHaveBeenCalled();
+  });
+
+  it("sends the terminal's Ctrl+C on the press itself while a terminal takes the face buttons", () => {
+    // P2-33: with the pass-through switch on and a terminal behind the editor, Y is the terminal's
+    // Ctrl+C. Holding it must interrupt the running command there, not start listening: nothing is
+    // armed, and the press reaches the key table on the way down.
+    const terminal = { serverId: "srv_1", terminalId: "term_1" };
+    const context = { ...FREE_SCREEN, terminal, terminalPassThrough: true };
+    const rig = createRig(() => context);
+    const press = key("down");
+
+    expect(rig.hold.handle(press).kind).toBe("pass");
+    expect(rig.scheduled).toStrictEqual([]);
+    expect(rig.speech.start).not.toHaveBeenCalled();
+    expect(resolveThorKeyIntent({ ...press, ...context })).toEqual({
+      kind: "terminal-key",
+      target: terminal,
+      input: { key: "c", ctrl: true, shift: false, alt: false },
+    });
+  });
+
+  it("still talks when the pass-through switch is on but no terminal is typed into", () => {
+    // The switch's default is on and it only means anything while a terminal is the editor's target.
+    const rig = createRig(() => ({ ...FREE_SCREEN, terminalPassThrough: true }));
+    expect(rig.hold.handle(key("down")).kind).toBe("consume");
+    expect(rig.scheduled).toStrictEqual([Y_HOLD_MS]);
   });
 
   it("does not start when a card appears while the key is already held", () => {
