@@ -959,6 +959,21 @@ describe("the ring the stick scrolled away", () => {
     expect(store.getSnapshot()).toMatchObject({ focusedId: "row-1", visible: true });
   });
 
+  it("falls back to its own rule when the box cannot say how tall it is", () => {
+    const store = pageStore();
+    store.move("down");
+    store.move("down");
+    expect(store.getSnapshot().focusedId).toBe("row-2");
+
+    // A page whose scroller publishes no height (the lower conversation page does not): an empty
+    // box is not a box, and reading every row as "inside it" would move the cursor to the page's
+    // top instead of back to the row the user left.
+    store.stickScrolled({ top: 80, height: 0, offset: 0 });
+    store.move("up");
+
+    expect(store.getSnapshot()).toMatchObject({ focusedId: "row-2", visible: true });
+  });
+
   it("leaves a touch's position alone, even after the stick scrolled", () => {
     const store = pageStore();
     store.move("down");

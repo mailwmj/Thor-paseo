@@ -226,6 +226,10 @@ export function createThorFocusStore() {
    * of the page, or of the card that holds the screen, is where the eye starts.
    */
   function firstStopInViewport(viewport: FocusScrollViewport): string | null {
+    // A box that has not laid out (or a page whose receiver cannot say how tall it is) is not a
+    // box: every row would read as inside it and the cursor would jump to the page's top. The
+    // press falls back to its own rule instead.
+    if (viewport.height <= 0) return null;
     const inScope = (registration: ThorFocusRegistration): boolean =>
       traps.size > 0
         ? registration.trapId !== null && traps.has(registration.trapId)
