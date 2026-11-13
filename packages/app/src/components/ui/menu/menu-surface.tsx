@@ -38,7 +38,12 @@ import { AnchoredSurface, MenuOverlay } from "./menu-overlay";
 import { getMenuSheetBottomPadding } from "./menu-sheet-layout";
 // THOR(ux-11): the lower screen's cursor and its reveal; every use below is gated on the region
 // provider in `focus-scroll-region.tsx`, so without one this file behaves as it did before the card.
-import { revealOffset, type FocusScrollRow, type FocusScrollViewport } from "../focus-scroll";
+import {
+  clampScrollOffset,
+  revealOffset,
+  type FocusScrollRow,
+  type FocusScrollViewport,
+} from "../focus-scroll";
 import {
   useFocusScrollRegionRegistered,
   usePublishFocusScrollRegion,
@@ -534,8 +539,14 @@ function MenuSheetScrollView({
   // wrapper, no layout or scroll callbacks, no ref.
   const scrollRef = useRef<BottomSheetScrollViewMethods | null>(null);
   const contentRef = useRef<View | null>(null);
-  const region = useRef<{ viewportHeight: number; offset: number; top: number | null }>({
+  const region = useRef<{
+    viewportHeight: number;
+    contentHeight: number;
+    offset: number;
+    top: number | null;
+  }>({
     viewportHeight: 0,
+    contentHeight: 0,
     offset: 0,
     top: null,
   });
@@ -551,6 +562,11 @@ function MenuSheetScrollView({
 
   const onSheetScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     region.current.offset = event.nativeEvent.contentOffset.y;
+  }, []);
+
+  // THOR(p2-33b): the sheet's content height, which is what a stick step is clamped against.
+  const onSheetContentSizeChange = useCallback((_width: number, height: number) => {
+    region.current.contentHeight = height;
   }, []);
 
   const reveal = useCallback<FocusScrollReveal>((row: FocusScrollRow) => {
@@ -570,12 +586,16 @@ function MenuSheetScrollView({
   }, []);
 
   // THOR(p2-33b): the lower screen's right stick scrolls the menu that is up, and this is the only
-  // thing that can move it. One step is the sheet's own offset plus the step — the scroll events
-  // keep that offset true, so a step clamped at either end does not leave the stick pushing against
-  // a number the sheet has already left. The box is the content's top plus the offset, which is the
-  // same arithmetic the reveal above does, measured when the layout lands.
+  // thing that can move it. One step is the sheet's own offset plus the step, clamped to the
+  // content's ends (`clampScrollOffset`) so a stick held at the bottom does not pile up steps the
+  // sheet never made. The box is the content's top plus the offset, which is the same arithmetic
+  // the reveal above does, measured when the layout lands.
   const scrollBy = useCallback((deltaDp: number) => {
-    const next = region.current.offset + deltaDp;
+    const next = clampScrollOffset(
+      region.current.offset + deltaDp,
+      region.current.contentHeight,
+      region.current.viewportHeight,
+    );
     region.current.offset = next;
     scrollRef.current?.scrollTo({ y: next, animated: false });
   }, []);
@@ -598,6 +618,7 @@ function MenuSheetScrollView({
       contentContainerStyle={contentStyle}
       onLayout={revealActive ? onSheetLayout : undefined}
       onScroll={revealActive ? onSheetScroll : undefined}
+      onContentSizeChange={revealActive ? onSheetContentSizeChange : undefined}
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
       testID={testID ? `${testID}-content` : undefined}

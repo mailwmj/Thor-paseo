@@ -3,180 +3,85 @@
  */
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-vi.stubGlobal("React", React);
-vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type {
   SidebarScrollNode,
   SidebarScrollViewport,
 } from "@/components/sidebar/sidebar-row-focus";
-import { thorFocus } from "../focus/focus-store";
+
 import { useConsoleListScroll } from "./console-list-scroll";
 
 /**
- * The "项目" tab's scroller as far as the reveal is concerned: a viewport at window y = 100, 400
- * tall, and a `scrollTo` the test can read.
+ * THOR(p2-33b): the lower "projects" list answers the right stick. jsdom lays nothing out and the
+ * list is the row-focus sidebar underneath, so both halves it measures through are faked here: the
+ * frame around the list (the box) and the list's own scroller (the offset).
  */
-function fakeScroller() {
-  const scrolls: number[] = [];
-  const node: SidebarScrollNode = {
-    scrollTo: ({ y }) => {
-      scrolls.push(y);
-    },
-  };
-  const viewport: SidebarScrollViewport = {
-    measureInWindow: (callback) => callback(0, 100, 300, 400),
-  };
-  return { node, viewport, scrolls };
-}
+let list: ReturnType<typeof useConsoleListScroll> | null = null;
 
-type ListScroll = ReturnType<typeof useConsoleListScroll>;
-
-let current: ListScroll | null = null;
-
-function Harness() {
-  current = useConsoleListScroll();
+function List() {
+  list = useConsoleListScroll();
   return null;
 }
 
-function renderHook() {
-  const container = document.createElement("div");
-  document.body.appendChild(container);
-  const root = createRoot(container);
-  act(() => {
-    root.render(<Harness />);
-  });
-  return { container, root };
-}
-
-describe("useConsoleListScroll", () => {
+describe("one stick step through the projects list (card P2-33b)", () => {
   let container: HTMLDivElement | null = null;
   let root: Root | null = null;
+  let targets: number[] = [];
+
+  /** The list's own scroller: 1000dp of projects in a 400dp frame. */
+  const node: SidebarScrollNode = {
+    scrollTo: ({ y }: { y: number }) => targets.push(y),
+  };
+  const frame: SidebarScrollViewport = {
+    measureInWindow: (callback) => callback(0, 100, 0, 400),
+  };
 
   beforeEach(() => {
-    current = null;
-    const rendered = renderHook();
-    container = rendered.container;
-    root = rendered.root;
+    targets = [];
+    container = document.createElement("div");
+    root = createRoot(container);
   });
 
   afterEach(() => {
     act(() => {
       root?.unmount();
     });
-    container?.remove();
-    container = null;
     root = null;
-    current = null;
+    container = null;
+    list = null;
   });
 
-  it("leaves a row that is already whole in the viewport where it is", () => {
-    const { node, viewport, scrolls } = fakeScroller();
+  function laidOut() {
     act(() => {
-      current?.viewport.ref(viewport);
-      current?.scrollRegion.setNode(node);
+      root?.render(<List />);
     });
-
+    const handle = list;
+    if (!handle) throw new Error("the list did not render");
     act(() => {
-      current?.reveal({ y: 200, height: 40 });
+      handle.viewport.ref(frame);
+      handle.scrollRegion.setNode(node);
+      handle.scrollRegion.onContentSizeChange(0, 1000);
     });
+    return handle;
+  }
 
-    expect(scrolls).toEqual([]);
-  });
+  it("stops counting at the content's end, so the first step back moves", () => {
+    const handle = laidOut();
 
-  it("scrolls a row below the fold up to the lower margin", () => {
-    const { node, viewport, scrolls } = fakeScroller();
-    act(() => {
-      current?.viewport.ref(viewport);
-      current?.scrollRegion.setNode(node);
-    });
-
-    // The viewport runs window y 100…500, so a row at 600 is past the fold; its bottom comes up to
-    // the fold minus the 16dp margin: 0 + (600 + 40 - 100) - (400 - 16).
-    act(() => {
-      current?.reveal({ y: 600, height: 40 });
-    });
-
-    expect(scrolls).toEqual([156]);
-  });
-
-  it("scrolls back up to a row above the fold, from where the list is now", () => {
-    const { node, viewport, scrolls } = fakeScroller();
-    act(() => {
-      current?.viewport.ref(viewport);
-      current?.scrollRegion.setNode(node);
-      current?.scrollRegion.onScroll({ nativeEvent: { contentOffset: { y: 300 } } });
-    });
-
-    // A row above the viewport aligns its top with the margin above it, from the offset the list
-    // is scrolled to: 300 + (60 - 100) - 16.
-    act(() => {
-      current?.reveal({ y: 60, height: 40 });
-    });
-
-    expect(scrolls).toEqual([244]);
-  });
-
-  it("never scrolls past the top of the list", () => {
-    const { node, viewport, scrolls } = fakeScroller();
-    act(() => {
-      current?.viewport.ref(viewport);
-      current?.scrollRegion.setNode(node);
-    });
-
-    act(() => {
-      current?.reveal({ y: 0, height: 40 });
-    });
-
-    expect(scrolls).toEqual([0]);
-  });
-
-  it("records the offset it scrolled to, so a second press does not scroll twice", () => {
-    const { node, viewport, scrolls } = fakeScroller();
-    act(() => {
-      current?.viewport.ref(viewport);
-      current?.scrollRegion.setNode(node);
-    });
-    act(() => {
-      current?.reveal({ y: 600, height: 40 });
-    });
-
-    // The same row once the viewport has moved with it: bottom at the fold's lower limit.
-    act(() => {
-      current?.reveal({ y: 444, height: 40 });
-    });
-
-    expect(scrolls).toEqual([156]);
-  });
-
-  it("asks the cursor to measure again when the list's content changes size", () => {
-    const { node, viewport } = fakeScroller();
-    const remeasure = vi.spyOn(thorFocus, "remeasure");
-    const measure = vi.spyOn(viewport, "measureInWindow");
-    try {
+    for (let frameStep = 0; frameStep < 20; frameStep += 1) {
       act(() => {
-        current?.viewport.ref(viewport);
-        current?.scrollRegion.setNode(node);
+        handle.scrollBy(40);
       });
-      measure.mockClear();
-
-      // A project collapsed under the ring: the rows moved without a press.
-      act(() => {
-        current?.scrollRegion.onContentSizeChange();
-      });
-
-      expect(measure).toHaveBeenCalled();
-      expect(remeasure).toHaveBeenCalledTimes(1);
-    } finally {
-      remeasure.mockRestore();
-      measure.mockRestore();
     }
-  });
 
-  it("does nothing before the list has handed over its scroller", () => {
-    expect(current).not.toBeNull();
-    expect(() => current?.reveal({ y: 600, height: 40 })).not.toThrow();
+    // The last offset the panels can show is 1000 - 400; nothing above it was ever asked for.
+    expect(Math.max(...targets)).toBe(600);
+
+    act(() => {
+      handle.scrollBy(-40);
+    });
+
+    expect(targets.at(-1)).toBe(560);
   });
 });

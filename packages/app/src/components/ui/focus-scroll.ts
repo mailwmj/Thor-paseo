@@ -54,6 +54,25 @@ export interface FocusScrollViewport {
  * A row taller than the box cannot show both margins: its top is aligned with the upper margin and
  * the rest is left to the user.
  */
+/**
+ * The offset a step may leave the region at: no further than the content's own end.
+ *
+ * A step that would run past either end scrolls nothing and reports nothing, so the region would
+ * keep counting steps the screen never made — a stick pushed at the bottom would then need that
+ * many steps back before the first one moved. Clamping the recorded offset to what the content can
+ * actually show keeps the next step honest.
+ *
+ * An unmeasured region (content or box at 0) is left alone, apart from never going above the top.
+ */
+export function clampScrollOffset(
+  offset: number,
+  contentHeight: number,
+  viewportHeight: number,
+): number {
+  if (contentHeight <= 0 || viewportHeight <= 0) return Math.max(0, offset);
+  return Math.min(Math.max(offset, 0), Math.max(0, contentHeight - viewportHeight));
+}
+
 export function revealOffset(row: FocusScrollRow, viewport: FocusScrollViewport): number | null {
   // Before the region has been laid out there is no fold to fit a row into.
   if (viewport.height <= 0) return null;
@@ -81,22 +100,25 @@ export function revealOffset(row: FocusScrollRow, viewport: FocusScrollViewport)
  */
 export function useFocusScroll(options: { bottomInset?: number } = {}): {
   scrollRef: RefObject<ScrollView | null>;
-  scrollProps: Pick<ScrollViewProps, "onLayout" | "onScroll">;
+  scrollProps: Pick<ScrollViewProps, "onLayout" | "onScroll" | "onContentSizeChange">;
   reveal: (row: FocusScrollRow) => void;
   /** Back to the region's first line, for a host whose content changed under it. */
   scrollToTop: () => void;
   /**
    * THOR(p2-33b): one step of the right stick, in dp.
    *
-   * The offset is the one the scroll events published, never a running total: a step clamped at the
-   * end of the content moves nothing and reports nothing, so a total that kept counting would leave
-   * the stick digging at the bottom of the page.
+   * The step lands on the offset the region holds — the last scroll event's, or the one the step
+   * before it recorded — clamped to the content's ends (`clampScrollOffset`), so a stick held at
+   * the bottom of a page does not pile up steps the screen never made.
    */
   scrollBy: (deltaDp: number) => void;
   /** The box this region scrolls in, in window coordinates — what a `scrollIntoView` reads. */
   viewport: () => FocusScrollViewport;
 } {
   const scrollRef = useRef<ScrollView | null>(null);
+  // What the region's content is tall, for a step's clamp: a scroll view knows it from its own
+  // content-size event, and nothing else in the app does.
+  const contentHeight = useRef(0);
   const bottomInset = options.bottomInset ?? 0;
   const viewport = useRef<FocusScrollViewport>({
     top: 0,
@@ -130,6 +152,10 @@ export function useFocusScroll(options: { bottomInset?: number } = {}): {
     viewport.current.offset = event.nativeEvent.contentOffset.y;
   }, []);
 
+  const onContentSizeChange = useCallback((_width: number, height: number) => {
+    contentHeight.current = height;
+  }, []);
+
   const reveal = useCallback((row: FocusScrollRow) => {
     const next = revealOffset(row, viewport.current);
     if (next === null) return;
@@ -145,7 +171,11 @@ export function useFocusScroll(options: { bottomInset?: number } = {}): {
   }, []);
 
   const scrollBy = useCallback((deltaDp: number) => {
-    const next = viewport.current.offset + deltaDp;
+    const next = clampScrollOffset(
+      viewport.current.offset + deltaDp,
+      contentHeight.current,
+      viewport.current.height,
+    );
     // Recorded before the scroll event arrives, so a second step in the same frame does not start
     // from an offset the screen has already left (the same reason `reveal` does it).
     viewport.current.offset = next;
@@ -156,7 +186,7 @@ export function useFocusScroll(options: { bottomInset?: number } = {}): {
 
   return {
     scrollRef,
-    scrollProps: { onLayout, onScroll },
+    scrollProps: { onLayout, onScroll, onContentSizeChange },
     reveal,
     scrollToTop,
     scrollBy,

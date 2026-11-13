@@ -89,9 +89,10 @@ export interface SidebarScrollRegion {
   /**
    * The rows moved without a press: a project collapsed or expanded under the cursor. The surface
    * re-measures its viewport and asks the cursor's stops to measure again, so the ring is drawn
-   * where the focused row is now rather than where it was.
+   * where the focused row is now rather than where it was. THOR(p2-33b): the height is the
+   * content's, which is what a stick step is clamped against.
    */
-  onContentSizeChange: () => void;
+  onContentSizeChange: (width: number, height: number) => void;
 }
 
 /** The ids a surface's hook receives. Prefixing happens on the surface's side. */

@@ -1026,6 +1026,14 @@ function TakeoverQuestionCard({
     },
     [onLayout, scrollProps],
   );
+  const handleContentSizeChange = useCallback(
+    (width: number, height: number) => {
+      // The content's height is what the cursor's region clamps a stick step against.
+      scrollProps.onContentSizeChange?.(width, height);
+      onContentSizeChange(width, height);
+    },
+    [onContentSizeChange, scrollProps],
+  );
   // THOR(ux-v2/R1-09): a question opens at its own top line, and so does the next one after a
   // pagination jump: the body never starts mid-question.
   useEffect(() => {
@@ -1058,7 +1066,7 @@ function TakeoverQuestionCard({
             contentContainerStyle={styles.takeoverBodyContent}
             keyboardShouldPersistTaps="handled"
             onScroll={handleScroll}
-            onContentSizeChange={onContentSizeChange}
+            onContentSizeChange={handleContentSizeChange}
             scrollEventThrottle={16}
             testID="question-form-scroll"
           >
