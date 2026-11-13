@@ -275,6 +275,15 @@ function tap(keyName: string) {
   press(keyName, "up");
 }
 
+/** The host's own log lines from one run, with `dualLog`'s prefix stripped. */
+function dualLogLines(calls: unknown[][]): string[] {
+  const lines = calls
+    .map(([message]) => message)
+    .filter((message): message is string => typeof message === "string")
+    .filter((message) => message.startsWith("PaseoDual: key "));
+  return lines.map((message) => message.slice("PaseoDual: ".length));
+}
+
 function resetCalls() {
   for (const spy of [
     mocks.navigateToWorkspace,
@@ -502,6 +511,30 @@ describe("gamepad key host", () => {
     // ↑ ↓ are still the cursor's, not the bar's.
     press("DPAD_UP");
     expect(mocks.setActiveTab).toHaveBeenCalledTimes(2);
+  });
+
+  it("logs a held direction once, not once per repeat (P2-30)", () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    let lines: string[];
+    try {
+      // Native repeats a held hat direction as a fresh DOWN with repeatCount 0, so every repeat
+      // looks like a new press to the filter above. The line that says something new is the one
+      // that differs from the one before it.
+      press("DPAD_DOWN");
+      press("DPAD_DOWN");
+      press("DPAD_DOWN");
+      press("DPAD_DOWN", "up");
+      press("DPAD_DOWN");
+      lines = dualLogLines(log.mock.calls);
+    } finally {
+      log.mockRestore();
+    }
+
+    expect(lines).toEqual([
+      "key DPAD_DOWN down window=bottom device=test",
+      "key DPAD_DOWN up window=bottom device=test",
+      "key DPAD_DOWN down window=bottom device=test",
+    ]);
   });
 
   it("dismisses the keyboard before anything else with B", () => {

@@ -181,15 +181,19 @@ export function ThorKeyHost() {
       readContext: readThorKeyContext,
     });
 
+    // THOR(p2-30): a held hat direction repeats as a fresh DOWN with `repeatCount` 0 — native
+    // makes the repeat itself, so the platform's count says nothing about it. The line that says
+    // something new is the one that differs from the one before it; a press after a release is a
+    // different line again, because the release was logged in between.
+    let lastKeyLog = "";
     const unsubscribe = subscribeGamepadKey((event) => {
       // THOR(p2-30): the boundary between the two halves of a press. Native logs what it routed;
       // this line is the only evidence that the press reached JS, and without it a dead key is
-      // indistinguishable from a press the table decided to do nothing with. A held button's
-      // auto-repeats are left out: they say nothing new and a long press produces dozens.
-      if (event.repeatCount === 0) {
-        dualLog(
-          `key ${event.keyName} ${event.action} window=${event.window} device=${event.deviceName}`,
-        );
+      // indistinguishable from a press the table decided to do nothing with.
+      const line = `key ${event.keyName} ${event.action} window=${event.window} device=${event.deviceName}`;
+      if (event.repeatCount === 0 && line !== lastKeyLog) {
+        lastKeyLog = line;
+        dualLog(line);
       }
       // THOR(speech) P2-16: a held X talks into the lower screen's input, a tap stays the table's
       // focus-input. The hold owns the press from its first repeat onwards, so the editor never gets
