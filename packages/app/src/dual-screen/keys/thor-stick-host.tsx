@@ -1,11 +1,12 @@
 import { useEffect } from "react";
-import { useConsoleTabStore, nextConsoleTabId } from "../console/console-tab-store";
+import { nextConsoleTabId } from "../console/console-tab-store";
 import { subscribeGamepadStick } from "../native";
+import { applyThorKeyIntent } from "./apply-intent";
 import { canScrollUpperScreen, canStepLowerTab, stickFlickIntent } from "./key-table";
 import { lowerScroll } from "./lower-scroll";
 import { readThorKeyContext } from "./press-context";
 import { readStickFlick } from "./stick-deflection";
-import { stepTopTab } from "./top-tab-step";
+import { createThorKeyHandlers } from "./thor-key-handlers";
 import { upperScroll } from "./upper-scroll";
 
 /**
@@ -29,6 +30,10 @@ export function ThorStickHost() {
     /** Whether the next flick counts, per stick; only coming back to rest re-arms one. */
     let leftArmed = true;
     let rightArmed = true;
+    // THOR(p2-33b): a flick names the key table's intent and hands the whole thing to the table's
+    // dispatcher, the same one a press goes through — so a flick and a key that steps a bar cannot
+    // end up in two different places. A stick never steps a workspace, so it has no list to give.
+    const handlers = createThorKeyHandlers();
     return subscribeGamepadStick((event) => {
       // Absent means the right stick: a build from before the split published one combined reading.
       if (event.stick === "left") {
@@ -39,9 +44,7 @@ export function ThorStickHost() {
         // A card or a sheet is asking something: the upper screen is the key table's, and the tab
         // bar is no more reachable by a flick than by L1/R1.
         if (!canScrollUpperScreen(readThorKeyContext())) return;
-        // The flick names the key table's intent instead of reaching the command directly, so a
-        // flick and a key that steps the same bar cannot drift apart (P2-33b review).
-        stepTopTab(stickFlickIntent(flick.direction).delta);
+        applyThorKeyIntent(stickFlickIntent(flick.direction), handlers);
         return;
       }
       lowerScroll.publish(event.axisY);
@@ -51,9 +54,10 @@ export function ThorStickHost() {
       const context = readThorKeyContext();
       if (!canStepLowerTab(context)) return;
       // The bar's own order, so a flick and a touch on the next segment land on the same tab.
-      useConsoleTabStore
-        .getState()
-        .setActiveTab(nextConsoleTabId(context.bottomTab, flick.direction));
+      applyThorKeyIntent(
+        { kind: "bottom-tab", tab: nextConsoleTabId(context.bottomTab, flick.direction) },
+        handlers,
+      );
     });
   }, []);
   return null;

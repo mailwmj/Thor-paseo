@@ -5,7 +5,8 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GamepadStickEvent } from "../native-contract";
-import type { ThorKeyContext } from "./key-table";
+import type { ThorKeyHandlers } from "./apply-intent";
+import type { ThorKeyContext, ThorKeyIntent } from "./key-table";
 
 /**
  * The host is a wire: native stick readings in, the driver out. Both ends are mocked or inspected
@@ -17,7 +18,24 @@ const mocks = vi.hoisted(() => ({
   dispatch: vi.fn(),
 }));
 
-vi.mock("../native", () => ({
+/** THOR(p2-33b review): every intent a flick hands to the dispatcher, in order. */
+const intents = vi.hoisted(() => [] as ThorKeyIntent[]);
+
+vi.mock("./apply-intent", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./apply-intent")>();
+  return {
+    ...actual,
+    applyThorKeyIntent: (intent: ThorKeyIntent, handlers: ThorKeyHandlers) => {
+      intents.push(intent);
+      actual.applyThorKeyIntent(intent, handlers);
+    },
+  };
+});
+
+// The host now reaches the whole key-table handler set, so the rest of the native surface stays as
+// the no-op module tests already load; only the readings are captured here.
+vi.mock("../native", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../native")>()),
   subscribeGamepadStick: (handler: (event: GamepadStickEvent) => void) => {
     mocks.stickHandler = handler;
     return () => {
@@ -110,6 +128,7 @@ describe("gamepad stick host", () => {
     vi.useFakeTimers();
     steps.length = 0;
     lowerSteps.length = 0;
+    intents.length = 0;
     mocks.context = FREE_SCREEN;
     useConsoleTabStore.getState().reset();
     detachSink = upperScroll.attach({ scrollBy: (deltaDp: number) => steps.push(deltaDp) });
@@ -332,6 +351,20 @@ describe("gamepad stick host", () => {
     scrollOneFrame();
     expect(lowerSteps).toHaveLength(1);
     expect(steps).toEqual([]);
+  });
+
+  // THOR(p2-33b review): a flick names the key table's intent and the dispatcher runs it, exactly as
+  // a press does — the whole intent, not one field read out of an intent built beside it.
+  it("names the upper screen's tab step as the key table's intent", () => {
+    pushLeftStick(0.9, 0);
+
+    expect(intents.at(-1)).toEqual({ kind: "top-tab", delta: 1 });
+  });
+
+  it("names the lower tab bar's next tab as the key table's intent", () => {
+    pushRightStick(0.9, 0);
+
+    expect(intents.at(-1)).toEqual({ kind: "bottom-tab", tab: "projects" });
   });
 
   it("keeps the two sticks' flicks apart", () => {
