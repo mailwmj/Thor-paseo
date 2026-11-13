@@ -147,7 +147,7 @@ export function ThorKeyHost() {
         });
       },
       dismissKeyboard: () => {
-        // A dismiss is the user putting the keyboard away, so a retry an earlier X armed must not
+        // A dismiss is the user putting the keyboard away, so a retry an earlier Y armed must not
         // bring it back.
         cancelBottomEditorFocusRetry();
         Keyboard.dismiss();
