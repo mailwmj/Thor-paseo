@@ -406,3 +406,51 @@ describe("the focus cursor on the lower screen", () => {
     expect(screen.getAllByTestId("thor-focus-ring")).toHaveLength(1);
   });
 });
+
+/**
+ * A status row whose "open on top" arrives after the row itself (P2-30): the row renders before the
+ * session index knows its agent, so the action exists only a render later.
+ */
+function LateOpenRow({
+  id,
+  top,
+  onOpenOnTop,
+}: {
+  id: string;
+  top: number;
+  onOpenOnTop: (() => void) | undefined;
+}) {
+  const { setRect } = useThorFocusRegistration({ id, radius: 6, initial: true, onOpenOnTop });
+  useEffect(() => {
+    setRect({ x: 12, y: top, width: 500, height: 64 });
+  }, [setRect, top]);
+  return <div data-testid={`row-${id}`} />;
+}
+
+function StatusScreen({ onOpenOnTop }: { onOpenOnTop: (() => void) | undefined }) {
+  return (
+    <ThorFocusScope root>
+      <ThorFocusScope group="content">
+        <LateOpenRow id="status-row" top={120} onOpenOnTop={onOpenOnTop} />
+      </ThorFocusScope>
+    </ThorFocusScope>
+  );
+}
+
+describe("a row's open-on-top action that arrives after it mounted (P2-30)", () => {
+  it("answers Y on the row's action of the moment, not on whether it had one at mount", () => {
+    const open = vi.fn();
+    const { rerender } = render(<StatusScreen onOpenOnTop={undefined} />);
+
+    act(() => thorFocus.move("down"));
+    expect(thorFocus.getSnapshot().focusedId).toBe("status-row");
+    expect(thorFocus.hasOpenOnTop()).toBe(false);
+
+    // The agent arrives: the same row, now with an action.
+    rerender(<StatusScreen onOpenOnTop={open} />);
+
+    expect(thorFocus.hasOpenOnTop()).toBe(true);
+    act(() => thorFocus.openOnTop());
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+});

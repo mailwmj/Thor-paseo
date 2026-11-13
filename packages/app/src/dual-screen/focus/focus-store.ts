@@ -65,10 +65,13 @@ interface ThorFocusRegistration {
   rect: ThorFocusRect | null;
   onActivate: (() => void) | undefined;
   /**
-   * The row's own "open on top" (P2-30): the action its menu carries as one item. Absent on a stop
-   * that has no such action, which is what keeps Y silent on every other row.
+   * The row's own "open on top" (P2-30): the action its menu carries as one item. It is always
+   * wrapped by the element, so whether the stop has one is [hasOpenOnTop], not this being absent —
+   * a status row mounts before the agent that gives it the action exists.
    */
   onOpenOnTop: (() => void) | undefined;
+  /** Whether that action exists right now; Y reads it at press time. */
+  hasOpenOnTop: boolean;
   /** Runs when the cursor lands here; a tab segment uses it to switch tabs. */
   onFocus: (() => void) | undefined;
   /**
@@ -82,11 +85,13 @@ interface ThorFocusRegistration {
 /** A registration without the fields the store owns; `shape` falls back to the element's rect. */
 type ThorFocusRegistrationInput = Omit<
   ThorFocusRegistration,
-  "id" | "rect" | "shape" | "onOpenOnTop"
+  "id" | "rect" | "shape" | "onOpenOnTop" | "hasOpenOnTop"
 > & {
   shape?: ThorFocusShape;
-  /** Only a row that has an "open on top" action registers it (P2-30). */
+  /** The row's own "open on top"; only a row that has such an action registers one (P2-30). */
   onOpenOnTop?: () => void;
+  /** Whether it exists at registration; absent means no, and only a press re-reads it. */
+  hasOpenOnTop?: boolean;
 };
 
 export interface ThorFocusSnapshot {
@@ -310,6 +315,7 @@ export function createThorFocusStore() {
         shape: registration.shape ?? "rect",
         rect: null,
         onOpenOnTop: registration.onOpenOnTop,
+        hasOpenOnTop: registration.hasOpenOnTop === true,
       });
       adoptLateInitialStop(id, registration);
     },
@@ -347,6 +353,17 @@ export function createThorFocusStore() {
       // The cursor never stands on a button it cannot press; the next press starts at the page's
       // first stop rather than at a dead one.
       if (disabled && snapshot.focusedId === id) publishFocus(null, false);
+    },
+
+    /**
+     * A row gained or lost its "open on top" action (P2-30). Like [setDisabled], the registration
+     * stays: only the answer changes, and a press reads it when it arrives — a status row mounts
+     * before the agent that gives it the action exists.
+     */
+    setHasOpenOnTop(id: string, hasOpenOnTop: boolean) {
+      const registration = registrations.get(id);
+      if (!registration || registration.hasOpenOnTop === hasOpenOnTop) return;
+      registration.hasOpenOnTop = hasOpenOnTop;
     },
 
     /** The page's declared first button for a band; the first registered one is the fallback. */
@@ -465,13 +482,14 @@ export function createThorFocusStore() {
     /** Whether the focused stop has an "open on top" action; the key table asks before Y acts. */
     hasOpenOnTop(): boolean {
       const current = snapshot.focusedId ? registrations.get(snapshot.focusedId) : undefined;
-      return current?.onOpenOnTop !== undefined;
+      return current?.hasOpenOnTop === true;
     },
 
     /** Y. Runs that action; a stop without one leaves the press doing nothing. */
     openOnTop() {
       const current = snapshot.focusedId ? registrations.get(snapshot.focusedId) : undefined;
-      current?.onOpenOnTop?.();
+      if (current?.hasOpenOnTop !== true) return;
+      current.onOpenOnTop?.();
     },
 
     /** Any touch: the ring goes away, the position stays. */

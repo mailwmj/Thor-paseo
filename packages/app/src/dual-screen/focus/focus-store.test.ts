@@ -786,7 +786,7 @@ describe("the lower screen's focus cursor", () => {
 });
 
 describe("the cursor's own open-on-top action (P2-30)", () => {
-  function withRow(openOnTop: (() => void) | undefined) {
+  function withRow(openOnTop: (() => void) | undefined, hasOpenOnTop = openOnTop !== undefined) {
     const store = createThorFocusStore();
     store.register("row", {
       group: "content",
@@ -794,6 +794,7 @@ describe("the cursor's own open-on-top action (P2-30)", () => {
       radius: 8,
       onActivate: undefined,
       onOpenOnTop: openOnTop,
+      hasOpenOnTop,
       onFocus: undefined,
       scrollIntoView: undefined,
     });
@@ -818,5 +819,25 @@ describe("the cursor's own open-on-top action (P2-30)", () => {
     store.openOnTop();
     // Still no action anywhere: the press is simply nothing.
     expect(store.getSnapshot().focusedId).toBe("row");
+  });
+
+  it("answers for the action the row has now, not the one it had when it registered", () => {
+    const openOnTop = vi.fn();
+    // A status row registers before its agent is known: it has the callback, but nothing for Y yet.
+    const store = withRow(openOnTop, false);
+    expect(store.hasOpenOnTop()).toBe(false);
+    store.openOnTop();
+    expect(openOnTop).not.toHaveBeenCalled();
+
+    // The agent arrives one render later and the row pushes the change; the press reads it then.
+    store.setHasOpenOnTop("row", true);
+    expect(store.hasOpenOnTop()).toBe(true);
+    store.openOnTop();
+    expect(openOnTop).toHaveBeenCalledTimes(1);
+
+    store.setHasOpenOnTop("row", false);
+    expect(store.hasOpenOnTop()).toBe(false);
+    store.openOnTop();
+    expect(openOnTop).toHaveBeenCalledTimes(1);
   });
 });

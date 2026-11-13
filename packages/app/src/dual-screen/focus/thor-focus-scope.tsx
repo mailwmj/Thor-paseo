@@ -42,8 +42,8 @@ export interface ThorFocusableOptions {
   id: string;
   onActivate?: () => void;
   /**
-   * The row's own "open on top" (P2-30). Y runs it while the cursor is on this element; every
-   * other stop registers nothing, so Y does nothing there.
+   * The row's own "open on top" (P2-30). Y runs it while the cursor is on this element; without one,
+   * the stop has no such action and Y does nothing there.
    */
   onOpenOnTop?: () => void;
   /** Runs when the cursor lands here. A tab segment selects its tab with it. */
@@ -105,6 +105,8 @@ export function useThorFocusRegistration(options: ThorFocusableOptions): {
   const shape = options.shape ?? "rect";
   const preferred = options.preferred === true;
   const ringLayer = options.ringLayer ?? null;
+  /** Whether the element has its own "open on top" as of this render (P2-30). */
+  const hasOpenOnTop = options.onOpenOnTop !== undefined;
   const scope = useContext(ThorFocusScopeContext);
   const callbacksRef = useRef(options);
   callbacksRef.current = options;
@@ -129,9 +131,11 @@ export function useThorFocusRegistration(options: ThorFocusableOptions): {
       // re-registering it would forget the rect it measured (the effect below carries the change).
       disabled: callbacksRef.current.disabled === true,
       onActivate: () => callbacksRef.current.onActivate?.(),
-      onOpenOnTop: callbacksRef.current.onOpenOnTop
-        ? () => callbacksRef.current.onOpenOnTop?.()
-        : undefined,
+      // P2-30: the wrapper goes in whether or not the row has an action yet — the same shape as
+      // `onActivate`. Whether it has one is the flag below, which a press re-reads, because a
+      // status row mounts before the agent that gives it an "open on top" action.
+      onOpenOnTop: () => callbacksRef.current.onOpenOnTop?.(),
+      hasOpenOnTop: callbacksRef.current.onOpenOnTop !== undefined,
       onFocus: () => callbacksRef.current.onFocus?.(),
       scrollIntoView: (rect) => callbacksRef.current.scrollIntoView?.(rect),
     });
@@ -144,6 +148,14 @@ export function useThorFocusRegistration(options: ThorFocusableOptions): {
     if (group === null || !enabled) return;
     thorFocus.setDisabled(id, disabled);
   }, [disabled, enabled, group, id]);
+
+  // P2-30: "does this stop have an open-on-top action" is a fact about now, not about the render
+  // that registered it. Pushed like `disabled`, so the answer changes without a re-registration
+  // (which would forget the measured rect).
+  useEffect(() => {
+    if (group === null || !enabled) return;
+    thorFocus.setHasOpenOnTop(id, hasOpenOnTop);
+  }, [enabled, group, hasOpenOnTop, id]);
 
   const setRect = useCallback(
     (rect: ThorFocusRect | null) => {
