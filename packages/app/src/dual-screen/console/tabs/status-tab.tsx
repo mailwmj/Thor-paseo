@@ -12,13 +12,13 @@ import type { SidebarWorkspaceEntry } from "@/hooks/sidebar-workspaces-view-mode
 import { useSessionStore } from "@/stores/session-store";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
 import { useHosts, useHostRuntimeConnectionStatuses } from "@/runtime/host-runtime";
+import { navigateToAgent } from "@/utils/navigate-to-agent";
 import { useVisibleWorkspace } from "../../shared/visible-workspace";
 import { THOR_BOTTOM, thorBottomType } from "../../shared/thor-ui";
 import { useThorTimeAgo } from "../../shared/relative-time";
 import { useThorFocusable } from "../../focus/thor-focus-scope";
 import { ConsoleOpenOnTopMenuItem, ConsoleWorkspaceMenuButton } from "../workspace-menu-button";
 import { openBottomConversation } from "../conversation/open-conversation";
-import { openAgentOnTop } from "../open-on-top";
 import { ROW_MENU_HOLD_MS, useThorRowMenu } from "../row-menu";
 import { StatusBucketIcon } from "../status-bucket-icon";
 import { useConsoleStatusModel } from "../status-model";
@@ -230,10 +230,11 @@ function ConsoleStatusRow({
       : null,
   );
   const serverId = workspace.serverId;
-  // P2-30: Y runs the same "open on top" the row's menu carries, and only when that item exists.
+  // P2-33: X runs the same "send to the upper screen" the row's menu carries, and only when that
+  // item exists.
   const handleOpenOnTop = useCallback(() => {
     if (!serverId || !agentId) return;
-    openAgentOnTop({ serverId, agentId, workspaceId: workspace.workspaceId });
+    navigateToAgent({ serverId, agentId, workspaceId: workspace.workspaceId });
   }, [agentId, serverId, workspace.workspaceId]);
   // UX-v2 card S-12: a row is one stop; A opens its agent's conversation like a tap does.
   const focusable = useThorFocusable({

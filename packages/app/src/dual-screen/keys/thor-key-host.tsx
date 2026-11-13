@@ -16,20 +16,23 @@ import { approvalKeyActions } from "../console/approval/approval-key-actions";
 import { browserHistoryGoBack } from "../console/browser-history";
 import { useConsoleTabStore } from "../console/console-tab-store";
 import { startNewAgentFromConsole } from "../console/open-new-agent-draft";
+import { nextConsoleReminder, readConsoleReminders } from "../console/reminders-model";
+import { openBottomConversation } from "../console/conversation/open-conversation";
+import { openConversationOnTop } from "../console/conversation/open-on-top";
 import { useConsoleWorkspacesModel } from "../console/workspaces-model";
 import { thorFocus } from "../focus/focus-store";
 import { subscribeGamepadKey } from "../native";
-import { sharedRootInstances } from "../shared/instances";
 import { visibleWorkspaceStore } from "../shared/visible-workspace";
 import { applyThorKeyIntent, type ThorKeyHandlers } from "./apply-intent";
 import { createAHold } from "./a-long-press";
 import { resolveThorKeyIntent } from "./key-table";
 import { readTerminalTarget, readThorKeyContext } from "./press-context";
 import { terminalPassThroughMode } from "./terminal-pass-through-mode";
-import { createXHold } from "./x-long-press";
+import { createYHold } from "./y-long-press";
 import { openThorRowMenu } from "../console/row-menu";
 import { startSpeechSession, stopSpeechSession } from "../speech/speech-session";
 import { topTabHistory, firstLiveTopTabEntry, type TopTabEntry } from "./top-tab-history";
+import { stepTopTab } from "./top-tab-step";
 
 /** The overlays' own close key: the registry already routes Escape to the topmost entry. */
 const ESCAPE_EVENT: KeyboardInputEvent = {
@@ -52,7 +55,7 @@ const ESCAPE_EVENT: KeyboardInputEvent = {
  * stores rather than closed over a render, so a press during a re-render still sees the truth.
  */
 export function ThorKeyHost() {
-  // The lower "projects" tab's order, flattened: L2/R2 walk exactly what that list shows.
+  // The lower "projects" tab's order, flattened: L1/R1 walk exactly what that list shows.
   const model = useConsoleWorkspacesModel();
   const workspaceTargets = useMemo<SidebarShortcutWorkspaceTarget[]>(
     () =>
@@ -70,11 +73,7 @@ export function ThorKeyHost() {
   useEffect(() => {
     const handlers: ThorKeyHandlers = {
       topTab: (delta) => {
-        sharedRootInstances.dispatcher.dispatch({
-          id: "workspace.tab.navigate-relative",
-          scope: "workspace",
-          delta,
-        });
+        stepTopTab(delta);
       },
       workspace: (delta) => {
         const selection = readVisibleSelection();
@@ -120,8 +119,32 @@ export function ThorKeyHost() {
         // field is already focused; the editor's own entry point retries once for that.
         focusBottomEditor();
       },
-      openOnTop: () => {
-        thorFocus.openOnTop();
+      sendToTop: (source) => {
+        if (source === "focused-row") {
+          thorFocus.openOnTop();
+          return;
+        }
+        // The page's own button runs the same action, so the lower screen ends the same way either
+        // way (P2-33).
+        const conversation = useConsoleTabStore.getState().conversation;
+        if (!conversation) return;
+        openConversationOnTop(conversation);
+      },
+      reminder: (delta) => {
+        // The list the input page draws is the list the triggers walk, read now: stepping from the
+        // page's own conversation is what makes two presses in a row land on two agents (P2-33).
+        const open = useConsoleTabStore.getState().conversation;
+        const next = nextConsoleReminder({
+          reminders: readConsoleReminders(),
+          current: open ? { serverId: open.serverId, agentId: open.agentId } : null,
+          delta,
+        });
+        if (!next) return;
+        openBottomConversation({
+          serverId: next.serverId,
+          agentId: next.agentId,
+          workspaceId: next.workspaceId,
+        });
       },
       dismissKeyboard: () => {
         // A dismiss is the user putting the keyboard away, so a retry an earlier X armed must not
@@ -168,9 +191,10 @@ export function ThorKeyHost() {
       },
     };
 
-    // THOR(speech) P2-16: X's hold is push-to-talk. It is created with the subscriber, so a pressed
-    // X cannot outlive the host that tracks it.
-    const pressHold = createXHold({
+    // THOR(speech) P2-16: the hold is push-to-talk. P2-33 moved it from X to Y, with the rest of
+    // what X meant. It is created with the subscriber, so a pressed Y cannot outlive the host that
+    // tracks it.
+    const pressHold = createYHold({
       speech: { start: startSpeechSession, stop: stopSpeechSession },
       readContext: readThorKeyContext,
     });
@@ -195,7 +219,7 @@ export function ThorKeyHost() {
         lastKeyLog = line;
         dualLog(line);
       }
-      // THOR(speech) P2-16: a held X talks into the lower screen's input, a tap stays the table's
+      // THOR(speech) P2-16: a held Y talks into the lower screen's input, a tap stays the table's
       // focus-input. The hold owns the press from its first repeat onwards, so the editor never gets
       // focused by a press that ends up talking.
       const decision = pressHold.handle(event);

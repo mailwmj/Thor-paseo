@@ -5,6 +5,7 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GamepadKeyEvent } from "../native-contract";
+import type { ConsoleReminder } from "../console/reminders-model";
 
 /**
  * The host is a wire: native presses in, store reads at press time, one handler per intent. Every
@@ -36,7 +37,11 @@ const mocks = vi.hoisted(() => ({
     openOnTopAvailable: false,
     activate: vi.fn(),
     openOnTop: vi.fn(),
+    move: vi.fn(),
   },
+  reminders: [] as ConsoleReminder[],
+  openBottomConversation: vi.fn(),
+  openConversationOnTop: vi.fn(),
   dismissKeyboard: vi.fn(),
   dismissOverlay: vi.fn(),
   respondApproval: vi.fn(),
@@ -143,6 +148,25 @@ vi.mock("../console/workspaces-model", () => ({
   useConsoleWorkspacesModel: () => ({ projects: mocks.projects }),
 }));
 
+// The stepping itself is the real one; only the list it walks and the key table's count are driven
+// here, because both are read from the session store this suite does not build.
+vi.mock("../console/reminders-model", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../console/reminders-model")>();
+  return {
+    ...actual,
+    countConsoleReminders: () => mocks.reminders.length,
+    readConsoleReminders: () => mocks.reminders,
+  };
+});
+
+vi.mock("../console/conversation/open-conversation", () => ({
+  openBottomConversation: (entry: unknown) => mocks.openBottomConversation(entry),
+}));
+
+vi.mock("../console/conversation/open-on-top", () => ({
+  openConversationOnTop: (conversation: unknown) => mocks.openConversationOnTop(conversation),
+}));
+
 vi.mock("../shared/instances", () => ({
   sharedRootInstances: { dispatcher: { dispatch: (action: unknown) => mocks.dispatch(action) } },
 }));
@@ -203,7 +227,7 @@ vi.mock("../focus/focus-store", () => ({
     hasOpenOnTop: () => mocks.focus.openOnTopAvailable,
     activate: () => mocks.focus.activate(),
     openOnTop: () => mocks.focus.openOnTop(),
-    move: vi.fn(),
+    move: (direction: string) => mocks.focus.move(direction),
   },
 }));
 
@@ -269,7 +293,31 @@ function press(keyName: string, action: "down" | "up" = "down", repeatCount = 0)
   });
 }
 
-/** A whole press as a gamepad sends it: down then up. X acts on the up, so a tap needs both. */
+/** A conversation the lower page is showing, as the tab store carries it. */
+function conversationEntry(agentId: string): {
+  serverId: string;
+  workspaceId: string;
+  agentId: string;
+} {
+  return { serverId: "srv_1", workspaceId: "wks_a", agentId };
+}
+
+/** One agent waiting for a person, in the shape the reminder list hands the triggers. */
+function reminder(agentId: string): ConsoleReminder {
+  return {
+    id: `srv_1:${agentId}`,
+    serverId: "srv_1",
+    agentId,
+    workspaceId: "wks_a",
+    bucket: "needs_input",
+    projectName: "ledger-core",
+    agentName: agentId,
+    needsInputKind: "approval",
+    timestamp: null,
+  };
+}
+
+/** A whole press as a gamepad sends it: down then up. Y acts on the up, so a tap needs both. */
 function tap(keyName: string) {
   press(keyName, "down");
   press(keyName, "up");
@@ -302,6 +350,9 @@ function resetCalls() {
     mocks.setMoreSubpage,
     mocks.focus.activate,
     mocks.focus.openOnTop,
+    mocks.focus.move,
+    mocks.openBottomConversation,
+    mocks.openConversationOnTop,
   ]) {
     spy.mockClear();
   }
@@ -324,6 +375,7 @@ beforeEach(() => {
   terminalPassThroughMode.reset();
   mocks.focus.focusedId = null;
   mocks.focus.visible = false;
+  mocks.reminders = [];
   mocks.focus.activate.mockClear();
   // The real call switches the visible workspace; the next press starts from there.
   mocks.navigateToWorkspace.mockImplementation(
@@ -401,32 +453,51 @@ describe("gamepad key host", () => {
     expect(mocks.keyHandler).toBeNull();
   });
 
-  it("moves the upper tab with L1 / R1", () => {
-    press("BUTTON_L1");
+  it("walks the workspaces in the lower projects tab's order with L1 / R1 (P2-33)", () => {
     press("BUTTON_R1");
-    expect(mocks.dispatch.mock.calls.map(([action]) => action)).toEqual([
-      { id: "workspace.tab.navigate-relative", scope: "workspace", delta: -1 },
-      { id: "workspace.tab.navigate-relative", scope: "workspace", delta: 1 },
-    ]);
-  });
-
-  it("walks the workspaces in the lower projects tab's order with L2 / R2", () => {
-    press("BUTTON_R2");
     expect(mocks.navigateToWorkspace).toHaveBeenLastCalledWith({
       serverId: "srv_1",
       workspaceId: "wks_b",
     });
-    press("BUTTON_R2");
+    press("BUTTON_R1");
     expect(mocks.navigateToWorkspace).toHaveBeenLastCalledWith({
       serverId: "srv_2",
       workspaceId: "wks_c",
     });
-    press("BUTTON_L2");
-    press("BUTTON_L2");
+    press("BUTTON_L1");
+    press("BUTTON_L1");
     expect(mocks.navigateToWorkspace).toHaveBeenLastCalledWith({
       serverId: "srv_1",
       workspaceId: "wks_a",
     });
+  });
+
+  it("steps through the agents waiting for a person with L2 / R2 (P2-33)", () => {
+    // Three agents are waiting, in the order the input page lists them.
+    mocks.reminders = [reminder("agt_1"), reminder("agt_2"), reminder("agt_3")];
+
+    // Nothing open yet: the first press starts at the near end.
+    press("BUTTON_R2");
+    expect(mocks.openBottomConversation).toHaveBeenLastCalledWith(conversationEntry("agt_1"));
+    expect(mocks.navigateToWorkspace).not.toHaveBeenCalled();
+
+    // The page that opened is what the next press steps from.
+    mocks.tabs.conversation = conversationEntry("agt_1");
+    press("BUTTON_R2");
+    expect(mocks.openBottomConversation).toHaveBeenLastCalledWith(conversationEntry("agt_2"));
+
+    // The end wraps to the first reminder, and L2 goes back the other way.
+    mocks.tabs.conversation = conversationEntry("agt_3");
+    press("BUTTON_R2");
+    expect(mocks.openBottomConversation).toHaveBeenLastCalledWith(conversationEntry("agt_1"));
+    press("BUTTON_L2");
+    expect(mocks.openBottomConversation).toHaveBeenLastCalledWith(conversationEntry("agt_2"));
+  });
+
+  it("does nothing with L2 / R2 when no agent needs a person", () => {
+    press("BUTTON_R2");
+    press("BUTTON_L2");
+    expect(mocks.openBottomConversation).not.toHaveBeenCalled();
   });
 
   it("goes through the same new-agent entry the lower + uses with Start", () => {
@@ -444,16 +515,16 @@ describe("gamepad key host", () => {
     expect(mocks.startNewAgent).toHaveBeenCalledWith(null);
   });
 
-  it("focuses the lower input with X", () => {
-    tap("BUTTON_X");
+  it("focuses the lower input with Y (P2-33)", () => {
+    tap("BUTTON_Y");
     expect(mocks.focusBottomInput).toHaveBeenCalledTimes(1);
     expect(mocks.startSpeech).not.toHaveBeenCalled();
   });
 
-  it("holds X into the phone's recognizer once the press is long enough", () => {
+  it("holds Y into the phone's recognizer once the press is long enough", () => {
     vi.useFakeTimers();
     try {
-      press("BUTTON_X", "down");
+      press("BUTTON_Y", "down");
       // Nothing happens while the press could still be a tap.
       expect(mocks.startSpeech).not.toHaveBeenCalled();
       act(() => {
@@ -461,56 +532,68 @@ describe("gamepad key host", () => {
       });
       expect(mocks.startSpeech).toHaveBeenCalledTimes(1);
       expect(mocks.focusBottomInput).not.toHaveBeenCalled();
-      press("BUTTON_X", "up");
+      press("BUTTON_Y", "up");
       expect(mocks.stopSpeech).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("does not start talking with X held while an approval card is up", () => {
+  it("does not start talking with Y held while an approval card is up", () => {
     mocks.approval = { item: { key: "approval_1" } };
     vi.useFakeTimers();
     try {
-      press("BUTTON_X", "down");
+      press("BUTTON_Y", "down");
       act(() => {
         vi.advanceTimersByTime(400);
       });
       expect(mocks.startSpeech).not.toHaveBeenCalled();
-      press("BUTTON_X", "up");
+      press("BUTTON_Y", "up");
       expect(mocks.stopSpeech).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("opens the focused row on the upper screen with Y", () => {
+  it("sends the focused row to the upper screen with X (P2-33)", () => {
     mocks.focus.focusedId = "reminder-1";
     mocks.focus.visible = true;
     mocks.focus.openOnTopAvailable = true;
-    press("BUTTON_Y");
+    press("BUTTON_X");
     expect(mocks.focus.openOnTop).toHaveBeenCalledTimes(1);
+    expect(mocks.focusBottomInput).not.toHaveBeenCalled();
     expect(mocks.setActiveTab).not.toHaveBeenCalled();
   });
 
-  it("does nothing with Y on a row that has no open-on-top action", () => {
-    mocks.focus.focusedId = "console-input-more-reminders";
-    mocks.focus.visible = true;
-    press("BUTTON_Y");
+  it("sends the conversation page's agent to the upper screen with X", () => {
+    mocks.tabs.conversation = conversationEntry("agt_1");
+    press("BUTTON_X");
+    expect(mocks.openConversationOnTop).toHaveBeenCalledWith(conversationEntry("agt_1"));
     expect(mocks.focus.openOnTop).not.toHaveBeenCalled();
-    expect(mocks.setActiveTab).not.toHaveBeenCalled();
   });
 
-  it("walks the lower tab bar with the cross's left and right", () => {
+  it("has nothing to send with X on a page that holds neither", () => {
+    mocks.tabs.activeTab = "projects";
+    press("BUTTON_X");
+    expect(mocks.focus.openOnTop).not.toHaveBeenCalled();
+    expect(mocks.openConversationOnTop).not.toHaveBeenCalled();
+    expect(mocks.openBottomConversation).not.toHaveBeenCalled();
+  });
+
+  it("moves the focus cursor with the cross, never the tab bar (P2-33)", () => {
     mocks.tabs.activeTab = "input";
     press("DPAD_RIGHT");
-    expect(mocks.setActiveTab).toHaveBeenCalledWith("projects");
-    mocks.tabs.activeTab = "more";
     press("DPAD_LEFT");
-    expect(mocks.setActiveTab).toHaveBeenLastCalledWith("usage");
-    // ↑ ↓ are still the cursor's, not the bar's.
     press("DPAD_UP");
-    expect(mocks.setActiveTab).toHaveBeenCalledTimes(2);
+    expect(mocks.focus.move.mock.calls).toEqual([["right"], ["left"], ["up"]]);
+    expect(mocks.setActiveTab).not.toHaveBeenCalled();
+  });
+
+  it("goes back to the input page with R3 (P2-33)", () => {
+    mocks.tabs.activeTab = "more";
+    press("BUTTON_THUMBR");
+    expect(mocks.setActiveTab).toHaveBeenCalledWith("input");
+    expect(mocks.focus.move).not.toHaveBeenCalled();
   });
 
   it("logs a held direction once, not once per repeat (P2-30)", () => {
@@ -583,6 +666,7 @@ describe("gamepad key host", () => {
     press("BUTTON_B");
     press("BUTTON_R1");
     press("BUTTON_R2");
+    press("BUTTON_THUMBR");
     press("BUTTON_START");
     expect(mocks.respondApproval.mock.calls).toEqual([["allow"], ["deny"]]);
     expect(mocks.dispatch).not.toHaveBeenCalled();
@@ -598,11 +682,13 @@ describe("gamepad key host", () => {
     press("BUTTON_R1");
     press("BUTTON_L2");
     press("BUTTON_R2");
+    press("BUTTON_THUMBR");
     press("BUTTON_SELECT");
     press("BUTTON_START");
     tap("BUTTON_X");
     press("BUTTON_Y");
     expect(mocks.dispatch).not.toHaveBeenCalled();
+    expect(mocks.setActiveTab).not.toHaveBeenCalled();
     expect(mocks.navigateToWorkspace).not.toHaveBeenCalled();
     expect(mocks.focusBottomInput).not.toHaveBeenCalled();
   });
@@ -610,11 +696,16 @@ describe("gamepad key host", () => {
   it("types into the upper terminal with the face buttons while it holds the editor", () => {
     mocks.layouts = { "srv_1:wks_a": layoutWithFocusedTab(TERMINAL_TAB) };
     press("BUTTON_A");
-    press("BUTTON_Y");
+    // Y's hold is push-to-talk, so a press that types has to be a whole press: the tab runs on the
+    // way up, exactly as X's own hold did before P2-33 moved it.
+    tap("BUTTON_Y");
+    press("BUTTON_X");
     expect(mocks.sendTerminalKey.mock.calls).toEqual([
       [TERMINAL_TARGET, { key: "Enter", ctrl: false, shift: false, alt: false }],
       [TERMINAL_TARGET, { key: "c", ctrl: true, shift: false, alt: false }],
+      [TERMINAL_TARGET, { key: "Tab", ctrl: false, shift: false, alt: false }],
     ]);
+    expect(mocks.focusBottomInput).not.toHaveBeenCalled();
   });
 
   it("sends only Esc on B over a terminal: no keyboard, no page, no workspace", () => {
@@ -634,13 +725,12 @@ describe("gamepad key host", () => {
     expect(mocks.navigateToWorkspace).not.toHaveBeenCalled();
   });
 
-  it("still switches the upper tab with L1 over a terminal", () => {
+  it("still walks the workspaces with L1 over a terminal", () => {
     mocks.layouts = { "srv_1:wks_a": layoutWithFocusedTab(TERMINAL_TAB) };
     press("BUTTON_L1");
-    expect(mocks.dispatch).toHaveBeenCalledWith({
-      id: "workspace.tab.navigate-relative",
-      scope: "workspace",
-      delta: -1,
+    expect(mocks.navigateToWorkspace).toHaveBeenCalledWith({
+      serverId: "srv_2",
+      workspaceId: "wks_c",
     });
     expect(mocks.sendTerminalKey).not.toHaveBeenCalled();
   });

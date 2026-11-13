@@ -16,7 +16,6 @@ import { THOR_BOTTOM, thorBottomType } from "../shared/thor-ui";
 import { useThorTimeAgo } from "../shared/relative-time";
 import { consoleStatusWord } from "./agent-status-word";
 import type { ConsoleReminder } from "./reminders-model";
-import { openAgentOnTop } from "./open-on-top";
 import { ROW_MENU_HOLD_MS, useThorRowMenu } from "./row-menu";
 import { ConsoleOpenOnTopMenuItem, ConsoleWorkspaceMenuButton } from "./workspace-menu-button";
 
@@ -63,7 +62,7 @@ export function HomeReminderRow({ reminder, onPress }: HomeReminderRowProps) {
   // behind the kebab. A reminder whose workspace this host does not know has no menu to open.
   const workspaceEntry = reminder.workspaceEntry ?? null;
   const handleOpenOnTop = useCallback(() => {
-    openAgentOnTop({
+    navigateToAgent({
       serverId: reminder.serverId,
       agentId: reminder.agentId,
       workspaceId: reminder.workspaceId,
@@ -72,8 +71,8 @@ export function HomeReminderRow({ reminder, onPress }: HomeReminderRowProps) {
   const focusable = useThorFocusable({
     id: focusId,
     onActivate: handlePress,
-    // P2-30: Y runs the same "open on top" the menu carries. A row without a workspace has no menu
-    // and no item, so Y stays silent there too.
+    // P2-33: X runs the same "send to the upper screen" the menu carries. A row without a workspace
+    // has no menu and no item, so X has nothing to send there either.
     onOpenOnTop: workspaceEntry ? handleOpenOnTop : undefined,
     radius: ROW_RADIUS,
   });

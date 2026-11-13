@@ -6,7 +6,13 @@ import {
   type SessionState,
   type WorkspaceDescriptor,
 } from "@/stores/session-store";
-import { selectConsoleReminders, consoleAlertTone, type ConsoleReminder } from "./reminders-model";
+import {
+  countConsoleReminders,
+  nextConsoleReminder,
+  selectConsoleReminders,
+  consoleAlertTone,
+  type ConsoleReminder,
+} from "./reminders-model";
 
 const mockT = ((key: string) => {
   const table: Record<string, string> = {
@@ -610,5 +616,93 @@ describe("consoleAlertTone", () => {
 
   it("turns amber for a failure too", () => {
     expect(consoleAlertTone([reminder("attention"), reminder("failed")])).toBe("warning");
+  });
+});
+
+describe("stepping through the reminders with L2/R2 (P2-33)", () => {
+  function reminder(agentId: string, serverId = "srv-1"): ConsoleReminder {
+    return {
+      id: `${serverId}:${agentId}`,
+      serverId,
+      agentId,
+      bucket: "needs_input",
+      projectName: "ledger-core",
+      agentName: agentId,
+      needsInputKind: "approval",
+      timestamp: null,
+    };
+  }
+
+  const first = reminder("ag-1");
+  const second = reminder("ag-2");
+  const third = reminder("ag-3");
+
+  it("has nothing to step to when no agent needs a person", () => {
+    expect(nextConsoleReminder({ reminders: [], current: null, delta: 1 })).toBeNull();
+    expect(nextConsoleReminder({ reminders: [], current: null, delta: -1 })).toBeNull();
+  });
+
+  it("starts at the near end when the page is not showing a reminder", () => {
+    expect(nextConsoleReminder({ reminders: [first, second], current: null, delta: 1 })).toBe(
+      first,
+    );
+    expect(nextConsoleReminder({ reminders: [first, second], current: null, delta: -1 })).toBe(
+      second,
+    );
+  });
+
+  it("steps one reminder at a time, wrapping at both ends", () => {
+    const reminders = [first, second, third];
+    expect(nextConsoleReminder({ reminders, current: first, delta: 1 })).toBe(second);
+    expect(nextConsoleReminder({ reminders, current: third, delta: 1 })).toBe(first);
+    expect(nextConsoleReminder({ reminders, current: first, delta: -1 })).toBe(third);
+    expect(nextConsoleReminder({ reminders, current: second, delta: -1 })).toBe(first);
+    // A list of one wraps onto the reminder it started from; the step is still one step.
+    expect(nextConsoleReminder({ reminders: [first], current: first, delta: 1 })).toBe(first);
+  });
+
+  it("starts from the near end for an agent the list no longer holds", () => {
+    // The one it was showing was answered while the pad was idle.
+    const gone = reminder("ag-gone");
+    expect(nextConsoleReminder({ reminders: [first, second], current: gone, delta: 1 })).toBe(
+      first,
+    );
+    expect(nextConsoleReminder({ reminders: [first, second], current: gone, delta: -1 })).toBe(
+      second,
+    );
+  });
+
+  it("does not mistake the same agent on another server for the current one", () => {
+    const otherServer = reminder("ag-1", "srv-2");
+    expect(nextConsoleReminder({ reminders: [first, otherServer], current: first, delta: 1 })).toBe(
+      otherServer,
+    );
+  });
+});
+
+describe("countConsoleReminders", () => {
+  it("counts what selectConsoleReminders lists, without needing a translator", () => {
+    const needsInput = createMockAgent({
+      id: "ag-input",
+      workspaceId: "ws-1",
+      status: "running",
+      pendingPermissions: [
+        { id: "perm-1", name: "bash", kind: "tool", title: "Run npm test", provider: "claude" },
+      ],
+    });
+    const running = createMockAgent({ id: "ag-running", workspaceId: "ws-1", status: "running" });
+    const session = createMockSession("srv-1", [needsInput, running]);
+
+    const result = selectConsoleReminders({ "srv-1": session }, mockT);
+    expect(result.totalCount).toBe(1);
+    expect(countConsoleReminders({ "srv-1": session })).toBe(result.totalCount);
+  });
+
+  it("is zero for a server with nothing to handle", () => {
+    const session = createMockSession("srv-1", [
+      createMockAgent({ id: "ag-running", status: "running" }),
+    ]);
+    expect(countConsoleReminders({ "srv-1": session })).toBe(0);
+    expect(countConsoleReminders({})).toBe(0);
   });
 });

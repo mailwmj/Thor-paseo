@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import type { GamepadKeyEvent } from "../native-contract";
 import type { ThorKeyContext } from "./key-table";
-import { createXHold, X_HOLD_MS } from "./x-long-press";
+import { createYHold, Y_HOLD_MS } from "./y-long-press";
 
 /**
- * X is one key with two jobs (P2-16): a tap is the key table's focus-input, a hold is push-to-talk.
- * The timer is injected so a test can hold the key as long as it likes.
+ * Y is one key with two jobs (P2-16, moved from X by P2-33): a tap is the key table's focus-input, a
+ * hold is push-to-talk. The timer is injected so a test can hold the key as long as it likes.
  */
 const FREE_SCREEN: ThorKeyContext = {
   keyboardVisible: false,
@@ -20,13 +20,14 @@ const FREE_SCREEN: ThorKeyContext = {
   focusVisible: false,
   focusOpenOnTop: false,
   focusTrapActive: false,
+  reminderCount: 0,
 };
 
 function createRig(context: () => ThorKeyContext = () => FREE_SCREEN) {
   const pending: Array<() => void> = [];
   const scheduled: number[] = [];
   const speech = { start: vi.fn(() => true), stop: vi.fn() };
-  const hold = createXHold({
+  const hold = createYHold({
     speech,
     readContext: context,
     schedule: (run, delayMs) => {
@@ -46,7 +47,7 @@ function createRig(context: () => ThorKeyContext = () => FREE_SCREEN) {
   return { hold, speech, fire, scheduled, pending };
 }
 
-function key(action: "down" | "up", keyName = "BUTTON_X", repeatCount = 0): GamepadKeyEvent {
+function key(action: "down" | "up", keyName = "BUTTON_Y", repeatCount = 0): GamepadKeyEvent {
   return {
     keyCode: 0,
     keyName,
@@ -58,7 +59,7 @@ function key(action: "down" | "up", keyName = "BUTTON_X", repeatCount = 0): Game
   };
 }
 
-describe("X held is push-to-talk", () => {
+describe("Y held is push-to-talk", () => {
   it("a tap stays the key table's press", () => {
     const rig = createRig();
     expect(rig.hold.handle(key("down")).kind).toBe("consume");
@@ -69,7 +70,7 @@ describe("X held is push-to-talk", () => {
   it("starts recognizing once the hold is long enough and stops on release", () => {
     const rig = createRig();
     rig.hold.handle(key("down"));
-    expect(rig.scheduled).toStrictEqual([X_HOLD_MS]);
+    expect(rig.scheduled).toStrictEqual([Y_HOLD_MS]);
     expect(rig.speech.start).not.toHaveBeenCalled();
     rig.fire();
     expect(rig.speech.start).toHaveBeenCalledTimes(1);
@@ -80,7 +81,7 @@ describe("X held is push-to-talk", () => {
   it("owns the repeat events of the same press", () => {
     const rig = createRig();
     rig.hold.handle(key("down"));
-    expect(rig.hold.handle(key("down", "BUTTON_X", 3)).kind).toBe("consume");
+    expect(rig.hold.handle(key("down", "BUTTON_Y", 3)).kind).toBe("consume");
     expect(rig.scheduled).toHaveLength(1);
   });
 
@@ -92,7 +93,7 @@ describe("X held is push-to-talk", () => {
 
   it("passes the press straight through while an approval card is on the lower screen", () => {
     const rig = createRig(() => ({ ...FREE_SCREEN, approvalVisible: true }));
-    // The card owns X on the way down, exactly as before this card: no clock, no speech.
+    // The card owns Y on the way down, exactly as before this card: no clock, no speech.
     expect(rig.hold.handle(key("down")).kind).toBe("pass");
     expect(rig.scheduled).toStrictEqual([]);
     expect(rig.hold.handle(key("up")).kind).toBe("pass");

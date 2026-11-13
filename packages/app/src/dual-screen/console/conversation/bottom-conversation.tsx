@@ -9,12 +9,12 @@ import { AgentStreamView, type AgentStreamViewHandle } from "@/agent-stream/view
 import { useAgentStreamTail } from "@/agent-stream/use-agent-stream-tail";
 import { useSessionStore } from "@/stores/session-store";
 import { projectNameForWorkspace } from "@/hooks/sidebar-workspaces-view-model";
-import { navigateToAgent } from "@/utils/navigate-to-agent";
 import type { PendingPermission } from "@/types/shared";
 import { THOR_BOTTOM, thorBottomType } from "../../shared/thor-ui";
 import { useThorFocusable } from "../../focus/thor-focus-scope";
 import { consoleAgentBucket, consoleNeedsInputKind, consoleStatusWord } from "../agent-status-word";
 import { useConsoleTabStore, type ConsoleConversation } from "../console-tab-store";
+import { openConversationOnTop } from "./open-on-top";
 // THOR(approval-takeover): the pending request's card lives in this page and takes its whole body
 // (F-02), so the page also reads it to step the message list aside.
 import { BottomApprovalCard, useApprovalCardFor } from "../approval/bottom-approval-card";
@@ -117,11 +117,11 @@ export function BottomConversationPage({ conversation }: { conversation: Console
     cardWasShowing.current = showingCard;
   }, [showingCard]);
 
-  // "↑ Open on top" is the only path that moves the upper screen from here.
+  // "↑ Open on top" is the only path that moves the upper screen from here, and the pad's X runs
+  // the same action (P2-33).
   const handleOpenOnTop = useCallback(() => {
-    closeConversation();
-    navigateToAgent({ serverId, agentId, workspaceId: conversation.workspaceId });
-  }, [agentId, closeConversation, conversation.workspaceId, serverId]);
+    openConversationOnTop(conversation);
+  }, [conversation]);
 
   // UX-v2 card S-12: the header's two controls are stops. The page's first stop is the input area,
   // which the composer registers below this page (see `bottom-composer.tsx`).

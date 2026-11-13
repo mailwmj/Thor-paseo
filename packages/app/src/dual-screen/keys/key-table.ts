@@ -12,7 +12,7 @@ import type {
   TerminalSurfaceKeyInput,
   TerminalSurfaceTarget,
 } from "@/terminal/runtime/terminal-surface-input";
-import { nextConsoleTabId, type ConsoleTabId } from "../console/console-tab-store";
+import type { ConsoleTabId } from "../console/console-tab-store";
 
 /**
  * The keys this table has an opinion on: P2-13's navigation keys, the cross and L3 the terminal
@@ -32,12 +32,13 @@ export type ThorKeyId =
   | "l2"
   | "r2"
   | "l3"
+  | "r3"
   | "select"
   | "start";
 
 /**
  * The cross. The terminal pass-through sends it to the terminal, a card or sheet moves inside it,
- * and a free lower screen splits it: ← → walk the tab bar (P2-30) and ↑ ↓ move the cursor.
+ * and a free lower screen moves its focus cursor with it.
  */
 type ThorDpadKeyId = "dpad-up" | "dpad-down" | "dpad-left" | "dpad-right";
 
@@ -57,6 +58,7 @@ export const THOR_KEY_TABLE: readonly ThorKeyBinding[] = [
   { id: "l2", keyName: "BUTTON_L2" },
   { id: "r2", keyName: "BUTTON_R2" },
   { id: "l3", keyName: "BUTTON_THUMBL" },
+  { id: "r3", keyName: "BUTTON_THUMBR" },
   { id: "select", keyName: "BUTTON_SELECT" },
   { id: "start", keyName: "BUTTON_START" },
   { id: "x", keyName: "BUTTON_X" },
@@ -81,13 +83,14 @@ export type ThorKeyIntent =
   | { kind: "none" }
   | { kind: "top-tab"; delta: 1 | -1 }
   | { kind: "workspace"; delta: 1 | -1 }
-  // P2-30: the cross's ← → on a free lower screen is the tab bar, wrapping at both ends.
   | { kind: "bottom-tab"; tab: ConsoleTabId }
   | { kind: "previous-top-tab" }
   | { kind: "new-agent" }
   | { kind: "focus-input" }
-  // P2-30: Y on a row that has "open on top" runs that row's own action.
-  | { kind: "open-on-top" }
+  // P2-33: X hands the lower screen's current subject to the upper screen.
+  | { kind: "send-to-top"; source: ThorSendToTopSource }
+  // P2-33: L2/R2 step through the agents that need a person, in the reminder list's order.
+  | { kind: "reminder"; delta: 1 | -1 }
   | { kind: "dismiss-keyboard" }
   | { kind: "dismiss-overlay" }
   | { kind: "close-conversation" }
@@ -100,6 +103,12 @@ export type ThorKeyIntent =
   | { kind: "focus-activate" }
   | { kind: "terminal-key"; target: TerminalSurfaceTarget; input: TerminalSurfaceKeyInput }
   | { kind: "toggle-terminal-pass-through" };
+
+/**
+ * Which subject of the lower screen X sends to the upper screen (P2-33): the row the cursor is on,
+ * or the agent the conversation page is showing. The row wins when both exist.
+ */
+export type ThorSendToTopSource = "focused-row" | "conversation";
 
 /** The cross, for the focus cursor the lower screen draws itself (UX-v2 card T-04). */
 export type ThorFocusDirection = "up" | "down" | "left" | "right";
@@ -124,8 +133,9 @@ export interface ThorKeyContext {
   /** L3's switch: false means the pad drives the lower screen even while a terminal has the editor. */
   terminalPassThrough: boolean;
   /**
-   * The lower screen's tab bar position. ← → step from here, so the table can name the tab the
-   * press lands on without knowing which page draws the bar (P2-30).
+   * The lower screen's tab bar position. Nothing reads it while P2-33a is the newest card: the cross
+   * no longer walks the bar (P2-33 withdrew that), and R3 always names "input". P2-33b's right stick
+   * steps from here.
    */
   bottomTab: ConsoleTabId;
   /**
@@ -135,9 +145,14 @@ export interface ThorKeyContext {
   focusVisible: boolean;
   /**
    * The element under that cursor has an "open on top" action of its own (P2-30): a reminder row or
-   * a status row. Y runs it; on every other stop Y does nothing.
+   * a status row. X runs it; on every other stop X falls to the conversation page.
    */
   focusOpenOnTop: boolean;
+  /**
+   * How many agents are waiting for a person (P2-33): the length of the reminder list L2/R2 walk.
+   * An empty list leaves the triggers nothing to step to, so they answer `none` there.
+   */
+  reminderCount: number;
   /**
    * A card or a sheet holds the cursor (UX-v2 card S-12): the cross moves inside it and A presses
    * the element it is on. T-04 sent the cross to `none` there; the pages that host these cards now
@@ -199,16 +214,28 @@ const FREE_SCREEN_INTENTS: Record<
 > = {
   a: (press) => (press.focusVisible ? { kind: "focus-activate" } : NONE),
   b: backIntent,
-  x: () => ({ kind: "focus-input" }),
-  // P2-30: Y opens the focused row on the upper screen — the same action the row's menu carries.
-  // Anywhere else it is consumed doing nothing, so it can never fall through to the system.
-  y: (press) => (press.focusVisible && press.focusOpenOnTop ? { kind: "open-on-top" } : NONE),
-  l1: () => ({ kind: "top-tab", delta: -1 }),
-  r1: () => ({ kind: "top-tab", delta: 1 }),
-  l2: () => ({ kind: "workspace", delta: -1 }),
-  r2: () => ({ kind: "workspace", delta: 1 }),
+  // P2-33: X is "send this to the upper screen". A row with the action of its own goes first — it
+  // is what the cursor is on — and the conversation page's agent second. Anything else has nothing
+  // to send, and the press is consumed doing nothing rather than falling through to the system.
+  x: (press) => {
+    if (press.focusVisible && press.focusOpenOnTop) {
+      return { kind: "send-to-top", source: "focused-row" };
+    }
+    if (press.conversationOpen) return { kind: "send-to-top", source: "conversation" };
+    return NONE;
+  },
+  // P2-33: Y focuses the lower composer, and a held Y talks (`y-long-press.ts`).
+  y: () => ({ kind: "focus-input" }),
+  l1: () => ({ kind: "workspace", delta: -1 }),
+  r1: () => ({ kind: "workspace", delta: 1 }),
+  // P2-33: the triggers walk the agents that need a person, in the reminder list's own order and
+  // wrapping at both ends. Nothing to handle means nothing to step to.
+  l2: (press) => (press.reminderCount > 0 ? { kind: "reminder", delta: -1 } : NONE),
+  r2: (press) => (press.reminderCount > 0 ? { kind: "reminder", delta: 1 } : NONE),
   // L3 has one job, and it needs a terminal: everywhere else the press is consumed doing nothing.
   l3: () => NONE,
+  // P2-33: R3 is the way back to the input page from wherever the lower screen is.
+  r3: () => ({ kind: "bottom-tab", tab: "input" }),
   select: () => ({ kind: "previous-top-tab" }),
   start: () => ({ kind: "new-agent" }),
 };
@@ -252,17 +279,13 @@ function trappedIntent(key: ThorKeyId, press: ThorKeyPress): ThorKeyIntent {
  * says. With no keyboard it is `focus-move` even when a terminal tab is behind it and pass-through is
  * off — that is the state in which the user asked for the pad to drive the lower screen.
  *
- * P2-30: ← → are the tab bar in that state, one tab per press and wrapping at both ends; ↑ ↓ keep
- * moving the cursor. A card, a sheet, a menu and the terminal pass-through all answer above this
+ * P2-33 withdrew P2-30's ← → tab bar: the cross only moves the ring, so nothing on the lower screen
+ * but R3 changes the tab. A card, a sheet, a menu and the terminal pass-through all answer above this
  * function, so their direction keys are untouched.
  */
 function freeScreenIntent(key: ThorKeyId, press: ThorKeyPress): ThorKeyIntent | null {
   if (isDpadKeyId(key)) {
     if (press.keyboardVisible) return null;
-    if (key === "dpad-left")
-      return { kind: "bottom-tab", tab: nextConsoleTabId(press.bottomTab, -1) };
-    if (key === "dpad-right")
-      return { kind: "bottom-tab", tab: nextConsoleTabId(press.bottomTab, 1) };
     return { kind: "focus-move", direction: DPAD_DIRECTION[key] };
   }
   return FREE_SCREEN_INTENTS[key](press);
@@ -271,7 +294,7 @@ function freeScreenIntent(key: ThorKeyId, press: ThorKeyPress): ThorKeyIntent | 
 /**
  * The keys that type into the terminal instead of navigating (P2-UX §4, the mapping P2-10 fixed):
  * the face buttons and the cross. `null` for the keys that keep their ordinary job there — L1/R1,
- * L2/R2, Select and Start — so there is always a way off the terminal tab.
+ * L2/R2, R3, Select and Start — so there is always a way off the terminal tab.
  */
 function terminalInputFor(key: ThorKeyId): TerminalSurfaceKeyInput | null {
   switch (key) {
@@ -296,6 +319,7 @@ function terminalInputFor(key: ThorKeyId): TerminalSurfaceKeyInput | null {
     case "l2":
     case "r2":
     case "l3":
+    case "r3":
     case "select":
     case "start":
       return null;

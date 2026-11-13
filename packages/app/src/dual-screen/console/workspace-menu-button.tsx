@@ -9,9 +9,9 @@ import { toWorktreeArchiveRisk } from "@/git/worktree-archive-warning";
 import type { SidebarWorkspaceEntry } from "@/hooks/sidebar-workspaces-view-model";
 import { useWorkspaceClipboardActions } from "@/hooks/use-workspace-clipboard-actions";
 import { useWorkspaceReadState } from "@/hooks/use-workspace-read-state";
+import { navigateToAgent } from "@/utils/navigate-to-agent";
 import { redirectIfArchivingActiveWorkspace } from "@/utils/sidebar-workspace-archive-redirect";
 import { useWorkspaceArchive } from "@/workspace/use-workspace-archive";
-import { openAgentOnTop } from "./open-on-top";
 import { THOR_BOTTOM } from "../shared/thor-ui";
 
 /**
@@ -34,7 +34,7 @@ export function ConsoleOpenOnTopMenuItem({
 }) {
   const { t } = useTranslation();
   const handleSelect = useCallback(() => {
-    openAgentOnTop({ serverId, agentId, workspaceId });
+    navigateToAgent({ serverId, agentId, workspaceId });
   }, [agentId, serverId, workspaceId]);
   return (
     <DropdownMenuItem onSelect={handleSelect} testID={testID}>

@@ -24,6 +24,7 @@ const FREE: ThorKeyContext = {
   focusVisible: false,
   focusOpenOnTop: false,
   browserCanGoBack: false,
+  reminderCount: 0,
 };
 
 function press(keyName: string, context: Partial<ThorKeyContext> = {}): ThorKeyIntent | null {
@@ -55,6 +56,7 @@ describe("gamepad key table", () => {
       "l3",
       "r1",
       "r2",
+      "r3",
       "select",
       "start",
       "x",
@@ -66,6 +68,7 @@ describe("gamepad key table", () => {
     expect(findThorKeyId("BUTTON_L1")).toBe("l1");
     expect(findThorKeyId("BUTTON_L3")).toBeNull();
     expect(findThorKeyId("BUTTON_THUMBL")).toBe("l3");
+    expect(findThorKeyId("BUTTON_THUMBR")).toBe("r3");
     expect(findThorKeyId("BUTTON_SELECT")).toBe("select");
     expect(findThorKeyId("DPAD_UP")).toBe("dpad-up");
     expect(findThorKeyId("BUTTON_MODE")).toBeNull();
@@ -75,14 +78,21 @@ describe("gamepad key table", () => {
 });
 
 describe("a free screen", () => {
-  it("switches the upper tab with L1 / R1", () => {
-    expect(press("BUTTON_L1")).toEqual({ kind: "top-tab", delta: -1 });
-    expect(press("BUTTON_R1")).toEqual({ kind: "top-tab", delta: 1 });
+  it("switches the workspace with L1 / R1 (P2-33: the bumpers, not the triggers)", () => {
+    expect(press("BUTTON_L1")).toEqual({ kind: "workspace", delta: -1 });
+    expect(press("BUTTON_R1")).toEqual({ kind: "workspace", delta: 1 });
   });
 
-  it("switches the workspace with L2 / R2", () => {
-    expect(press("BUTTON_L2")).toEqual({ kind: "workspace", delta: -1 });
-    expect(press("BUTTON_R2")).toEqual({ kind: "workspace", delta: 1 });
+  it("steps through the agents that need a person with L2 / R2", () => {
+    expect(press("BUTTON_L2", { reminderCount: 2 })).toEqual({ kind: "reminder", delta: -1 });
+    expect(press("BUTTON_R2", { reminderCount: 2 })).toEqual({ kind: "reminder", delta: 1 });
+    // One reminder is enough: the step wraps onto itself, which is the list's own answer.
+    expect(press("BUTTON_R2", { reminderCount: 1 })).toEqual({ kind: "reminder", delta: 1 });
+  });
+
+  it("does nothing with L2 / R2 when no agent needs a person", () => {
+    expect(press("BUTTON_L2", { reminderCount: 0 })).toEqual({ kind: "none" });
+    expect(press("BUTTON_R2", { reminderCount: 0 })).toEqual({ kind: "none" });
   });
 
   it("returns to the previous upper tab with Select", () => {
@@ -93,22 +103,39 @@ describe("a free screen", () => {
     expect(press("BUTTON_START")).toEqual({ kind: "new-agent" });
   });
 
-  it("focuses the lower input with X", () => {
-    expect(press("BUTTON_X")).toEqual({ kind: "focus-input" });
+  it("focuses the lower input with Y", () => {
+    expect(press("BUTTON_Y")).toEqual({ kind: "focus-input" });
+    // Anywhere on a free screen, cursor or not: the composer is what Y is for.
+    expect(press("BUTTON_Y", { focusVisible: true })).toEqual({ kind: "focus-input" });
+    expect(press("BUTTON_Y", { focusVisible: true, focusOpenOnTop: true })).toEqual({
+      kind: "focus-input",
+    });
   });
 
-  it("does nothing with Y on a row that cannot be opened on the upper screen", () => {
-    expect(press("BUTTON_Y")).toEqual({ kind: "none" });
+  it("sends nothing to the upper screen with X when the lower screen holds nothing to send", () => {
+    expect(press("BUTTON_X")).toEqual({ kind: "none" });
     // A cursor is not enough: the row has to carry the action. The ring being hidden is the same
     // answer A gives — the cursor has to be showing for a press to reach the row.
-    expect(press("BUTTON_Y", { focusVisible: true })).toEqual({ kind: "none" });
-    expect(press("BUTTON_Y", { focusOpenOnTop: true })).toEqual({ kind: "none" });
+    expect(press("BUTTON_X", { focusVisible: true })).toEqual({ kind: "none" });
+    expect(press("BUTTON_X", { focusOpenOnTop: true })).toEqual({ kind: "none" });
   });
 
-  it("opens the focused row on the upper screen with Y, the action its menu carries", () => {
-    expect(press("BUTTON_Y", { focusVisible: true, focusOpenOnTop: true })).toEqual({
-      kind: "open-on-top",
+  it("sends the focused row to the upper screen with X, the action its menu carries", () => {
+    expect(press("BUTTON_X", { focusVisible: true, focusOpenOnTop: true })).toEqual({
+      kind: "send-to-top",
+      source: "focused-row",
     });
+  });
+
+  it("sends the agent the conversation page shows to the upper screen with X", () => {
+    expect(press("BUTTON_X", { conversationOpen: true })).toEqual({
+      kind: "send-to-top",
+      source: "conversation",
+    });
+    // The row under the cursor wins: it is the one the press is looking at.
+    expect(
+      press("BUTTON_X", { conversationOpen: true, focusVisible: true, focusOpenOnTop: true }),
+    ).toEqual({ kind: "send-to-top", source: "focused-row" });
   });
 
   it("has nothing for A to confirm until the cursor is on something", () => {
@@ -121,29 +148,25 @@ describe("a free screen", () => {
     expect(press("DPAD_DOWN")).toEqual({ kind: "focus-move", direction: "down" });
   });
 
-  it("walks the lower tab bar with the cross's left and right, wrapping at both ends", () => {
-    expect(press("DPAD_RIGHT")).toEqual({ kind: "bottom-tab", tab: "projects" });
-    expect(press("DPAD_RIGHT", { bottomTab: "projects" })).toEqual({
-      kind: "bottom-tab",
-      tab: "status",
-    });
-    expect(press("DPAD_RIGHT", { bottomTab: "usage" })).toEqual({
-      kind: "bottom-tab",
-      tab: "more",
-    });
-    // The last tab wraps to the first one; the "+" at the bar's right end is not a tab.
+  it("moves the focus cursor with the cross's left and right too (P2-33 withdrew the tab bar)", () => {
+    expect(press("DPAD_LEFT")).toEqual({ kind: "focus-move", direction: "left" });
+    expect(press("DPAD_RIGHT")).toEqual({ kind: "focus-move", direction: "right" });
+    // Every lower screen, whatever tab it shows: the cross never switches the tab bar any more.
     expect(press("DPAD_RIGHT", { bottomTab: "more" })).toEqual({
-      kind: "bottom-tab",
-      tab: "input",
-    });
-    expect(press("DPAD_LEFT", { bottomTab: "input" })).toEqual({ kind: "bottom-tab", tab: "more" });
-    expect(press("DPAD_LEFT", { bottomTab: "status" })).toEqual({
-      kind: "bottom-tab",
-      tab: "projects",
+      kind: "focus-move",
+      direction: "right",
     });
   });
 
-  it("keeps the cross off the tab bar wherever the lower screen is not free", () => {
+  it("goes back to the input page with R3, from whichever tab is showing", () => {
+    expect(press("BUTTON_THUMBR")).toEqual({ kind: "bottom-tab", tab: "input" });
+    expect(press("BUTTON_THUMBR", { bottomTab: "more" })).toEqual({
+      kind: "bottom-tab",
+      tab: "input",
+    });
+  });
+
+  it("keeps the cross out of the cursor wherever the lower screen is not free", () => {
     // Typing: the cross is the editor's.
     expect(press("DPAD_LEFT", { keyboardVisible: true })).toBeNull();
     expect(press("DPAD_RIGHT", { keyboardVisible: true })).toBeNull();
@@ -270,12 +293,23 @@ describe("a terminal the lower editor types into", () => {
   });
 
   it("leaves the tab keys and Start their ordinary job, so there is a way off the terminal", () => {
-    expect(press("BUTTON_L1", { terminal: TERMINAL })).toEqual({ kind: "top-tab", delta: -1 });
-    expect(press("BUTTON_R1", { terminal: TERMINAL })).toEqual({ kind: "top-tab", delta: 1 });
-    expect(press("BUTTON_L2", { terminal: TERMINAL })).toEqual({ kind: "workspace", delta: -1 });
-    expect(press("BUTTON_R2", { terminal: TERMINAL })).toEqual({ kind: "workspace", delta: 1 });
+    expect(press("BUTTON_L1", { terminal: TERMINAL })).toEqual({ kind: "workspace", delta: -1 });
+    expect(press("BUTTON_R1", { terminal: TERMINAL })).toEqual({ kind: "workspace", delta: 1 });
+    expect(press("BUTTON_L2", { terminal: TERMINAL, reminderCount: 3 })).toEqual({
+      kind: "reminder",
+      delta: -1,
+    });
+    expect(press("BUTTON_R2", { terminal: TERMINAL, reminderCount: 3 })).toEqual({
+      kind: "reminder",
+      delta: 1,
+    });
     expect(press("BUTTON_SELECT", { terminal: TERMINAL })).toEqual({ kind: "previous-top-tab" });
     expect(press("BUTTON_START", { terminal: TERMINAL })).toEqual({ kind: "new-agent" });
+    // R3 is the lower screen's own key, so the terminal does not take it.
+    expect(press("BUTTON_THUMBR", { terminal: TERMINAL })).toEqual({
+      kind: "bottom-tab",
+      tab: "input",
+    });
   });
 
   it("toggles pass-through with L3, whichever way the switch is", () => {
@@ -290,8 +324,8 @@ describe("a terminal the lower editor types into", () => {
   it("gives the navigation keys back once L3 turned pass-through off", () => {
     const muted = { terminal: TERMINAL, terminalPassThrough: false };
     expect(press("BUTTON_A", muted)).toEqual({ kind: "none" });
-    expect(press("BUTTON_X", muted)).toEqual({ kind: "focus-input" });
-    expect(press("BUTTON_Y", muted)).toEqual({ kind: "none" });
+    expect(press("BUTTON_X", muted)).toEqual({ kind: "none" });
+    expect(press("BUTTON_Y", muted)).toEqual({ kind: "focus-input" });
     expect(press("BUTTON_B", { ...muted, conversationOpen: true })).toEqual({
       kind: "close-conversation",
     });
@@ -336,6 +370,7 @@ describe("an approval card on the lower screen", () => {
       "BUTTON_R1",
       "BUTTON_L2",
       "BUTTON_R2",
+      "BUTTON_THUMBR",
       "BUTTON_SELECT",
       "BUTTON_START",
       "BUTTON_X",
@@ -361,6 +396,7 @@ describe("an overlay on the lower screen", () => {
       "BUTTON_R1",
       "BUTTON_L2",
       "BUTTON_R2",
+      "BUTTON_THUMBR",
       "BUTTON_SELECT",
       "BUTTON_START",
       "BUTTON_X",
@@ -461,6 +497,7 @@ describe("B walks back one layer at a time and never leaves the app", () => {
           // lower screen can show a card the cursor never entered.
           focusTrapActive: (index & 64) !== 0,
           browserCanGoBack: (index & 128) !== 0,
+          reminderCount: 0,
           ...extra,
         });
       }

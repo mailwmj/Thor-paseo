@@ -21,6 +21,7 @@ const FREE_SCREEN: ThorKeyContext = {
   focusVisible: true,
   focusOpenOnTop: false,
   focusTrapActive: false,
+  reminderCount: 0,
 };
 
 function createRig(options: { hasMenu?: boolean; context?: () => ThorKeyContext } = {}) {
