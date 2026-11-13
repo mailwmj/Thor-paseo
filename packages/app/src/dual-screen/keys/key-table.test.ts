@@ -5,6 +5,7 @@ import {
   canScrollUpperScreen,
   canStepLowerTab,
   findThorKeyId,
+  stickFlickIntent,
   resolveThorKeyIntent,
   type ThorKeyContext,
   type ThorKeyIntent,
@@ -476,6 +477,15 @@ describe("the right stick on the lower screen", () => {
     // A menu holds the cross and scrolls itself; the page under it does not move instead.
     expect(canScrollLowerScreen({ ...FREE, focusTrapActive: true })).toBe(true);
     expect(canScrollLowerScreen({ ...FREE, approvalVisible: true })).toBe(false);
+  });
+});
+
+describe("the left stick's flick names the upper screen's tab step", () => {
+  it("is the intent a key would resolve to", () => {
+    // THOR(p2-33b review): one command behind a flick and any key that steps the bar, so the two
+    // cannot walk different tabs.
+    expect(stickFlickIntent(1)).toEqual({ kind: "top-tab", delta: 1 });
+    expect(stickFlickIntent(-1)).toEqual({ kind: "top-tab", delta: -1 });
   });
 });
 

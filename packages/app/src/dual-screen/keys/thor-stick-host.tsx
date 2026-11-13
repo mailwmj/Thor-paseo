@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useConsoleTabStore, nextConsoleTabId } from "../console/console-tab-store";
 import { subscribeGamepadStick } from "../native";
-import { canScrollUpperScreen, canStepLowerTab } from "./key-table";
+import { canScrollUpperScreen, canStepLowerTab, stickFlickIntent } from "./key-table";
 import { lowerScroll } from "./lower-scroll";
 import { readThorKeyContext } from "./press-context";
 import { readStickFlick } from "./stick-deflection";
@@ -39,7 +39,9 @@ export function ThorStickHost() {
         // A card or a sheet is asking something: the upper screen is the key table's, and the tab
         // bar is no more reachable by a flick than by L1/R1.
         if (!canScrollUpperScreen(readThorKeyContext())) return;
-        stepTopTab(flick.direction);
+        // The flick names the key table's intent instead of reaching the command directly, so a
+        // flick and a key that steps the same bar cannot drift apart (P2-33b review).
+        stepTopTab(stickFlickIntent(flick.direction).delta);
         return;
       }
       lowerScroll.publish(event.axisY);

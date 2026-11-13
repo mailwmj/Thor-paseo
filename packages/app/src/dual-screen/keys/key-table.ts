@@ -382,6 +382,17 @@ export function canScrollUpperScreen(context: ThorKeyContext): boolean {
 }
 
 /**
+ * THOR(p2-33b): the intent a left-stick ←→ flick asks for — the upper screen's next tab.
+ *
+ * A stick is not a key, so a flick never goes through [resolveThorKeyIntent]; it still names the key
+ * table's own command, so one intent sits behind both a flick and any key that steps the bar, and
+ * `applyThorKeyIntent` is what runs it either way.
+ */
+export function stickFlickIntent(direction: 1 | -1): Extract<ThorKeyIntent, { kind: "top-tab" }> {
+  return { kind: "top-tab", delta: direction };
+}
+
+/**
  * Whether the right stick may scroll the lower screen right now (P2-33b).
  *
  * The lower screen's own pages attach their scrollers, and a menu or a sheet attaches its own on top
