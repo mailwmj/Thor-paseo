@@ -44,9 +44,9 @@ const FocusScrollRegionContext = createContext<RefObject<FocusScrollRegion | nul
 
 /** Wraps a region that a row inside it will register with the cursor. */
 export function FocusScrollRegionProvider({ children }: PropsWithChildren) {
-  // A ref, not state: the region is read when a row takes the cursor or the stick takes a step,
-  // both later than any render, and a value that changed identity would churn every row that reads
-  // it.
+  // THOR(p2-33b): a ref, not state: the region is read when a row takes the cursor or the stick
+  // takes a step, both later than any render, and a value that changed identity would churn every
+  // row that reads it.
   const region = useRef<FocusScrollRegion | null>(null);
   return (
     <FocusScrollRegionContext.Provider value={region}>{children}</FocusScrollRegionContext.Provider>
@@ -59,8 +59,8 @@ export function FocusScrollRegionProvider({ children }: PropsWithChildren) {
  */
 export function usePublishFocusScrollRegion(region: FocusScrollRegion): boolean {
   const regionRef = useContext(FocusScrollRegionContext);
-  // The caller rebuilds this object on every render; the ref is written once per change of the
-  // callbacks instead of on every render of the sheet.
+  // THOR(p2-33b): the caller rebuilds this object on every render; the ref is written once per
+  // change of the callbacks instead of on every render of the sheet.
   const { reveal, scrollBy, viewport } = region;
   useEffect(() => {
     if (!regionRef) return;

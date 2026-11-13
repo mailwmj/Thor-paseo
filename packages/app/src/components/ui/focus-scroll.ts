@@ -112,7 +112,7 @@ export function useFocusScroll(options: { bottomInset?: number } = {}): {
    * the bottom of a page does not pile up steps the screen never made.
    */
   scrollBy: (deltaDp: number) => void;
-  /** The box this region scrolls in, in window coordinates — what a `scrollIntoView` reads. */
+  /** THOR(p2-33b): the box this region scrolls in, in window coordinates — what a press reads. */
   viewport: () => FocusScrollViewport;
 } {
   const scrollRef = useRef<ScrollView | null>(null);
@@ -170,6 +170,7 @@ export function useFocusScroll(options: { bottomInset?: number } = {}): {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
   }, []);
 
+  // THOR(p2-33b): one step of the right stick, on the offset the region already holds.
   const scrollBy = useCallback((deltaDp: number) => {
     const next = clampScrollOffset(
       viewport.current.offset + deltaDp,
@@ -184,6 +185,8 @@ export function useFocusScroll(options: { bottomInset?: number } = {}): {
 
   const viewportBox = useCallback((): FocusScrollViewport => ({ ...viewport.current }), []);
 
+  // THOR(p2-33b): `scrollBy` and `viewport` are the stick's two halves of this hook — one step, and
+  // the box a press after it lands in.
   return {
     scrollRef,
     scrollProps: { onLayout, onScroll, onContentSizeChange },

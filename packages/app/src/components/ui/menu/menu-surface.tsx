@@ -539,6 +539,8 @@ function MenuSheetScrollView({
   // wrapper, no layout or scroll callbacks, no ref.
   const scrollRef = useRef<BottomSheetScrollViewMethods | null>(null);
   const contentRef = useRef<View | null>(null);
+  // THOR(p2-33b): `top` and `contentHeight` are what a stick step and the press after it need; the
+  // reveal above only ever needed the height and the offset.
   const region = useRef<{
     viewportHeight: number;
     contentHeight: number;
@@ -553,8 +555,9 @@ function MenuSheetScrollView({
 
   const onSheetLayout = useCallback((event: LayoutChangeEvent) => {
     region.current.viewportHeight = event.nativeEvent.layout.height;
-    // Read on layout rather than on every step: the content's own window position moves with the
-    // scroll, so the box is that position plus the offset, exactly as the reveal computes it.
+    // THOR(p2-33b): read on layout rather than on every step: the content's own window position
+    // moves with the scroll, so the box is that position plus the offset, exactly as the reveal
+    // computes it — and the box is what the press after a stick scroll lands in.
     contentRef.current?.measureInWindow((_x, y) => {
       region.current.top = y + region.current.offset;
     });
