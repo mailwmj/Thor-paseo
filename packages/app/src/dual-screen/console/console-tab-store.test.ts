@@ -1,5 +1,10 @@
 import { describe, expect, it, beforeEach } from "vitest";
-import { migrateConsoleTabId, nextConsoleTabId, useConsoleTabStore } from "./console-tab-store";
+import {
+  migrateConsoleTabId,
+  nextConsoleTabId,
+  useConsoleTabStore,
+  type ConsoleTabId,
+} from "./console-tab-store";
 
 const CONVERSATION = { serverId: "srv-1", workspaceId: "ws-1", agentId: "ag-1" };
 
@@ -17,6 +22,15 @@ describe("useConsoleTabStore", () => {
     expect(nextConsoleTabId("more", 1)).toBe("input");
     expect(nextConsoleTabId("input", -1)).toBe("more");
     expect(nextConsoleTabId("status", -1)).toBe("projects");
+  });
+
+  it("refuses to guess for a tab the bar does not draw", () => {
+    // An id outside the bar's order means the tab union and `CONSOLE_TAB_IDS` have drifted apart.
+    // Stepping in place would look like ← → pressing a key that does nothing, with no trace.
+    const unlisted: string = "history";
+    expect(() => nextConsoleTabId(unlisted as ConsoleTabId, 1)).toThrow(
+      '"history" is not a tab of the lower screen',
+    );
   });
 
   it("defaults to the 'input' tab", () => {

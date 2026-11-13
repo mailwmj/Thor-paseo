@@ -29,11 +29,15 @@ export const CONSOLE_TAB_IDS: readonly ConsoleTabId[] = [
  * The next tab in the bar's order, wrapping at both ends (P2-30: the pad's ← → on a free lower
  * screen). Tapping the tab this names is exactly what the press does, so the "+"-less cycle and a
  * touch cannot drift apart.
+ *
+ * A tab the bar does not draw has no neighbour to step to: the tab union and `CONSOLE_TAB_IDS` have
+ * drifted apart, and stepping in place would leave ← → pressing a key that does nothing.
  */
 export function nextConsoleTabId(tab: ConsoleTabId, delta: 1 | -1): ConsoleTabId {
   const index = CONSOLE_TAB_IDS.indexOf(tab);
+  if (index < 0) throw new Error(`"${tab}" is not a tab of the lower screen`);
   const count = CONSOLE_TAB_IDS.length;
-  return CONSOLE_TAB_IDS[(index + delta + count) % count] ?? tab;
+  return CONSOLE_TAB_IDS[(index + delta + count) % count];
 }
 
 /** The P2-20 tabs. Anything written by an older build is one of these. */
