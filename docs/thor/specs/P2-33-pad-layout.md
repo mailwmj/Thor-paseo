@@ -42,3 +42,4 @@ Thor 是任天堂式布局：X 上、Y 左、A 右、B 下（用户照片，11-1
 - HAT 与真 DPAD 键去重：报过 HAT 轴的 `deviceId`，其 DPAD 键事件不发。
 - `axesFor` 改为按左右摇杆分别取轴，按 `deviceId` 缓存。
 - `open-on-top.ts` 纯直通：要么删掉，要么让它承担 X 的"送到上屏"判断。
+- 摇杆连发（`GamepadStickRepeat`）在 Activity 暂停、窗口失焦时也要取消，照 `p2-30-fix` 里 HAT 的 `HatHoldPolicy` 做法。
