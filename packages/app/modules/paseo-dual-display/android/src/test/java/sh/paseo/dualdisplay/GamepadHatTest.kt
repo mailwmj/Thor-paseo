@@ -123,6 +123,68 @@ class GamepadHatTest {
   }
 
   @Test
+  fun `silence does not end a held direction, the release of its window does`() {
+    // The pad sends a hat reading only when the hat moves (thor-results/P2-30/keys-before.txt:
+    // one `EV_ABS ABS_HAT0Y` per press), so "no reading for a while" cannot mean "let go": a
+    // watchdog on silence would cut a legitimate hold. The press ends when the screen that was
+    // holding it releases it — losing focus, pausing, or an unmount (P2-30 review).
+    val presses = mutableListOf<String>()
+    val scheduler = FakeScheduler()
+    val hat = GamepadHatPresses(
+      emit = { keyCode, action, window, _, _ -> presses.add(describe(keyCode, action, window)) },
+      post = scheduler::post,
+      cancel = scheduler::cancel,
+    )
+
+    hat.onReading("bottom", 0f, -1f, DEVICE_ID, SOURCE)
+    scheduler.runPending()
+    scheduler.runPending()
+    // Three presses and no silence of its own: only the release below ends it.
+    assertEquals(List(3) { describe(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.ACTION_DOWN, "bottom") }, presses)
+
+    hat.onReleased()
+    assertNull(scheduler.pending)
+    assertEquals(describe(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.ACTION_UP, "bottom"), presses.last())
+    assertEquals(4, presses.size)
+  }
+
+  @Test
+  fun `a pause releases the direction whichever screen was holding it`() {
+    val presses = mutableListOf<String>()
+    val hat = GamepadHatPresses(
+      emit = { keyCode, action, window, _, _ -> presses.add(describe(keyCode, action, window)) },
+      post = { _, _ -> },
+      cancel = { },
+    )
+
+    hat.onReading("top", 0f, -1f, DEVICE_ID, SOURCE)
+    // The app went to the background: nothing will report this direction again, on either screen.
+    hat.onReleased()
+    hat.onReleased()
+
+    assertEquals(
+      listOf(
+        describe(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.ACTION_DOWN, "top"),
+        describe(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.ACTION_UP, "top"),
+      ),
+      presses,
+    )
+  }
+
+  @Test
+  fun `a window that loses focus releases the direction it was holding`() {
+    val released = mutableListOf<String>()
+    val hold = HatHoldPolicy { window -> released.add(window) }
+
+    hold.onWindowFocusChanged("bottom", hasFocus = false)
+    // Gaining the focus has nothing to end.
+    hold.onWindowFocusChanged("bottom", hasFocus = true)
+    hold.onWindowFocusChanged("top", hasFocus = false)
+
+    assertEquals(listOf("bottom", "top"), released)
+  }
+
+  @Test
   fun `a held direction repeats like a held arrow key`() {
     val presses = mutableListOf<String>()
     val scheduler = FakeScheduler()

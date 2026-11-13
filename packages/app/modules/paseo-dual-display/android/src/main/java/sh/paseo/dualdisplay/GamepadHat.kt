@@ -98,7 +98,19 @@ internal class GamepadHatPresses(
    */
   fun onReleased(window: String) {
     if (heldBy != window) return
+    release()
+  }
+
+  /**
+   * Every screen at once: the app left the foreground, so no reading can end the press any more.
+   * Releasing only the focused window would leave a press repeating into a surface nobody shows.
+   */
+  fun onReleased() = release()
+
+  /** Ends whatever direction is held, on the screen that reported it. */
+  private fun release() {
     val held = pressed ?: return
+    val window = heldBy ?: return
     stopRepeat()
     pressed = null
     heldBy = null
@@ -110,5 +122,18 @@ internal class GamepadHatPresses(
     const val REPEAT_DELAY_MS = 400L
     /** How often a held direction steps after that. */
     const val REPEAT_MS = 120L
+  }
+}
+
+/**
+ * What a window's own state means for the direction it is holding (P2-30 review, blocker).
+ *
+ * A hat reading arrives only when the hat moves, so a window that has lost focus never reports the
+ * one that would end the press. Extracted from the window callback the way `RoutedKeyGate` is, so
+ * the rule can be tested without a real `Window`.
+ */
+internal class HatHoldPolicy(private val release: (String) -> Unit) {
+  fun onWindowFocusChanged(screen: String, hasFocus: Boolean) {
+    if (!hasFocus) release(screen)
   }
 }

@@ -141,6 +141,8 @@ internal class RoutedWindowCallback(
 ) : Window.Callback by previous {
   private val backPress = BackPressPolicy()
   private val gate = RoutedKeyGate(keySequence)
+  /** Ends a held direction here, once this window stops receiving the readings that would. */
+  private val hatHold = HatHoldPolicy { window -> hat.onReleased(window) }
 
   /** Stops this callback from emitting or swallowing keys even if something still holds it. */
   fun invalidate() {
@@ -150,6 +152,16 @@ internal class RoutedWindowCallback(
     // for the same reason (P2-30).
     stick.onReleased(screen)
     hat.onReleased(screen)
+  }
+
+  /**
+   * A window that lost focus stops receiving motion events, so the direction it was holding would
+   * repeat until the app paused (P2-30 review, blocker). The release is the one its own reading
+   * would have produced, sent to the window that was holding the direction.
+   */
+  override fun onWindowFocusChanged(hasFocus: Boolean) {
+    hatHold.onWindowFocusChanged(screen, hasFocus)
+    previous.onWindowFocusChanged(hasFocus)
   }
 
   /**

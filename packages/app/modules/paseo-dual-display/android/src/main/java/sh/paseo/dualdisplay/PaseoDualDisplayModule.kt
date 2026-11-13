@@ -294,7 +294,19 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
       updateKeepAliveTick()
     }
 
-    override fun onActivityPaused(activity: Activity) = Unit
+    /**
+     * Leaving the foreground ends a held direction on both screens: the windows stop receiving the
+     * readings that would end it, and a press that repeats into a paused app is a press nobody can
+     * stop (P2-30 review, blocker).
+     */
+    override fun onActivityPaused(activity: Activity) = onMain {
+      if (!isHostActivity(activity)) {
+        Log.i(LOG_TAG, "activity paused ${activity.javaClass.simpleName} host=false")
+        return@onMain
+      }
+      Log.i(LOG_TAG, "activity paused ${activity.javaClass.simpleName} host=true")
+      hatPresses.onReleased()
+    }
 
     /**
      * The bottom screen follows the activity: on stop it is hidden and given back to the system while
