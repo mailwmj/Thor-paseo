@@ -208,6 +208,10 @@ which devices report a hat`。
 （整行带 16dp 边距可见），顺序按 y 再 x；有卡片时只在卡片内找，没卡片时只看 content 带（不落到
 tab bar）。视口内没有停靠点则退回原行为（回到用户离开的那一行）。
 
+下屏对话页（`agent-stream` 的 timeline）的接收端**不提供视口**（`useLowerScrollSink` 只拿到
+`scrollBy`），所以在这一页上"落到可见区第一项"不生效；页头目前只有两个停靠点，还没有因此出过问题
+（修复 2 之后，这种"没有视口"明确退回原来的行为，而不是把整页都当成可见）。
+
 ### P2-33a 审查并入本卡
 
 1. 摇杆分路由：`thor-stick-host` 按 `event.stick` 分流，left → 上屏、right → 下屏，缺 `stick`
@@ -255,6 +259,11 @@ tab bar）。视口内没有停靠点则退回原行为（回到用户离开的�
   `keeps the two sticks' flicks apart`；P2-30 的滚动用例改喂左杆（上屏现在只认左杆）。
 - `menu-sheet-focus.test.tsx`：`takes the right stick from the page under it, and gives it back`。
 - `stick-scroll-driver.test.ts` / `stick-scroll.test.ts`：改名的两个文件，用例不变。
+- `dual-overlays.test.ts`：加了 `dual-screen/top/tab-rail-reveal` 的 mock（`mock-tab-rail-reveal`）和
+  `keys/lower-scroll-sink` 的 mock。前一个修的是 **P2-33a 上本来就红**的那个用例：`tab-rail-reveal`
+  那时已经在 barrel 里，这个测试却没 mock 它，开关打开的那半边加载就失败
+  （`FAIL … > opens the Git page of the lower 'more' tab via require when the switch is on
+Error: Cannot find module './dual-screen/top/tab-rail-reveal'`，用 `origin/p2-33a` 的那两个文件复现过）。
 
 ## 变异验证（P2-33b，实际输出）
 
@@ -283,3 +292,106 @@ AssertionError: expected [] to have a length of 1 but got +0`。
 - 审批卡上 L2/R2 翻待办；A/B 仍是允许/拒绝。
 - 更多→文件/历史/计划：这三页的滚动器不在本卡范围内，右摇杆在它们上面无动作（见上文）。
 - 左摇杆：上屏仍只认左杆；两个读数（native 一次 motion 连发 left+right）不会互相打断。
+
+## 整合（分支 `p2-33`）
+
+`p2-33b`（`813013148`）合入 `p2-33a-fix`（`b7d4a7f28`），共同基点是 `p2-33a`（`d45592ce5`），
+merge commit `af0e4d764`。`thor-results/P2-33/SUMMARY.md` 的冲突两边都保留，按
+"P2-33a / P2-33a 修复 / P2-33b" 排。
+
+合并后、改动前的基线（没有修任何东西）：改过的 17 个 vitest 文件 278 个用例全过；根目录
+`npm run typecheck` 通过；`:paseo-dual-display:testReleaseUnitTest` 13 个测试类 108 个用例全过。
+合并本身没有引入问题。
+
+审查的 6 条，每条一个提交：
+
+1. **滚到边界后 offset 无限累积**（中，`dc54a8120`）。三处 `scrollBy` 共用
+   `clampScrollOffset(offset, contentHeight, viewportHeight)`（`components/ui/focus-scroll.ts`），
+   夹在 `[0, contentHeight - viewportHeight]`；未测到内容高度时只夹下界。`useFocusScroll` 和
+   `menu-surface` 的 sheet 补上 `onContentSizeChange`（前者进 `scrollProps`，
+   `question-form-card` 把它和 `useScrollOverflow` 的串起来；后者进 region，
+   `sidebar-row-focus` 的 `onContentSizeChange` 类型带上高度），`console-list-scroll` 用它已有的事件。
+   测试：`focus-scroll.test.ts > a stick step at the end of the content …`（5 个）、
+   `focus-scroll-step.test.tsx > stops counting at the content's end, so the first step back moves`、
+   `console-list-scroll.test.tsx > 同名`、`menu-sheet-stick.test.tsx > 同名`（sheet 用 mock 掉的
+   `@gorhom/bottom-sheet` + `measureInWindow` 桩）。变异（`clampScrollOffset` 去掉上界）：
+   `AssertionError: expected 800 to be 600`（hook 与 sheet、列表）、`expected 1600 to be 600`
+   （纯函数），4 个文件 6 个用例失败。
+2. **`firstStopInViewport` 把空盒子当成整页可见**（中低，`0569f660f`）。`viewport.height <= 0`
+   直接返回 `null`，退回原来的行为——`revealOffset` 对 `height <= 0` 返回 `null`，旧写法会让每一项
+   都"可见"，十字键跳到页面最上面那一项。测试：
+   `focus-store.test.ts > falls back to its own rule when the box cannot say how tall it is`。
+   变异（去掉那行 `return null`）：`AssertionError: expected { focusedId: 'row-1', …(2) } to match
+object { focusedId: 'row-2', visible: true }`。
+3. **上游文件的 `THOR(p2-33b)` 标记**（低，`0ae89e665`）。`focus-scroll.ts` 的 `viewport` 接口、
+   `scrollBy` 实现、返回的 `scrollBy`/`viewport`；`focus-scroll-region.tsx` 的 region ref 与发布
+   effect；`menu-surface.tsx` 的 `top`/`contentHeight` 和 layout 里的测量。只有注释。
+4. **两根摇杆的拨动真正走 `applyThorKeyIntent`**（低，`1f2cf2367`）。按键 host 的处理表搬到
+   `keys/thor-key-handlers.ts`（`createThorKeyHandlers`），摇杆 host 用同一张表：左摇杆发
+   `{kind:"top-tab",delta}`、右摇杆发 `{kind:"bottom-tab",tab}`，整个 intent 交给分发器。
+   测试：`thor-stick-host.test.tsx > names the upper screen's tab step as the key table's intent`、
+   `… names the lower tab bar's next tab as the key table's intent`。变异（退回直接调命令）：
+   `AssertionError: expected undefined to deeply equal { kind: 'top-tab', delta: 1 }` 与
+   `… { kind: 'bottom-tab', tab: 'projects' }`。
+5. **"上屏是右摇杆"的陈旧注释**（低，`1d4f37eb1`）。`dual-overlays.ts`、`agent-stream/view.tsx`
+   （两处）、`agent-stream/strategy.ts`、`terminal-pane.tsx`（两处）、
+   `file-panels/source/readonly/view.native.tsx`、`desktop/browser/pane/index.tsx`。只改注释；
+   `THOR(right-stick)` 标记保留（P2-14b 的锚点），旁边注明 P2-33 换成了左摇杆。
+6. **SUMMARY**（低，本提交）。上面两段：`tab-rail-reveal` 的 mock 修的是 `p2-33a` 上本来就红的用例；
+   下屏对话页不提供视口，"落到可见区第一项"在这一页不生效。文末是整合后的待真机清单。
+
+没做（按卡片范围）：改阈值、改键位含义。扫描时还看到同样把上屏说成右摇杆的注释（
+`agent-stream/strategy-native.tsx`、`components/terminal-emulator-contract.ts`、
+`components/terminal-emulator-native-grid.native.tsx`、`components/terminal-emulator.tsx`、
+`terminal/native-renderer/terminal-stick-scroll.ts`），不在第 5 条的清单里，没有动。
+
+## 待真机清单（整合后）
+
+上面三节各自列过的条目，合并去重后按真机手顺排。P2-33a 的"右杆"条目已按 P2-33b 的结论删掉
+（右杆归下屏）。
+
+**左摇杆（上屏）**
+
+- ↑↓ 滚上屏：timeline、终端回滚、只读预览、浏览器页；推得越多越快，推到底不误触滚动。
+- 滚到底后继续推几十帧，再反向：第一帧就要动（修复 1 的验收点；四个滚动面逐个试）。
+- ←→ 每个方向一次只切一个上屏标签；斜推不切；卡片 / sheet 打开时不切。
+- L3 按下不滚；两根杆的读数（native 一次 motion 连发 left+right）不互相打断。
+
+**右摇杆（下屏）**
+
+- ↑↓ 滚：输入页提醒、projects 列表、状态页、用量、更多、更多→主机、新建 agent 选择器、打开 URL；
+  松手即停。
+- 滚到底后继续推几十帧，再反向：第一帧就要动（修复 1 的验收点）；行菜单 sheet 单独试一次。
+- ←→ 每个方向一次只切一个标签，两端循环（more → input、input → more）；斜推不切；
+  对话页 / 菜单 / 卡片 / 审批卡里不切。
+- 行菜单 sheet 打开时滚的是菜单本身，页面在下面不动；关掉后滚的又是页面。
+- 下屏对话页（timeline）滚动的跟手程度；关掉跟随时光标位置是否还在页头。
+- 更多→文件/历史/计划：滚动器不在本卡范围内，右摇杆在这三页上无动作。
+
+**十字键与焦点环**
+
+- 只移动下屏焦点环，不再切标签；卡片和菜单里一样。
+- 摇杆滚过后环消失（`focusedId` 不清）；下一次按十字键落在视口内第一个可停的行，视口内没有停靠点
+  时回到离开的那一行；滚动期间按十字键时落点跟不跟得上（`remeasure` 在 rAF 里跑）。
+- 下屏对话页页头只有两个停靠点，"视口内第一项"在这一页不生效（见上文），确认落点和 P2-33b 之前一样。
+- 首次竞态：每次进 App、手柄刚连上、断开后重连，第一下十字键会不会走两格（发现 9 没覆盖）。
+
+**按键**
+
+- X：焦点行有"上屏打开"就执行；下屏对话页把 agent 送上屏，之后下屏回到进入前的 tab；都没有时无动作。
+- Y：聚焦下屏输入框；按住 = 按住说话；终端直通时按下即发 Ctrl+C。
+- L1/R1 切工作区；L2/R2 在提醒列表里两端循环，空列表按下无声。
+- R3 回输入页后的焦点环位置；Select 回到上一个看过的上屏标签。
+- 审批卡：L2/R2 照样翻待办，A/B 仍是允许/拒绝。
+
+**原生与生命周期**
+
+- 一次 motion event 里两根杆都发布，`stick=` 日志行成对出现。
+- Activity 暂停、窗口失焦时两根杆和 HAT 都发一次回中读数（`stick … 0`），连发停止。
+- 手柄断开时连发立刻停，方向键的按住也结束；断开重连后摇杆轴重新读取。
+- 代价：拔掉任意输入设备（比如键盘）时正在推的摇杆会归零一次，确认手感可以接受。
+
+**阈值（初值，待调）**
+
+- 死区 0.35 / 拨动阈值 0.7 / 横向 2 倍集中在 `keys/stick-deflection.ts`：确认推右到 ~0.7 的手感，
+  以及 L3 按下时的抖动不吃掉死区。`thor-results/P2-30/pad-raw.md` 还没有，实测后改这三个常量。
