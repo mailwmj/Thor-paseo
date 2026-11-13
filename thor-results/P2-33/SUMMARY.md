@@ -98,3 +98,81 @@ P2-33b（右摇杆管下屏、下屏滚动、滚动时隐藏焦点环）不在�
 - R3 回输入页后焦点环落在哪里（P2-33b 才管焦点环）。
 - X 在对话页把 agent 送上屏后，下屏确实回到进入前的 tab。
 - 原生新增：一次 motion event 里两根杆都发布、`stick=` 日志行、Activity 暂停时 `stick … 0` 收尾。
+
+## P2-33a 修复
+
+分支 `p2-33a-fix`，基于 `p2-33a`（`d45592ce5`）。只动 Kotlin 模块和 `keys/y-long-press.ts`，
+`thor-key-host`、key-table、scroll 留给并行改的 P2-33b。
+
+### 发现 2：手柄断开时两根摇杆的连发不释放
+
+- `PaseoDualDisplayModule`：`enable()` 注册 `InputManager.InputDeviceListener`、`disable()` 注销；
+  `onInputDeviceRemoved(id)` 调 `hatPresses.onDeviceRemoved(id)` 和 `sticks.onDeviceRemoved(id)`，
+  并打一行 `input device removed id=…`。
+- `GamepadSticks.onDeviceRemoved`：两根杆各自 `onReleased()`（发一次回中的读数、停掉定时器），
+  再 `GamepadStickAxes.onDeviceRemoved(id)` 只清这个 id 的轴缓存（和 `axes.clear()` 分开，
+  另一个设备的缓存留着）。
+- `GamepadHatPresses.onDeviceRemoved`：`hatDevices.remove(id)` 并 `release()`，方向键的按住在这里结束。
+- `disable()` 补 `sticks.onReleased()`：窗口已经没了，没有读数能结束一个连发。
+- 断开时两根杆和方向键都按"全释放"处理，不判断断开的是不是正在喂读数的那台：这一台设备是唯一能
+  结束按住的来源，判断它需要给每个连发记住 `deviceId`，而 `GamepadSticks.onMotion` 吃的是
+  `MotionEvent`，单测里造不出来。
+
+测试：`the pad going away releases both sticks' repeats`、`a pad that goes away is asked for its
+axes again`、`removing a device leaves another device's axes alone`、`a device that goes away lets
+go of the direction its hat was holding`、`a device that goes away is judged again when it comes
+back`。平台那一层（注册/注销/listener 回调）没有单测，和同文件里其它 lifecycle 回调一样只能靠日志。
+
+### 发现 3：`hatDevices` 不清空，判据过宽
+
+- 判据收窄成"这台设备的 HAT **报过方向**"：`onReading` 里只有 `keyFor` 判出方向才记设备，静止读数不记。
+  理由：在名单里等于吞掉这台设备的十字键 key 事件，而描述符里带 HAT 轴、十字键实际走 key 事件的手柄
+  在 HAT 轴上永远读 0，按旧判据它的十字键会被永久吞掉。
+- `hatDevices` 的生命周期跟 `axes` 一样：Activity 暂停的全量 `onReleased()` 清空，设备断开按 id 清空。
+- `GamepadStickAxes` 的注释改成实现的样子（原来写"每个窗口都释放时清空"，其实全量释放才清）。
+- `GamepadHatTest` 里 `a hat at rest still marks its device` 与新判据冲突，改成
+  `a centred reading does not mark its device, whose cross may arrive as keys`：那条测试锁住的正是
+  会让 key 事件十字键失灵的行为，改的是判据本身，不是让测试迁就实现。
+
+测试：`a device that reports a hat direction is remembered, so its dpad keys can be dropped`、
+`a centred reading does not mark its device, whose cross may arrive as keys`、`a pause forgets
+which devices report a hat`。
+
+### 发现 4：终端直通时按住 Y 拿不到 Ctrl+C
+
+- `y-long-press.ts` 的 `blocksSpeechHold` 加上 `context.terminal !== null && context.terminalPassThrough`
+  （和 `a-long-press.ts` 同一条判据：开关只在有终端接管时才成立）。终端直通时按下即 `pass`，
+  走 key table 的 `terminal-key`（Ctrl+C），不排定时器、不启动识别。
+
+测试：`sends the terminal's Ctrl+C on the press itself while a terminal takes the face buttons`、
+`still talks when the pass-through switch is on but no terminal is typed into`。
+
+### 变异验证（实际输出）
+
+1. `GamepadSticks.onDeviceRemoved` 空实现：
+   `GamepadStickTest > the pad going away releases both sticks' repeats FAILED`，
+   `java.lang.AssertionError: expected:<[left:1.0:0.0, left:0.0:0.0]> but was:<[left:1.0:0.0]>`
+2. `GamepadStickAxes.onDeviceRemoved` 空实现：
+   `GamepadStickTest > a pad that goes away is asked for its axes again FAILED`，
+   `java.lang.AssertionError: expected:<8> but was:<4>`
+3. `onDeviceRemoved` 里去掉 `hatDevices.remove`：
+   `GamepadHatTest > a device that goes away is judged again when it comes back FAILED`（`assertFalse`）
+4. 判据退回"任何读数都记设备"：
+   `GamepadHatTest > a centred reading does not mark its device, whose cross may arrive as keys FAILED`
+   （`assertFalse`）
+5. `onReleased()` 里去掉 `hatDevices.clear()`：
+   `GamepadHatTest > a pause forgets which devices report a hat FAILED`（`assertFalse`）
+6. `blocksSpeechHold` 退回旧的三项：
+   `AssertionError: expected 'consume' to be 'pass'`（`sends the terminal's Ctrl+C …` 失败）
+
+### 已知限制
+
+- **发现 9（首次竞态）没有覆盖。** 收窄后的判据要等这台设备报过一次方向才生效，所以以下三种情况下
+  的第一下十字键仍可能走两格：手柄刚连上、App 刚从后台回来、手柄断开后重连。用一个临时探针实测过
+  （`RoutedKeyGate` 先判 `EMIT_GAMEPAD`，随后同一按的 HAT 读数又发一次 DOWN）：
+  `FirstPressRaceProbeTest > … FAILED`，`java.lang.AssertionError: expected:<1> but was:<2>`。
+  要覆盖得让 HAT 一侧认出"这一按已经作为 key 事件发过了"，两边都要维护按住的归属，改动比这张卡大。
+  真机要确认：每次进 App 后第一下十字键是不是走两格；如果是，下一张卡按"key 事件先到就记一次 claim"处理。
+- 断开时按"全释放"处理，代价是拔掉任何输入设备（比如键盘）都会让正在推的摇杆归零一次。
+- 平台层（InputManager 注册/注销、`disable()` 释放摇杆）没有单测，只有日志证据。
+- 这张卡引用的 `docs/thor/specs/P2-33-pad-layout.md` 和审查记录都不在仓库里，修法按卡片描述实现。
