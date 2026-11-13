@@ -64,8 +64,9 @@ export interface StreamViewportHandle {
    */
   holdRow: (rowId: string, apply: () => void, triggerEdge: DisclosureTriggerEdge) => void;
   scrollToMessage?: (messageId: string, occurrence?: ScrollToMessageOccurrence) => void;
-  // THOR(right-stick): the upper screen's right stick drives this surface while its tab is the
-  // visible one (card P2-14b). Positive `deltaDp` scrolls towards newer content. A surface that
+  // THOR(right-stick): the upper screen's left stick drives this surface while its tab is the
+  // visible one (card P2-14b; the upper screen's stick is the left one since P2-33). Positive
+  // `deltaDp` scrolls towards newer content. A surface that
   // follows its end takes `stickScrollBegin` as a drag start and `stickScrollEnd` as a release, so
   // the stick leaves the list exactly where a finger would.
   scrollBy?: (deltaDp: number) => void;

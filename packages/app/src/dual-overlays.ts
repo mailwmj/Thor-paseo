@@ -97,10 +97,10 @@ export const useTabRailReveal: typeof import("./dual-screen/top/tab-rail-reveal"
     : useTabRailRevealOff;
 
 /**
- * THOR(right-stick): the upper screen's right stick scrolls the surface that calls this — the
- * timeline and the read-only file preview do (card P2-14b). A hook, not a bare attach, because it
- * has to read which surface the calling tree belongs to before attaching; with the switch off it
- * attaches nothing, so an ordinary build behaves as it always did.
+ * THOR(right-stick): the upper screen's stick scrolls the surface that calls this — the timeline and
+ * the read-only file preview do (card P2-14b). Since P2-33 that is the left stick. A hook, not a
+ * bare attach, because it has to read which surface the calling tree belongs to before attaching;
+ * with the switch off it attaches nothing, so an ordinary build behaves as it always did.
  */
 const useUpperScrollSinkOff = (): void => {};
 
