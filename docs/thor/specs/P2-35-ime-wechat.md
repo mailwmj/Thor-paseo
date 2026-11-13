@@ -1,4 +1,4 @@
-# P2-23 微信输入法在下屏的适配（调研 + 方案定稿）
+# P2-35 微信输入法在下屏的适配（调研 + 方案定稿）
 
 > 交办对象：**Sol 6.1 xhigh**（`codex/gpt-6.1-sol` + `xhigh`，`full-access`）
 > 交办日期：2026-11-13　｜　交办人：总设计师
@@ -35,8 +35,8 @@
 
 ### 分支和工作区
 
-- 仓库当前在一个 detached HEAD 上（`3c62756bf`），**工作区有别的卡（P2-33）的未提交改动，不要碰、不要 stash、不要提交它们**。
-- 开工按 PLAN 的分支约定：从 `origin/thor` 切 `p2-23-ime`，开工时先 `git merge origin/main` 拿最新文档。
+- 2026-11-14 起仓库只有 **`main` 一条主线**（`thor` 已合并进 `main` 并删除）。开工从 `origin/main` 切 `p2-35-ime`，开工前 `git pull`；`main` 里已经同时有全部代码和文档，不用再合别的分支拿资料。
+- 工作树：本卡在 `.thor-tmp/` 下的独立工作树里做（分支 `p2-35-ime`），不碰主工作区；主工作区里其他卡未提交的改动一律不要动、不要 stash、不要提交。
 - 只提交你自己新建的文档/脚本/证据；`git add` 逐个文件写，不用 `git add -A`。
 
 ### 已经定下的决策（不要推翻）
@@ -151,7 +151,7 @@ W System.err: at com.tencent.wetype.plugin.hld.model.N$U.invokeSuspend(ImeKeyboa
 ## 【步骤】
 
 1. **复现基线（脚本化，别手抄）**
-   - 写一个 `thor-results/P2-23-ime/repro.ps1`（或 `.sh`），一条命令采一组：`dumpsys window windows`（IME 窗口段）、`dumpsys window displays`（两块屏的 `mImeHeight` / `ITYPE_IME frame`）、`dumpsys input_method`（`mCurMethodId`、`mCurTokenDisplayId`、`mCurFocusedWindow`、`mShowRequested`）、`logcat -d | grep -E "PaseoDual|wetype"`、两张屏的 screencap（用物理 display id）。
+   - 写一个 `thor-results/P2-35-ime/repro.ps1`（或 `.sh`），一条命令采一组：`dumpsys window windows`（IME 窗口段）、`dumpsys window displays`（两块屏的 `mImeHeight` / `ITYPE_IME frame`）、`dumpsys input_method`（`mCurMethodId`、`mCurTokenDisplayId`、`mCurFocusedWindow`、`mShowRequested`）、`logcat -d | grep -E "PaseoDual|wetype"`、两张屏的 screencap（用物理 display id）。
    - 采 4 组：微信悬浮、微信停靠、Gboard 停靠、键盘隐藏。和 `thor-results/ime/` 里已有的数据对齐，确认是可复现的而不是当时的偶发。
 2. **判定依据实验（正交，一组只改一个变量）**
    - `wm size -d 4` / `wm density -d 4` 各做 2–3 档，每档：拉起下屏键盘 → 采一组基线数据 + 截图 → 记录是否分体。
@@ -182,10 +182,10 @@ W System.err: at com.tencent.wetype.plugin.hld.model.N$U.invokeSuspend(ImeKeyboa
 ```bash
 # 只改了文档/脚本时
 npm run format:files -- <改过的文件>
-LEFTHOOK=0 git commit -m "P2-23 调研：<这一步>"
+LEFTHOOK=0 git commit -m "P2-35 调研：<这一步>"
 
 # 证据目录结构
-thor-results/P2-23-ime/
+thor-results/P2-35-ime/
   SUMMARY.md
   repro.ps1
   baseline/{wechat-float,wechat-docked,gboard-docked,hidden}/
@@ -219,8 +219,8 @@ thor-results/P2-23-ime/
 
 ## 【交付】
 
-- 分支 `p2-23-ime`，小步提交（每步一个提交，信息前缀 `P2-23 调研：`）。
-- 报告 `thor-results/P2-23-ime/SUMMARY.md`，结构：
+- 分支 `p2-35-ime`，小步提交（每步一个提交，信息前缀 `P2-35 调研：`）。
+- 报告 `thor-results/P2-35-ime/SUMMARY.md`，结构：
   1. **一句话结论**（V7）
   2. 现状复现表（V1）
   3. 判定依据与可控变量（V2、V3）
