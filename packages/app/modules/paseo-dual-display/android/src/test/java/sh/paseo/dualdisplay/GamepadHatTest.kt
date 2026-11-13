@@ -262,7 +262,7 @@ class GamepadHatTest {
   }
 
   @Test
-  fun `a device that reports hat axes is remembered, so its dpad keys can be dropped`() {
+  fun `a device that reports a hat direction is remembered, so its dpad keys can be dropped`() {
     val hat = quietHat()
     assertFalse(hat.reportsHat(DEVICE_ID))
 
@@ -274,13 +274,28 @@ class GamepadHatTest {
   }
 
   @Test
-  fun `a hat at rest still marks its device as one that reports positions`() {
+  fun `a centred reading does not mark its device, whose cross may arrive as keys`() {
     val hat = quietHat()
 
-    // The first motion event of a press can be the centred position it started from.
+    // P2-33a: being on the list is what swallows a device's d-pad key events, so it may only say
+    // "this device has reported a direction". A pad whose descriptor carries hat axes but whose
+    // cross arrives as key events reports nothing but 0 here, and marking it would leave its cross
+    // swallowed for good.
     hat.onReading("bottom", 0f, 0f, DEVICE_ID, SOURCE)
 
-    assertTrue(hat.reportsHat(DEVICE_ID))
+    assertFalse(hat.reportsHat(DEVICE_ID))
+  }
+
+  @Test
+  fun `a pause forgets which devices report a hat`() {
+    val hat = quietHat()
+    hat.onReading("bottom", -1f, 0f, DEVICE_ID, SOURCE)
+
+    // The app left the foreground. Nothing that was held survives, and neither does what the app
+    // had learned: the next press is judged again from its own readings.
+    hat.onReleased()
+
+    assertFalse(hat.reportsHat(DEVICE_ID))
   }
 
   @Test

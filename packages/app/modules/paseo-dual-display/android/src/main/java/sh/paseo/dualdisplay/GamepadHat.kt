@@ -47,8 +47,9 @@ internal object GamepadHat {
  * window receives motion events, so a second state would only duplicate it.
  *
  * P2-33 also remembers which devices report the cross as axes: a pad that does both would otherwise
- * send every direction twice, once as a hat reading and once as a `KEYCODE_DPAD_*` key event. That
- * memory is dropped when the device goes away (P2-33a).
+ * send every direction twice, once as a hat reading and once as a `KEYCODE_DPAD_*` key event. What is
+ * remembered is that a device's hat reported a *direction* (see `reportsHat`), and it is forgotten
+ * when the app leaves the foreground (P2-33a) or the device goes away.
  */
 internal class GamepadHatPresses(
   private val emit: (keyCode: Int, action: Int, window: String, deviceId: Int, source: Int) -> Unit,
@@ -61,11 +62,19 @@ internal class GamepadHatPresses(
   private var deviceId = 0
   private var eventSource = 0
   private var repeating = false
-  /** Devices that have reported a hat axis; their d-pad key events are the same press twice. */
+  /**
+   * Devices whose hat has reported a direction; their d-pad key events are the same press twice.
+   *
+   * A centred reading does not count. A pad whose descriptor carries hat axes but whose cross arrives
+   * as key events reads 0 on those axes forever, and swallowing its keys would leave its cross dead.
+   */
   private val hatDevices = mutableSetOf<Int>()
   private val tick: () -> Unit = { repeatLastPress() }
 
-  /** Whether this device's cross arrives as hat axes, so its d-pad key events must not be emitted. */
+  /**
+   * Whether this device's cross has already reached JS as a hat direction, so its d-pad key events
+   * for the same press must neither be emitted nor handed on.
+   */
   fun reportsHat(deviceId: Int): Boolean = deviceId in hatDevices
 
   private fun repeatLastPress() {
@@ -84,8 +93,8 @@ internal class GamepadHatPresses(
 
   /** One motion event's hat position, from `window`. */
   fun onReading(window: String, x: Float, y: Float, deviceId: Int, source: Int) {
-    hatDevices.add(deviceId)
     val next = GamepadHat.keyFor(x, y)
+    if (next != null) hatDevices.add(deviceId)
     if (next == pressed) {
       if (next == null) return
       // The same direction, still held. Nothing is pressed again, but the hold belongs to the window
@@ -121,8 +130,15 @@ internal class GamepadHatPresses(
   /**
    * Every screen at once: the app left the foreground, so no reading can end the press any more.
    * Releasing only the focused window would leave a press repeating into a surface nobody shows.
+   *
+   * Which devices reported a direction goes with it, as the stick's axis cache does (P2-33a): a pause
+   * is long enough for the pad to have been swapped, and the id it left behind then describes another
+   * device whose d-pad keys would be swallowed for nothing.
    */
-  fun onReleased() = release()
+  fun onReleased() {
+    hatDevices.clear()
+    release()
+  }
 
   /**
    * The pad is gone: the direction it was holding ends here, because nothing will report the reading
