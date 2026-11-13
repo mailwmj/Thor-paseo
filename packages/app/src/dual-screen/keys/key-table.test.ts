@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   THOR_KEY_TABLE,
   canScrollLowerScreen,
@@ -26,7 +26,7 @@ const FREE: ThorKeyContext = {
   focusVisible: false,
   focusOpenOnTop: false,
   browserCanGoBack: false,
-  reminderCount: 0,
+  readReminderCount: () => 0,
 };
 
 function press(keyName: string, context: Partial<ThorKeyContext> = {}): ThorKeyIntent | null {
@@ -86,15 +86,37 @@ describe("a free screen", () => {
   });
 
   it("steps through the agents that need a person with L2 / R2", () => {
-    expect(press("BUTTON_L2", { reminderCount: 2 })).toEqual({ kind: "reminder", delta: -1 });
-    expect(press("BUTTON_R2", { reminderCount: 2 })).toEqual({ kind: "reminder", delta: 1 });
+    expect(press("BUTTON_L2", { readReminderCount: () => 2 })).toEqual({
+      kind: "reminder",
+      delta: -1,
+    });
+    expect(press("BUTTON_R2", { readReminderCount: () => 2 })).toEqual({
+      kind: "reminder",
+      delta: 1,
+    });
     // One reminder is enough: the step wraps onto itself, which is the list's own answer.
-    expect(press("BUTTON_R2", { reminderCount: 1 })).toEqual({ kind: "reminder", delta: 1 });
+    expect(press("BUTTON_R2", { readReminderCount: () => 1 })).toEqual({
+      kind: "reminder",
+      delta: 1,
+    });
   });
 
   it("does nothing with L2 / R2 when no agent needs a person", () => {
-    expect(press("BUTTON_L2", { reminderCount: 0 })).toEqual({ kind: "none" });
-    expect(press("BUTTON_R2", { reminderCount: 0 })).toEqual({ kind: "none" });
+    expect(press("BUTTON_L2", { readReminderCount: () => 0 })).toEqual({ kind: "none" });
+    expect(press("BUTTON_R2", { readReminderCount: () => 0 })).toEqual({ kind: "none" });
+  });
+
+  // THOR(p2-33b review): every reading of a held stick asks for this context, so the reminder list
+  // is counted by the branches that walk it and by nothing else.
+  it("counts the reminders only for a trigger that asks", () => {
+    const readReminderCount = vi.fn(() => 2);
+    press("BUTTON_A", { readReminderCount });
+    press("BUTTON_DPAD_DOWN", { readReminderCount });
+    press("BUTTON_R1", { readReminderCount });
+    expect(readReminderCount).not.toHaveBeenCalled();
+
+    press("BUTTON_R2", { readReminderCount });
+    expect(readReminderCount).toHaveBeenCalledTimes(1);
   });
 
   it("returns to the previous upper tab with Select", () => {
@@ -297,11 +319,11 @@ describe("a terminal the lower editor types into", () => {
   it("leaves the tab keys and Start their ordinary job, so there is a way off the terminal", () => {
     expect(press("BUTTON_L1", { terminal: TERMINAL })).toEqual({ kind: "workspace", delta: -1 });
     expect(press("BUTTON_R1", { terminal: TERMINAL })).toEqual({ kind: "workspace", delta: 1 });
-    expect(press("BUTTON_L2", { terminal: TERMINAL, reminderCount: 3 })).toEqual({
+    expect(press("BUTTON_L2", { terminal: TERMINAL, readReminderCount: () => 3 })).toEqual({
       kind: "reminder",
       delta: -1,
     });
-    expect(press("BUTTON_R2", { terminal: TERMINAL, reminderCount: 3 })).toEqual({
+    expect(press("BUTTON_R2", { terminal: TERMINAL, readReminderCount: () => 3 })).toEqual({
       kind: "reminder",
       delta: 1,
     });
@@ -532,7 +554,7 @@ describe("B walks back one layer at a time and never leaves the app", () => {
           // lower screen can show a card the cursor never entered.
           focusTrapActive: (index & 64) !== 0,
           browserCanGoBack: (index & 128) !== 0,
-          reminderCount: 0,
+          readReminderCount: () => 0,
           ...extra,
         });
       }

@@ -20,7 +20,7 @@ vi.mock("./press-context", () => ({
     focusVisible: false,
     focusOpenOnTop: false,
     browserCanGoBack: false,
-    reminderCount: 0,
+    readReminderCount: () => 0,
   }),
 }));
 

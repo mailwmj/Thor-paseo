@@ -20,7 +20,7 @@ const FREE_SCREEN: ThorKeyContext = {
   focusVisible: false,
   focusOpenOnTop: false,
   focusTrapActive: false,
-  reminderCount: 0,
+  readReminderCount: () => 0,
 };
 
 function createRig(context: () => ThorKeyContext = () => FREE_SCREEN) {

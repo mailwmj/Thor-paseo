@@ -150,8 +150,12 @@ export interface ThorKeyContext {
   /**
    * How many agents are waiting for a person (P2-33): the length of the reminder list L2/R2 walk.
    * An empty list leaves the triggers nothing to step to, so they answer `none` there.
+   *
+   * A reader, not a number (P2-33b review): the sticks ask for this context on every reading of a
+   * held stick, and walking every session's agents to answer a question the scroll never asks is
+   * what made the scroll cost more than it should. Only the L2/R2 branches call it.
    */
-  reminderCount: number;
+  readReminderCount(): number;
   /**
    * A card or a sheet holds the cursor (UX-v2 card S-12): the cross moves inside it and A presses
    * the element it is on. T-04 sent the cross to `none` there; the pages that host these cards now
@@ -173,6 +177,15 @@ export interface ThorKeyPress extends ThorKeyContext {
 }
 
 const NONE: ThorKeyIntent = { kind: "none" };
+
+/**
+ * L2/R2: one step through the agents that are waiting for a person. The count is only read here, so
+ * a press that is not a trigger — and a stick reading, which reads this context every frame — never
+ * pays for it.
+ */
+function reminderIntent(delta: 1 | -1, press: ThorKeyPress): ThorKeyIntent {
+  return press.readReminderCount() > 0 ? { kind: "reminder", delta } : NONE;
+}
 
 /**
  * An approval card is on screen: A allows, B denies, and nothing else moves the upper screen — Y
@@ -229,8 +242,8 @@ const FREE_SCREEN_INTENTS: Record<
   r1: () => ({ kind: "workspace", delta: 1 }),
   // P2-33: the triggers walk the agents that need a person, in the reminder list's own order and
   // wrapping at both ends. Nothing to handle means nothing to step to.
-  l2: (press) => (press.reminderCount > 0 ? { kind: "reminder", delta: -1 } : NONE),
-  r2: (press) => (press.reminderCount > 0 ? { kind: "reminder", delta: 1 } : NONE),
+  l2: (press) => reminderIntent(-1, press),
+  r2: (press) => reminderIntent(1, press),
   // L3 has one job, and it needs a terminal: everywhere else the press is consumed doing nothing.
   l3: () => NONE,
   // P2-33: R3 is the way back to the input page from wherever the lower screen is.

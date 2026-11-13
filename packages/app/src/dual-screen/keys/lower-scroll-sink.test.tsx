@@ -37,7 +37,7 @@ const FREE_SCREEN: ThorKeyContext = {
   focusVisible: false,
   focusOpenOnTop: false,
   browserCanGoBack: false,
-  reminderCount: 0,
+  readReminderCount: () => 0,
 };
 
 const steps: number[] = [];
