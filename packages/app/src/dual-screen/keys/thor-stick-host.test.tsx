@@ -14,6 +14,7 @@ import type { ThorKeyContext } from "./key-table";
 const mocks = vi.hoisted(() => ({
   stickHandler: null as null | ((event: GamepadStickEvent) => void),
   context: null as unknown,
+  dispatch: vi.fn(),
 }));
 
 vi.mock("../native", () => ({
@@ -27,6 +28,10 @@ vi.mock("../native", () => ({
 
 vi.mock("./press-context", () => ({
   readThorKeyContext: () => mocks.context,
+}));
+
+vi.mock("../shared/instances", () => ({
+  sharedRootInstances: { dispatcher: { dispatch: (action: unknown) => mocks.dispatch(action) } },
 }));
 
 import { upperScroll } from "./upper-scroll";
@@ -45,6 +50,7 @@ const FREE_SCREEN: ThorKeyContext = {
   focusVisible: false,
   focusOpenOnTop: false,
   browserCanGoBack: false,
+  reminderCount: 0,
 };
 
 const steps: number[] = [];
@@ -52,15 +58,25 @@ let detachSink: (() => void) | null = null;
 let container: HTMLDivElement | null = null;
 let root: Root | null = null;
 
-function pushReading(axisY: number) {
+function pushReading(axisY: number, rest: Partial<GamepadStickEvent> = {}) {
   const handler = mocks.stickHandler;
   if (!handler) throw new Error("the host did not subscribe to native stick readings");
   act(() => {
-    handler({ axisY });
+    handler({ axisY, ...rest });
   });
 }
 
-describe("right stick host", () => {
+/** One reading of the left stick, which is the one the upper screen's tabs belong to. */
+function pushLeftStick(x: number, y: number) {
+  pushReading(y, { stick: "left", axisX: x });
+}
+
+/** The upper-tab steps the host asked for, in order: +1 is the next tab, -1 the previous one. */
+function topTabSteps(): number[] {
+  return mocks.dispatch.mock.calls.map(([action]) => (action as { delta: number }).delta);
+}
+
+describe("gamepad stick host", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     steps.length = 0;
@@ -81,6 +97,7 @@ describe("right stick host", () => {
     container = null;
     // A held stick from a failed test must not keep scrolling into the next one.
     upperScroll.publish(0);
+    mocks.dispatch.mockClear();
     detachSink?.();
     detachSink = null;
     vi.useRealTimers();
@@ -143,5 +160,67 @@ describe("right stick host", () => {
       vi.advanceTimersByTime(160);
     });
     expect(steps).toHaveLength(beforeCard);
+  });
+  // P2-33: the left stick scrolls the upper screen, and one ←→ flick steps one tab.
+  it("steps one upper tab per flick, the way R1 does", () => {
+    pushLeftStick(0.9, 0);
+    expect(topTabSteps()).toEqual([1]);
+    pushLeftStick(0, 0);
+    pushLeftStick(-0.9, 0);
+    expect(topTabSteps()).toEqual([1, -1]);
+  });
+
+  it("fires once for a push that stays out there", () => {
+    pushLeftStick(0.9, 0);
+    pushLeftStick(0.95, 0);
+    pushLeftStick(1, 0);
+    expect(topTabSteps()).toEqual([1]);
+  });
+
+  it("waits for the stick to come back before it flicks again", () => {
+    pushLeftStick(0.9, 0);
+    // Back inside the deadzone, so the next push is a new flick — while still inside it, it is not.
+    pushLeftStick(0.2, 0.1);
+    expect(topTabSteps()).toEqual([1]);
+    pushLeftStick(0.9, 0);
+    expect(topTabSteps()).toEqual([1, 1]);
+  });
+
+  it("does not flick at rest, below the threshold, or on a diagonal", () => {
+    pushLeftStick(0.3, 0);
+    pushLeftStick(0.69, 0);
+    pushLeftStick(0.8, 0.4);
+    // A push the scroll is using is not a flick either.
+    pushLeftStick(0.85, 0.4);
+    pushLeftStick(0, 0.9);
+    expect(topTabSteps()).toEqual([]);
+  });
+
+  it("does not flick the upper tabs behind a card or an overlay", () => {
+    mocks.context = { ...FREE_SCREEN, approvalVisible: true };
+    pushLeftStick(0.9, 0);
+    mocks.context = { ...FREE_SCREEN, overlayVisible: true };
+    pushLeftStick(0, 0);
+    pushLeftStick(0.9, 0);
+    expect(topTabSteps()).toEqual([]);
+  });
+
+  it("still scrolls the upper screen with the left stick's vertical reading", () => {
+    pushLeftStick(0, 1);
+    act(() => {
+      vi.advanceTimersByTime(16);
+    });
+    expect(steps.length).toBeGreaterThan(0);
+    expect(steps[0]).toBeGreaterThan(0);
+    expect(topTabSteps()).toEqual([]);
+  });
+
+  it("leaves the right stick to scrolling: P2-33b gives it the lower screen", () => {
+    pushReading(1, { stick: "right", axisX: 0.9 });
+    act(() => {
+      vi.advanceTimersByTime(16);
+    });
+    expect(topTabSteps()).toEqual([]);
+    expect(steps.length).toBeGreaterThan(0);
   });
 });

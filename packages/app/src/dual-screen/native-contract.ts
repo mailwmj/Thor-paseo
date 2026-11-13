@@ -34,13 +34,24 @@ export interface GamepadKeyEvent {
 }
 
 /**
- * One reading of the right stick, as native published it (P2-UX §4, card P2-14).
+ * One reading of a stick, as native published it (P2-UX §4, card P2-14; two sticks from P2-33).
  *
  * A stick is not a key: it has a value, it is held, and it says nothing at all while it is at rest.
- * Native therefore repeats the current value while the stick is off centre and publishes 0 when it
- * is let go, so JS can tell "held still" from "released" (`keys/upper-scroll.ts` stops on silence).
+ * Native therefore repeats the current value while the stick is off centre and publishes a centred
+ * reading when it is let go, so JS can tell "held still" from "released" (`keys/upper-scroll.ts`
+ * stops on silence).
  */
 export interface GamepadStickEvent {
+  /**
+   * Which stick this reading is for. Absent means the right one: a build that predates the split
+   * published one combined reading, and the right stick is what it meant.
+   */
+  stick?: "left" | "right";
+  /**
+   * Horizontal axis in `[-1, 1]`: **+1 is the stick pushed right**. Absent on a build that predates
+   * the split, which reported the vertical axis alone; a reader treats it as 0.
+   */
+  axisX?: number;
   /**
    * Vertical axis in `[-1, 1]`: **+1 is the stick pushed down, towards the user**, −1 is pushed up,
    * 0 is centred. A vendor whose axis runs the other way is negated native-side, so this sign is
