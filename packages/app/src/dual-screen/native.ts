@@ -59,6 +59,9 @@ export function startKeepAlive(): boolean {
 
 export function stopKeepAlive(): void {}
 
+/** Only Android has the separate window: elsewhere the surface fills the one the app already has. */
+export function setBottomWindowBackground(_color: string): void {}
+
 /**
  * The background nudge. Only Android has one: elsewhere the caller's own timers keep running, so
  * there is nothing to deliver.

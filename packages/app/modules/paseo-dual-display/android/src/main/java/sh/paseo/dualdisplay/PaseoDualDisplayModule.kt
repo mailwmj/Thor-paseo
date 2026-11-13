@@ -5,6 +5,7 @@ import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.hardware.display.DisplayManager
 import android.os.Bundle
 import android.os.Handler
@@ -78,6 +79,11 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
    * describes the window in front of the user from one a window that no longer exists produced.
    */
   private var surfaceEpoch = 0
+  /**
+   * THOR(bottom-theme): the app theme's surface as last reported by JS. A host created after the
+   * report (activity recreate) takes its colour from here instead of the system's window background.
+   */
+  private var bottomWindowBackground: Int? = null
   /** Last published facts, so a cold-start snapshot describes the current window and not zero. */
   private var surfaceMetrics: BottomSurfaceMetrics? = null
   private val imeCache = ImeInsetCache()
@@ -156,6 +162,19 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     }
     Function("stopKeepAlive") {
       reactContext()?.let(KeepAliveService::stop)
+      Unit
+    }
+    // THOR(bottom-theme): the lower window's decor colour comes from the activity theme, which is
+    // `DayNight` and follows the system rather than the app's own theme. JS reports the theme's
+    // surface, so a pixel the React tree has not painted yet shows the app's background. Touches a
+    // window, so it runs on main like every other window change.
+    Function("setBottomWindowBackground") { value: String ->
+      onMain {
+        val color = windowBackgroundColor(value) ?: return@onMain
+        bottomWindowBackground = color
+        host?.setWindowBackground(color)
+        Log.i(LOG_TAG, "window background applied color=$value")
+      }
       Unit
     }
     // THOR(speech) P2-16: the lower screen's mic and a held X both use the system recognizer. The
@@ -659,7 +678,16 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
       onWindowHidden = { window -> keyRouter.release(window) },
     )
     host = created
+    bottomWindowBackground?.let(created::setWindowBackground)
     return created
+  }
+
+  /** `#RRGGBB` from the theme; an unparseable value keeps the previous colour and says why. */
+  private fun windowBackgroundColor(value: String): Int? = try {
+    Color.parseColor(value)
+  } catch (error: IllegalArgumentException) {
+    Log.w(LOG_TAG, "window background ignored color=$value error=${error.message}")
+    null
   }
 
   /**

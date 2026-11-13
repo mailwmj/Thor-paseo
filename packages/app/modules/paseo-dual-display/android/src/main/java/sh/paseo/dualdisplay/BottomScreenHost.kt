@@ -2,6 +2,7 @@ package sh.paseo.dualdisplay
 
 import android.app.Activity
 import android.graphics.Rect
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
@@ -49,6 +50,11 @@ internal class BottomScreenHost(
   private var generation = 0
   /** Density of the mounted display, so a reset can be expressed in the same unit as a reading. */
   private var imeDensityDpi = 0
+  /**
+   * THOR(bottom-theme): the app theme's surface, or null while JS has not reported one. Kept across
+   * mounts so a rebuilt window never falls back to the system's background colour.
+   */
+  private var windowBackground: Int? = null
 
   /** True while a surface is mounted, whether or not its window is currently visible. */
   val isMounted: Boolean get() = presentation != null
@@ -82,7 +88,7 @@ internal class BottomScreenHost(
     generation = nextGeneration()
     imeDensityDpi = display.densityDpi
     val instanceId = nextInstanceId++
-    val host = BottomPresentation(activity, display.display)
+    val host = BottomPresentation(activity, display.display, windowBackground)
     val created = reactHost.createSurface(host.context, BOTTOM_SURFACE_NAME, initialProps(display))
     val view = created.view ?: run {
       Log.w(LOG_TAG, "surface skipped id=$instanceId reason=no-view")
@@ -191,6 +197,15 @@ internal class BottomScreenHost(
   }
 
   fun isFor(activity: Activity): Boolean = this.activity === activity
+
+  /**
+   * Paint the window itself with the app theme's surface. Called on main, on every theme change and
+   * when the colour first arrives after the window exists.
+   */
+  fun setWindowBackground(color: Int) {
+    windowBackground = color
+    presentation?.window?.setBackgroundDrawable(ColorDrawable(color))
+  }
 
   /**
    * Gboard takes over the whole screen with its extract editor in landscape on this device. RN's

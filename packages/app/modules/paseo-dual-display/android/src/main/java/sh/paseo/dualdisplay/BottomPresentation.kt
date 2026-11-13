@@ -2,6 +2,7 @@ package sh.paseo.dualdisplay
 
 import android.app.Presentation
 import android.content.Context
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.view.Display
 import android.view.View
@@ -14,10 +15,19 @@ import android.view.WindowManager
 internal class BottomPresentation(
   context: Context,
   display: Display,
+  /**
+   * THOR(bottom-theme): the app theme's surface. The window's own background comes from the
+   * activity theme, which is `DayNight` and therefore follows the *system*: with a light system and
+   * a dark app theme every pixel the React tree leaves unpainted is white. Null keeps the theme's.
+   */
+  private val backgroundColor: Int?,
 ) : Presentation(context, display) {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     setCancelable(false)
+    backgroundColor?.let { color ->
+      window?.setBackgroundDrawable(ColorDrawable(color))
+    }
     window?.apply {
       // THOR(bottom-ime): The dock owns the IME lift; Android must not pan or resize it too.
       setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)

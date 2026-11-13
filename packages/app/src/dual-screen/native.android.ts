@@ -22,6 +22,8 @@ interface PaseoDualDisplayNativeModule {
   getState(): DualSnapshot;
   startKeepAlive(): boolean;
   stopKeepAlive(): void;
+  /** See `setBottomWindowBackground`; absent on a build that predates it. */
+  setBottomWindowBackground?(color: string): void;
   addListener(
     event: "onDisplaysChanged",
     handler: (payload: { displays: DisplayInfo[] }) => void,
@@ -124,6 +126,16 @@ export function startKeepAlive(): boolean {
 
 export function stopKeepAlive(): void {
   module.stopKeepAlive();
+}
+
+/**
+ * THOR(bottom-theme): the lower window paints its own background with this colour, so a pixel the
+ * React tree has not drawn yet does not show the system theme's background (the window's decor
+ * colour follows `DayNight`, i.e. the system, not the theme chosen in the app). Absent on a build
+ * that predates it.
+ */
+export function setBottomWindowBackground(color: string): void {
+  module.setBottomWindowBackground?.(color);
 }
 
 /**
