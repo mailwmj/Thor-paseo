@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { THOR_STICK_MAX_DP_PER_SECOND, isStickScrollable, stickScrollStep } from "./right-stick";
+import { THOR_STICK_MAX_DP_PER_SECOND, isStickScrollable, stickScrollStep } from "./stick-scroll";
 import { THOR_STICK_DEADZONE } from "./stick-deflection";
 
 /** The scroll speed the step represents, in dp per second. */
