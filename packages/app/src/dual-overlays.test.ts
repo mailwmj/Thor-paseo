@@ -168,10 +168,14 @@ describe("upstream overlay imports", () => {
       if (specifier.includes("console-tab-store")) return "mock-console-tab-store";
       if (specifier.includes("conversation/flash")) return "mock-conversation-flash";
       if (specifier.includes("top/workspace-identity")) return "mock-top-workspace-identity";
+      // Already in the barrel but never mocked here, so the switch-on half could not load it.
+      if (specifier.includes("top/tab-rail-reveal")) return "mock-tab-rail-reveal";
       if (specifier.includes("top/draft-mirror-store")) return "mock-draft-mirror-store";
       if (specifier.includes("top/draft-mirror")) return "mock-draft-mirror";
       // THOR(right-stick): the upper screen's stick scroll sink (card P2-14b).
       if (specifier.includes("keys/upper-scroll-sink")) return "mock-upper-scroll-sink";
+      // THOR(p2-33b): the lower screen's half of the same sink.
+      if (specifier.includes("keys/lower-scroll-sink")) return "mock-lower-scroll-sink";
       // THOR(browser): the browser tab's own history, for the B key (card P2-15).
       if (specifier.includes("console/browser-history")) return "mock-browser-history";
       // THOR(speech): the lower screen's mic (card P2-16).
@@ -231,6 +235,11 @@ describe("upstream overlay imports", () => {
     };
 
     const TopWorkspaceIdentityStub = () => null;
+    cache["mock-tab-rail-reveal"] = {
+      id: "mock-tab-rail-reveal",
+      exports: { useTabRailReveal: vi.fn() },
+      loaded: true,
+    };
     cache["mock-top-workspace-identity"] = {
       id: "mock-top-workspace-identity",
       exports: { ThorTopWorkspaceIdentity: TopWorkspaceIdentityStub },
@@ -268,6 +277,13 @@ describe("upstream overlay imports", () => {
       loaded: true,
     };
 
+    const useLowerScrollSink = vi.fn();
+    cache["mock-lower-scroll-sink"] = {
+      id: "mock-lower-scroll-sink",
+      exports: { useLowerScrollSink },
+      loaded: true,
+    };
+
     const attachBrowserHistory = vi.fn(() => () => {});
     cache["mock-browser-history"] = {
       id: "mock-browser-history",
@@ -299,6 +315,8 @@ describe("upstream overlay imports", () => {
       expect(overlays.ThorTopDraftMirror).toBe(ThorTopDraftMirrorStub);
       // THOR(right-stick): the stick reaches the stream's scroll sink through the same bridge.
       expect(overlays.useUpperScrollSink).toBe(useUpperScrollSink);
+      // THOR(p2-33b): the lower screen's conversation page reaches its sink the same way.
+      expect(overlays.useLowerScrollSink).toBe(useLowerScrollSink);
       // THOR(browser): B's browser history reaches the same module through the same bridge.
       expect(overlays.attachThorBrowserHistory).toBe(attachBrowserHistory);
       // THOR(speech): the lower screen's mic reaches the system recognizer through the same bridge.
@@ -331,6 +349,8 @@ describe("upstream overlay imports", () => {
       delete cache["mock-draft-mirror-store"];
       delete cache["mock-draft-mirror"];
       delete cache["mock-upper-scroll-sink"];
+      delete cache["mock-lower-scroll-sink"];
+      delete cache["mock-tab-rail-reveal"];
       delete cache["mock-browser-history"];
       delete cache["mock-use-system-speech"];
       vi.resetModules();

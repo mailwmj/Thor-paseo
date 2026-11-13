@@ -15,6 +15,7 @@ import type { SidebarWorkspaceEntry } from "@/hooks/use-sidebar-workspaces-list"
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
 import { latestTopLevelAgentId } from "@/workspace-tabs/latest-agent";
 import { useThorFocusable } from "../focus/thor-focus-scope";
+import { useLowerScrollSink } from "../keys/lower-scroll-sink";
 import { openBottomConversation } from "./conversation/open-conversation";
 import { useConsoleListScroll } from "./console-list-scroll";
 import { ConsoleProjectNewWorkspaceMenuItem } from "./project-menu-item";
@@ -90,7 +91,10 @@ export function ConsoleWorkspacesTab() {
 function ConsoleWorkspacesTabBody() {
   const model = useSidebarModel();
   // Card 2: the list's own scroller, and the reveal its rows register with the cursor.
-  const { viewport, scrollRegion, reveal } = useConsoleListScroll();
+  const { viewport, scrollRegion, reveal, scrollBy, viewportBox } = useConsoleListScroll();
+  // THOR(p2-33b): the right stick scrolls the list, and the box the list shows is where the ring
+  // lands on the next press.
+  useLowerScrollSink({ scrollBy, viewport: viewportBox }, true);
   const rowFocus = useMemo(() => createConsoleRowFocus(reveal), [reveal]);
   // UX-11 B: a workspace row stands for its workspace's conversation, so the press opens the most
   // recently active top-level agent here. A workspace with no agent has no conversation to open, so

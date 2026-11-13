@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ScrollView, View } from "react-native";
+import { View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { HostFilter } from "@/components/hosts/host-filter";
 import { useHostUsageWithControls } from "@/usage/controls";
@@ -11,6 +11,7 @@ import type { UsageHost } from "@/usage/model";
 import { UsageBody, UsageMessage } from "@/usage/usage-section";
 import { usageRefreshFocusId, type FocusSlot } from "@/usage/card";
 import { ThorFocusTarget } from "../../focus/thor-focus-target";
+import { LowerScrollView } from "../../keys/lower-scroll-sink";
 import { useVisibleWorkspace } from "../../shared/visible-workspace";
 import { THOR_BOTTOM } from "../../shared/thor-ui";
 
@@ -97,7 +98,7 @@ function HostUsageConsole({
           />
         </View>
       ) : null}
-      <ScrollView
+      <LowerScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         testID="console-usage-scroll"
@@ -110,7 +111,7 @@ function HostUsageConsole({
           variant="console"
           focusSlot={focusSlot}
         />
-      </ScrollView>
+      </LowerScrollView>
     </View>
   );
 }

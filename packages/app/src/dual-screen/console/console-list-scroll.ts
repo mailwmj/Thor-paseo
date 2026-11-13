@@ -1,5 +1,9 @@
 import { useCallback, useRef } from "react";
-import { revealOffset, type FocusScrollRow } from "@/components/ui/focus-scroll";
+import {
+  revealOffset,
+  type FocusScrollRow,
+  type FocusScrollViewport,
+} from "@/components/ui/focus-scroll";
 import type {
   SidebarScrollNode,
   SidebarScrollOffset,
@@ -27,6 +31,10 @@ export function useConsoleListScroll(): {
   scrollRegion: SidebarScrollRegion;
   /** `scrollIntoView` for the rows' cursor registration. */
   reveal: (row: FocusScrollRow) => void;
+  /** THOR(p2-33b): one step of the right stick, in dp. */
+  scrollBy: (deltaDp: number) => void;
+  /** THOR(p2-33b): the box the list shows, in window coordinates. */
+  viewportBox: () => FocusScrollViewport;
 } {
   const node = useRef<SidebarScrollNode | null>(null);
   const frame = useRef<SidebarScrollViewport | null>(null);
@@ -73,9 +81,25 @@ export function useConsoleListScroll(): {
     node.current?.scrollTo({ y: next, animated: false });
   }, []);
 
+  /**
+   * THOR(p2-33b): one step of the right stick, in dp. The offset is the list's own, kept current by
+   * its scroll events, so a step that is clamped at either end does not leave the stick pushing
+   * against a total that no longer matches what the user sees.
+   */
+  const scrollBy = useCallback((deltaDp: number) => {
+    const next = viewport.current.offset + deltaDp;
+    viewport.current.offset = next;
+    node.current?.scrollTo({ y: next, animated: false });
+  }, []);
+
+  /** The box the list shows, in window coordinates — what the next press reads. */
+  const viewportBox = useCallback((): FocusScrollViewport => ({ ...viewport.current }), []);
+
   return {
     viewport: { ref: setFrame, onLayout: measure },
     scrollRegion: { setNode, onLayout: measure, onScroll, onContentSizeChange },
     reveal,
+    scrollBy,
+    viewportBox,
   };
 }

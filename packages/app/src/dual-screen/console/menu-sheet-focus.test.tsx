@@ -10,9 +10,12 @@ vi.stubGlobal("React", React);
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
 import { useFocusSlot, wrapFocusSlot } from "@/components/ui/focus-slot";
+import { FloatingPanelPortalHostNameProvider } from "@/components/ui/floating-panel-portal";
 import { usePublishFocusScrollRegion } from "@/components/ui/focus-scroll-region";
 import type { FocusScrollRow } from "@/components/ui/focus-scroll";
 import { thorFocus } from "../focus/focus-store";
+import { lowerScroll } from "../keys/lower-scroll";
+import { useLowerScrollSink } from "../keys/lower-scroll-sink";
 import { ThorMenuSheetFocus } from "./menu-sheet-focus";
 
 /** One menu row as `MenuItem` draws it: the row registers through whatever slot the surface gave. */
@@ -174,7 +177,7 @@ describe("ThorMenuSheetFocus", () => {
     };
     /** The sheet's own scroll view, inside the content the rows are drawn in. */
     function Sheet() {
-      usePublishFocusScrollRegion(reveal);
+      usePublishFocusScrollRegion({ reveal });
       return null;
     }
 
@@ -201,5 +204,64 @@ describe("ThorMenuSheetFocus", () => {
 
     expect(thorFocus.getSnapshot().focusedId).toBe("row-2");
     expect(revealed.at(-1)).toEqual({ x: 0, y: 900, width: 300, height: 40 });
+  });
+
+  // THOR(p2-33b): the sheet is what the right stick moves while it is up, and the page behind it
+  // takes the stick back once the sheet closes.
+  it("takes the right stick from the page under it, and gives it back", () => {
+    vi.useFakeTimers();
+    const pageSteps: number[] = [];
+    const sheetSteps: number[] = [];
+    /** A page row list, attached to the lower screen's stick. */
+    function Page() {
+      useLowerScrollSink({ scrollBy: (deltaDp) => pageSteps.push(deltaDp) }, true);
+      return null;
+    }
+    /** The sheet's own scroll view: the only thing that can move the menu. */
+    function Sheet() {
+      usePublishFocusScrollRegion({
+        reveal: () => {},
+        scrollBy: (deltaDp) => sheetSteps.push(deltaDp),
+        viewport: () => ({ top: 0, height: 400, offset: 0 }),
+      });
+      return null;
+    }
+    function screen(menuOpen: boolean) {
+      return (
+        <FloatingPanelPortalHostNameProvider hostName="thor-bottom" lowerSurface>
+          <Page />
+          <ThorMenuSheetFocus active={menuOpen}>
+            <Sheet />
+            <SlotRow id="row-1" label="Copy path" onActivate={vi.fn()} />
+          </ThorMenuSheetFocus>
+        </FloatingPanelPortalHostNameProvider>
+      );
+    }
+    function scrollOneFrame() {
+      act(() => {
+        lowerScroll.publish(1);
+      });
+      act(() => {
+        vi.advanceTimersByTime(16);
+      });
+    }
+
+    act(() => {
+      root?.render(screen(true));
+    });
+    scrollOneFrame();
+    expect(sheetSteps).toHaveLength(1);
+    expect(pageSteps).toEqual([]);
+
+    act(() => {
+      root?.render(screen(false));
+    });
+    scrollOneFrame();
+    expect(pageSteps).toHaveLength(1);
+
+    act(() => {
+      lowerScroll.publish(0);
+    });
+    vi.useRealTimers();
   });
 });

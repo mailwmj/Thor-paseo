@@ -143,6 +143,22 @@ export const useUpperScrollSink: typeof import("./dual-screen/keys/upper-scroll-
     : useUpperScrollSinkOff;
 
 /**
+ * THOR(p2-33b): the lower screen's half of the same surface contract — the right stick scrolls the
+ * page that calls this, and a surface on the upper screen attaches nothing here. The conversation
+ * page is the one upstream surface on both screens: it calls both hooks, and each one attaches only
+ * on its own side.
+ */
+const useLowerScrollSinkOff = (): void => {};
+
+export const useLowerScrollSink: typeof import("./dual-screen/keys/lower-scroll-sink").useLowerScrollSink =
+  THOR_DUAL_ENABLED
+    ? // oxlint-disable-next-line import/no-commonjs -- Conditional require keeps dual-screen out of ordinary builds.
+      (
+        require("./dual-screen/keys/lower-scroll-sink") as typeof import("./dual-screen/keys/lower-scroll-sink")
+      ).useLowerScrollSink
+    : useLowerScrollSinkOff;
+
+/**
  * THOR(ux-v2) U-03: the top tab rail's right end names the focused workspace. `null` with the
  * switch off, where the tab strip is one of several ways to orient and the rail has room to spare.
  */

@@ -1,13 +1,15 @@
-import { useCallback, type ReactNode } from "react";
+import { useCallback, useMemo, type ReactNode } from "react";
 import { FocusSlotProvider, type FocusSlot } from "@/components/ui/focus-slot";
 import {
   FocusScrollRegionProvider,
+  useFocusScrollRegion,
   useFocusScrollRegionReveal,
 } from "@/components/ui/focus-scroll-region";
 import type { SheetContentBridge } from "@/components/ui/sheet-content-bridge";
 import { ThorFocusRingLayer } from "../focus/thor-focus-ring";
 import { useThorFocusTrapBridge } from "../focus/thor-focus-scope";
 import { ThorFocusTarget } from "../focus/thor-focus-target";
+import { useLowerScrollSink } from "../keys/lower-scroll-sink";
 
 /**
  * THOR(ux-11): a menu sheet's rows are the lower screen's cursor while it is up.
@@ -81,7 +83,29 @@ export function ThorMenuSheetFocus({
 function ThorMenuSheetRows({ active, children }: { active: boolean; children: ReactNode }) {
   const trapBridge = useThorFocusTrapBridge(active);
   const slot = useMenuRowFocusSlot();
+  useMenuSheetScrollSink(active);
   return <FocusSlotProvider slot={slot}>{trapBridge(children)}</FocusSlotProvider>;
+}
+
+/**
+ * THOR(p2-33b): the right stick scrolls the menu while it is up, and the page under it does not.
+ *
+ * The sheet's scroll view is on the far side of the portal, so it publishes a step and its box
+ * into the region the screen provides (`focus-scroll-region.tsx`); attaching here — inside that
+ * provider, after the page's own sink — is what makes the menu the newest attachment, which is the
+ * whole priority rule. A menu too short to scroll simply does not move, and the page behind it stays
+ * where it is instead of scrolling for a thumb nobody can see.
+ */
+function useMenuSheetScrollSink(active: boolean) {
+  const region = useFocusScrollRegion();
+  const sink = useMemo(
+    () => ({
+      scrollBy: (deltaDp: number) => region?.current?.scrollBy?.(deltaDp),
+      viewport: () => region?.current?.viewport?.() ?? null,
+    }),
+    [region],
+  );
+  useLowerScrollSink(sink, active);
 }
 
 /**
