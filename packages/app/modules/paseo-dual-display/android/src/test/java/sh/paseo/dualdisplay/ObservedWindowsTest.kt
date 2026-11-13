@@ -18,16 +18,16 @@ class RoutedKeyGateTest {
 
     assertEquals(
       RoutedKeyDecision.EMIT_GAMEPAD,
-      gate.decide(KeyEvent.KEYCODE_BUTTON_A, GamepadKeyRouter.SCREEN_BOTTOM, gamepad),
+      gate.decide(KeyEvent.KEYCODE_BUTTON_A, GamepadKeyRouter.SCREEN_BOTTOM, deviceReportsHat = false, gamepad),
     )
     assertEquals(
       RoutedKeyDecision.HANDLE_BACK,
-      gate.decide(KeyEvent.KEYCODE_BACK, GamepadKeyRouter.SCREEN_BOTTOM, notGamepad),
+      gate.decide(KeyEvent.KEYCODE_BACK, GamepadKeyRouter.SCREEN_BOTTOM, deviceReportsHat = false, notGamepad),
     )
     // The top screen keeps its own BACK handling.
     assertEquals(
       RoutedKeyDecision.PASS_THROUGH,
-      gate.decide(KeyEvent.KEYCODE_BACK, GamepadKeyRouter.SCREEN_TOP, notGamepad),
+      gate.decide(KeyEvent.KEYCODE_BACK, GamepadKeyRouter.SCREEN_TOP, deviceReportsHat = false, notGamepad),
     )
   }
 
@@ -40,11 +40,11 @@ class RoutedKeyGateTest {
 
     assertEquals(
       RoutedKeyDecision.PASS_THROUGH,
-      gate.decide(KeyEvent.KEYCODE_BUTTON_A, GamepadKeyRouter.SCREEN_BOTTOM, gamepad),
+      gate.decide(KeyEvent.KEYCODE_BUTTON_A, GamepadKeyRouter.SCREEN_BOTTOM, deviceReportsHat = false, gamepad),
     )
     assertEquals(
       RoutedKeyDecision.PASS_THROUGH,
-      gate.decide(KeyEvent.KEYCODE_BACK, GamepadKeyRouter.SCREEN_BOTTOM, gamepad),
+      gate.decide(KeyEvent.KEYCODE_BACK, GamepadKeyRouter.SCREEN_BOTTOM, deviceReportsHat = false, gamepad),
     )
   }
 
@@ -134,5 +134,56 @@ class ObservedWindowsTest {
     assertSame(callback, set.installedFor(window))
     assertTrue(set.remove(window) === callback)
     assertFalse(set.snapshot().contains(window))
+  }
+
+  @Test
+  fun `a d-pad key from a device whose cross is hat axes is swallowed, not emitted (P2-33)`() {
+    val gate = RoutedKeyGate(GamepadKeySequence())
+
+    // The hat already emitted this press; emitting the key as well would step the cursor twice.
+    assertEquals(
+      RoutedKeyDecision.SWALLOW,
+      gate.decide(KeyEvent.KEYCODE_DPAD_RIGHT, GamepadKeyRouter.SCREEN_BOTTOM, true) { true },
+    )
+    assertEquals(
+      RoutedKeyDecision.SWALLOW,
+      gate.decide(KeyEvent.KEYCODE_DPAD_UP, GamepadKeyRouter.SCREEN_BOTTOM, true) { true },
+    )
+  }
+
+  @Test
+  fun `a hat device's other keys are still its own`() {
+    val gate = RoutedKeyGate(GamepadKeySequence())
+
+    // Only the cross is double-reported: A has no hat equivalent.
+    assertEquals(
+      RoutedKeyDecision.EMIT_GAMEPAD,
+      gate.decide(KeyEvent.KEYCODE_BUTTON_A, GamepadKeyRouter.SCREEN_BOTTOM, true) { true },
+    )
+    assertEquals(
+      RoutedKeyDecision.PASS_THROUGH,
+      gate.decide(KeyEvent.KEYCODE_VOLUME_UP, GamepadKeyRouter.SCREEN_BOTTOM, true) { false },
+    )
+  }
+
+  @Test
+  fun `a d-pad key from any other device is emitted as before`() {
+    val gate = RoutedKeyGate(GamepadKeySequence())
+
+    assertEquals(
+      RoutedKeyDecision.EMIT_GAMEPAD,
+      gate.decide(KeyEvent.KEYCODE_DPAD_RIGHT, GamepadKeyRouter.SCREEN_BOTTOM, false) { true },
+    )
+  }
+
+  @Test
+  fun `a released window emits nothing even for a hat device's d-pad key`() {
+    val gate = RoutedKeyGate(GamepadKeySequence())
+    gate.invalidate()
+
+    assertEquals(
+      RoutedKeyDecision.PASS_THROUGH,
+      gate.decide(KeyEvent.KEYCODE_DPAD_RIGHT, GamepadKeyRouter.SCREEN_BOTTOM, true) { true },
+    )
   }
 }

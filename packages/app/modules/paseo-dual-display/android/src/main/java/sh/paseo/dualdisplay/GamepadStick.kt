@@ -1,73 +1,179 @@
 package sh.paseo.dualdisplay
 
+import android.view.InputDevice
 import android.view.MotionEvent
 import kotlin.math.abs
 
 /**
- * The right stick's vertical reading (card P2-14 §5).
+ * What a pad's two sticks are made of (P2-33).
  *
- * Which axis carries it is a vendor decision, so the reading is taken from the first candidate the
- * device actually has that is off centre. The value handed to JS keeps Android's sign convention:
- * `+1` is the stick pushed down, towards the user, the same direction the content scrolls.
+ * This pad puts the left stick on `ABS_X`/`ABS_Y` and the right one on `ABS_Z`/`ABS_RZ`
+ * (`thor-results/P2-30/keys-before.txt`), and until P2-33 one vertical reading stood for "the
+ * stick" — which is why a click of L3 scrolled the upper screen that the right stick was meant to
+ * scroll. Each direction now names its own axis, and the two sticks are published separately.
  */
 internal object GamepadStick {
-  /**
-   * Axes a pad can report the right stick's vertical movement on, most specific first.
-   *
-   * Android's standard mapping puts the right stick's vertical axis on `AXIS_RZ` (the left stick is
-   * `AXIS_X`/`AXIS_Y`, and the right stick's horizontal is `AXIS_Z`); the other two are the vendor
-   * mappings P2-14 §5 names. Order matters: a diagonal push moves the horizontal axis too, and the
-   * vertical one has to win.
-   */
-  val VERTICAL_AXES = intArrayOf(MotionEvent.AXIS_RZ, MotionEvent.AXIS_Z, MotionEvent.AXIS_Y)
-
-  /**
-   * The axes to read out of a device, in [VERTICAL_AXES] order with the ones it does not have
-   * removed (P2-30).
-   *
-   * `AXIS_Y` is the left stick's vertical axis, so it only counts for a vendor whose pad has
-   * neither right-stick candidate: with the fallback in place, clicking L3 or pushing the left
-   * stick scrolled the upper screen.
-   */
-  fun axesFor(hasAxis: (Int) -> Boolean): List<Int> {
-    val present = VERTICAL_AXES.filter(hasAxis)
-    val hasRightStickAxis = present.any { it == MotionEvent.AXIS_RZ || it == MotionEvent.AXIS_Z }
-    return if (hasRightStickAxis) present.filter { it != MotionEvent.AXIS_Y } else present
-  }
+  /** The values JS receives as `GamepadStickEvent.stick`. */
+  const val STICK_LEFT = "left"
+  const val STICK_RIGHT = "right"
 
   /** Below this an axis counts as centred; a resting stick reads a few hundredths of noise. */
   const val CENTRE_EPSILON = 0.05f
 
+  private val LEFT_HORIZONTAL_AXES = intArrayOf(MotionEvent.AXIS_X)
+  private val LEFT_VERTICAL_AXES = intArrayOf(MotionEvent.AXIS_Y)
+
   /**
-   * The vertical reading out of one value per axis in [VERTICAL_AXES] (axes the device does not have
-   * already removed): the first one past the centre deadzone, clamped to `[-1, 1]`, or 0 at rest.
+   * The right stick's vertical axis, most specific first.
    *
-   * A vendor whose axis runs the other way is negated here rather than in JS, so the sign JS reads
-   * always means "pushed towards the user".
+   * `AXIS_RZ` is Android's standard right-vertical and the one this pad reports. `AXIS_Z` is the
+   * vendor fallback P2-14 §5 names, for a pad with no `RZ` at all; `AXIS_Y` is the *left* stick's
+   * vertical, so it only counts for a pad that has no right-stick axis whatsoever (P2-30).
    */
-  fun verticalReading(values: FloatArray): Float {
-    for (value in values) {
-      if (abs(value) > CENTRE_EPSILON) return value.coerceIn(-1f, 1f)
-    }
-    return 0f
+  private val RIGHT_VERTICAL_AXES =
+    intArrayOf(MotionEvent.AXIS_RZ, MotionEvent.AXIS_Z, MotionEvent.AXIS_Y)
+
+  private val RIGHT_HORIZONTAL_AXES = intArrayOf(MotionEvent.AXIS_Z)
+
+  /**
+   * The axes to read out of a device, one per direction, with the ones it does not have dropped.
+   *
+   * The right stick's horizontal axis is only `AXIS_Z` while `AXIS_RZ` is carrying its vertical: a
+   * vendor that puts the vertical on `AXIS_Z` has no separate horizontal there, and reading it for
+   * both directions would report one thumb movement twice.
+   */
+  fun axesFor(hasAxis: (Int) -> Boolean): StickAxes {
+    val rightVertical = RIGHT_VERTICAL_AXES.firstOrNull(hasAxis)
+    val rightHorizontal =
+      if (rightVertical == MotionEvent.AXIS_RZ) RIGHT_HORIZONTAL_AXES.firstOrNull(hasAxis) else null
+    return StickAxes(
+      leftHorizontal = LEFT_HORIZONTAL_AXES.firstOrNull(hasAxis),
+      leftVertical = LEFT_VERTICAL_AXES.firstOrNull(hasAxis),
+      rightHorizontal = rightHorizontal,
+      rightVertical = rightVertical,
+    )
+  }
+
+  /**
+   * One axis' reading: 0 inside the deadzone, clamped to `[-1, 1]` past it.
+   *
+   * A vendor whose axis runs the other way is negated before it gets here, so JS always reads
+   * "pushed down" as +1 and "pushed right" as +1.
+   */
+  fun axisReading(value: Float): Float =
+    if (abs(value) <= CENTRE_EPSILON) 0f else value.coerceIn(-1f, 1f)
+}
+
+/** Which axis carries which direction, for the device that reported it. */
+internal data class StickAxes(
+  val leftHorizontal: Int?,
+  val leftVertical: Int?,
+  val rightHorizontal: Int?,
+  val rightVertical: Int?,
+) {
+  val hasLeft: Boolean get() = leftHorizontal != null || leftVertical != null
+  val hasRight: Boolean get() = rightHorizontal != null || rightVertical != null
+}
+
+/** One stick's position after the deadzone: `x` is +right, `y` is +down. */
+internal data class StickReading(val x: Float, val y: Float) {
+  val isCentred: Boolean get() = x == 0f && y == 0f
+
+  companion object {
+    val CENTRED = StickReading(0f, 0f)
   }
 }
 
 /**
- * Turns stick readings into the stream JS listens to (card P2-14 §5 item 4).
+ * Axis sets per device (P2-33).
+ *
+ * A connected device's axes do not change, and asking the `InputDevice` for each of them on every
+ * motion event is work at the pad's own rate. The cache is dropped when every window is released,
+ * because a reconnect can hand the same device id to a different pad.
+ */
+internal class GamepadStickAxes {
+  private val byDeviceId = HashMap<Int, StickAxes>()
+
+  fun forDevice(device: InputDevice): StickAxes =
+    axesFor(device.id) { axis -> device.getMotionRange(axis) != null }
+
+  /**
+   * The cache itself, without the platform type in the way: the device id is all that identifies it,
+   * and a test can hand in the pad's own axis set.
+   */
+  fun axesFor(deviceId: Int, hasAxis: (Int) -> Boolean): StickAxes =
+    byDeviceId.getOrPut(deviceId) { GamepadStick.axesFor(hasAxis) }
+
+  fun clear() {
+    byDeviceId.clear()
+  }
+}
+
+/**
+ * Both sticks, read from one motion event (P2-33).
+ *
+ * One reading per stick per event: a device that has no axis for a stick publishes nothing for it,
+ * so a pad without a left stick cannot claim "the left stick is at rest" over the reading a second
+ * pad is driving the upper screen with.
+ */
+internal class GamepadSticks(
+  val left: GamepadStickRepeat,
+  val right: GamepadStickRepeat,
+  private val axes: GamepadStickAxes = GamepadStickAxes(),
+) {
+  /** `true` when this event carried a stick reading, which is what makes the event ours to swallow. */
+  fun onMotion(window: String, event: MotionEvent): Boolean {
+    val device = event.device ?: return false
+    val set = axes.forDevice(device)
+    if (set.hasLeft) {
+      left.onReading(window, reading(event, set.leftHorizontal, set.leftVertical))
+    }
+    if (set.hasRight) {
+      right.onReading(window, reading(event, set.rightHorizontal, set.rightVertical))
+    }
+    return set.hasLeft || set.hasRight
+  }
+
+  /**
+   * `window` is no longer wrapped: both sticks are at rest as far as JS is concerned, because the
+   * readings that would say otherwise will never arrive.
+   */
+  fun onReleased(window: String) {
+    left.onReleased(window)
+    right.onReleased(window)
+  }
+
+  /** Every screen at once: the app left the foreground, so no reading can end a held stick. */
+  fun onReleased() {
+    left.onReleased()
+    right.onReleased()
+    axes.clear()
+  }
+
+  private fun reading(event: MotionEvent, xAxis: Int?, yAxis: Int?): StickReading {
+    val x = if (xAxis == null) 0f else GamepadStick.axisReading(event.getAxisValue(xAxis))
+    val y = if (yAxis == null) 0f else GamepadStick.axisReading(event.getAxisValue(yAxis))
+    return StickReading(x, y)
+  }
+}
+
+/**
+ * Turns one stick's readings into the stream JS listens to (card P2-14 §5 item 4, split per stick
+ * by P2-33).
  *
  * A pad only reports an axis while it moves, so a reading alone cannot tell a held stick from a
  * released one. Every reading is published at once, and while the stick is off centre the last
  * reading is repeated on a fixed rhythm — far shorter than the silence JS treats as a release — so
  * the scroll keeps running for as long as the thumb holds it, and the return to centre is published
- * as a 0 the moment it arrives.
+ * as a centred reading the moment it arrives.
  */
 internal class GamepadStickRepeat(
-  private val emit: (Float) -> Unit,
+  private val stick: String,
+  private val emit: (stick: String, x: Float, y: Float) -> Unit,
   private val post: (delayMs: Long, action: () -> Unit) -> Unit,
   private val cancel: (action: () -> Unit) -> Unit,
 ) {
-  private var axisY = 0f
+  private var reading = StickReading.CENTRED
   private var repeating = false
   /** The window whose reading is being repeated; only releasing that window stops the rhythm. */
   private var source: String? = null
@@ -75,16 +181,16 @@ internal class GamepadStickRepeat(
 
   private fun repeatLastReading() {
     if (!repeating) return
-    emit(axisY)
+    emit(stick, reading.x, reading.y)
     post(REPEAT_MS, tick)
   }
 
   /** One reading from `window`, as the stick is right now. */
-  fun onReading(window: String, value: Float) {
-    axisY = value.coerceIn(-1f, 1f)
+  fun onReading(window: String, next: StickReading) {
+    reading = next
     source = window
-    emit(axisY)
-    if (axisY == 0f) {
+    emit(stick, reading.x, reading.y)
+    if (reading.isCentred) {
       stopRepeat()
       return
     }
@@ -100,11 +206,19 @@ internal class GamepadStickRepeat(
    */
   fun onReleased(window: String) {
     if (source != window) return
+    release()
+  }
+
+  /** Every screen at once: the app left the foreground, so nothing can end a held reading. */
+  fun onReleased() = release()
+
+  /** Ends the held reading, on the screen that reported it. */
+  private fun release() {
     source = null
     stopRepeat()
-    if (axisY == 0f) return
-    axisY = 0f
-    emit(0f)
+    if (reading.isCentred) return
+    reading = StickReading.CENTRED
+    emit(stick, 0f, 0f)
   }
 
   private fun stopRepeat() {

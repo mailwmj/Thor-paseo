@@ -88,13 +88,23 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   /** Sequence of the last IME payload, so the snapshot carries the same ordering key. */
   private var imeSequence = 0L
   /**
-   * The right stick's repeat rhythm. One for the whole module: both windows are wrapped, but only
-   * the focused one receives motion events, so a second rhythm would only duplicate readings.
+   * The two sticks' repeat rhythms, one per stick (P2-33). One pair for the whole module: both
+   * windows are wrapped, but only the focused one receives motion events, so a second pair would
+   * only duplicate readings.
    */
-  private val stickRepeat = GamepadStickRepeat(
-    emit = ::publishStick,
-    post = { delayMs, action -> mainHandler.postDelayed(action, delayMs) },
-    cancel = { action -> mainHandler.removeCallbacks(action) },
+  private val sticks = GamepadSticks(
+    left = GamepadStickRepeat(
+      stick = GamepadStick.STICK_LEFT,
+      emit = ::publishStick,
+      post = { delayMs, action -> mainHandler.postDelayed(action, delayMs) },
+      cancel = { action -> mainHandler.removeCallbacks(action) },
+    ),
+    right = GamepadStickRepeat(
+      stick = GamepadStick.STICK_RIGHT,
+      emit = ::publishStick,
+      post = { delayMs, action -> mainHandler.postDelayed(action, delayMs) },
+      cancel = { action -> mainHandler.removeCallbacks(action) },
+    ),
   )
   /**
    * The cross's repeat edges. Shared like the stick's rhythm: both windows are wrapped, but only the
@@ -117,7 +127,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     cancel = { action -> mainHandler.removeCallbacks(action) },
   )
   private val keyRouter =
-    GamepadKeyRouter(::publishKey, ::dispatchBackToTop, stickRepeat, hatPresses)
+    GamepadKeyRouter(::publishKey, ::dispatchBackToTop, sticks, hatPresses)
   /**
    * Installs the top window's key wrapper only while the second screen is actually in use. A
    * single-screen app must behave like upstream, and an installed wrapper consumes gamepad keys
@@ -140,7 +150,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     Events(
       "onDisplaysChanged",
       "onGamepadKey",
-      // The right stick's vertical axis while it is off centre; see GamepadStickRepeat.
+      // One stick's reading while it is off centre, `stick` naming which one; see GamepadStickRepeat.
       "onGamepadStick",
       // One complete snapshot per change: JS keeps the highest sequence and never has to merge
       // partial payloads from different fields (P2-02 review, blocker).
@@ -295,9 +305,9 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     }
 
     /**
-     * Leaving the foreground ends a held direction on both screens: the windows stop receiving the
-     * readings that would end it, and a press that repeats into a paused app is a press nobody can
-     * stop (P2-30 review, blocker).
+     * Leaving the foreground ends a held direction and both held sticks on both screens: the
+     * windows stop receiving the readings that would end them, and a press or a scroll that
+     * repeats into a paused app is one nobody can stop (P2-30 review, blocker; sticks in P2-33).
      */
     override fun onActivityPaused(activity: Activity) = onMain {
       if (!isHostActivity(activity)) {
@@ -306,6 +316,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
       }
       Log.i(LOG_TAG, "activity paused ${activity.javaClass.simpleName} host=true")
       hatPresses.onReleased()
+      sticks.onReleased()
     }
 
     /**
@@ -759,17 +770,25 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     )
   }
 
-  /** The last stick value JS was told about, so a held reading is logged once and not per repeat. */
-  private var publishedStick: Float? = null
+  /** The last stick reading JS was told about, so a held one is logged once and not per repeat. */
+  private var publishedStick: String? = null
 
-  private fun publishStick(axisY: Float) {
+  private fun publishStick(stick: String, x: Float, y: Float) {
     // A held reading is repeated on purpose; only the change is worth a log line, but every repeat
     // has to reach JS or the scroll stops as soon as the pad goes quiet.
-    if (publishedStick != axisY) {
-      publishedStick = axisY
-      Log.i(LOG_TAG, "stick axisY=$axisY")
+    val line = "$stick x=$x y=$y"
+    if (publishedStick != line) {
+      publishedStick = line
+      Log.i(LOG_TAG, "stick $line")
     }
-    sendEvent("onGamepadStick", mapOf("axisY" to axisY.toDouble()))
+    sendEvent(
+      "onGamepadStick",
+      mapOf(
+        "stick" to stick,
+        "axisX" to x.toDouble(),
+        "axisY" to y.toDouble(),
+      ),
+    )
   }
 
   private inline fun onMain(crossinline block: () -> Unit) {

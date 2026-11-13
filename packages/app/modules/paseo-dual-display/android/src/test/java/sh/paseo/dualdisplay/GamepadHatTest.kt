@@ -2,7 +2,9 @@ package sh.paseo.dualdisplay
 
 import android.view.KeyEvent
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GamepadHatTest {
@@ -207,7 +209,7 @@ class GamepadHatTest {
   @Test
   fun `a window that loses focus releases the direction it was holding`() {
     val released = mutableListOf<String>()
-    val hold = HatHoldPolicy { window -> released.add(window) }
+    val hold = HoldReleasePolicy { window -> released.add(window) }
 
     hold.onWindowFocusChanged("bottom", hasFocus = false)
     // Gaining the focus has nothing to end.
@@ -258,6 +260,31 @@ class GamepadHatTest {
     assertEquals(describe(KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.ACTION_UP), presses.last())
     assertEquals(4, presses.size)
   }
+
+  @Test
+  fun `a device that reports hat axes is remembered, so its dpad keys can be dropped`() {
+    val hat = quietHat()
+    assertFalse(hat.reportsHat(DEVICE_ID))
+
+    hat.onReading("bottom", 1f, 0f, DEVICE_ID, SOURCE)
+
+    assertTrue(hat.reportsHat(DEVICE_ID))
+    // Another pad's d-pad is still its own: only the devices that reported a hat are on the list.
+    assertFalse(hat.reportsHat(DEVICE_ID + 1))
+  }
+
+  @Test
+  fun `a hat at rest still marks its device as one that reports positions`() {
+    val hat = quietHat()
+
+    // The first motion event of a press can be the centred position it started from.
+    hat.onReading("bottom", 0f, 0f, DEVICE_ID, SOURCE)
+
+    assertTrue(hat.reportsHat(DEVICE_ID))
+  }
+
+  /** A hat nobody listens to: these tests are about what it remembers, not what it emits. */
+  private fun quietHat() = GamepadHatPresses(emit = { _, _, _, _, _ -> }, post = { _, _ -> }, cancel = { })
 
   /** The module posts repeats on its main handler; this drives the same rhythm by hand. */
   private class FakeScheduler {

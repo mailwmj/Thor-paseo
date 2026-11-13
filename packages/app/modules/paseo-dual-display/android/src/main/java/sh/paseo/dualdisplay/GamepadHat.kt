@@ -45,6 +45,9 @@ internal object GamepadHat {
  *
  * Both windows share this state for the same reason the stick rhythm is shared: only the focused
  * window receives motion events, so a second state would only duplicate it.
+ *
+ * P2-33 also remembers which devices report the cross as axes: a pad that does both would otherwise
+ * send every direction twice, once as a hat reading and once as a `KEYCODE_DPAD_*` key event.
  */
 internal class GamepadHatPresses(
   private val emit: (keyCode: Int, action: Int, window: String, deviceId: Int, source: Int) -> Unit,
@@ -57,7 +60,12 @@ internal class GamepadHatPresses(
   private var deviceId = 0
   private var eventSource = 0
   private var repeating = false
+  /** Devices that have reported a hat axis; their d-pad key events are the same press twice. */
+  private val hatDevices = mutableSetOf<Int>()
   private val tick: () -> Unit = { repeatLastPress() }
+
+  /** Whether this device's cross arrives as hat axes, so its d-pad key events must not be emitted. */
+  fun reportsHat(deviceId: Int): Boolean = deviceId in hatDevices
 
   private fun repeatLastPress() {
     if (!repeating) return
@@ -75,6 +83,7 @@ internal class GamepadHatPresses(
 
   /** One motion event's hat position, from `window`. */
   fun onReading(window: String, x: Float, y: Float, deviceId: Int, source: Int) {
+    hatDevices.add(deviceId)
     val next = GamepadHat.keyFor(x, y)
     if (next == pressed) {
       if (next == null) return
@@ -133,13 +142,14 @@ internal class GamepadHatPresses(
 }
 
 /**
- * What a window's own state means for the direction it is holding (P2-30 review, blocker).
+ * What a window's own state means for whatever it was holding (P2-30 review, blocker; both sticks
+ * from P2-33).
  *
- * A hat reading arrives only when the hat moves, so a window that has lost focus never reports the
- * one that would end the press. Extracted from the window callback the way `RoutedKeyGate` is, so
- * the rule can be tested without a real `Window`.
+ * A hat reading arrives only when the hat moves, and a stick reading only while it moves, so a
+ * window that has lost focus never reports the one that would end the press. Extracted from the
+ * window callback the way `RoutedKeyGate` is, so the rule can be tested without a real `Window`.
  */
-internal class HatHoldPolicy(private val release: (String) -> Unit) {
+internal class HoldReleasePolicy(private val release: (String) -> Unit) {
   fun onWindowFocusChanged(screen: String, hasFocus: Boolean) {
     if (!hasFocus) release(screen)
   }
