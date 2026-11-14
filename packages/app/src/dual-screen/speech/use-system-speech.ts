@@ -1,5 +1,5 @@
 /**
- * THOR(speech) P2-16: the lower screen's mic, wired to the phone's recognizer.
+ * THOR(speech): the lower screen's mic, wired to the Ling recorder.
  *
  * One hook per input that can receive the words. It registers the box with the session while it is
  * mounted, reports a failed session once with the app's own toast, and hands the press back to the
@@ -20,7 +20,7 @@ import {
 } from "./speech-session";
 
 export interface SystemSpeech {
-  /** The words belong to this surface: the mic starts the recognizer instead of dictation. */
+  /** The words belong to this surface: the mic starts Ling speech instead of dictation. */
   enabled: boolean;
   /** A session is running or finishing; the mic shows the app's recording state. */
   listening: boolean;
@@ -84,8 +84,8 @@ export function useSystemSpeech({
       stopSpeechSession();
       return true;
     }
-    // A press the session could not start (a build without the recognizer) belongs to the caller,
-    // so the mic falls back to what it did before this card.
+    // A press the session could not start belongs to the caller, so the mic falls back to the
+    // caller's existing behavior.
     return startSpeechSession();
   }, [bottomSurface, enabled, inputDisabled, readOnly]);
 
@@ -94,7 +94,7 @@ export function useSystemSpeech({
 
 /**
  * The mic's recording state, whichever pipeline is listening: the app draws one disc for dictation
- * and for the phone's recognizer, so this is the flag the button reads.
+ * and for Ling speech, so this is the flag the button reads.
  */
 export function resolveMicRecording(dictating: boolean, speech: SystemSpeech): boolean {
   return dictating || speech.listening;

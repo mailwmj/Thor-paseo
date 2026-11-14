@@ -83,6 +83,8 @@ export function startSpeech(_options?: SpeechStartOptions): Promise<boolean> {
   return Promise.resolve(false);
 }
 
+export function setLingApiKey(_value: string): void {}
+
 export function stopSpeech(): void {}
 
 export function cancelSpeech(): void {}

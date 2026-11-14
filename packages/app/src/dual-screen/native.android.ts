@@ -41,14 +41,14 @@ interface PaseoDualDisplayNativeModule {
     remove(): void;
   };
   /**
-   * THOR(speech) P2-16: the phone's recognizer behind the lower screen's mic. All three are declared
-   * together with the four speech events, so a build that predates them has none of them (see
-   * `subscribeSpeech`).
+   * THOR(speech): Ling speech behind the lower screen's mic. All three are declared together with
+   * the four speech events, so a build that predates them has none of them (see `subscribeSpeech`).
    */
   startSpeech?(options: SpeechStartOptions): Promise<boolean>;
+  setLingApiKey?(value: string): void;
   stopSpeech?(): void;
   cancelSpeech?(): void;
-  /** Whether the phone has a recognizer; absent on a build that predates the question. */
+  /** Whether this build can create the Ling recorder; absent on an older build. */
   isSpeechAvailable?(): boolean;
   addListener(
     event: "onSpeechPartial",
@@ -147,13 +147,7 @@ export function subscribeKeepAliveTick(handler: () => void): () => void {
   return () => subscription.remove();
 }
 
-/**
- * Whether the mic can record at all: this build declares the recognizer **and** the phone has one.
- *
- * The second half is asked of native: `SpeechRecognizer.isRecognitionAvailable` is false on a phone
- * with no recognizer, and from `P2-16` the mic and a held X would otherwise start a session that can
- * only answer `no-service`. Answering no keeps the mic's pre-P2-16 behaviour on such a phone.
- */
+/** Whether this build can create the local recorder used by the Ling speech path. */
 export function isSpeechSupported(): boolean {
   if (typeof module.startSpeech !== "function") return false;
   const available = module.isSpeechAvailable;
@@ -184,6 +178,11 @@ export function startSpeech(options: SpeechStartOptions = {}): Promise<boolean> 
   const start = module.startSpeech;
   if (!start) return Promise.resolve(false);
   return start.call(module, options);
+}
+
+/** Stores the Ling credential in Android Keystore-backed preferences. */
+export function setLingApiKey(value: string): void {
+  module.setLingApiKey?.(value);
 }
 
 /** Ends the press but keeps the session: the engine still delivers what it already heard. */

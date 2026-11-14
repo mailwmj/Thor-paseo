@@ -116,14 +116,15 @@ export interface BottomImeInset {
 export type DualSnapshotPayload = DualSnapshot;
 
 /**
- * Why the phone's recognizer could not deliver words (P2-16).
+ * Why Ling speech could not deliver words.
  *
- * One code per message the lower screen shows: the engine's own errors, the missing service and the
- * refused permission all have to reach the same toast, and JS must not have to read Android numbers
- * to decide which sentence that is.
+ * One code per message the lower screen shows, so JS does not need to interpret native error
+ * numbers to choose a message.
  */
 export type SpeechErrorCode =
-  /** No recognition service on this device. */
+  /** Ling has not been configured on this device. */
+  | "missing-key"
+  /** Kept for compatibility with older native builds. */
   | "no-service"
   /** `RECORD_AUDIO` was refused. */
   | "permission-denied"

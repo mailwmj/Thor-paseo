@@ -102,7 +102,7 @@ Windows 上的环境准备、编译和调试都走这几个受版本管理的脚
 
 本机特有的值（mise 数据目录、`HOME`、`GRADLE_USER_HOME`）放在**被 git 忽略**的 `scripts/thor/local.ps1`，变量清单见受跟踪的 `local.example.ps1`；被跟踪的文件里不写任何本机路径。增量编译的 stamp 在 `scripts/thor/.state/build-stamp.json`，同样不提交。
 
-开关关闭的对照包用 `build-poc.ps1 -NoDual`（不设 `EXPO_PUBLIC_THOR_DUAL`），验收前必须核对设备上的包：
+本仓库只构建双屏版本，`EXPO_PUBLIC_THOR_DUAL=1` 由 Thor 构建脚本固定设置；验收前必须核对设备上的包：
 `adb.ps1 shell "sha256sum $(pm path sh.paseo.debug | sed s/package://)"`，签名校验失败时 `install -r` 只会留下旧包，
 看起来像"开关没生效"。
 
@@ -208,11 +208,11 @@ Thor 双屏版用一条命令构建，固定 `APP_VARIANT=development`（包名 
 .\scripts\thor\dev-loop.ps1
 ```
 
-产物都在 `artifacts/paseo-dogfood-arm64.apk`（`dev-loop.ps1` 装的是 debug 版，不覆盖它），脚本结束时会打印路径、大小、sha256 和当前提交号。`EXPO_PUBLIC_THOR_DUAL` 在打包时内联：不设这个变量编出的 APK 与上游行为一致，`src/dual-screen/` 下的模块和原生模块的 Activity 回调都不会被求值或注册，logcat 里也不会出现 `PaseoDual`。
+产物都在 `artifacts/paseo-dogfood-arm64.apk`（`dev-loop.ps1` 装的是 debug 版，不覆盖它），脚本结束时会打印路径、大小、sha256 和当前提交号。Thor 仓库固定构建双屏 APK，`src/dual-screen/` 下的模块和原生模块的 Activity 回调都会随包启用。
 
 **切换 variant 前必须先删掉 `packages/app/android`**，否则 prebuild 残留的旧包名不会更新。`build-poc.ps1` 和 `build-fast.ps1` 会先读生成工程里的 `applicationId`，不一致时直接报错并给出该跑的命令（`npm run android:clear --workspace=@getpaseo/app`），不会在错误的工程上编下去。
 
-`EXPO_PUBLIC_*` 是在打包时由 Babel 内联的，**改动这个变量后必须清 Metro 缓存**（`<临时目录>/metro-cache`），否则会编出沿用旧内联值、依旧带双屏的包。`build-poc.ps1` 每次都清；`build-fast.ps1` 在发现 `EXPO_PUBLIC_THOR_DUAL` 的值和上次不同时自动清，并删掉上一次的 JS 产物强制重打。
+`EXPO_PUBLIC_THOR_DUAL=1` 是在打包时由 Babel 内联的。构建脚本每次都固定设置它；`build-poc.ps1` 每次清 Metro 缓存，`build-fast.ps1` 通过 stamp 判断缓存是否需要清理，并在需要时删除旧的 JS 产物强制重打。
 
 验包名（APK 已装上设备时最省事）：
 

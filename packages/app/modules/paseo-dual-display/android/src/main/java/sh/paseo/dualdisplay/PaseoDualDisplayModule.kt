@@ -47,8 +47,8 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   private var fallbackHostClassName: String? = null
   /** The keep-alive service is up, so backgrounding may need the tick below. */
   private var keepAliveServiceRunning = false
-  /** The phone's recognizer behind the lower screen's mic; created on the first press (P2-16). */
-  private var speech: SpeechRecognition? = null
+  /** Ling recorder behind the lower screen's mic; created on the first press. */
+  private var speech: LingSpeechRecognition? = null
   private var speechGeneration = 0
   /** Whether the keep-alive tick is currently posted; see updateKeepAliveTick(). */
   private var keepAliveTicking = false
@@ -180,8 +180,8 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
       "onDualSnapshot",
       // A nudge for JS while its host is paused; see updateKeepAliveTick().
       "onKeepAliveTick",
-      // THOR(speech) P2-16: the phone's recognizer words arrive as they are heard, then once final,
-      // and every session ends with `onSpeechEnd`.
+      // THOR(speech): Ling words arrive as they are heard, then once final, and every session ends
+      // with `onSpeechEnd`.
       "onSpeechPartial",
       "onSpeechResult",
       "onSpeechError",
@@ -225,9 +225,9 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
       }
       Unit
     }
-    // THOR(speech) P2-16: the lower screen's mic and a held X both use the system recognizer. The
-    // answer tells JS whether the press started anything; every failure also arrives as
-    // `onSpeechError`, because a permission prompt answers long after the press.
+    // THOR(speech): the lower screen's mic and a held X both use the Ling recorder. The answer tells
+    // JS whether the press started anything; every failure also arrives as `onSpeechError`, because
+    // a permission prompt answers long after the press.
     AsyncFunction("startSpeech") { options: Map<String, Any?>, promise: Promise ->
       onMain { startSpeech(options["locale"] as? String, promise) }
     }
@@ -242,12 +242,14 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
       }
       Unit
     }
-    // THOR(speech): whether this device has a recognizer at all, asked before the mic or a held X
-    // starts anything. Without it the first press after install is the only way to learn that the
-    // phone has none, and the mic looks broken instead of absent. Reading the package manager
-    // touches no window, so it runs on the calling thread like the other fact reads.
+    // THOR(speech): whether this device can create the native recorder. A missing Ling key is
+    // reported by startSpeech so the UI can explain configuration instead of silently falling back.
     Function("isSpeechAvailable") {
-      reactContext()?.let(SpeechRecognitionSupport::isAvailable) ?: false
+      reactContext()?.let(LingSpeechRecognition::isAvailable) ?: false
+    }
+    Function("setLingApiKey") { value: String ->
+      appContext.reactContext?.let { LingKeyStore(it).save(value) }
+      Unit
     }
     // Nothing is registered on creation: the build switch lives in JS, so the activity callbacks,
     // the display listener and the window key wrappers start only when JS calls enable(). That is
@@ -524,11 +526,11 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   }
 
   /**
-   * THOR(speech) P2-16: the press that asks the phone for words.
+   * THOR(speech): the press that records a Ling segment stream.
    *
-   * Three things can refuse it — no recognition service, a refused `RECORD_AUDIO`, no permissions
-   * module — and each one answers with a code, because the press itself has no error of its own. The
-   * permission is asked for here the first time and remembered by the system afterwards.
+   * A refused `RECORD_AUDIO` and a missing permissions module answer with a code, because the press
+   * itself has no error of its own. The permission is asked for here the first time and remembered
+   * by the system afterwards.
    */
   private fun startSpeech(locale: String?, promise: Promise) {
     val generation = ++speechGeneration
@@ -538,14 +540,8 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
       promise.resolve(false)
       return
     }
-    if (!SpeechRecognitionSupport.isAvailable(context)) {
-      Log.w(LOG_TAG, "speech start refused reason=no-service")
-      speechError(SpeechRecognitionSupport.NO_SERVICE, "no-recognition-service")
-      promise.resolve(false)
-      return
-    }
     if (hasRecordAudio(context)) {
-      promise.resolve(startRecognizer(locale))
+      promise.resolve(startRecognizer())
       return
     }
     val permissions = appContext.permissions
@@ -567,7 +563,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
             result[Manifest.permission.RECORD_AUDIO]?.status == PermissionsStatus.GRANTED
           Log.i(LOG_TAG, "speech permission granted=$granted")
           if (granted) {
-            promise.resolve(startRecognizer(locale))
+            promise.resolve(startRecognizer())
           } else {
             speechError(SpeechRecognitionSupport.PERMISSION_DENIED, "record-audio-denied")
             promise.resolve(false)
@@ -578,10 +574,10 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     )
   }
 
-  private fun startRecognizer(locale: String?): Boolean {
+  private fun startRecognizer(): Boolean {
     val context = appContext.reactContext ?: return false
-    val current = speech ?: SpeechRecognition(context, speechHandlers).also { speech = it }
-    return current.start(locale)
+    val current = speech ?: LingSpeechRecognition(context, speechHandlers).also { speech = it }
+    return current.start()
   }
 
   private fun hasRecordAudio(context: Context): Boolean =
@@ -600,7 +596,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     speech?.cancel()
   }
 
-  private val speechHandlers = object : SpeechRecognition.Handlers {
+  private val speechHandlers = object : LingSpeechRecognition.Handlers {
     override fun partial(text: String) {
       sendEvent("onSpeechPartial", mapOf("text" to text))
     }
