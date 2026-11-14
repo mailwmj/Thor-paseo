@@ -124,7 +124,7 @@ input
 | R1     | 下一个需要处理的 agent 对话                                         |
 | L2     | 上一个 workspace                                                    |
 | R2     | 下一个 workspace                                                    |
-| Select | 打开 workspace 选择器                                               |
+| Select | 上屏切回上一个标签                                                  |
 | B      | 返回当前进入来源；输入框打开时先关闭输入状态                        |
 | Y      | 短按聚焦输入框；按住说话，松开停止；无输入区的页面恢复被隐藏的 dock |
 | X      | 把当前行或当前对话搬到上屏（P2-33）                                 |
@@ -208,7 +208,7 @@ B 不能统一返回 `input`，否则用户从项目列表进入对话后会失�
 
 - L1/R1 切换待处理对话；
 - B 返回来源页面；
-- Select 切换 workspace；
+- L2/R2 切换 workspace；Select 切回上屏上一个标签；
 - Y 聚焦输入框或按住说话；
 - A 激活当前焦点目标。
 
@@ -234,35 +234,13 @@ B 不能统一返回 `input`，否则用户从项目列表进入对话后会失�
 - 选择 workspace 后明确提示“打开最近对话”；
 - 多 agent workspace 不得静默选择一个用户看不到的 agent。
 
-## workspace 选择器
+## Select 与 workspace 切换
 
-Select 打开轻量 workspace 选择器。它不改变当前页面，只有 A 确认后才切换。
+Select 保持 P2-33 的"上屏切回上一个标签"，不做 workspace 选择器（用户 11-14 定）。
 
-排序：
-
-1. 有待回答或待审批；
-2. 有失败；
-3. 有未查看结果；
-4. 有运行中的 agent；
-5. 最近使用。
-
-每行至少显示：
-
-- 项目名；
-- workspace / branch 名；
-- 待处理数量；
-- 当前运行数量。
-
-```text
-harbor-web / feature-pier-hooks
-2 个待处理 · 1 个运行中
-```
-
-切换 workspace 后：
-
-- 默认进入该 workspace 的 `input` 提醒列表；
-- 如果没有提醒，进入该 workspace 的项目或状态视图；
-- 不要自动打开一个任意 agent。
+- 需要用户的 agent 由 L1/R1 跨 workspace 直达：提醒集合覆盖所有 workspace，选择器按"待处理"排序带来的好处已经有了。
+- 切到某个特定 workspace 用 L2/R2，或在 `projects` 页选。
+- 看产物时常在对话和预览、浏览器、终端标签之间来回，Select 让这一步只按一次。
 
 ## 状态和提醒的边界
 
@@ -319,8 +297,7 @@ harbor-web / feature-pier-hooks
 
 1. 明确 projects 行按 A 的行为。
 2. 多 agent workspace 增加 agent 选择层，或显示明确的最近对话确认。
-3. 增加 Select workspace 选择器。
-4. 切换 workspace 后默认回到该 workspace 的提醒列表。
+3. 验证 L2/R2 切换 workspace 后上屏和下屏页面一致。
 
 ### 第四阶段：语音闭环和设备验收
 
@@ -362,8 +339,8 @@ harbor-web / feature-pier-hooks
 9. 按 R1 切换到下一个待处理对话。
 10. 按 B 返回提醒列表。
 11. 确认焦点恢复到合理位置。
-12. 通过 Select 切换到另一个 workspace。
-13. 确认切换后进入目标 workspace 的提醒列表。
+12. 按 R2 切换到另一个 workspace。
+13. 确认上屏切到目标 workspace；打开一个预览标签后按 Select，确认上屏切回对话标签。
 14. 完成问题卡和审批卡各一轮。
 15. 确认待处理数量、焦点和页面返回路径正确。
 
@@ -373,7 +350,7 @@ harbor-web / feature-pier-hooks
 
 - 用户可以不触屏打开任意可见或滚动后出现的提醒对话；
 - 用户可以在同一 workspace 内跳到下一个需要处理的 agent；
-- 用户可以在 workspace 之间切换并进入正确的待处理列表；
+- 用户可以用 L2/R2 在 workspace 之间切换；
 - 用户可以用语音输入并用实体键确认发送；
 - 问题、审批、输入框和正文滚动不会破坏全局返回和切换；
 - 已完成或已处理的 agent 不会阻塞真正需要用户操作的 agent；
