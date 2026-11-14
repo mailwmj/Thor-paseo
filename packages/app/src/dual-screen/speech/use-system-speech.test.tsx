@@ -3,6 +3,7 @@
  */
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { useBottomApprovalStore } from "../console/approval/bottom-approval-store";
 
 /**
  * The hook decides one thing: whose press the mic is. A realtime call already holds the microphone,
@@ -13,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   listening: false,
   startResult: true,
   startCalls: 0,
+  startOptions: null as { allowCurrentApproval?: boolean } | null,
   stopCalls: 0,
   locked: false,
   unregisterCalls: 0,
@@ -26,6 +28,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("./speech-session", () => ({
   isSpeechListening: () => mocks.listening,
+  isSpeechRecording: () => mocks.listening,
   isSpeechInputLocked: () => mocks.locked,
   subscribeSpeechListening: () => () => {},
   registerSpeechSink: (
@@ -38,8 +41,10 @@ vi.mock("./speech-session", () => ({
       mocks.sink = null;
     };
   },
-  startSpeechSession: () => {
+  activateSpeechSink: () => {},
+  startSpeechSession: (options: { allowCurrentApproval?: boolean }) => {
     mocks.startCalls += 1;
+    mocks.startOptions = options;
     return mocks.startResult;
   },
   stopSpeechSession: () => {
@@ -84,11 +89,13 @@ afterEach(() => {
   mocks.listening = false;
   mocks.startResult = true;
   mocks.startCalls = 0;
+  mocks.startOptions = null;
   mocks.stopCalls = 0;
   mocks.locked = false;
   mocks.unregisterCalls = 0;
   mocks.sink = null;
   mocks.toastError.mockClear();
+  useBottomApprovalStore.getState().publish(null);
 });
 
 describe("system speech on the lower screen's mic", () => {
@@ -117,10 +124,10 @@ describe("system speech on the lower screen's mic", () => {
     expect(mocks.startCalls).toBe(0);
   });
 
-  it("leaves the press to dictation when no session could start", () => {
+  it("does not fall back to a second dictation when no session could start", () => {
     mocks.startResult = false;
     const { result } = mic({});
-    expect(result.current.press()).toBe(false);
+    expect(result.current.press()).toBe(true);
   });
 
   it("stays out of the way on a read-only or upper box", () => {
@@ -156,6 +163,24 @@ describe("system speech on the lower screen's mic", () => {
     mocks.locked = true;
     expect(result.current.press()).toBe(true);
     expect(mocks.startCalls).toBe(0);
+  });
+
+  it("starts Ling from the composer mic while a question is visible", () => {
+    const { result } = mic({});
+    mocks.locked = true;
+    useBottomApprovalStore.setState({ current: { item: {} as never, position: 1, total: 1 } });
+    expect(result.current.press()).toBe(true);
+    expect(mocks.startCalls).toBe(1);
+    expect(mocks.startOptions).toEqual({ allowCurrentApproval: true });
+  });
+
+  it("does not fall back to another recording path when a question's mic cannot start", () => {
+    const { result } = mic({});
+    mocks.locked = true;
+    mocks.startResult = false;
+    useBottomApprovalStore.setState({ current: { item: {} as never, position: 1, total: 1 } });
+    expect(result.current.press()).toBe(true);
+    expect(mocks.startCalls).toBe(1);
   });
 
   it("reports one toast per failed session", () => {

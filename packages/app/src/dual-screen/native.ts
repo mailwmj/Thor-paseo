@@ -70,7 +70,7 @@ export function subscribeKeepAliveTick(_handler: () => void): () => void {
   return () => {};
 }
 
-/** No phone recognizer outside Android, so the mic keeps whatever dictation the upstream offers. */
+/** Ling dictation is currently available only on Android. */
 export function isSpeechSupported(): boolean {
   return false;
 }
@@ -83,7 +83,13 @@ export function startSpeech(_options?: SpeechStartOptions): Promise<boolean> {
   return Promise.resolve(false);
 }
 
-export function setLingApiKey(_value: string): void {}
+export function hasLingKey(): boolean {
+  return false;
+}
+
+export function setLingKey(_value: string): void {
+  throw new Error("Ling speech requires Android.");
+}
 
 export function stopSpeech(): void {}
 

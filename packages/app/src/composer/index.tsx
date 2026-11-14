@@ -117,11 +117,7 @@ import {
   executePluginClientSlashCommand,
   resolvePluginClientSlashCommand,
 } from "@/plugins/client-slash-commands/model";
-import {
-  useHostRuntimeAgentDirectoryStatus,
-  useHostRuntimeClient,
-  useHostRuntimeIsConnected,
-} from "@/runtime/host-runtime";
+import { useHostRuntimeClient, useHostRuntimeIsConnected } from "@/runtime/host-runtime";
 import {
   deleteAttachments,
   persistAttachmentFromBlob,
@@ -148,7 +144,11 @@ import { useAppSettings } from "@/hooks/use-settings";
 import { RenderProfile } from "@/utils/render-profiler";
 import { AfterPaintPublication } from "@/composer/after-paint-publication";
 import { isWeb, isNative } from "@/constants/platform";
-import { resolveOverlayCompactLayout, runWithPickerFocus } from "@/dual-overlays";
+import {
+  resolveOverlayCompactLayout,
+  runWithPickerFocus,
+  useSpeechListening,
+} from "@/dual-overlays";
 import type { ForgeSearchItem } from "@getpaseo/protocol/messages";
 import type {
   AttachmentMetadata,
@@ -176,7 +176,6 @@ import {
 } from "@/components/attachment-pill";
 import { AttachmentLightbox, type ImageLightboxSource } from "@/components/attachment-lightbox";
 import { openExternalUrl } from "@/utils/open-external-url";
-import { useIsDictationReady } from "@/hooks/use-is-dictation-ready";
 import { useForgeSearchQuery } from "@/git/use-forge-search-query";
 import { useCheckoutStatusQuery } from "@/git/use-status-query";
 import { useCheckoutPrStatusQuery } from "@/git/use-pr-status-query";
@@ -1356,18 +1355,12 @@ function ComposerContentImpl({
   const { t } = useTranslation();
   const client = useHostRuntimeClient(serverId);
   const isConnected = useHostRuntimeIsConnected(serverId);
-  const agentDirectoryStatus = useHostRuntimeAgentDirectoryStatus(serverId);
   const toast = useToast();
   const toastErrorRef = useRef(toast.error);
   toastErrorRef.current = toast.error;
   const voice = useVoiceOptional();
   const voiceToggleKeys = useShortcutKeys("voice-toggle");
   const agentInterruptKeys = useShortcutKeys("agent-interrupt");
-  const isDictationReady = useIsDictationReady({
-    serverId,
-    isConnected,
-    agentDirectoryStatus,
-  });
 
   const { settings: appSettings } = useAppSettings();
 
@@ -2202,13 +2195,18 @@ function ComposerContentImpl({
 
   // THOR(ux-v2 R-01): the lower screen's resting dock is the same one-line shape a request card
   // forces; the only difference is what decides it.
-  const oneLineDock = resolveOneLineDock({
+  const requestedOneLineDock = resolveOneLineDock({
     forced: singleLine,
     collapseWhenIdle,
     inputFocused: isMessageInputFocused,
     hasText,
     attachmentCount: selectedAttachments.length,
   });
+  // Keep the held microphone mounted while the IME closes or recognized text changes the draft.
+  const speechListening = useSpeechListening();
+  const heldDockShape = useRef(requestedOneLineDock);
+  if (!speechListening) heldDockShape.current = requestedOneLineDock;
+  const oneLineDock = heldDockShape.current;
 
   // An open autocomplete owns the arrows; otherwise they may recall sent messages.
   const handleCommandKeyPress = useCallback(
@@ -2715,7 +2713,6 @@ function ComposerContentImpl({
                   onAddImages={addImages}
                   onPasteImages={handleNativePasteImages}
                   client={client}
-                  isReadyForDictation={isDictationReady}
                   placeholder={messagePlaceholder}
                   autoFocus={messageInputAutoFocus}
                   autoFocusKey={`${serverId}:${agentId}:${autoFocusKey ?? ""}`}

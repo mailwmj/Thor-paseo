@@ -51,7 +51,10 @@ export function ThorKeyHost() {
     // what X meant. It is created with the subscriber, so a pressed Y cannot outlive the host that
     // tracks it.
     const pressHold = createYHold({
-      speech: { start: startSpeechSession, stop: stopSpeechSession },
+      speech: {
+        start: () => startSpeechSession({ allowCurrentApproval: true }),
+        stop: stopSpeechSession,
+      },
       readContext: readThorKeyContext,
     });
     // THOR(ux-11 C): A's hold is the focused row's menu. Same lifetime, same reader: the row that

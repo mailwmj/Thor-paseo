@@ -1,4 +1,5 @@
 import { Alert } from "@/components/ui/alert";
+import { useSystemSpeech } from "@/dual-overlays";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { ScrollView } from "@/components/ui/scroll-view";
 import { useFocusScroll } from "@/components/ui/focus-scroll";
@@ -21,6 +22,7 @@ import {
   type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  type TextInputSelectionChangeEventData,
   type PressableStateCallbackType,
 } from "react-native";
 import { StyleSheet, useUnistyles } from "react-native-unistyles";
@@ -462,6 +464,7 @@ interface QuestionOtherInputProps {
   isResponding: boolean;
   onChange: (qIndex: number, text: string) => void;
   onSubmit: () => void;
+  takeover: boolean;
 }
 
 function questionInputKey(readOnly: boolean, index: number, text: string): string {
@@ -477,8 +480,26 @@ function QuestionOtherInput({
   isResponding,
   onChange,
   onSubmit,
+  takeover,
 }: QuestionOtherInputProps) {
   const { theme } = useUnistyles();
+  const caretRef = useRef(value.length);
+  const speech = useSystemSpeech({
+    bottomSurface: takeover,
+    readOnly: isResponding,
+    read: () => ({ text: inputRef.current?.getText() ?? value, caret: caretRef.current }),
+    write: (text, caret) => {
+      caretRef.current = caret;
+      inputRef.current?.replaceText(text, { start: caret, end: caret });
+      onChange(qIndex, text);
+    },
+  });
+  const handleSelectionChange = useCallback(
+    (event: NativeSyntheticEvent<TextInputSelectionChangeEventData>) => {
+      caretRef.current = event.nativeEvent.selection.start;
+    },
+    [],
+  );
   const handleChange = useCallback(
     (text: string) => {
       onChange(qIndex, text);
@@ -514,6 +535,8 @@ function QuestionOtherInput({
       placeholderTextColor={theme.colors.foregroundMuted}
       initialValue={value}
       onChangeText={handleChange}
+      onFocus={speech.activate}
+      onSelectionChange={handleSelectionChange}
       onSubmitEditing={onSubmit}
       editable={!isResponding}
       blurOnSubmit={false}
@@ -938,6 +961,7 @@ function QuestionAnswers({
               isResponding={view.isInteractionLocked}
               onChange={view.onChangeOtherText}
               onSubmit={view.onPrimaryAction}
+              takeover={takeover}
             />,
           )
         : null}

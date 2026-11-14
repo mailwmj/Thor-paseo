@@ -41,15 +41,16 @@ interface PaseoDualDisplayNativeModule {
     remove(): void;
   };
   /**
-   * THOR(speech): Ling speech behind the lower screen's mic. All three are declared together with
+   * THOR(speech): Ling speech behind the lower screen's mic. All methods are declared together with
    * the four speech events, so a build that predates them has none of them (see `subscribeSpeech`).
    */
   startSpeech?(options: SpeechStartOptions): Promise<boolean>;
-  setLingApiKey?(value: string): void;
+  hasLingKey?(): boolean;
+  setLingKey?(value: string): void;
   stopSpeech?(): void;
   cancelSpeech?(): void;
   /** Whether this build can create the Ling recorder; absent on an older build. */
-  isSpeechAvailable?(): boolean;
+  isLingSpeechAvailable?(): boolean;
   addListener(
     event: "onSpeechPartial",
     handler: (event: SpeechPartialEvent) => void,
@@ -150,7 +151,7 @@ export function subscribeKeepAliveTick(handler: () => void): () => void {
 /** Whether this build can create the local recorder used by the Ling speech path. */
 export function isSpeechSupported(): boolean {
   if (typeof module.startSpeech !== "function") return false;
-  const available = module.isSpeechAvailable;
+  const available = module.isLingSpeechAvailable;
   if (typeof available !== "function") return false;
   return available.call(module);
 }
@@ -176,13 +177,18 @@ export function subscribeSpeech(handlers: SpeechHandlers): () => void {
 /** Resolves whether a session started; failures arrive as `onSpeechError`, not as a rejection. */
 export function startSpeech(options: SpeechStartOptions = {}): Promise<boolean> {
   const start = module.startSpeech;
-  if (!start) return Promise.resolve(false);
+  if (!start || !isSpeechSupported()) return Promise.resolve(false);
   return start.call(module, options);
 }
 
+export function hasLingKey(): boolean {
+  return module.hasLingKey?.() ?? false;
+}
+
 /** Stores the Ling credential in Android Keystore-backed preferences. */
-export function setLingApiKey(value: string): void {
-  module.setLingApiKey?.(value);
+export function setLingKey(value: string): void {
+  if (!module.setLingKey) throw new Error("Ling speech requires a newer Android build.");
+  module.setLingKey(value);
 }
 
 /** Ends the press but keeps the session: the engine still delivers what it already heard. */

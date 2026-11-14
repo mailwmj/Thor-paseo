@@ -1,8 +1,45 @@
-CLAUDE.md
+# Thor-paseo agent instructions
 
-## Android / 真机工作流
+## Scope
 
-- 涉及 Android 编译、安装、运行或真机验证时，先阅读 [docs/thor/BUILD.md](docs/thor/BUILD.md)。
-- 执行构建前，在当前 PowerShell 会话加载仓库工具链：`. .\scripts\thor\env.ps1`。该脚本通过 mise 设置 `JAVA_HOME`、`ANDROID_HOME`、Gradle 缓存和 `adb` PATH；不要根据当前 shell 的 `java` 或 `adb` 探测结果直接判断工具链缺失。
-- 加载后先验证 `java -version` 和 `adb devices`；确认设备在线后再执行 `npm run android:development --workspace=@getpaseo/app`、`scripts/thor/build-fast.ps1` 或其他 Android 命令。
-- 真机构建的完成条件包括：Gradle 成功、APK 已安装、应用已启动，并取得设备侧验证结果；不能把 `prebuild` 或 Gradle 启动视为完成。
+- This repository ships the Thor dual-screen Android build. Treat `EXPO_PUBLIC_THOR_DUAL=1` and the dual-display implementation as the product baseline.
+- Voice input is Ling-only. Keep Ling recording, WAV/AAC conversion, segmented upload, SSE recognition, focus routing, and the settings API-key flow. Preserve WeChat IME voice recognition as the device input method.
+- Paseo's original dictation providers, Android `SpeechRecognizer`, OpenAI/local speech-provider settings, and single-screen packaging are outside the product scope.
+
+## Before changing code
+
+- Read `CLAUDE.md` and the relevant `docs/thor/` document. For Android build, installation, or device work, read `docs/thor/BUILD.md` first.
+- Check `git status --short --branch` and preserve existing user changes. Do not clean, reset, or overwrite `.thor-tmp/`, `thor-results/`, or other unrelated work.
+- Search with `rg` and enumerate with `rg --files`.
+
+## Windows and Thor commands
+
+- Use the current PowerShell 7 session. Load the repository toolchain before Android work:
+
+  ```powershell
+  . .\scripts\thor\env.ps1
+  .\scripts\thor\adb.ps1 devices
+  ```
+
+- Use the repository wrappers so mise selects Java, Android SDK, Gradle, Node, and `adb`:
+
+  ```powershell
+  .\scripts\thor\build-fast.ps1 -Full
+  .\scripts\thor\adb.ps1 install -r artifacts\paseo-dogfood-arm64.apk
+  .\scripts\thor\adb.ps1 shell am start -n sh.paseo.debug/.MainActivity
+  ```
+
+- Do not infer a missing toolchain from an unprepared shell. Verify the device is listed before installing or running the APK.
+
+## Validation
+
+- A code change is complete only after the relevant typecheck, focused tests or lint, and any applicable Android build pass.
+- For device work, verify all of: Gradle success, APK path and SHA-256, successful install, app launch, both display surfaces, and the user-visible behavior.
+- Check that the installed package is `sh.paseo.debug` and that the APK contains the current source change; an `install -r` success alone is insufficient.
+- For Ling changes, verify the settings path `设置 → 主机 → <host> → 语音`, Ling API-key save/clear behavior, and the microphone interaction on the bottom screen.
+
+## Git
+
+- Keep `main` as the latest integrated product branch. Stage only the intended Ling and dual-screen changes.
+- Do not commit generated artifacts or device captures under `.thor-tmp/` or `thor-results/` unless the task explicitly requests them.
+- Before claiming completion, recheck `git status`, review the staged diff, and report tests, build, device package, and remaining limitations.

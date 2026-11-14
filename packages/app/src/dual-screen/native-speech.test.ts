@@ -37,7 +37,8 @@ function installModule() {
   Object.assign(mocks.module, {
     addListener,
     startSpeech: vi.fn(async () => true),
-    isSpeechAvailable: () => true,
+    isLingSpeechAvailable: () => true,
+    hasLingKey: () => false,
   });
 }
 
@@ -98,7 +99,7 @@ describe("speech native contract", () => {
     // GATE-G: the build declares the recognizer, the device has none. Starting a session there would
     // only produce a `no-service` toast, so the mic keeps the behaviour it had before the card.
     installModule();
-    mocks.module.isSpeechAvailable = () => false;
+    mocks.module.isLingSpeechAvailable = () => false;
     const native = await loadNative();
 
     expect(native.isSpeechSupported()).toBe(false);
@@ -118,5 +119,14 @@ describe("speech native contract", () => {
     // The release calls must not throw either: native without speech has nothing to stop.
     expect(() => native.stopSpeech()).not.toThrow();
     expect(() => native.cancelSpeech()).not.toThrow();
+  });
+
+  it("does not start the old system recognizer on a pre-Ling build", async () => {
+    installModule();
+    delete mocks.module.isLingSpeechAvailable;
+    const native = await loadNative();
+    expect(native.isSpeechSupported()).toBe(false);
+    await expect(native.startSpeech()).resolves.toBe(false);
+    expect(mocks.module.startSpeech).not.toHaveBeenCalled();
   });
 });

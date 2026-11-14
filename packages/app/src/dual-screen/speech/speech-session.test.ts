@@ -17,6 +17,11 @@ const mocks = vi.hoisted(() => ({
   cancel: 0,
 }));
 
+vi.mock("expo-haptics", () => ({
+  ImpactFeedbackStyle: { Light: "light" },
+  impactAsync: vi.fn(),
+}));
+
 vi.mock("../native", () => ({
   isSpeechSupported: () => mocks.supported,
   subscribeSpeech: (handlers: SpeechHandlers) => {
@@ -39,7 +44,9 @@ vi.mock("../native", () => ({
 
 import {
   cancelSpeechSession,
+  activateSpeechSink,
   isSpeechListening,
+  isSpeechRecording,
   registerSpeechSink,
   startSpeechSession,
   stopSpeechSession,
@@ -56,20 +63,19 @@ function engine(): SpeechHandlers {
 function createBox(text: string, caret = text.length) {
   let state = { text, caret };
   const errors: SpeechErrorCode[] = [];
-  const unregister = registerSpeechSink(
-    {
-      read: () => state,
-      write: (next, nextCaret) => {
-        state = { text: next, caret: nextCaret };
-      },
+  const sink = {
+    read: () => state,
+    write: (next: string, nextCaret: number) => {
+      state = { text: next, caret: nextCaret };
     },
-    (code) => errors.push(code),
-  );
+  };
+  const unregister = registerSpeechSink(sink, (code) => errors.push(code));
   boxes.push(unregister);
   return {
     read: () => state,
     errors,
     unregister,
+    activate: () => activateSpeechSink(sink),
     /** The user typing in the box: the session has to treat this text as theirs. */
     type: (nextText: string, nextCaret: number) => {
       state = { text: nextText, caret: nextCaret };
@@ -100,6 +106,70 @@ async function settle(): Promise<void> {
 }
 
 describe("speech session", () => {
+  it("stops showing recording on release while the final result is pending", () => {
+    createBox("");
+    expect(startSpeechSession()).toBe(true);
+    expect(isSpeechRecording()).toBe(true);
+    stopSpeechSession();
+    expect(isSpeechRecording()).toBe(false);
+    expect(isSpeechListening()).toBe(true);
+    engine().onEnd();
+    expect(isSpeechListening()).toBe(false);
+  });
+
+  it("writes to the last focused mounted editor, not a different visible editor", () => {
+    const composer = createBox("draft: ");
+    const question = createBox("answer: ");
+    composer.activate();
+    expect(startSpeechSession()).toBe(true);
+    engine().onResult({ text: "chat" });
+    engine().onEnd();
+    expect(composer.read().text).toBe("draft: chat");
+    expect(question.read().text).toBe("answer: ");
+    question.activate();
+    expect(startSpeechSession()).toBe(true);
+    engine().onPartial({ text: "hel" });
+    engine().onPartial({ text: "hello" });
+    engine().onResult({ text: "hello" });
+    engine().onEnd();
+    expect(question.read().text).toBe("answer: hello");
+    expect(composer.read().text).toBe("draft: chat");
+  });
+  it("allows an explicit mic press in the composer while a question card is visible", () => {
+    const box = createBox("draft: ");
+    useBottomApprovalStore.setState({ current: { item: {} as never, position: 1, total: 1 } });
+    thorFocus.openTrap("question");
+    expect(startSpeechSession({ allowCurrentApproval: true })).toBe(true);
+    engine().onResult({ text: "hello" });
+    expect(box.read().text).toBe("draft: hello");
+    engine().onEnd();
+  });
+
+  it("cancels speech started under a question if another modal opens", () => {
+    createBox("");
+    useBottomApprovalStore.setState({ current: { item: {} as never, position: 1, total: 1 } });
+    thorFocus.openTrap("question");
+    expect(startSpeechSession({ allowCurrentApproval: true })).toBe(true);
+    thorFocus.openTrap("modal");
+    expect(mocks.cancel).toBe(1);
+    expect(isSpeechListening()).toBe(false);
+    expect(startSpeechSession({ allowCurrentApproval: true })).toBe(false);
+  });
+
+  it("cancels speech when the question that was visible changes", () => {
+    createBox("");
+    useBottomApprovalStore.setState({
+      current: { item: { key: "first" } as never, position: 1, total: 1 },
+    });
+    thorFocus.openTrap("question");
+    expect(startSpeechSession({ allowCurrentApproval: true })).toBe(true);
+    useBottomApprovalStore.setState({
+      current: { item: { key: "second" } as never, position: 1, total: 1 },
+    });
+    expect(mocks.cancel).toBe(1);
+    expect(isSpeechListening()).toBe(false);
+  });
+
   it("cancels immediately on a focus trap and ignores late recognition", () => {
     const box = createBox("before");
     expect(startSpeechSession()).toBe(true);
@@ -155,11 +225,12 @@ describe("speech session", () => {
     box.unregister();
   });
 
-  it("starts and stops with the press without touching the text", () => {
+  it("starts and stops with the press without touching the text", async () => {
     const box = createBox("hello", 5);
     startSpeechSession();
     stopSpeechSession();
     expect(mocks.start).toBe(1);
+    await settle();
     expect(mocks.stop).toBe(1);
     expect(box.read()).toStrictEqual({ text: "hello", caret: 5 });
     engine().onEnd();

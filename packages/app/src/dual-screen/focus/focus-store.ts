@@ -512,16 +512,16 @@ export function createThorFocusStore() {
 
     /** A trap scope mounted; `move` reads it, and so does the key table. */
     openTrap(trapId: string) {
-      const hadTrap = traps.size > 0;
+      const previousSize = traps.size;
       traps.add(trapId);
-      if (!hadTrap && traps.size > 0) trapListeners.forEach((listener) => listener());
+      if (traps.size !== previousSize) trapListeners.forEach((listener) => listener());
     },
 
     /** The trap scope unmounted, so the cross may leave the card again. */
     closeTrap(trapId: string) {
-      const hadTrap = traps.size > 0;
+      const previousSize = traps.size;
       traps.delete(trapId);
-      if (hadTrap && traps.size === 0) trapListeners.forEach((listener) => listener());
+      if (traps.size !== previousSize) trapListeners.forEach((listener) => listener());
     },
 
     subscribeTrap(listener: () => void) {
@@ -533,6 +533,7 @@ export function createThorFocusStore() {
 
     /** Whether a card or a sheet holds the cross right now. Read at press time, never from a render. */
     hasTrap: () => traps.size > 0,
+    trapCount: () => traps.size,
 
     /** A. Runs the focused element's own action; a segment's action selects its tab. */
     activate() {

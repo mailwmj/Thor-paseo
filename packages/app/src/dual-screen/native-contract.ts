@@ -147,6 +147,8 @@ export type SpeechErrorCode =
 /** Options of one press: no language means the system's own, which is what a Chinese UI expects. */
 export interface SpeechStartOptions {
   locale?: string;
+  /** Identifies the push-to-talk surface for native lifecycle diagnostics. */
+  scope?: "bottom" | "composer";
 }
 
 /** What the engine has heard so far. It replaces the previous partial, it does not extend it. */

@@ -6,9 +6,9 @@
  * consumed from the moment it goes down, so a hold never also focuses the editor, and a tap runs the
  * table's own action when it comes back up.
  *
- * What the lower screen is showing decides whether talking is allowed at all: an approval or
- * question card, a popup, a card holding the focus cursor, or a terminal the face buttons are typing
- * into. There the press is passed through untouched, so a card's own key — or the terminal's Ctrl+C —
+ * What the lower screen is showing decides whether talking is allowed at all: a popup, another
+ * focus trap, or a terminal the face buttons are typing into. A question card accepts the hold;
+ * elsewhere the press is passed through untouched, so a card's own key — or the terminal's Ctrl+C —
  * still acts on the way down instead of waiting for the hand to come up.
  */
 import type { GamepadKeyEvent } from "../native-contract";
@@ -55,7 +55,7 @@ function defaultSchedule(run: () => void, delayMs: number): () => void {
 }
 
 /**
- * Whether talking here belongs to somebody else: a card asking a question, a popup, a card holding the
+ * Whether talking here belongs to somebody else: a popup, a non-question card holding the
  * cursor, or a terminal the face buttons are typing into.
  *
  * The pass-through switch on its own says nothing — it only means anything while a terminal is the
@@ -65,7 +65,9 @@ function defaultSchedule(run: () => void, delayMs: number): () => void {
 function blocksSpeechHold(context: ThorKeyContext): boolean {
   const terminalOwnsKeys = context.terminal !== null && context.terminalPassThrough;
   return (
-    context.approvalVisible || context.overlayVisible || context.focusTrapActive || terminalOwnsKeys
+    context.overlayVisible ||
+    (context.focusTrapActive && !context.approvalVisible) ||
+    terminalOwnsKeys
   );
 }
 
@@ -95,7 +97,7 @@ export function createYHold({ speech, readContext, schedule = defaultSchedule }:
       if (findThorKeyId(event.keyName) !== "y") return { kind: "pass" };
       if (event.repeatCount > 0) return { kind: "consume" };
       if (event.action === "down") {
-        // A card or a popup owns Y: no clock is armed, and the key table gets the press on the way
+        // A conflicting card or popup owns Y: no clock is armed, and the key table gets the press on the way
         // down exactly as it did before this card.
         if (blocksSpeechHold(readContext())) return { kind: "pass" };
         // A second down without an up is the same press still going: start the clock once.

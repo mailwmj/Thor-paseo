@@ -244,12 +244,15 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     }
     // THOR(speech): whether this device can create the native recorder. A missing Ling key is
     // reported by startSpeech so the UI can explain configuration instead of silently falling back.
-    Function("isSpeechAvailable") {
+    Function("isLingSpeechAvailable") {
       reactContext()?.let(LingSpeechRecognition::isAvailable) ?: false
     }
-    Function("setLingApiKey") { value: String ->
-      appContext.reactContext?.let { LingKeyStore(it).save(value) }
-      Unit
+    Function("hasLingKey") {
+      appContext.reactContext?.let { !LingKeyStore(it).load().isNullOrBlank() } ?: false
+    }
+    Function("setLingKey") { value: String ->
+      val context = appContext.reactContext ?: throw IllegalStateException("No Android context")
+      LingKeyStore(context).save(value)
     }
     // Nothing is registered on creation: the build switch lives in JS, so the activity callbacks,
     // the display listener and the window key wrappers start only when JS calls enable(). That is

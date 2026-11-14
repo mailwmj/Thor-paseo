@@ -91,13 +91,13 @@ describe("Y held is push-to-talk", () => {
     expect(rig.hold.handle(key("up", "DPAD_UP")).kind).toBe("pass");
   });
 
-  it("passes the press straight through while an approval card is on the lower screen", () => {
+  it("holds Y to talk while a question card is on the lower screen", () => {
     const rig = createRig(() => ({ ...FREE_SCREEN, approvalVisible: true }));
-    // The card owns Y on the way down, exactly as before this card: no clock, no speech.
-    expect(rig.hold.handle(key("down")).kind).toBe("pass");
-    expect(rig.scheduled).toStrictEqual([]);
-    expect(rig.hold.handle(key("up")).kind).toBe("pass");
-    expect(rig.speech.start).not.toHaveBeenCalled();
+    expect(rig.hold.handle(key("down")).kind).toBe("consume");
+    rig.fire();
+    expect(rig.speech.start).toHaveBeenCalledTimes(1);
+    expect(rig.hold.handle(key("up")).kind).toBe("consume");
+    expect(rig.speech.stop).toHaveBeenCalledTimes(1);
   });
 
   it("passes the press through while a popup is on either screen", () => {
@@ -143,7 +143,7 @@ describe("Y held is push-to-talk", () => {
     let context = FREE_SCREEN;
     const rig = createRig(() => context);
     expect(rig.hold.handle(key("down")).kind).toBe("consume");
-    context = { ...FREE_SCREEN, approvalVisible: true };
+    context = { ...FREE_SCREEN, overlayVisible: true };
     rig.fire();
     expect(rig.speech.start).not.toHaveBeenCalled();
     // The press was already the hold's, so letting go runs the tap the card would have swallowed.

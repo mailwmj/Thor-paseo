@@ -18,6 +18,8 @@ import {
 } from "../native";
 import type { SpeechErrorCode } from "../native-contract";
 import { thorFocus } from "../focus/focus-store";
+import { Keyboard, Platform } from "react-native";
+import * as Haptics from "expo-haptics";
 import { useBottomApprovalStore } from "../console/approval/bottom-approval-store";
 import {
   advanceSpeechAnchor,
@@ -46,6 +48,7 @@ interface Registration {
 /** One running session: the box it belongs to, and where its words are being inserted. */
 interface SpeechRun {
   sink: SpeechTextSink;
+  pending: boolean;
   /** Where the words go, and what this session has already written there. */
   insertion: SpeechInsertionState;
   reportError: SpeechErrorReporter;
@@ -54,6 +57,7 @@ interface SpeechRun {
 const listeners = new Set<() => void>();
 
 let registration: Registration | null = null;
+const registrations = new Set<Registration>();
 let run: SpeechRun | null = null;
 let listening = false;
 /** The press is over but the engine has not sent its final result yet. */
@@ -96,6 +100,11 @@ export function isSpeechListening(): boolean {
   return listening;
 }
 
+/** False as soon as the hand is released, even while the final request finishes. */
+export function isSpeechRecording(): boolean {
+  return listening && !stopping;
+}
+
 /**
  * Points the session at a box. Called by whichever input is mounted; the last one to register owns
  * the words, because only one input is on screen at a time.
@@ -106,14 +115,24 @@ export function registerSpeechSink(
 ): () => void {
   if (run) cancelSpeechSession();
   const registered: Registration = { sink, reportError };
+  registrations.add(registered);
   registration = registered;
   return () => {
+    registrations.delete(registered);
     if (registration !== registered) return;
-    registration = null;
+    registration = [...registrations].at(-1) ?? null;
     // The box is gone; a session that was still talking has nothing left to insert into. Its words
     // stay in the box it wrote them into: an insertion is not undone by the box being unregistered.
     cancelSpeechSession();
   };
+}
+
+/** A focused editor becomes the target without discarding other mounted editors. */
+export function activateSpeechSink(sink: SpeechTextSink): void {
+  const next = [...registrations].find((entry) => entry.sink === sink);
+  if (!next || next === registration) return;
+  if (run) cancelSpeechSession();
+  registration = next;
 }
 
 /**
@@ -124,8 +143,16 @@ export function registerSpeechSink(
  * a failure the user can act on, it is a build without the feature, and the mic keeps working the
  * way it always did.
  */
-export function startSpeechSession(): boolean {
-  if (isSpeechInputLocked()) return false;
+export function startSpeechSession(options?: { allowCurrentApproval?: boolean }): boolean {
+  const approval = options?.allowCurrentApproval ? useBottomApprovalStore.getState().current : null;
+  const isLocked = () => {
+    if (!approval) return isSpeechInputLocked();
+    return (
+      useBottomApprovalStore.getState().current?.item.key !== approval.item.key ||
+      thorFocus.trapCount() > 1
+    );
+  };
+  if (isLocked()) return false;
   if (listening) {
     // Pressing again while the last sentence is still being finished would start a second session on
     // top of a result that is about to arrive. Say no, so the caller falls back instead of talking
@@ -139,12 +166,13 @@ export function startSpeechSession(): boolean {
   const origin = createSpeechAnchor(text.text, text.caret);
   const started: SpeechRun = {
     sink: current.sink,
+    pending: true,
     insertion: { anchor: origin, spoken: "" },
     reportError: current.reportError,
   };
   run = started;
   const cancelIfLocked = () => {
-    if (isSpeechInputLocked()) cancelSpeechSession();
+    if (isLocked()) cancelSpeechSession();
   };
   const unsubscribeTrap = thorFocus.subscribeTrap(cancelIfLocked);
   const unsubscribeApproval = useBottomApprovalStore.subscribe(cancelIfLocked);
@@ -154,11 +182,12 @@ export function startSpeechSession(): boolean {
   };
   stopping = false;
   setListening(true);
+  if (Platform.OS === "android") Keyboard.dismiss();
   subscribeNativeOnce();
   const failed = () => {
     // Native answered "nothing started" without an error event. Without this the mic would stay on
     // its recording state for a session that does not exist, and every later press would be refused.
-    if (run !== started || stopping) return;
+    if (run !== started) return;
     dropRun();
     started.reportError("unknown");
   };
@@ -166,7 +195,13 @@ export function startSpeechSession(): boolean {
     try {
       // A rejected start is a session that never happened; native reports its own reason as an
       // event, so this only catches the bridge failing or answering "nothing started".
-      if (!(await startSpeech())) failed();
+      const didStart = await startSpeech({ scope: "bottom" });
+      started.pending = false;
+      if (!didStart) failed();
+      else if (run === started && stopping) stopSpeech();
+      else if (run === started && Platform.OS === "android") {
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+      }
     } catch {
       failed();
     }
@@ -178,7 +213,8 @@ export function startSpeechSession(): boolean {
 export function stopSpeechSession(): void {
   if (!listening || stopping) return;
   stopping = true;
-  stopSpeech();
+  notify();
+  if (!run?.pending) stopSpeech();
 }
 
 /**
@@ -187,6 +223,7 @@ export function stopSpeechSession(): void {
  * is cancelled, and not when the box is unregistered because the composer went away.
  */
 export function cancelSpeechSession(): void {
+  if (!run) return;
   cancelSpeech();
   dropRun();
 }

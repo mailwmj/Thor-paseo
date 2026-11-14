@@ -539,7 +539,7 @@ describe("gamepad key host", () => {
     }
   });
 
-  it("does not start talking with Y held while an approval card is up", () => {
+  it("starts and stops talking with Y while a question card is up", () => {
     mocks.approval = { item: { key: "approval_1" } };
     vi.useFakeTimers();
     try {
@@ -547,9 +547,9 @@ describe("gamepad key host", () => {
       act(() => {
         vi.advanceTimersByTime(400);
       });
-      expect(mocks.startSpeech).not.toHaveBeenCalled();
+      expect(mocks.startSpeech).toHaveBeenCalledWith({ allowCurrentApproval: true });
       press("BUTTON_Y", "up");
-      expect(mocks.stopSpeech).not.toHaveBeenCalled();
+      expect(mocks.stopSpeech).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();
     }

@@ -228,11 +228,24 @@ type SystemSpeechOptions = Parameters<
   typeof import("./dual-screen/speech/use-system-speech").useSystemSpeech
 >[0];
 
-const useNoSystemSpeech = (_options: SystemSpeechOptions) => ({
+const NO_SYSTEM_SPEECH = {
   enabled: false,
   listening: false,
+  processing: false,
   press: () => false,
-});
+  start: () => false,
+  stop: () => {},
+  activate: () => {},
+};
+const useNoSystemSpeech = (_options: SystemSpeechOptions) => NO_SYSTEM_SPEECH;
+
+export const useSpeechListening: typeof import("./dual-screen/speech/use-system-speech").useSpeechListening =
+  THOR_DUAL_ENABLED
+    ? // oxlint-disable-next-line import/no-commonjs -- Conditional require keeps dual-screen out of ordinary builds.
+      (
+        require("./dual-screen/speech/use-system-speech") as typeof import("./dual-screen/speech/use-system-speech")
+      ).useSpeechListening
+    : () => false;
 
 export const useSystemSpeech: typeof import("./dual-screen/speech/use-system-speech").useSystemSpeech =
   THOR_DUAL_ENABLED
