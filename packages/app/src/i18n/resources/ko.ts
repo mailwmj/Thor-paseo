@@ -466,7 +466,7 @@ export const ko: TranslationResources = {
       noSpeech: "아무 소리도 들리지 않았습니다",
       network: "음성 인식에는 네트워크 연결이 필요합니다",
       releaseToFinish: "Y에서 손을 떼어 종료",
-      tapToFinish: "다시 눌러 종료",
+      releaseHoldToFinish: "손을 떼어 종료",
       recognizing: "인식 중",
     },
     question: {

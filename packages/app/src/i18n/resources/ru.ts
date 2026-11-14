@@ -469,7 +469,7 @@ export const ru: TranslationResources = {
       noSpeech: "Ничего не услышано",
       network: "Для распознавания речи нужно сетевое подключение",
       releaseToFinish: "Отпустите Y для завершения",
-      tapToFinish: "Нажмите ещё раз для завершения",
+      releaseHoldToFinish: "Отпустите для завершения",
       recognizing: "Распознавание",
     },
     question: {

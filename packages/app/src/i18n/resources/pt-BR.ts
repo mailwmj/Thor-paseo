@@ -469,7 +469,7 @@ export const ptBR: TranslationResources = {
       noSpeech: "Nada foi ouvido",
       network: "O reconhecimento de voz precisa de conexão de rede",
       releaseToFinish: "Solte Y para concluir",
-      tapToFinish: "Toque novamente para concluir",
+      releaseHoldToFinish: "Solte para concluir",
       recognizing: "Reconhecendo",
     },
     question: {

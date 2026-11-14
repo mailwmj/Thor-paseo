@@ -249,7 +249,7 @@ describe("BottomVoiceOverlay", () => {
     });
 
     expect(screen.getByTestId("bottom-voice-overlay-hint").textContent).toBe(
-      "message.speech.tapToFinish",
+      "message.speech.releaseHoldToFinish",
     );
 
     const longText = `${"前面内容".repeat(25)}末尾关键字`;

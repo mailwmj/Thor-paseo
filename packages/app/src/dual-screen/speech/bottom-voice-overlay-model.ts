@@ -8,7 +8,7 @@ export type VoiceOverlayContent =
   | {
       kind: "listening";
       transcript: string;
-      hintKey: "message.speech.releaseToFinish" | "message.speech.tapToFinish";
+      hintKey: "message.speech.releaseToFinish" | "message.speech.releaseHoldToFinish";
       level: number;
     }
   | {
@@ -69,7 +69,9 @@ export function resolveVoiceOverlayContent(state: SpeechOverlayState): VoiceOver
         kind: "listening",
         transcript: tailSpeechPreview(state.text),
         hintKey:
-          state.source === "y" ? "message.speech.releaseToFinish" : "message.speech.tapToFinish",
+          state.source === "y"
+            ? "message.speech.releaseToFinish"
+            : "message.speech.releaseHoldToFinish",
         level: state.level,
       };
     case "processing":

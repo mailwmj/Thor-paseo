@@ -64,7 +64,7 @@ describe("bottom voice overlay model", () => {
     ).toStrictEqual({
       kind: "listening",
       transcript: "",
-      hintKey: "message.speech.tapToFinish",
+      hintKey: "message.speech.releaseHoldToFinish",
       level: 0.2,
     });
 

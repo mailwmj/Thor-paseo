@@ -465,7 +465,7 @@ export const zhCN: TranslationResources = {
       noSpeech: "没有听到声音",
       network: "语音识别需要网络",
       releaseToFinish: "松开 Y 结束",
-      tapToFinish: "再点一次结束",
+      releaseHoldToFinish: "松手结束",
       recognizing: "识别中",
     },
     question: {

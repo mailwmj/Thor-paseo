@@ -470,7 +470,7 @@ export const ja: TranslationResources = {
       noSpeech: "音声が聞き取れませんでした",
       network: "音声認識にはネットワーク接続が必要です",
       releaseToFinish: "Yを離して終了",
-      tapToFinish: "もう一度タップして終了",
+      releaseHoldToFinish: "離して終了",
       recognizing: "認識中",
     },
     question: {

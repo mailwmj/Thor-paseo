@@ -470,7 +470,7 @@ export const fr: TranslationResources = {
       noSpeech: "Rien n’a été entendu",
       network: "La reconnaissance vocale nécessite une connexion réseau",
       releaseToFinish: "Relâchez Y pour terminer",
-      tapToFinish: "Appuyez à nouveau pour terminer",
+      releaseHoldToFinish: "Relâchez pour terminer",
       recognizing: "Reconnaissance",
     },
     question: {

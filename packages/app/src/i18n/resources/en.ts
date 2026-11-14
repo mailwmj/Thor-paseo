@@ -462,7 +462,7 @@ export const en = {
       noSpeech: "Nothing was heard",
       network: "Speech recognition needs a network connection",
       releaseToFinish: "Release Y to finish",
-      tapToFinish: "Tap mic again to finish",
+      releaseHoldToFinish: "Release to finish",
       recognizing: "Recognizing",
     },
     question: {

@@ -465,7 +465,7 @@ export const ar: TranslationResources = {
       noSpeech: "لم يتم سماع أي صوت",
       network: "يحتاج التعرف على الكلام إلى اتصال بالشبكة",
       releaseToFinish: "اترك Y للإنهاء",
-      tapToFinish: "اضغط مرة أخرى للإنهاء",
+      releaseHoldToFinish: "ارفع إصبعك للإنهاء",
       recognizing: "جارٍ التعرف",
     },
     question: {
