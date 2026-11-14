@@ -37,9 +37,10 @@ export function readThorKeyContext(): ThorKeyContext {
     focusOpenOnTop: thorFocus.hasOpenOnTop(),
     focusTrapActive: thorFocus.hasTrap(),
     browserCanGoBack: browserHistoryCanGoBack(),
-    // THOR(p2-33b review): counted when a trigger asks, not when the context is built. The stick
-    // reads this context on every reading of a held stick, and counting every session's agents for a
-    // question the scroll never asks is what made that read cost more than it should.
+    // THOR(p2-33b review, p2-34b): counted when L1/R1 asks (moved from triggers so the frequent
+    // queue step sits on shoulders), not when the context is built. The stick reads this context on
+    // every reading of a held stick, and counting every session's agents for a question the scroll
+    // never asks is what made that read cost more than it should.
     readReminderCount: () => countConsoleReminders(useSessionStore.getState().sessions),
   };
 }
