@@ -6,16 +6,16 @@ import { thorFocus } from "../focus/focus-store";
 import { lowerScroll, type ThorLowerScrollSink } from "./lower-scroll";
 
 /**
- * THOR(p2-33b): one lower-screen surface asks to be scrolled by the right stick.
+ * THOR(p2-34a): one lower-screen surface asks to be scrolled by the right stick.
  *
  * The mirror of `useUpperScrollSink`, with two differences that come from what is on this screen:
  *
  * - Only the lower root's tree attaches. The upper screen renders several of the same surfaces
  *   (the conversation timeline, the shared sidebar list), and it is a separate React root, so the
  *   lower-surface flag is what tells them apart.
- * - Every step hides the focus ring and hands the store the box the content moved in. The ring is a
- *   position, and the stick scrolls the content out from under it; the next press lands on the first
- *   stop the box shows instead (`focus-store.ts`).
+ * - Every step scrolls first, remeasures moved stops, and tells the focus store the post-scroll
+ *   viewport and delta direction so the ring stays visible on screen on a completely visible stop
+ *   (`focus-store.ts`).
  *
  * A surface's callbacks may be rebuilt on any render; the attachment keeps reading the newest ones
  * instead of re-attaching every frame.
@@ -31,14 +31,17 @@ export function useLowerScrollSink(sink: ThorLowerScrollSink, active: boolean): 
     if (!attached) return undefined;
     return lowerScroll.attach({
       scrollBy: (deltaDp) => {
-        thorFocus.stickScrolled(latestSink.current.viewport?.() ?? null);
+        // Scroll before evaluating focus so `viewport()` reflects the post-scroll offset, and
+        // remeasure each tick so the visible ring stays on screen as rows move (THOR(p2-34a)).
         latestSink.current.scrollBy(deltaDp);
+        thorFocus.remeasure();
+        thorFocus.stickScrolled(latestSink.current.viewport?.() ?? null, deltaDp);
       },
       begin: () => latestSink.current.begin?.(),
       end: () => {
         latestSink.current.end?.();
         // The rows moved without a press, so the rects the cursor holds point at where they used to
-        // be. This is the same run a press asks for, and the next press reads its result.
+        // be. Re-measure once released so any trailing frame catches its settled bounds.
         thorFocus.remeasure();
       },
     });

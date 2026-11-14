@@ -843,72 +843,147 @@ describe("the cursor's own open-on-top action (P2-30)", () => {
 });
 
 /**
- * THOR(p2-33b): the right stick scrolls the lower screen, and a ring drawn where the content used to
- * be would point at the wrong row. The stick hides it without forgetting the id — a touch's rule —
- * and the next press lands on the first stop the viewport shows, because that is the only row the
- * user can see.
+ * THOR(p2-34a): right stick scrolling keeps the focus ring on a completely visible stop so A
+ * always activates what is highlighted. These tests replace the P2-33b suite that hid the ring on
+ * scroll and picked a target on the next D-pad press.
  */
-describe("the ring the stick scrolled away", () => {
-  /** A page whose three rows are stacked down the window: 100, 500 and 900. */
-  function pageStore() {
+describe("right stick scroll keeps focus visible on screen", () => {
+  const ROW_HEIGHT = 48;
+  const VIEWPORT = { top: 80, height: 400, offset: 0 };
+
+  function makeRowsStore(
+    rows: ReadonlyArray<readonly [id: string, top: number]>,
+    options?: {
+      onActivate?: (id: string) => void;
+      trapId?: string | null;
+    },
+  ) {
     const store = createThorFocusStore();
-    for (const [id, top] of [
-      ["row-1", 100],
-      ["row-2", 500],
-      ["row-3", 900],
-    ] as const) {
+    for (const [id, top] of rows) {
       store.register(id, {
         group: "content",
-        trapId: null,
+        trapId: options?.trapId ?? null,
         radius: 8,
-        onActivate: undefined,
+        onActivate: options?.onActivate ? () => options.onActivate?.(id) : undefined,
         onFocus: undefined,
         scrollIntoView: undefined,
       });
-      store.setRect(id, { x: 40, y: top, width: 400, height: 48 });
+      store.setRect(id, { x: 40, y: top, width: 400, height: ROW_HEIGHT });
     }
     return store;
   }
 
-  /** The page's box: 400dp tall with its top edge at 80, scrolled to the top. */
-  const VIEWPORT = { top: 80, height: 400, offset: 0 };
-
-  /** The rows re-measured after the content moved up by `scrolledDp` — what a reveal run does. */
-  function moved(store: ReturnType<typeof pageStore>, scrolledDp: number) {
-    for (const [id, top] of [
-      ["row-1", 100],
-      ["row-2", 500],
-      ["row-3", 900],
-    ] as const) {
-      store.setRect(id, { x: 40, y: top - scrolledDp, width: 400, height: 48 });
+  function shiftRows(
+    store: ReturnType<typeof createThorFocusStore>,
+    rows: ReadonlyArray<readonly [id: string, initialTop: number]>,
+    scrolledDp: number,
+  ) {
+    for (const [id, top] of rows) {
+      store.setRect(id, { x: 40, y: top - scrolledDp, width: 400, height: ROW_HEIGHT });
     }
   }
 
-  it("hides the ring where it is instead of forgetting which row it was on", () => {
-    const store = pageStore();
+  it("(a) keeps focus on the current stop and visible when it remains completely in the viewport", () => {
+    const rows = [
+      ["row-1", 88],
+      ["row-2", 200],
+      ["row-3", 500],
+    ] as const;
+    const store = makeRowsStore(rows);
     store.move("down");
-    expect(store.getSnapshot().focusedId).toBe("row-1");
+    expect(store.getSnapshot()).toMatchObject({ focusedId: "row-1", visible: true });
 
-    store.stickScrolled(VIEWPORT);
+    // Even when row-2 is at y=160 and row-1 sits inside 8dp top padding (y=88 -> y=80 after 8dp),
+    // row-1 is still completely within [80, 480], so focus stays on row-1 and stays visible.
+    shiftRows(store, rows, 8);
+    store.stickScrolled({ ...VIEWPORT, offset: 8 }, 8);
 
-    expect(store.getSnapshot()).toMatchObject({ focusedId: "row-1", visible: false });
+    expect(store.getSnapshot()).toMatchObject({ focusedId: "row-1", visible: true });
   });
 
-  it("puts the next press on the first stop the viewport shows", () => {
-    const store = pageStore();
+  it("(b) moves down to the topmost completely visible stop when scrolling down pushes focus off top", () => {
+    const rows = [
+      ["row-1", 100],
+      ["row-2", 180],
+      ["row-3", 260],
+      ["row-4", 520],
+    ] as const;
+    const store = makeRowsStore(rows);
     store.move("down");
     expect(store.getSnapshot().focusedId).toBe("row-1");
 
-    // The stick scrolled 300dp down: row-1 is above the box now, row-2 is in it, row-3 below it.
-    store.stickScrolled({ top: 80, height: 400, offset: 300 });
-    moved(store, 300);
-    store.move("down");
+    // Scrolling down 40dp puts row-1 at [60, 108], partially clipped at top=80.
+    // row-2 ([140, 188]) is now the topmost completely visible stop.
+    shiftRows(store, rows, 40);
+    store.stickScrolled({ ...VIEWPORT, offset: 40 }, 40);
 
     expect(store.getSnapshot()).toMatchObject({ focusedId: "row-2", visible: true });
   });
 
-  it("keeps the page's tab bar out of the stick's reach", () => {
-    const store = pageStore();
+  it("(b) moves up to the bottommost completely visible stop when scrolling up pushes focus off bottom", () => {
+    const rows = [
+      ["row-1", 100],
+      ["row-2", 200],
+      ["row-3", 300],
+      ["row-4", 420],
+    ] as const;
+    const store = makeRowsStore(rows);
+    store.move("down");
+    store.move("down");
+    store.move("down");
+    store.move("down");
+    expect(store.getSnapshot()).toMatchObject({ focusedId: "row-4", visible: true });
+
+    // Scrolling up 50dp pushes row-4 to [470, 518], past bottom=480.
+    // row-3 ([350, 398]) is now the bottommost completely visible stop.
+    shiftRows(store, rows, -50);
+    store.stickScrolled({ ...VIEWPORT, offset: 0 }, -50);
+
+    expect(store.getSnapshot()).toMatchObject({ focusedId: "row-3", visible: true });
+  });
+
+  it("(b) respects bottomInset when checking whether a stop fits completely in the viewport", () => {
+    const rows = [
+      ["row-1", 100],
+      ["row-2", 200],
+      ["row-3", 360],
+    ] as const;
+    const store = makeRowsStore(rows);
+    store.move("down");
+    store.move("down");
+    store.move("down");
+    expect(store.getSnapshot().focusedId).toBe("row-3");
+
+    // With bottomInset=60, effective bottom is 80 + 400 - 60 = 420. Scrolling up 20dp pushes
+    // row-3 to [380, 428], past 420, so focus lands on row-2 ([220, 268]).
+    shiftRows(store, rows, -20);
+    store.stickScrolled({ ...VIEWPORT, bottomInset: 60, offset: 0 }, -20);
+
+    expect(store.getSnapshot()).toMatchObject({ focusedId: "row-2", visible: true });
+  });
+
+  it("(b) catches up once remeasured stop rects arrive after stickScrolled", () => {
+    const rows = [
+      ["row-1", 100],
+      ["row-2", 220],
+    ] as const;
+    const store = makeRowsStore(rows);
+    store.move("down");
+
+    // useLowerScrollSink calls stickScrolled right after scrollBy while rAF remeasure updates
+    // rects asynchronously; once setRect runs, off-screen row-1 hands focus to visible row-2.
+    store.stickScrolled({ ...VIEWPORT, offset: 60 }, 60);
+    shiftRows(store, rows, 60);
+
+    expect(store.getSnapshot()).toMatchObject({ focusedId: "row-2", visible: true });
+  });
+
+  it("(c) enters the first completely visible content stop when focus is empty or in the tab bar", () => {
+    const rows = [
+      ["row-1", 100],
+      ["row-2", 500],
+    ] as const;
+    const store = makeRowsStore(rows);
     store.register("tab-status", {
       group: "tabbar",
       trapId: null,
@@ -917,19 +992,28 @@ describe("the ring the stick scrolled away", () => {
       onFocus: undefined,
       scrollIntoView: undefined,
     });
-    // The bar sits at the top of the window, so it is always "visible"; the stick scrolled the page,
-    // so the page is where the next press belongs.
     store.setRect("tab-status", { x: 200, y: 24, width: 90, height: 40 });
 
-    store.stickScrolled(VIEWPORT);
-    store.move("down");
+    // Empty focus -> first completely visible content stop.
+    store.stickScrolled(VIEWPORT, 10);
+    expect(store.getSnapshot()).toMatchObject({ focusedId: "row-1", visible: true });
 
-    expect(store.getSnapshot().focusedId).toBe("row-1");
+    // Focus moved back into tabbar, then scrolled down 300dp -> enters content at row-2.
+    store.move("up");
+    expect(store.getSnapshot().focusedId).toBe("tab-status");
+    shiftRows(store, rows, 300);
+    store.stickScrolled({ ...VIEWPORT, offset: 300 }, 300);
+
+    expect(store.getSnapshot()).toMatchObject({ focusedId: "row-2", visible: true });
   });
 
-  it("lands inside the card that has the screen while one is up", () => {
-    const store = pageStore();
-    store.register("option", {
+  it("(d) selects only from stops inside an open trap", () => {
+    const rows = [
+      ["row-1", 100],
+      ["row-2", 200],
+    ] as const;
+    const store = makeRowsStore(rows);
+    store.register("option-1", {
       group: "content",
       trapId: "card",
       radius: 8,
@@ -937,53 +1021,100 @@ describe("the ring the stick scrolled away", () => {
       onFocus: undefined,
       scrollIntoView: undefined,
     });
-    store.setRect("option", { x: 40, y: 400, width: 400, height: 48 });
+    store.setRect("option-1", { x: 40, y: 40, width: 400, height: ROW_HEIGHT });
+    store.register("option-2", {
+      group: "content",
+      trapId: "card",
+      radius: 8,
+      onActivate: undefined,
+      onFocus: undefined,
+      scrollIntoView: undefined,
+    });
+    store.setRect("option-2", { x: 40, y: 300, width: 400, height: ROW_HEIGHT });
     store.openTrap("card");
 
-    store.stickScrolled(VIEWPORT);
-    store.move("down");
+    store.stickScrolled(VIEWPORT, 20);
+    expect(store.getSnapshot()).toMatchObject({ focusedId: "option-2", visible: true });
 
-    expect(store.getSnapshot().focusedId).toBe("option");
+    // If no trapped stop fits in the viewport, focus does not fall back to background row-1.
+    store.stickScrolled({ top: 100, height: 150, offset: 0 }, 20);
+    expect(store.getSnapshot()).toMatchObject({ focusedId: null, visible: false });
   });
 
-  it("falls back to its own rule when the viewport shows no stop at all", () => {
-    const store = pageStore();
+  it("(e) hides the focus ring when no stop fits completely in the viewport so A does nothing", () => {
+    const activated: string[] = [];
+    const rows = [
+      ["row-1", 100],
+      ["row-2", 500],
+    ] as const;
+    const store = makeRowsStore(rows, { onActivate: (id) => activated.push(id) });
     store.move("down");
-    expect(store.getSnapshot().focusedId).toBe("row-1");
 
-    // A box between two rows: nothing the cursor could land on is visible.
-    store.stickScrolled({ top: 200, height: 100, offset: 0 });
-    store.move("down");
-
-    // The hidden ring comes back where the user left it, exactly as after a touch.
-    expect(store.getSnapshot()).toMatchObject({ focusedId: "row-1", visible: true });
+    store.stickScrolled({ top: 200, height: 100, offset: 100 }, 100);
+    expect(store.getSnapshot()).toMatchObject({ focusedId: null, visible: false });
+    store.activate();
+    expect(activated).toEqual([]);
   });
 
-  it("falls back to its own rule when the box cannot say how tall it is", () => {
-    const store = pageStore();
+  it("(e) hides the focus ring when the viewport is null or has zero height", () => {
+    const activated: string[] = [];
+    const rows = [["row-1", 100]] as const;
+    const store = makeRowsStore(rows, { onActivate: (id) => activated.push(id) });
+
+    store.move("down");
+    store.stickScrolled(null, 40);
+    expect(store.getSnapshot()).toMatchObject({ focusedId: null, visible: false });
+    store.activate();
+    expect(activated).toEqual([]);
+
+    store.move("down");
+    store.stickScrolled({ top: 80, height: 0, offset: 0 }, 40);
+    expect(store.getSnapshot()).toMatchObject({ focusedId: null, visible: false });
+  });
+
+  it("(f) steps down one row from the stick-highlighted stop instead of jumping to the viewport top", () => {
+    const rows = [
+      ["row-1", 100],
+      ["row-2", 200],
+      ["row-3", 300],
+      ["row-4", 400],
+    ] as const;
+    const store = makeRowsStore(rows);
     store.move("down");
     store.move("down");
-    expect(store.getSnapshot().focusedId).toBe("row-2");
+    store.move("down");
+    expect(store.getSnapshot().focusedId).toBe("row-3");
 
-    // A page whose scroller publishes no height (the lower conversation page does not): an empty
-    // box is not a box, and reading every row as "inside it" would move the cursor to the page's
-    // top instead of back to the row the user left.
-    store.stickScrolled({ top: 80, height: 0, offset: 0 });
-    store.move("up");
+    // row-1 scrolls off top, row-2 becomes the topmost visible stop, and row-3 remains
+    // completely visible so stickScrolled keeps focus on row-3.
+    shiftRows(store, rows, 50);
+    store.stickScrolled({ ...VIEWPORT, offset: 50 }, 50);
+    expect(store.getSnapshot()).toMatchObject({ focusedId: "row-3", visible: true });
 
+    // Next D-pad down must advance from row-3 to row-4, not jump back to viewport top (row-2).
+    store.move("down");
+    expect(store.getSnapshot()).toMatchObject({ focusedId: "row-4", visible: true });
+  });
+
+  it("lets a touch hide the stick-chosen stop and ignores subsequent stick remeasure rects", () => {
+    const rows = [
+      ["row-1", 100],
+      ["row-2", 200],
+      ["row-3", 500],
+    ] as const;
+    const store = makeRowsStore(rows);
+    store.move("down");
+
+    shiftRows(store, rows, 50);
+    store.stickScrolled({ ...VIEWPORT, offset: 50 }, 50);
     expect(store.getSnapshot()).toMatchObject({ focusedId: "row-2", visible: true });
-  });
 
-  it("leaves a touch's position alone, even after the stick scrolled", () => {
-    const store = pageStore();
-    store.move("down");
-    store.stickScrolled({ top: 80, height: 400, offset: 300 });
-    moved(store, 300);
-    // A finger took the screen back: the ring stays where the user left it, not where the stick did.
+    // Touch takes the screen back on row-2; late remeasures do not resurrect the ring.
     store.hide();
+    shiftRows(store, rows, 80);
+    expect(store.getSnapshot()).toMatchObject({ focusedId: "row-2", visible: false });
 
     store.move("down");
-
-    expect(store.getSnapshot().focusedId).toBe("row-1");
+    expect(store.getSnapshot()).toMatchObject({ focusedId: "row-2", visible: true });
   });
 });

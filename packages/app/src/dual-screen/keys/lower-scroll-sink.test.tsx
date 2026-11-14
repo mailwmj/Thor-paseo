@@ -47,7 +47,10 @@ let viewport: FocusScrollViewport = { top: 80, height: 400, offset: 0 };
 function Surface({ active, withViewport = true }: { active: boolean; withViewport?: boolean }) {
   useLowerScrollSink(
     {
-      scrollBy: (deltaDp: number) => steps.push(deltaDp),
+      scrollBy: (deltaDp: number) => {
+        steps.push(deltaDp);
+        viewport = { ...viewport, offset: viewport.offset + deltaDp };
+      },
       viewport: withViewport ? () => viewport : undefined,
     },
     active,
@@ -165,10 +168,108 @@ describe("lower screen scroll sink", () => {
     expect(steps).toHaveLength(3);
   });
 
-  it("hides the ring where it is, without forgetting the row it was on", () => {
+  it("keeps the ring visible on screen during stick scroll and tracks post-scroll stop positions", () => {
+    const scrollEvents: string[] = [];
+    const observedOffsets: number[] = [];
+    const observedDeltas: number[] = [];
+    const baseRowTops: Record<string, number> = { "row-1": 100, "row-2": 240 };
+
+    const originalStickScrolled = thorFocus.stickScrolled;
+    const stickSpy = vi.spyOn(thorFocus, "stickScrolled").mockImplementation((vp, deltaDp) => {
+      scrollEvents.push(`stickScrolled:${vp?.offset ?? "null"}`);
+      observedDeltas.push(deltaDp);
+      if (vp) observedOffsets.push(vp.offset);
+      originalStickScrolled(vp, deltaDp);
+    });
+
+    try {
+      thorFocus.subscribeRemeasure(() => {
+        for (const [id, initialTop] of Object.entries(baseRowTops)) {
+          thorFocus.setRect(id, {
+            x: 40,
+            y: initialTop - viewport.offset,
+            width: 400,
+            height: 48,
+          });
+        }
+      });
+
+      function OrderedSurface() {
+        useLowerScrollSink(
+          {
+            scrollBy: (deltaDp: number) => {
+              steps.push(deltaDp);
+              viewport = { ...viewport, offset: viewport.offset + deltaDp };
+              scrollEvents.push(`scrollBy:${viewport.offset}`);
+            },
+            viewport: () => viewport,
+          },
+          true,
+        );
+        return null;
+      }
+
+      render(
+        <FloatingPanelPortalHostNameProvider hostName="thor-bottom" lowerSurface>
+          <OrderedSurface />
+        </FloatingPanelPortalHostNameProvider>,
+      );
+      registerRow("row-1", 100);
+      registerRow("row-2", 240);
+      act(() => thorFocus.move("down"));
+      expect(thorFocus.getSnapshot()).toMatchObject({ focusedId: "row-1", visible: true });
+
+      // Small scroll down while row-1 remains completely visible: keeps row-1 and ring visible.
+      scrollOneFrame(1);
+      expect(thorFocus.getSnapshot()).toMatchObject({ focusedId: "row-1", visible: true });
+      expect(scrollEvents.slice(0, 2)).toEqual([
+        `scrollBy:${observedOffsets[0]}`,
+        `stickScrolled:${observedOffsets[0]}`,
+      ]);
+
+      expect(observedDeltas[0]).toBeGreaterThan(0);
+
+      // Advance time until row-1 (base top 100) is pushed above viewport top (80); focus hands off
+      // to row-2 while keeping the ring visible.
+      act(() => {
+        vi.advanceTimersByTime(160);
+      });
+      expect(thorFocus.getSnapshot()).toMatchObject({ focusedId: "row-2", visible: true });
+
+      // Reversing stick upward passes a negative delta and keeps the ring visible.
+      act(() => {
+        lowerScroll.publish(-1);
+        vi.advanceTimersByTime(16);
+      });
+      expect(observedDeltas.at(-1)).toBeLessThan(0);
+      expect(thorFocus.getSnapshot().visible).toBe(true);
+    } finally {
+      stickSpy.mockRestore();
+    }
+  });
+
+  it("remeasures during stick scroll frames and once more when the stick is let go", () => {
     render(
       <FloatingPanelPortalHostNameProvider hostName="thor-bottom" lowerSurface>
         <Surface active />
+      </FloatingPanelPortalHostNameProvider>,
+    );
+
+    scrollOneFrame();
+    expect(remeasures).toBe(1);
+
+    // The release: ensures any trailing decelerated frame also has fresh rects.
+    act(() => {
+      lowerScroll.publish(0);
+    });
+
+    expect(remeasures).toBe(2);
+  });
+
+  it("keeps scrolling and hides the ring on a surface that cannot say which box it shows", () => {
+    render(
+      <FloatingPanelPortalHostNameProvider hostName="thor-bottom" lowerSurface>
+        <Surface active withViewport={false} />
       </FloatingPanelPortalHostNameProvider>,
     );
     registerRow("row-1", 120);
@@ -177,36 +278,7 @@ describe("lower screen scroll sink", () => {
 
     scrollOneFrame();
 
-    expect(thorFocus.getSnapshot()).toMatchObject({ focusedId: "row-1", visible: false });
-  });
-
-  it("measures every stop again when the stick is let go", () => {
-    render(
-      <FloatingPanelPortalHostNameProvider hostName="thor-bottom" lowerSurface>
-        <Surface active />
-      </FloatingPanelPortalHostNameProvider>,
-    );
-
-    scrollOneFrame();
-    expect(remeasures).toBe(0);
-
-    // The release: the rows moved with the content and the rects the cursor holds are stale.
-    act(() => {
-      lowerScroll.publish(0);
-    });
-
-    expect(remeasures).toBe(1);
-  });
-
-  it("keeps scrolling a surface that cannot say which box it shows", () => {
-    render(
-      <FloatingPanelPortalHostNameProvider hostName="thor-bottom" lowerSurface>
-        <Surface active withViewport={false} />
-      </FloatingPanelPortalHostNameProvider>,
-    );
-
-    scrollOneFrame();
-
     expect(steps).toHaveLength(1);
+    expect(thorFocus.getSnapshot()).toMatchObject({ focusedId: null, visible: false });
   });
 });
