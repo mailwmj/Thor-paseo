@@ -23,6 +23,7 @@ internal class LingSpeechRecognition(
   private val handlers: Handlers,
 ) {
   interface Handlers {
+    fun level(level: Double)
     fun partial(text: String)
     fun result(text: String)
     fun error(code: String, detail: String)
@@ -161,7 +162,13 @@ internal class LingSpeechRecognition(
 
   private fun record(currentSession: Long, audio: AudioRecord, bufferSize: Int) {
     val segmenter = Segmenter()
+    val throttle = LevelThrottle()
     segmenter.onSegment = { segment -> enqueue(currentSession, segment) }
+    segmenter.onRms = { rms ->
+      if (!stopRequested && !cancelled) {
+        throttle.next(rms, System.nanoTime() / 1_000_000L)?.let { postLevel(currentSession, it) }
+      }
+    }
     val buffer = ShortArray(maxOf(1024, bufferSize / 2))
     try {
       audio.startRecording()
@@ -179,6 +186,7 @@ internal class LingSpeechRecognition(
           }
         }
       }
+      segmenter.onRms = null
       if (!cancelled && !emittedError) segmenter.flush()
     } catch (error: RuntimeException) {
       if (!cancelled) {
@@ -341,6 +349,16 @@ internal class LingSpeechRecognition(
       if (!cancelled) handlers.error(code, detail)
     }
     if (finishNow) finishIfReady(currentSession)
+  }
+
+  private fun postLevel(currentSession: Long, level: Double) {
+    if (stopRequested || cancelled) return
+    postMain {
+      val allowed = synchronized(lock) {
+        currentSession == sessionId && !stopRequested && !cancelled && !emittedError
+      }
+      if (allowed) handlers.level(level)
+    }
   }
 
   private fun postPartial(currentSession: Long, text: String) = postMain {

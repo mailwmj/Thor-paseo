@@ -129,4 +129,38 @@ describe("speech native contract", () => {
     await expect(native.startSpeech()).resolves.toBe(false);
     expect(mocks.module.startSpeech).not.toHaveBeenCalled();
   });
+
+  it("subscribes to onSpeechLevel when provided and removes it on cleanup", async () => {
+    installModule();
+    const native = await loadNative();
+    const onLevel = vi.fn();
+    const handlers = { ...createHandlers(), onLevel };
+
+    const unsubscribe = native.subscribeSpeech(handlers);
+    expect(mocks.added).toContain("onSpeechLevel");
+    mocks.listeners.get("onSpeechLevel")?.({ level: 0.42 });
+    expect(onLevel).toHaveBeenCalledWith({ level: 0.42 });
+
+    unsubscribe();
+    expect(mocks.removed).toContain("onSpeechLevel");
+  });
+
+  it("ignores missing onSpeechLevel on an older native build", async () => {
+    installModule();
+    mocks.module.addListener = (event: string, listener: (payload: unknown) => void) => {
+      if (event === "onSpeechLevel") throw new Error("Unknown event onSpeechLevel");
+      return addListener(event, listener);
+    };
+    const native = await loadNative();
+    const onLevel = vi.fn();
+    const handlers = { ...createHandlers(), onLevel };
+
+    const unsubscribe = native.subscribeSpeech(handlers);
+    mocks.listeners.get("onSpeechPartial")?.({ text: "hello" });
+    expect(handlers.onPartial).toHaveBeenCalledWith({ text: "hello" });
+    expect(onLevel).not.toHaveBeenCalled();
+
+    unsubscribe();
+    expect(mocks.removed).not.toContain("onSpeechLevel");
+  });
 });

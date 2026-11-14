@@ -1,6 +1,8 @@
 package sh.paseo.dualdisplay
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.ByteBuffer
@@ -56,5 +58,38 @@ class LingSegmenterTest {
     assertEquals(4, reader.getInt(40))
     assertEquals(1, reader.getShort(44).toInt())
     assertEquals(-2, reader.getShort(46).toInt())
+  }
+
+  @Test fun `rmsToLevel maps silence, speech, and overload onto 0 to 1`() {
+    assertEquals(0.0, Wav.rmsToLevel(0.0), 1e-6)
+    assertEquals(0.0, Wav.rmsToLevel(-0.1), 1e-6)
+    assertEquals(0.0, Wav.rmsToLevel(Double.NaN), 1e-6)
+    assertEquals(0.0, Wav.rmsToLevel(0.001), 1e-6)
+    val mid = Wav.rmsToLevel(0.04) // ~-28 dBFS: mid speech
+    assertTrue(mid in 0.45..0.7)
+    assertEquals(1.0, Wav.rmsToLevel(0.35), 1e-6) // > -10 dBFS clamps cleanly
+    assertEquals(1.0, Wav.rmsToLevel(1.0), 1e-6)
+  }
+
+  @Test fun `level throttle limits emission rate and forwards first frame`() {
+    val throttle = LevelThrottle(minIntervalMs = 66L)
+    val first = throttle.next(0.04, 100L)
+    assertNotNull(first)
+    assertTrue(first!! > 0.0)
+    assertNull(throttle.next(0.2, 130L))
+    assertNull(throttle.next(0.2, 165L))
+    val second = throttle.next(0.35, 166L)
+    assertNotNull(second)
+    assertEquals(1.0, second!!, 1e-6)
+  }
+
+  @Test fun `segmenter emits per-frame rms while feeding`() {
+    val seen = mutableListOf<Double>()
+    val segmenter = Segmenter().apply { onRms = { seen.add(it) } }
+    segmenter.feed(ShortArray(960) { 1000 })
+    assertEquals(2, seen.size)
+    assertTrue(seen.all { it > 0.02 })
+    segmenter.flush()
+    assertEquals(2, seen.size)
   }
 }

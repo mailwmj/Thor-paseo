@@ -156,6 +156,11 @@ export interface SpeechPartialEvent {
   text: string;
 }
 
+/** Normalized live microphone loudness in `[0, 1]`, emitted only while recording. */
+export interface SpeechLevelEvent {
+  level: number;
+}
+
 /** The session's final words. They replace the partial results of the same session. */
 export interface SpeechResultEvent {
   text: string;
@@ -167,8 +172,9 @@ export interface SpeechErrorEvent {
   detail?: string;
 }
 
-/** The four things a speech session reports, in the order native sends them. */
+/** The events a speech session reports; `onLevel` is optional for older JS/native builds. */
 export interface SpeechHandlers {
+  onLevel?(event: SpeechLevelEvent): void;
   onPartial(event: SpeechPartialEvent): void;
   onResult(event: SpeechResultEvent): void;
   onError(event: SpeechErrorEvent): void;
