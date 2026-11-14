@@ -21,6 +21,7 @@ import { SheetContentBridgeProvider } from "@/components/ui/sheet-content-bridge
 import { AddHostProvider } from "@/hosts/add-host";
 import { ApprovalPreemptionProvider } from "./overlays/approval-preemption";
 import { BottomConfirmDialogHost } from "./overlays/bottom-confirm-dialog-host";
+import { BottomVoiceOverlay } from "./speech/bottom-voice-overlay";
 import { sharedRootInstances } from "./shared/instances";
 import { thorMenuSheetContentBridge } from "./console/menu-sheet-focus";
 
@@ -112,6 +113,7 @@ function ApprovalLayer({ children }: { children: ReactNode }) {
   return (
     <ApprovalPreemptionProvider>
       <BottomPortalHost>{children}</BottomPortalHost>
+      <BottomVoiceOverlay />
       <BottomConfirmDialogHost />
     </ApprovalPreemptionProvider>
   );

@@ -461,6 +461,9 @@ export const en = {
       permissionDenied: "Microphone permission is needed for speech",
       noSpeech: "Nothing was heard",
       network: "Speech recognition needs a network connection",
+      releaseToFinish: "Release Y to finish",
+      tapToFinish: "Tap mic again to finish",
+      recognizing: "Recognizing",
     },
     question: {
       responseFailed: "Could not send your response. Try again.",

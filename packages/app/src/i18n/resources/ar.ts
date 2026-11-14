@@ -464,6 +464,9 @@ export const ar: TranslationResources = {
       permissionDenied: "يلزم إذن الميكروفون للتعرف على الكلام",
       noSpeech: "لم يتم سماع أي صوت",
       network: "يحتاج التعرف على الكلام إلى اتصال بالشبكة",
+      releaseToFinish: "اترك Y للإنهاء",
+      tapToFinish: "اضغط مرة أخرى للإنهاء",
+      recognizing: "جارٍ التعرف",
     },
     question: {
       responseFailed: "تعذر إرسال ردك. حاول مرة أخرى.",

@@ -468,6 +468,9 @@ export const ru: TranslationResources = {
       permissionDenied: "Для распознавания речи нужно разрешение на микрофон",
       noSpeech: "Ничего не услышано",
       network: "Для распознавания речи нужно сетевое подключение",
+      releaseToFinish: "Отпустите Y для завершения",
+      tapToFinish: "Нажмите ещё раз для завершения",
+      recognizing: "Распознавание",
     },
     question: {
       responseFailed: "Не удалось отправить ответ. Попробуйте ещё раз.",

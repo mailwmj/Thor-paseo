@@ -469,6 +469,9 @@ export const es: TranslationResources = {
       permissionDenied: "Se necesita permiso de micrófono para el reconocimiento de voz",
       noSpeech: "No se oyó nada",
       network: "El reconocimiento de voz necesita conexión de red",
+      releaseToFinish: "Suelta Y para terminar",
+      tapToFinish: "Toca de nuevo para terminar",
+      recognizing: "Reconociendo",
     },
     question: {
       responseFailed: "No se pudo enviar tu respuesta. Inténtalo de nuevo.",

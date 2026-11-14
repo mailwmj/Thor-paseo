@@ -468,6 +468,9 @@ export const ptBR: TranslationResources = {
       permissionDenied: "É preciso permissão do microfone para o reconhecimento de voz",
       noSpeech: "Nada foi ouvido",
       network: "O reconhecimento de voz precisa de conexão de rede",
+      releaseToFinish: "Solte Y para concluir",
+      tapToFinish: "Toque novamente para concluir",
+      recognizing: "Reconhecendo",
     },
     question: {
       responseFailed: "Não foi possível enviar sua resposta. Tente novamente.",

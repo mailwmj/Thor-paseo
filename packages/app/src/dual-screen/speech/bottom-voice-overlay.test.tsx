@@ -1,0 +1,224 @@
+/** @vitest-environment jsdom */
+import React from "react";
+import { act, cleanup, render, screen } from "@testing-library/react";
+import { View } from "react-native";
+import { PortalProvider } from "@gorhom/portal";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { SpeechHandlers } from "../native-contract";
+import { thorFocus } from "../focus/focus-store";
+
+const mocks = vi.hoisted(() => ({
+  handlers: null as SpeechHandlers | null,
+  startResult: true,
+  toastError: vi.fn(),
+  translate: (key: string) => key,
+}));
+
+vi.mock("react-native-reanimated", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useAnimatedStyle: (factory: () => unknown) => factory(),
+}));
+
+vi.mock("react-i18next", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useTranslation: () => ({ t: mocks.translate }),
+}));
+
+vi.mock("lucide-react-native", async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  const icon = (name: string) => (props: { testID?: string }) =>
+    React.createElement("span", { "data-testid": props.testID ?? `lucide-${name}` });
+  return {
+    ...actual,
+    CircleAlert: icon("circle-alert"),
+    Mic: icon("mic"),
+    LucideProvider: ({ children }: { children: React.ReactNode }) => children,
+  };
+});
+
+vi.mock("@/contexts/toast-api-context", () => ({
+  useToastOptional: () => ({ error: mocks.toastError, show: vi.fn(), copied: vi.fn() }),
+}));
+
+vi.mock("expo-haptics", () => ({
+  ImpactFeedbackStyle: { Light: "light", Medium: "medium", Heavy: "heavy" },
+  impactAsync: vi.fn(() => Promise.resolve()),
+}));
+
+vi.mock("../native", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  isSpeechSupported: () => true,
+  subscribeSpeech: (handlers: SpeechHandlers) => {
+    mocks.handlers = handlers;
+    return () => {
+      mocks.handlers = null;
+    };
+  },
+  startSpeech: () => Promise.resolve(mocks.startResult),
+  stopSpeech: vi.fn(),
+  cancelSpeech: vi.fn(),
+}));
+
+import {
+  BOTTOM_SURFACE_PORTAL_HOST,
+  FloatingPanelPortalHost,
+} from "@/components/ui/floating-panel-portal";
+import { setBottomUpperAreaHeight } from "./bottom-speech-layout";
+import { BottomVoiceOverlay } from "./bottom-voice-overlay";
+import {
+  cancelSpeechSession,
+  clearSpeechOverlayError,
+  getSpeechOverlayState,
+  registerSpeechSink,
+  startSpeechSession,
+  stopSpeechSession,
+} from "./speech-session";
+
+vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+
+const unregisters: Array<() => void> = [];
+
+function registerBox() {
+  let state = { text: "", caret: 0 };
+  const unreg = registerSpeechSink(
+    {
+      read: () => state,
+      write: (text, caret) => {
+        state = { text, caret };
+      },
+    },
+    (code) => mocks.toastError(code),
+  );
+  unregisters.push(unreg);
+}
+
+function engine(): SpeechHandlers {
+  const handlers = mocks.handlers;
+  if (!handlers) throw new Error("native speech did not subscribe");
+  return handlers;
+}
+
+async function settlePromises(): Promise<void> {
+  await Promise.resolve();
+  await Promise.resolve();
+}
+
+function renderOverlay() {
+  return render(
+    <PortalProvider>
+      <View testID="portal-container">
+        <FloatingPanelPortalHost name={BOTTOM_SURFACE_PORTAL_HOST} />
+      </View>
+      <BottomVoiceOverlay />
+    </PortalProvider>,
+  );
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+  cleanup();
+  unregisters.splice(0).forEach((u) => u());
+  cancelSpeechSession();
+  clearSpeechOverlayError();
+  setBottomUpperAreaHeight(null);
+  thorFocus.reset();
+  mocks.startResult = true;
+  mocks.toastError.mockClear();
+});
+
+describe("BottomVoiceOverlay", () => {
+  it("renders nothing while idle and portals non-interactive content into BOTTOM_PORTAL_HOST", async () => {
+    registerBox();
+    renderOverlay();
+    expect(screen.queryByTestId("bottom-voice-overlay")).toBeNull();
+
+    await act(async () => {
+      setBottomUpperAreaHeight(328);
+      startSpeechSession({ source: "y" });
+      await settlePromises();
+    });
+
+    const portalContainer = screen.getByTestId("portal-container");
+    const overlay = screen.getByTestId("bottom-voice-overlay");
+    expect(portalContainer.contains(overlay)).toBe(true);
+    expect(overlay.getAttribute("style")).toContain("height: 328px");
+    expect(getComputedStyle(overlay).pointerEvents).toBe("none");
+    expect(thorFocus.hasTrap()).toBe(false);
+    expect(screen.getByTestId("bottom-voice-overlay-meter")).toBeTruthy();
+    expect(screen.getByTestId("bottom-voice-overlay-hint").textContent).toBe(
+      "message.speech.releaseToFinish",
+    );
+  });
+
+  it("shows mic hint, keeps tail of long transcripts, enters processing on release, then fades out", async () => {
+    vi.useFakeTimers();
+    registerBox();
+    renderOverlay();
+
+    await act(async () => {
+      startSpeechSession({ source: "mic" });
+      await settlePromises();
+    });
+
+    expect(screen.getByTestId("bottom-voice-overlay-hint").textContent).toBe(
+      "message.speech.tapToFinish",
+    );
+
+    const longText = `${"前面内容".repeat(25)}末尾关键字`;
+    await act(async () => {
+      engine().onLevel?.({ level: 0.72 });
+      engine().onPartial({ text: longText });
+    });
+
+    const transcript = screen.getByTestId("bottom-voice-overlay-transcript");
+    expect(transcript.textContent?.startsWith("…")).toBe(true);
+    expect(transcript.textContent?.endsWith("末尾关键字")).toBe(true);
+
+    await act(async () => {
+      stopSpeechSession();
+    });
+    expect(screen.getByTestId("bottom-voice-overlay-hint").textContent).toBe(
+      "message.speech.recognizing",
+    );
+
+    await act(async () => {
+      engine().onEnd();
+    });
+    // Still fading out before 150ms elapses, then unmounts cleanly.
+    expect(screen.queryByTestId("bottom-voice-overlay")).not.toBeNull();
+
+    await act(async () => {
+      vi.advanceTimersByTime(160);
+    });
+    expect(screen.queryByTestId("bottom-voice-overlay")).toBeNull();
+  });
+
+  it("holds error message for ~2s then fades out and clears session error", async () => {
+    vi.useFakeTimers();
+    registerBox();
+    renderOverlay();
+
+    await act(async () => {
+      startSpeechSession({ source: "y" });
+      await settlePromises();
+      engine().onError({ code: "no-speech" });
+      engine().onEnd();
+    });
+
+    expect(screen.getByTestId("bottom-voice-overlay-error-icon")).toBeTruthy();
+    expect(screen.getByTestId("bottom-voice-overlay-error").textContent).toBe(
+      "message.speech.noSpeech",
+    );
+
+    await act(async () => {
+      vi.advanceTimersByTime(1900);
+    });
+    expect(screen.queryByTestId("bottom-voice-overlay-error")).not.toBeNull();
+
+    await act(async () => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(screen.queryByTestId("bottom-voice-overlay")).toBeNull();
+    expect(getSpeechOverlayState().phase).toBe("idle");
+  });
+});
