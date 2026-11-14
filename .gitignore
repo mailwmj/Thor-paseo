@@ -75,6 +75,8 @@ PLAN.md
 .valknut/
 valknut-report.html/
 valknut-report.json/
+.thor-tmp/
+thor-results/
 **/.playwright-mcp/
 **/.paseo-provider-history/
 .claude/settings.local.json
