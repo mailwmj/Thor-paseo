@@ -38,7 +38,7 @@ const ESCAPE_EVENT: KeyboardInputEvent = {
   stopPropagation: () => {},
 };
 
-/** The visible workspace, in the shape L1/R1's list is walked with. */
+/** THOR(p2-34b): the visible workspace, in the shape L2/R2's list is walked with (moved from L1/R1). */
 export function readVisibleSelection(): SidebarShortcutWorkspaceTarget | null {
   const visible = visibleWorkspaceStore.getSnapshot();
   if (!visible.ready || !visible.selection) return null;
@@ -53,7 +53,7 @@ export function readVisibleSelection(): SidebarShortcutWorkspaceTarget | null {
  * drifting apart — both land on the same two handlers, and the whole intent is what reaches them.
  *
  * `readWorkspaceTargets` is the one entry that belongs to a host rather than to a command: it is the
- * list L1/R1 walks, which only the key host holds. A host that cannot step workspaces leaves it out,
+ * list L2/R2 walk (THOR(p2-34b): swapped from L1/R1), which only the key host holds. A host that cannot step workspaces leaves it out,
  * and the intent that would have asked for one finds an empty list and does nothing.
  */
 export function createThorKeyHandlers(
@@ -118,8 +118,9 @@ export function createThorKeyHandlers(
       openConversationOnTop(conversation);
     },
     reminder: (delta) => {
-      // The list the input page draws is the list the triggers walk, read now: stepping from the
-      // page's own conversation is what makes two presses in a row land on two agents (P2-33).
+      // THOR(p2-34b): the list the input page draws is the list L1/R1 walk (moved from triggers
+      // because shoulders are easier to reach), read now: stepping from the page's own
+      // conversation is what makes two presses in a row land on two agents (P2-33).
       const open = useConsoleTabStore.getState().conversation;
       const next = nextConsoleReminder({
         reminders: readConsoleReminders(),

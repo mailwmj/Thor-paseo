@@ -26,7 +26,10 @@ export interface ThorKeyHandlers {
   focusInput(): void;
   /** X: hands the lower screen's subject — the focused row, or the conversation's agent — up. */
   sendToTop(source: ThorSendToTopSource): void;
-  /** L2/R2: one step through the agents that are waiting for a person. */
+  /**
+   * THOR(p2-34b): L1/R1 step through the agents waiting for a person (moved from L2/R2 because
+   * shoulders are easier to reach than triggers).
+   */
   reminder(delta: 1 | -1): void;
   dismissKeyboard(): void;
   dismissOverlay(): void;

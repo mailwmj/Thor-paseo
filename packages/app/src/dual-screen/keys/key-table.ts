@@ -89,7 +89,8 @@ export type ThorKeyIntent =
   | { kind: "focus-input" }
   // P2-33: X hands the lower screen's current subject to the upper screen.
   | { kind: "send-to-top"; source: ThorSendToTopSource }
-  // P2-33: L2/R2 step through the agents that need a person, in the reminder list's order.
+  // THOR(p2-34b): L1/R1 step through the agents that need a person (moved from L2/R2 because
+  // shoulder buttons are easier to reach than triggers for the more frequent action).
   | { kind: "reminder"; delta: 1 | -1 }
   | { kind: "dismiss-keyboard" }
   | { kind: "dismiss-overlay" }
@@ -148,12 +149,13 @@ export interface ThorKeyContext {
    */
   focusOpenOnTop: boolean;
   /**
-   * How many agents are waiting for a person (P2-33): the length of the reminder list L2/R2 walk.
-   * An empty list leaves the triggers nothing to step to, so they answer `none` there.
+   * How many agents are waiting for a person (P2-33): the length of the reminder list L1/R1 walk
+   * (THOR(p2-34b): moved from L2/R2 because shoulders are easier to reach than triggers). An empty
+   * list leaves L1/R1 nothing to step to, so they answer `none` there.
    *
    * A reader, not a number (P2-33b review): the sticks ask for this context on every reading of a
    * held stick, and walking every session's agents to answer a question the scroll never asks is
-   * what made the scroll cost more than it should. Only the L2/R2 branches call it.
+   * what made the scroll cost more than it should. Only the L1/R1 branches call it.
    */
   readReminderCount(): number;
   /**
@@ -179,9 +181,10 @@ export interface ThorKeyPress extends ThorKeyContext {
 const NONE: ThorKeyIntent = { kind: "none" };
 
 /**
- * L2/R2: one step through the agents that are waiting for a person. The count is only read here, so
- * a press that is not a trigger — and a stick reading, which reads this context every frame — never
- * pays for it.
+ * THOR(p2-34b): L1/R1 step through the agents waiting for a person (moved from L2/R2 because
+ * shoulder buttons are easier to reach than triggers for the most frequent action). The count is
+ * only read here, so any other press — and a stick reading, which reads this context every frame —
+ * never pays for it.
  */
 function reminderIntent(delta: 1 | -1, press: ThorKeyPress): ThorKeyIntent {
   return press.readReminderCount() > 0 ? { kind: "reminder", delta } : NONE;
@@ -189,18 +192,18 @@ function reminderIntent(delta: 1 | -1, press: ThorKeyPress): ThorKeyIntent {
 
 /**
  * An approval card is on screen: A allows, B denies, and nothing else moves the upper screen — Y
- * would close the page the card lives in, and L1/R1 would switch workspaces behind an unanswered
+ * would close the page the card lives in, and L2/R2 would switch workspaces behind an unanswered
  * question.
  *
- * P2-33b review: the triggers are the exception. Walking the agents that need a person is
- * navigation, not consent — it neither allows nor denies anything — and a card being up is exactly
- * when the user wants to see who else is waiting.
+ * THOR(p2-34b): L1/R1 carry the P2-33b exception moved from L2/R2, because shoulder buttons are
+ * easier to reach and browsing who else is waiting is navigation, not consent — it neither allows
+ * nor denies anything.
  */
 function approvalIntent(key: ThorKeyId, press: ThorKeyPress): ThorKeyIntent {
   if (key === "a") return { kind: "approval-allow" };
   if (key === "b") return { kind: "approval-deny" };
-  if (key === "l2") return reminderIntent(-1, press);
-  if (key === "r2") return reminderIntent(1, press);
+  if (key === "l1") return reminderIntent(-1, press);
+  if (key === "r1") return reminderIntent(1, press);
   return NONE;
 }
 
@@ -245,12 +248,13 @@ const FREE_SCREEN_INTENTS: Record<
   },
   // P2-33: Y focuses the lower composer, and a held Y talks (`y-long-press.ts`).
   y: () => ({ kind: "focus-input" }),
-  l1: () => ({ kind: "workspace", delta: -1 }),
-  r1: () => ({ kind: "workspace", delta: 1 }),
-  // P2-33: the triggers walk the agents that need a person, in the reminder list's own order and
-  // wrapping at both ends. Nothing to handle means nothing to step to.
-  l2: (press) => reminderIntent(-1, press),
-  r2: (press) => reminderIntent(1, press),
+  // THOR(p2-34b): shoulder buttons are easier to reach than triggers, so pending-conversation
+  // navigation moved from L2/R2 to L1/R1 and workspace switching moved to L2/R2. Nothing to handle
+  // still means nothing to step to.
+  l1: (press) => reminderIntent(-1, press),
+  r1: (press) => reminderIntent(1, press),
+  l2: () => ({ kind: "workspace", delta: -1 }),
+  r2: () => ({ kind: "workspace", delta: 1 }),
   // L3 has one job, and it needs a terminal: everywhere else the press is consumed doing nothing.
   l3: () => NONE,
   // P2-33: R3 is the way back to the input page from wherever the lower screen is.

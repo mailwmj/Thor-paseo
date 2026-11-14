@@ -81,42 +81,44 @@ describe("gamepad key table", () => {
 });
 
 describe("a free screen", () => {
-  it("switches the workspace with L1 / R1 (P2-33: the bumpers, not the triggers)", () => {
-    expect(press("BUTTON_L1")).toEqual({ kind: "workspace", delta: -1 });
-    expect(press("BUTTON_R1")).toEqual({ kind: "workspace", delta: 1 });
+  // THOR(p2-34b): shoulder buttons (L1/R1) are easier to press than triggers, so pending
+  // conversations moved to L1/R1 and workspace switching moved to L2/R2.
+  it("switches the workspace with L2 / R2 (THOR(p2-34b))", () => {
+    expect(press("BUTTON_L2")).toEqual({ kind: "workspace", delta: -1 });
+    expect(press("BUTTON_R2")).toEqual({ kind: "workspace", delta: 1 });
   });
 
-  it("steps through the agents that need a person with L2 / R2", () => {
-    expect(press("BUTTON_L2", { readReminderCount: () => 2 })).toEqual({
+  it("steps through the agents that need a person with L1 / R1 (THOR(p2-34b))", () => {
+    expect(press("BUTTON_L1", { readReminderCount: () => 2 })).toEqual({
       kind: "reminder",
       delta: -1,
     });
-    expect(press("BUTTON_R2", { readReminderCount: () => 2 })).toEqual({
+    expect(press("BUTTON_R1", { readReminderCount: () => 2 })).toEqual({
       kind: "reminder",
       delta: 1,
     });
     // One reminder is enough: the step wraps onto itself, which is the list's own answer.
-    expect(press("BUTTON_R2", { readReminderCount: () => 1 })).toEqual({
+    expect(press("BUTTON_R1", { readReminderCount: () => 1 })).toEqual({
       kind: "reminder",
       delta: 1,
     });
   });
 
-  it("does nothing with L2 / R2 when no agent needs a person", () => {
-    expect(press("BUTTON_L2", { readReminderCount: () => 0 })).toEqual({ kind: "none" });
-    expect(press("BUTTON_R2", { readReminderCount: () => 0 })).toEqual({ kind: "none" });
+  it("does nothing with L1 / R1 when no agent needs a person", () => {
+    expect(press("BUTTON_L1", { readReminderCount: () => 0 })).toEqual({ kind: "none" });
+    expect(press("BUTTON_R1", { readReminderCount: () => 0 })).toEqual({ kind: "none" });
   });
 
-  // THOR(p2-33b review): every reading of a held stick asks for this context, so the reminder list
-  // is counted by the branches that walk it and by nothing else.
-  it("counts the reminders only for a trigger that asks", () => {
+  // THOR(p2-33b review, p2-34b): every reading of a held stick asks for this context, so the
+  // reminder list is counted only by the shoulder branches that walk it and by nothing else.
+  it("counts the reminders only for a shoulder button that asks", () => {
     const readReminderCount = vi.fn(() => 2);
     press("BUTTON_A", { readReminderCount });
     press("BUTTON_DPAD_DOWN", { readReminderCount });
-    press("BUTTON_R1", { readReminderCount });
+    press("BUTTON_R2", { readReminderCount });
     expect(readReminderCount).not.toHaveBeenCalled();
 
-    press("BUTTON_R2", { readReminderCount });
+    press("BUTTON_R1", { readReminderCount });
     expect(readReminderCount).toHaveBeenCalledTimes(1);
   });
 
@@ -228,7 +230,7 @@ describe("a free screen", () => {
     expect(press("BUTTON_A", { approvalVisible: true, focusVisible: true })).toEqual({
       kind: "approval-allow",
     });
-    expect(press("BUTTON_R1", { approvalVisible: true })).toEqual({ kind: "none" });
+    expect(press("BUTTON_R2", { approvalVisible: true })).toEqual({ kind: "none" });
     expect(press("DPAD_DOWN", { overlayVisible: true, focusVisible: true })).toEqual({
       kind: "none",
     });
@@ -242,6 +244,18 @@ describe("a free screen", () => {
     expect(press("BUTTON_A", { ...card, focusVisible: true })).toEqual({ kind: "focus-activate" });
     expect(press("BUTTON_A", card)).toEqual({ kind: "approval-allow" });
     expect(press("BUTTON_B", card)).toEqual({ kind: "approval-deny" });
+    // THOR(p2-34b): question/approval cards with registered stops keep L1/R1 for pending
+    // conversations while blocking L2/R2 workspace switches.
+    expect(press("BUTTON_L1", { ...card, readReminderCount: () => 2 })).toEqual({
+      kind: "reminder",
+      delta: -1,
+    });
+    expect(press("BUTTON_R1", { ...card, readReminderCount: () => 2 })).toEqual({
+      kind: "reminder",
+      delta: 1,
+    });
+    expect(press("BUTTON_L2", { ...card, readReminderCount: () => 2 })).toEqual({ kind: "none" });
+    expect(press("BUTTON_R2", { ...card, readReminderCount: () => 2 })).toEqual({ kind: "none" });
     // The cross is editing navigation again while the keyboard is up.
     expect(press("DPAD_DOWN", { ...card, keyboardVisible: true })).toEqual({ kind: "none" });
   });
@@ -254,6 +268,10 @@ describe("a free screen", () => {
     expect(press("BUTTON_B", { ...sheet, keyboardVisible: true })).toEqual({
       kind: "dismiss-keyboard",
     });
+    expect(press("BUTTON_L1", { ...sheet, readReminderCount: () => 2 })).toEqual({ kind: "none" });
+    expect(press("BUTTON_R1", { ...sheet, readReminderCount: () => 2 })).toEqual({ kind: "none" });
+    expect(press("BUTTON_L2", { ...sheet, readReminderCount: () => 2 })).toEqual({ kind: "none" });
+    expect(press("BUTTON_R2", { ...sheet, readReminderCount: () => 2 })).toEqual({ kind: "none" });
   });
 
   it("gives the cross back to the terminal while pass-through is on", () => {
@@ -271,7 +289,7 @@ describe("a free screen", () => {
   });
 
   it("acts once per press: a key up or a repeat does nothing", () => {
-    const base = { ...FREE, keyName: "BUTTON_R1", repeatCount: 0 };
+    const base = { ...FREE, keyName: "BUTTON_R2", repeatCount: 0 };
     expect(resolveThorKeyIntent({ ...base, action: "up" })).toEqual({ kind: "none" });
     expect(resolveThorKeyIntent({ ...base, action: "down", repeatCount: 3 })).toEqual({
       kind: "none",
@@ -318,16 +336,16 @@ describe("a terminal the lower editor types into", () => {
   });
 
   it("leaves the tab keys and Start their ordinary job, so there is a way off the terminal", () => {
-    expect(press("BUTTON_L1", { terminal: TERMINAL })).toEqual({ kind: "workspace", delta: -1 });
-    expect(press("BUTTON_R1", { terminal: TERMINAL })).toEqual({ kind: "workspace", delta: 1 });
-    expect(press("BUTTON_L2", { terminal: TERMINAL, readReminderCount: () => 3 })).toEqual({
+    expect(press("BUTTON_L1", { terminal: TERMINAL, readReminderCount: () => 3 })).toEqual({
       kind: "reminder",
       delta: -1,
     });
-    expect(press("BUTTON_R2", { terminal: TERMINAL, readReminderCount: () => 3 })).toEqual({
+    expect(press("BUTTON_R1", { terminal: TERMINAL, readReminderCount: () => 3 })).toEqual({
       kind: "reminder",
       delta: 1,
     });
+    expect(press("BUTTON_L2", { terminal: TERMINAL })).toEqual({ kind: "workspace", delta: -1 });
+    expect(press("BUTTON_R2", { terminal: TERMINAL })).toEqual({ kind: "workspace", delta: 1 });
     expect(press("BUTTON_SELECT", { terminal: TERMINAL })).toEqual({ kind: "previous-top-tab" });
     expect(press("BUTTON_START", { terminal: TERMINAL })).toEqual({ kind: "new-agent" });
     // R3 is the lower screen's own key, so the terminal does not take it.
@@ -355,6 +373,11 @@ describe("a terminal the lower editor types into", () => {
       kind: "close-conversation",
     });
     expect(press("BUTTON_B", muted)).toEqual({ kind: "none" });
+    expect(press("BUTTON_L1", { ...muted, readReminderCount: () => 2 })).toEqual({
+      kind: "reminder",
+      delta: -1,
+    });
+    expect(press("BUTTON_R2", muted)).toEqual({ kind: "workspace", delta: 1 });
     // Pass-through off is a free screen, so the cross drives the lower cursor again (card T-04).
     expect(press("DPAD_UP", muted)).toEqual({ kind: "focus-move", direction: "up" });
   });
@@ -390,27 +413,28 @@ describe("an approval card on the lower screen", () => {
   });
 
   it("keeps every other key from moving the upper screen", () => {
+    const withReminders = { ...approval, readReminderCount: () => 2 };
     for (const key of [
-      "BUTTON_L1",
-      "BUTTON_R1",
+      "BUTTON_L2",
+      "BUTTON_R2",
       "BUTTON_THUMBR",
       "BUTTON_SELECT",
       "BUTTON_START",
       "BUTTON_X",
       "BUTTON_Y",
     ]) {
-      expect(press(key, approval)).toEqual({ kind: "none" });
+      expect(press(key, withReminders)).toEqual({ kind: "none" });
     }
   });
 
-  // THOR(p2-33b review): the card asks a question, and the queue of other questions is how the user
-  // answers it. Stepping is navigation — it allows nothing — so the triggers keep working.
-  it("still walks the agents that need a person with L2 / R2", () => {
+  // THOR(p2-33b review, p2-34b): the card asks a question, and the queue of other questions is how
+  // the user answers it. Stepping is navigation — it allows nothing — so L1/R1 keep working.
+  it("still walks the agents that need a person with L1 / R1 (THOR(p2-34b))", () => {
     const context = { ...approval, readReminderCount: () => 2 };
-    expect(press("BUTTON_L2", context)).toEqual({ kind: "reminder", delta: -1 });
-    expect(press("BUTTON_R2", context)).toEqual({ kind: "reminder", delta: 1 });
+    expect(press("BUTTON_L1", context)).toEqual({ kind: "reminder", delta: -1 });
+    expect(press("BUTTON_R1", context)).toEqual({ kind: "reminder", delta: 1 });
     // Nobody else is waiting: the press still does nothing, exactly as on a free screen.
-    expect(press("BUTTON_R2", approval)).toEqual({ kind: "none" });
+    expect(press("BUTTON_R1", approval)).toEqual({ kind: "none" });
   });
 
   it("outranks an overlay that is still animating away", () => {
@@ -424,6 +448,7 @@ describe("an overlay on the lower screen", () => {
   const overlay = { overlayVisible: true };
 
   it("swallows the navigation keys", () => {
+    const withReminders = { ...overlay, readReminderCount: () => 2 };
     for (const key of [
       "BUTTON_L1",
       "BUTTON_R1",
@@ -435,7 +460,7 @@ describe("an overlay on the lower screen", () => {
       "BUTTON_X",
       "BUTTON_Y",
     ]) {
-      expect(press(key, overlay)).toEqual({ kind: "none" });
+      expect(press(key, withReminders)).toEqual({ kind: "none" });
     }
   });
 
