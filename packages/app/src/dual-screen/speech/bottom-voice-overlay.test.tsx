@@ -4,8 +4,11 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { View } from "react-native";
 import { PortalProvider } from "@gorhom/portal";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { SpeechHandlers } from "../native-contract";
+import { hasActiveOverlay } from "@/keyboard";
 import { thorFocus } from "../focus/focus-store";
+import { resolveThorKeyIntent, type ThorKeyContext } from "../keys/key-table";
+import { createYHold, Y_HOLD_MS } from "../keys/y-long-press";
+import type { GamepadKeyEvent, SpeechHandlers } from "../native-contract";
 
 const mocks = vi.hoisted(() => ({
   handlers: null as SpeechHandlers | null,
@@ -109,6 +112,37 @@ function emptyBoxRead() {
 }
 
 function noopBoxWrite() {}
+
+function keyContext(overrides: Partial<ThorKeyContext> = {}): ThorKeyContext {
+  return {
+    keyboardVisible: false,
+    approvalVisible: false,
+    overlayVisible: hasActiveOverlay(),
+    conversationOpen: false,
+    moreSubpageOpen: false,
+    bottomTab: "input",
+    browserCanGoBack: false,
+    terminal: null,
+    terminalPassThrough: false,
+    focusVisible: false,
+    focusOpenOnTop: false,
+    focusTrapActive: thorFocus.hasTrap(),
+    readReminderCount: () => 0,
+    ...overrides,
+  };
+}
+
+function gamepadKey(keyName: string, action: "down" | "up" = "down"): GamepadKeyEvent {
+  return {
+    keyCode: 0,
+    keyName,
+    action,
+    repeatCount: 0,
+    window: "bottom",
+    deviceName: "test",
+    synthetic: false,
+  };
+}
 
 let latestSpeech: SystemSpeech | null = null;
 
@@ -283,5 +317,90 @@ describe("BottomVoiceOverlay", () => {
 
     expect(mocks.toastError).toHaveBeenCalledTimes(1);
     expect(mocks.toastError).toHaveBeenCalledWith("message.speech.noSpeech");
+  });
+
+  it("keeps Y release and B/L1/R1 key intents identical while visible across listening, processing, and error", async () => {
+    vi.useFakeTimers();
+    registerBox();
+    renderOverlay();
+
+    const baselineBConversation = resolveThorKeyIntent({
+      ...gamepadKey("BUTTON_B"),
+      ...keyContext({ conversationOpen: true }),
+    });
+    const baselineBIdle = resolveThorKeyIntent({
+      ...gamepadKey("BUTTON_B"),
+      ...keyContext(),
+    });
+    const baselineL1 = resolveThorKeyIntent({
+      ...gamepadKey("BUTTON_L1"),
+      ...keyContext(),
+    });
+    const baselineR1 = resolveThorKeyIntent({
+      ...gamepadKey("BUTTON_R1"),
+      ...keyContext(),
+    });
+
+    const stopSpy = vi.fn(stopSpeechSession);
+    const hold = createYHold({
+      speech: {
+        start: () => startSpeechSession({ allowCurrentApproval: true, source: "y" }),
+        stop: stopSpy,
+      },
+      readContext: () => keyContext(),
+    });
+
+    await act(async () => {
+      expect(hold.handle(gamepadKey("BUTTON_Y", "down")).kind).toBe("consume");
+      vi.advanceTimersByTime(Y_HOLD_MS);
+      await settlePromises();
+    });
+
+    expect(screen.getByTestId("bottom-voice-overlay")).toBeTruthy();
+    expect(hasActiveOverlay()).toBe(false);
+    expect(thorFocus.hasTrap()).toBe(false);
+    expect(
+      resolveThorKeyIntent({
+        ...gamepadKey("BUTTON_B"),
+        ...keyContext({ conversationOpen: true }),
+      }),
+    ).toEqual(baselineBConversation);
+    expect(resolveThorKeyIntent({ ...gamepadKey("BUTTON_B"), ...keyContext() })).toEqual(
+      baselineBIdle,
+    );
+    expect(resolveThorKeyIntent({ ...gamepadKey("BUTTON_L1"), ...keyContext() })).toEqual(
+      baselineL1,
+    );
+    expect(resolveThorKeyIntent({ ...gamepadKey("BUTTON_R1"), ...keyContext() })).toEqual(
+      baselineR1,
+    );
+
+    await act(async () => {
+      expect(hold.handle(gamepadKey("BUTTON_Y", "up")).kind).toBe("consume");
+    });
+    expect(stopSpy).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("bottom-voice-overlay-hint").textContent).toBe(
+      "message.speech.recognizing",
+    );
+    expect(hasActiveOverlay()).toBe(false);
+    expect(thorFocus.hasTrap()).toBe(false);
+    expect(resolveThorKeyIntent({ ...gamepadKey("BUTTON_L1"), ...keyContext() })).toEqual(
+      baselineL1,
+    );
+    expect(resolveThorKeyIntent({ ...gamepadKey("BUTTON_R1"), ...keyContext() })).toEqual(
+      baselineR1,
+    );
+
+    await act(async () => {
+      engine().onError({ code: "no-speech" });
+      engine().onEnd();
+    });
+    expect(screen.getByTestId("bottom-voice-overlay-error").textContent).toBe(
+      "message.speech.noSpeech",
+    );
+    expect(hasActiveOverlay()).toBe(false);
+    expect(thorFocus.hasTrap()).toBe(false);
+
+    hold.dispose();
   });
 });

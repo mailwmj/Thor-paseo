@@ -555,6 +555,56 @@ describe("gamepad key host", () => {
     }
   });
 
+  it("keeps B, L1, R1 routing identical and stops speech on Y release while voice overlay is active", () => {
+    // Baseline B / R1 / L1 routing without speech active.
+    mocks.tabs.conversation = conversationEntry("agt_1");
+    press("BUTTON_R1");
+    expect(mocks.navigateToWorkspace).toHaveBeenLastCalledWith({
+      serverId: "srv_1",
+      workspaceId: "wks_b",
+    });
+    press("BUTTON_L1");
+    expect(mocks.navigateToWorkspace).toHaveBeenLastCalledWith({
+      serverId: "srv_1",
+      workspaceId: "wks_a",
+    });
+    press("BUTTON_B");
+    expect(mocks.closeConversation).toHaveBeenCalledTimes(1);
+    expect(mocks.dismissOverlay).not.toHaveBeenCalled();
+
+    resetCalls();
+    vi.useFakeTimers();
+    try {
+      press("BUTTON_Y", "down");
+      act(() => {
+        vi.advanceTimersByTime(400);
+      });
+      expect(mocks.startSpeech).toHaveBeenCalledTimes(1);
+
+      // Voice overlay does not register an overlay or focus trap, so B/L1/R1 behave identically.
+      mocks.tabs.conversation = conversationEntry("agt_1");
+      press("BUTTON_R1");
+      expect(mocks.navigateToWorkspace).toHaveBeenLastCalledWith({
+        serverId: "srv_1",
+        workspaceId: "wks_b",
+      });
+      press("BUTTON_L1");
+      expect(mocks.navigateToWorkspace).toHaveBeenLastCalledWith({
+        serverId: "srv_1",
+        workspaceId: "wks_a",
+      });
+      press("BUTTON_B");
+      expect(mocks.closeConversation).toHaveBeenCalledTimes(1);
+      expect(mocks.dismissOverlay).not.toHaveBeenCalled();
+
+      press("BUTTON_Y", "up");
+      expect(mocks.stopSpeech).toHaveBeenCalledTimes(1);
+      expect(mocks.focusBottomInput).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("sends the focused row to the upper screen with X (P2-33)", () => {
     mocks.focus.focusedId = "reminder-1";
     mocks.focus.visible = true;
