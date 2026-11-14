@@ -21,6 +21,7 @@ import {
   stopSpeechSession,
   subscribeSpeechListening,
 } from "./speech-session";
+import { runWithSpeechSource } from "./speech-source";
 
 export interface SystemSpeech {
   /** The words belong to this surface: the mic starts the recognizer instead of dictation. */
@@ -101,7 +102,11 @@ export function useSystemSpeech({
       return true;
     if (!enabled) return false;
     if (isSpeechListening()) return true;
-    if (!startSpeechSession({ allowCurrentApproval: approvalVisible })) {
+    if (
+      !runWithSpeechSource("mic", () =>
+        startSpeechSession({ allowCurrentApproval: approvalVisible }),
+      )
+    ) {
       if (!approvalVisible) reportRef.current("unknown");
     }
     return true;
