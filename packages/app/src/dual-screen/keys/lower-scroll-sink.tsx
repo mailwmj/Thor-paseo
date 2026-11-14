@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef } from "react";
 import { ScrollView, type ScrollViewProps } from "react-native";
-import { useFocusScroll } from "@/components/ui/focus-scroll";
+import { useFocusScroll, type FocusScrollRow } from "@/components/ui/focus-scroll";
 import { useFloatingPanelLowerSurface } from "@/components/ui/floating-panel-portal";
 import { thorFocus } from "../focus/focus-store";
 import { lowerScroll, type ThorLowerScrollSink } from "./lower-scroll";
@@ -56,13 +56,29 @@ export function useLowerScrollSink(sink: ThorLowerScrollSink, active: boolean): 
  * a page does not repeat any of that. A region that already measures itself (the status page's
  * `useFocusScroll`, the projects list, a sheet's scroll view) attaches its own sink instead.
  */
+const LowerScrollRevealContext = createContext<((row: FocusScrollRow) => void) | null>(null);
+
+/**
+ * THOR(p2-34a): rows rendered inside `LowerScrollView` read this so moving the D-pad onto an
+ * off-screen row reveals it into the viewport, matching `status-tab.tsx`.
+ */
+export function useLowerScrollReveal(): ((row: FocusScrollRow) => void) | undefined {
+  return useContext(LowerScrollRevealContext) ?? undefined;
+}
+
+/**
+ * `ScrollView` for a lower-screen page whose scroll view is owned here rather than inside a custom
+ * controller (`status-tab`, `console-workspaces-tab`): gives both stick scrolling and D-pad row reveal.
+ */
 export function LowerScrollView({ children, ...props }: ScrollViewProps) {
-  const { scrollRef, scrollProps, scrollBy, viewport } = useFocusScroll();
+  const { scrollRef, scrollProps, reveal, scrollBy, viewport } = useFocusScroll();
   const sink = useMemo<ThorLowerScrollSink>(() => ({ scrollBy, viewport }), [scrollBy, viewport]);
   useLowerScrollSink(sink, true);
   return (
-    <ScrollView ref={scrollRef} {...props} {...scrollProps}>
-      {children}
-    </ScrollView>
+    <LowerScrollRevealContext.Provider value={reveal}>
+      <ScrollView ref={scrollRef} {...props} {...scrollProps}>
+        {children}
+      </ScrollView>
+    </LowerScrollRevealContext.Provider>
   );
 }

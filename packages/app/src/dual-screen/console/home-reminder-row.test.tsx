@@ -3,7 +3,30 @@
  */
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import type { LayoutChangeEvent, ScrollView } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const scrollHookMock = vi.hoisted(() => ({
+  latest: null as {
+    scrollRef: React.RefObject<ScrollView | null>;
+    scrollProps: {
+      onLayout?: (event: LayoutChangeEvent) => void;
+      onContentSizeChange?: (w: number, h: number) => void;
+    };
+  } | null,
+}));
+
+vi.mock("@/components/ui/focus-scroll", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/components/ui/focus-scroll")>();
+  return {
+    ...actual,
+    useFocusScroll: (...args: Parameters<typeof actual.useFocusScroll>) => {
+      const result = actual.useFocusScroll(...args);
+      scrollHookMock.latest = result;
+      return result;
+    },
+  };
+});
 
 const navigateToAgentMock = vi.fn();
 vi.mock("@/utils/navigate-to-agent", () => ({
@@ -85,6 +108,9 @@ if (typeof Element !== "undefined" && !Element.prototype.animate) {
 import type { WorkspaceDescriptor } from "@/stores/session-store";
 import { createSidebarWorkspaceEntry } from "@/hooks/sidebar-workspaces-view-model";
 import { HomeReminderRow, reminderRowFocusId } from "./home-reminder-row";
+import { thorFocus } from "../focus/focus-store";
+import { ThorFocusScope } from "../focus/thor-focus-scope";
+import { LowerScrollView } from "../keys/lower-scroll-sink";
 import type { ConsoleReminder } from "./reminders-model";
 import { openThorRowMenu } from "./row-menu";
 
@@ -98,6 +124,12 @@ const REMINDER: ConsoleReminder = {
   agentName: "Fixer",
   needsInputKind: "approval",
   timestamp: new Date("2026-11-08T10:00:00Z"),
+};
+
+const SECOND_REMINDER: ConsoleReminder = {
+  ...REMINDER,
+  id: "srv-1:ag-2",
+  agentId: "ag-2",
 };
 
 function workspaceEntry() {
@@ -136,6 +168,8 @@ describe("HomeReminderRow", () => {
 
   beforeEach(() => {
     navigateToAgentMock.mockClear();
+    scrollHookMock.latest = null;
+    thorFocus.reset();
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -145,6 +179,7 @@ describe("HomeReminderRow", () => {
     act(() => {
       root?.unmount();
     });
+    thorFocus.reset();
     container?.remove();
     container = null;
     root = null;
@@ -217,5 +252,54 @@ describe("HomeReminderRow", () => {
 
     expect(onPress).toHaveBeenCalledTimes(1);
     expect(navigateToAgentMock).not.toHaveBeenCalled();
+  });
+
+  it("reveals an off-screen reminder row into LowerScrollView when D-pad focus moves onto it", () => {
+    act(() => {
+      root?.render(
+        <ThorFocusScope root>
+          <LowerScrollView>
+            <HomeReminderRow reminder={REMINDER} />
+            <HomeReminderRow reminder={SECOND_REMINDER} />
+          </LowerScrollView>
+        </ThorFocusScope>,
+      );
+    });
+
+    const scroll = scrollHookMock.latest;
+    if (!scroll) throw new Error("expected LowerScrollView to invoke useFocusScroll");
+    const scrollTo = vi.fn();
+    scroll.scrollRef.current = {
+      scrollTo,
+      getNativeScrollRef: () => ({
+        measureInWindow: (callback: (x: number, y: number, w: number, h: number) => void) =>
+          callback(0, 80, 0, 400),
+      }),
+    } as unknown as ScrollView;
+    act(() => {
+      scroll.scrollProps.onLayout?.({} as unknown as LayoutChangeEvent);
+      scroll.scrollProps.onContentSizeChange?.(0, 1000);
+    });
+
+    // Place the first row inside [80, 480] and the second row past the bottom fold.
+    act(() => {
+      thorFocus.setRect(reminderRowFocusId(REMINDER.id), { x: 20, y: 100, width: 400, height: 60 });
+      thorFocus.setRect(reminderRowFocusId(SECOND_REMINDER.id), {
+        x: 20,
+        y: 520,
+        width: 400,
+        height: 60,
+      });
+    });
+
+    act(() => thorFocus.move("down"));
+    expect(thorFocus.getSnapshot().focusedId).toBe(reminderRowFocusId(REMINDER.id));
+    expect(scrollTo).not.toHaveBeenCalled();
+
+    // Stepping D-pad down onto the off-screen row asks LowerScrollView to scroll it into view
+    // with the 16dp reveal margin: 580 - (80 + 400 - 16) = 116.
+    act(() => thorFocus.move("down"));
+    expect(thorFocus.getSnapshot().focusedId).toBe(reminderRowFocusId(SECOND_REMINDER.id));
+    expect(scrollTo).toHaveBeenCalledWith({ y: 116, animated: false });
   });
 });

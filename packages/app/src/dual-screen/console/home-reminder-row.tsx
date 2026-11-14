@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
 import { useThorFocusable } from "../focus/thor-focus-scope";
+import { useLowerScrollReveal } from "../keys/lower-scroll-sink";
 import { THOR_BOTTOM, thorBottomType } from "../shared/thor-ui";
 import { useThorTimeAgo } from "../shared/relative-time";
 import { consoleStatusWord } from "./agent-status-word";
@@ -68,12 +69,14 @@ export function HomeReminderRow({ reminder, onPress }: HomeReminderRowProps) {
       workspaceId: reminder.workspaceId,
     });
   }, [reminder.agentId, reminder.serverId, reminder.workspaceId]);
+  const scrollIntoView = useLowerScrollReveal();
   const focusable = useThorFocusable({
     id: focusId,
     onActivate: handlePress,
     // P2-33: X runs the same "send to the upper screen" the menu carries. A row without a workspace
     // has no menu and no item, so X has nothing to send there either.
     onOpenOnTop: workspaceEntry ? handleOpenOnTop : undefined,
+    scrollIntoView,
     radius: ROW_RADIUS,
   });
 
