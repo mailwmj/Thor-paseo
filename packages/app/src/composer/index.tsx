@@ -144,6 +144,8 @@ import { useAppSettings } from "@/hooks/use-settings";
 import { RenderProfile } from "@/utils/render-profiler";
 import { AfterPaintPublication } from "@/composer/after-paint-publication";
 import { isWeb, isNative } from "@/constants/platform";
+// THOR(voice-entry): gate bottom-screen realtime voice entry behind the build flag.
+import { THOR_DUAL_ENABLED } from "@/dual-build-flag";
 import {
   resolveOverlayCompactLayout,
   runWithPickerFocus,
@@ -1190,12 +1192,17 @@ interface ComposerVoiceModeButtonProps {
 }
 
 /** Whether voice mode can take the trailing disc; MessageInput decides when it does. */
-function offersVoiceMode(input: {
+export function offersVoiceMode(input: {
   isVoiceModeForAgent: boolean;
   hasAgent: boolean;
   isAgentRunning: boolean;
   showVoice: boolean;
+  isBottomSurface?: boolean;
 }): boolean {
+  // THOR(voice-entry): bottom screen exposes only Ling speech; keep upstream behavior when switch is off.
+  if (THOR_DUAL_ENABLED && input.isBottomSurface) {
+    return false;
+  }
   return input.showVoice && !input.isVoiceModeForAgent && input.hasAgent && !input.isAgentRunning;
 }
 
@@ -2267,6 +2274,8 @@ function ComposerContentImpl({
         hasAgent,
         isAgentRunning,
         showVoice: mode.showVoice,
+        // THOR(voice-entry): suppress realtime voice disc on the dual-screen bottom surface.
+        isBottomSurface,
       }) ? (
         <View style={styles.rightControls}>
           <ComposerVoiceModeButton
@@ -2285,6 +2294,7 @@ function ComposerContentImpl({
       handleToggleRealtimeVoice,
       hasAgent,
       isAgentRunning,
+      isBottomSurface,
       isConnected,
       isVoiceModeForAgent,
       isVoiceSwitching,
