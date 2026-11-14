@@ -1,0 +1,55 @@
+# 语音会话与按键路由（logcat 摘录；tag: PaseoDual / PaseoDualDisplay / ReactNativeJS；已去掉按键自动重复行）
+
+## V4a：按住 Y → 松手（时间线）
+11-14 23:02:57.705 I/PaseoDual( 2056): key BUTTON_Y action=down window=bottom device=Odin Controller repeat=0 source=0x501 synthetic=false hat=false
+11-14 23:02:57.706 I/ReactNativeJS( 2056): PaseoDual: key BUTTON_Y down window=bottom device=Odin Controller
+11-14 23:02:58.096 I/PaseoDualDisplay( 2056): ling speech started rate=16000 buffer=8000
+11-14 23:02:59.870 I/PaseoDual( 2056): key BUTTON_Y action=up window=bottom device=Odin Controller repeat=0 source=0x501 synthetic=false hat=false
+11-14 23:02:59.870 I/ReactNativeJS( 2056): PaseoDual: key BUTTON_Y up window=bottom device=Odin Controller
+11-14 23:02:59.888 I/PaseoDualDisplay( 2056): ling speech stop requested
+
+## V5a：按住 Y 不说话 → 松手（no-speech）
+11-14 23:03:44.051 I/PaseoDual( 2056): key BUTTON_Y action=down window=bottom device=Odin Controller repeat=0 source=0x501 synthetic=false hat=false
+11-14 23:03:44.051 I/ReactNativeJS( 2056): PaseoDual: key BUTTON_Y down window=bottom device=Odin Controller
+11-14 23:03:44.452 I/PaseoDualDisplay( 2056): ling speech started rate=16000 buffer=8000
+11-14 23:03:46.509 I/PaseoDual( 2056): key BUTTON_Y action=up window=bottom device=Odin Controller repeat=0 source=0x501 synthetic=false hat=false
+11-14 23:03:46.510 I/ReactNativeJS( 2056): PaseoDual: key BUTTON_Y up window=bottom device=Odin Controller
+11-14 23:03:46.543 I/PaseoDualDisplay( 2056): ling speech stop requested
+
+## V6b：按住下屏麦克风 → 松手
+11-14 23:05:13.634 I/PaseoDualDisplay( 2056): ling speech started rate=16000 buffer=8000
+11-14 23:05:18.185 I/PaseoDualDisplay( 2056): ling speech stop requested
+
+## V6a：单击下屏麦克风（起停 0.17s，两次）
+11-14 23:04:11.939 I/PaseoDualDisplay( 2056): ling speech started rate=16000 buffer=8000
+11-14 23:04:12.111 I/PaseoDualDisplay( 2056): ling speech stop requested
+11-14 23:04:15.260 I/PaseoDualDisplay( 2056): ling speech started rate=16000 buffer=8000
+11-14 23:04:15.407 I/PaseoDualDisplay( 2056): ling speech stop requested
+
+## V7b：按住 Y 时按 B
+11-14 23:05:38.528 I/PaseoDualDisplay( 2056): ling speech started rate=16000 buffer=8000
+11-14 23:05:39.622 I/PaseoDual( 2056): key BUTTON_B action=down window=bottom device=Odin Controller repeat=0 source=0x501 synthetic=false hat=false
+11-14 23:05:39.623 I/ReactNativeJS( 2056): PaseoDual: key BUTTON_B down window=bottom device=Odin Controller
+11-14 23:05:39.623 I/ReactNativeJS( 2056): PaseoDual: conversation close from bottom back key
+11-14 23:05:39.740 I/PaseoDualDisplay( 2056): ling speech cancelled
+11-14 23:05:39.785 I/PaseoDual( 2056): key BUTTON_B action=up window=bottom device=Odin Controller repeat=0 source=0x501 synthetic=false hat=false
+11-14 23:05:39.786 I/ReactNativeJS( 2056): PaseoDual: key BUTTON_B up window=bottom device=Odin Controller
+
+## V7l2：按住 Y 时按 L2
+11-14 23:05:50.587 I/PaseoDualDisplay( 2056): ling speech started rate=16000 buffer=8000
+11-14 23:05:51.714 I/PaseoDual( 2056): key BUTTON_L2 action=down window=bottom device=Odin Controller repeat=0 source=0x501 synthetic=false hat=false
+11-14 23:05:51.714 I/ReactNativeJS( 2056): PaseoDual: key BUTTON_L2 down window=bottom device=Odin Controller
+11-14 23:05:51.716 I/ReactNativeJS( 2056): PaseoDual: conversation open server=srv__-KdZo8yWrcE workspace=wks_c70a3a0cd10ba876 agent=36a8288c-67f5-489d-8f77-c97502da344e
+11-14 23:05:51.818 I/PaseoDualDisplay( 2056): ling speech cancelled
+11-14 23:05:51.873 I/PaseoDual( 2056): key BUTTON_L2 action=up window=bottom device=Odin Controller repeat=0 source=0x501 synthetic=false hat=false
+
+## V7rel1-3：只按 Y 并松手 → stop requested
+11-14 23:07:03.712 I/PaseoDualDisplay( 2056): ling speech started rate=16000 buffer=8000
+11-14 23:07:05.001 I/PaseoDualDisplay( 2056): ling speech stop requested
+11-14 23:07:07.200 I/PaseoDualDisplay( 2056): ling speech started rate=16000 buffer=8000
+11-14 23:07:08.489 I/PaseoDualDisplay( 2056): ling speech stop requested
+11-14 23:07:10.754 I/PaseoDualDisplay( 2056): ling speech started rate=16000 buffer=8000
+11-14 23:07:12.019 I/PaseoDualDisplay( 2056): ling speech stop requested
+
+## V8a：关网后按住 Y（无 ling speech started）
+ling 行数: 0
