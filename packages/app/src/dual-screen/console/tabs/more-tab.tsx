@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import {
@@ -24,6 +24,7 @@ import { useKeyboardShortcutsStore } from "@/stores/keyboard-shortcuts-store";
 import { density } from "@/styles/density";
 import { THOR_BOTTOM, thorBottomType } from "../../shared/thor-ui";
 import { useThorFocusable } from "../../focus/thor-focus-scope";
+import { LowerScrollView } from "../../keys/lower-scroll-sink";
 import { useConsoleTabStore, type ConsoleMoreSubpage } from "../console-tab-store";
 import { ConsoleGitTab } from "../console-git-tab";
 import { ConsolePageHeader } from "../console-page-header";
@@ -137,7 +138,7 @@ export function ConsoleMoreTab() {
   }
 
   return (
-    <ScrollView
+    <LowerScrollView
       contentContainerStyle={styles.entriesContent}
       style={styles.scrollView}
       testID="console-more-entries"
@@ -145,7 +146,7 @@ export function ConsoleMoreTab() {
       {MORE_ENTRIES.map((entry) => (
         <MoreEntryTile key={entry.id} entry={entry} onSelect={handleSelect} />
       ))}
-    </ScrollView>
+    </LowerScrollView>
   );
 }
 
@@ -256,7 +257,7 @@ function renderPageBody(id: LowerMorePage, onBack: () => void) {
 function MoreHostsPage() {
   const hosts = useHosts();
   return (
-    <ScrollView
+    <LowerScrollView
       contentContainerStyle={styles.listContent}
       style={styles.scrollView}
       testID="console-more-hosts"
@@ -264,7 +265,7 @@ function MoreHostsPage() {
       {hosts.map((host) => (
         <MoreHostRow key={host.serverId} serverId={host.serverId} label={host.label} />
       ))}
-    </ScrollView>
+    </LowerScrollView>
   );
 }
 

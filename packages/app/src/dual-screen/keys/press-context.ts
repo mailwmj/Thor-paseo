@@ -1,4 +1,5 @@
 import { hasActiveOverlay } from "@/keyboard";
+import { useSessionStore } from "@/stores/session-store";
 import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
 import { buildWorkspaceTabPersistenceKey } from "@/workspace-tabs/model";
 import { resolveBottomComposerTarget } from "@/workspace-tabs/bottom-composer-target";
@@ -6,6 +7,7 @@ import type { TerminalSurfaceTarget } from "@/terminal/runtime/terminal-surface-
 import { useBottomApprovalStore } from "../console/approval/bottom-approval-store";
 import { browserHistoryCanGoBack } from "../console/browser-history";
 import { useConsoleTabStore } from "../console/console-tab-store";
+import { countConsoleReminders } from "../console/reminders-model";
 import { useDualScreenStore } from "../dual-screen-store";
 import { thorFocus } from "../focus/focus-store";
 import { visibleWorkspaceStore } from "../shared/visible-workspace";
@@ -28,11 +30,17 @@ export function readThorKeyContext(): ThorKeyContext {
     overlayVisible: hasActiveOverlay(),
     conversationOpen: tabs.conversation !== null,
     moreSubpageOpen: tabs.moreSubpage !== null,
+    bottomTab: tabs.activeTab,
     terminal: readTerminalTarget(),
     terminalPassThrough: terminalPassThroughMode.getEnabled(),
     focusVisible: thorFocus.getSnapshot().visible,
+    focusOpenOnTop: thorFocus.hasOpenOnTop(),
     focusTrapActive: thorFocus.hasTrap(),
     browserCanGoBack: browserHistoryCanGoBack(),
+    // THOR(p2-33b review): counted when a trigger asks, not when the context is built. The stick
+    // reads this context on every reading of a held stick, and counting every session's agents for a
+    // question the scroll never asks is what made that read cost more than it should.
+    readReminderCount: () => countConsoleReminders(useSessionStore.getState().sessions),
   };
 }
 

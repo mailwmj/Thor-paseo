@@ -1,5 +1,5 @@
 /**
- * THOR(speech) P2-16: X is two keys in one.
+ * THOR(speech) P2-16: the hold key is two keys in one. P2-33 moved it from X to Y, unchanged.
  *
  * A tap is what it always was — the key table's `focus-input`. Held, it is push-to-talk: the phone's
  * recognizer starts once the hold is long enough to be meant, and letting go stops it. The press is
@@ -7,40 +7,40 @@
  * table's own action when it comes back up.
  *
  * What the lower screen is showing decides whether talking is allowed at all: an approval or
- * question card, a popup, or a card holding the focus cursor owns the attention. There the press is
- * passed through untouched, so a card's own X still acts on the way down instead of waiting for the
- * hand to come up.
+ * question card, a popup, a card holding the focus cursor, or a terminal the face buttons are typing
+ * into. There the press is passed through untouched, so a card's own key — or the terminal's Ctrl+C —
+ * still acts on the way down instead of waiting for the hand to come up.
  */
 import type { GamepadKeyEvent } from "../native-contract";
 import { findThorKeyId, type ThorKeyContext } from "./key-table";
 
-/** How long X has to be held before the press is a hold and not a tap. */
-export const X_HOLD_MS = 350;
+/** How long Y has to be held before the press is a hold and not a tap. */
+export const Y_HOLD_MS = 350;
 
 /** Talking: started by the hold, stopped by letting go. */
-export interface XHoldSpeech {
+export interface YHoldSpeech {
   /** `false` means nothing can take the words, so this press stays a tap. */
   start(): boolean;
   stop(): void;
 }
 
 /** What the key host does with one event. */
-export type XHoldDecision =
-  /** Not X, or the tail of a press this detector does not own: the key table sees the event. */
+export type YHoldDecision =
+  /** Not Y, or the tail of a press this detector does not own: the key table sees the event. */
   | { kind: "pass" }
   /** The press is the hold's; nothing else may act on it. */
   | { kind: "consume" }
-  /** A tap: run the key table's action for a fresh X press. */
+  /** A tap: run the key table's action for a fresh Y press. */
   | { kind: "tap" };
 
-export interface XHold {
-  handle(event: GamepadKeyEvent): XHoldDecision;
+export interface YHold {
+  handle(event: GamepadKeyEvent): YHoldDecision;
   /** Nothing survives the host: a pending hold is dropped and a running session stopped. */
   dispose(): void;
 }
 
 interface Options {
-  speech: XHoldSpeech;
+  speech: YHoldSpeech;
   /** Read when the hold fires, never at press time: the screen can change under a held key. */
   readContext: () => ThorKeyContext;
   /** Timer seam for tests; a plain `setTimeout` by default. */
@@ -54,12 +54,22 @@ function defaultSchedule(run: () => void, delayMs: number): () => void {
   return () => clearTimeout(timer);
 }
 
-/** A card or a popup is asking something, so a held X does not start talking here. */
+/**
+ * Whether talking here belongs to somebody else: a card asking a question, a popup, a card holding the
+ * cursor, or a terminal the face buttons are typing into.
+ *
+ * The pass-through switch on its own says nothing — it only means anything while a terminal is the
+ * editor's target. P2-33: held, Y is the terminal's Ctrl+C there, and a hold that armed speech would
+ * take the interruption away from the command that is running.
+ */
 function blocksSpeechHold(context: ThorKeyContext): boolean {
-  return context.approvalVisible || context.overlayVisible || context.focusTrapActive;
+  const terminalOwnsKeys = context.terminal !== null && context.terminalPassThrough;
+  return (
+    context.approvalVisible || context.overlayVisible || context.focusTrapActive || terminalOwnsKeys
+  );
 }
 
-export function createXHold({ speech, readContext, schedule = defaultSchedule }: Options): XHold {
+export function createYHold({ speech, readContext, schedule = defaultSchedule }: Options): YHold {
   let phase: Phase = "idle";
   let cancelTimer: (() => void) | null = null;
 
@@ -82,16 +92,16 @@ export function createXHold({ speech, readContext, schedule = defaultSchedule }:
 
   return {
     handle(event) {
-      if (findThorKeyId(event.keyName) !== "x") return { kind: "pass" };
+      if (findThorKeyId(event.keyName) !== "y") return { kind: "pass" };
       if (event.repeatCount > 0) return { kind: "consume" };
       if (event.action === "down") {
-        // A card or a popup owns X: no clock is armed, and the key table gets the press on the way
+        // A card or a popup owns Y: no clock is armed, and the key table gets the press on the way
         // down exactly as it did before this card.
         if (blocksSpeechHold(readContext())) return { kind: "pass" };
         // A second down without an up is the same press still going: start the clock once.
         if (phase === "idle") {
           phase = "held";
-          cancelTimer = schedule(fire, X_HOLD_MS);
+          cancelTimer = schedule(fire, Y_HOLD_MS);
         }
         return { kind: "consume" };
       }

@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft } from "lucide-react-native";
@@ -10,6 +10,7 @@ import { SidebarWorkspaceRow } from "@/components/sidebar/sidebar-workspace-row"
 import { density } from "@/styles/density";
 import type { ActiveWorkspaceSelection } from "@/stores/last-workspace-selection";
 import { useConsoleWorkspacesModel, type ConsoleWorkspaceItem } from "./workspaces-model";
+import { LowerScrollView } from "../keys/lower-scroll-sink";
 
 /**
  * The workspace the new agent is created in, asked only when the upper screen is showing none
@@ -46,7 +47,7 @@ export function ConsoleNewAgentPicker({
       {model.projects.length === 0 ? (
         <View style={styles.empty} testID="console-new-agent-picker-empty" />
       ) : (
-        <ScrollView
+        <LowerScrollView
           style={styles.scrollView}
           contentContainerStyle={styles.scrollContent}
           testID="console-new-agent-picker-list"
@@ -69,7 +70,7 @@ export function ConsoleNewAgentPicker({
               </View>
             </View>
           ))}
-        </ScrollView>
+        </LowerScrollView>
       )}
     </View>
   );

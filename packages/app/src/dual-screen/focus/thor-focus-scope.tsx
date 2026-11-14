@@ -41,6 +41,11 @@ export interface ThorFocusableOptions {
   /** Stable across renders; this is what the cursor remembers. */
   id: string;
   onActivate?: () => void;
+  /**
+   * The row's own "open on top" (P2-30). Y runs it while the cursor is on this element; without one,
+   * the stop has no such action and Y does nothing there.
+   */
+  onOpenOnTop?: () => void;
   /** Runs when the cursor lands here. A tab segment selects its tab with it. */
   onFocus?: () => void;
   /** The element's own corner radius; the ring grows it by 4. */
@@ -66,6 +71,12 @@ export interface ThorFocusableOptions {
   ringLayer?: string | null;
   /** Brings a scrolling host's element into view; `ScrollView` pages pass one. */
   scrollIntoView?: (rect: ThorFocusRect) => void;
+  /**
+   * Whether this element is a cursor stop at all (P2-30). A row's "+" and "⋮" are touch targets
+   * only once the cross stops walking sideways onto them; a disabled stop would still be measured
+   * on every press, which is what made ↑ ↓ on that page crawl.
+   */
+  enabled?: boolean;
   /** Also runs on every layout pass, for a host that measures its own rows. */
   onLayout?: (event: LayoutChangeEvent) => void;
 }
@@ -84,10 +95,18 @@ export function useThorFocusRegistration(options: ThorFocusableOptions): {
   setRect: (rect: ThorFocusRect | null) => void;
   focused: boolean;
 } {
-  const { id, radius = 0, initial = false, disabled = false } = options;
+  const {
+    id,
+    radius = 0,
+    initial = false,
+    disabled = false,
+    enabled = options.enabled !== false,
+  } = options;
   const shape = options.shape ?? "rect";
   const preferred = options.preferred === true;
   const ringLayer = options.ringLayer ?? null;
+  /** Whether the element has its own "open on top" as of this render (P2-30). */
+  const hasOpenOnTop = options.onOpenOnTop !== undefined;
   const scope = useContext(ThorFocusScopeContext);
   const callbacksRef = useRef(options);
   callbacksRef.current = options;
@@ -97,7 +116,7 @@ export function useThorFocusRegistration(options: ThorFocusableOptions): {
   useEffect(() => {
     // Outside every scope there is no band to belong to. A component that is reused elsewhere
     // (a tab bar drawn on its own) simply registers nothing instead of throwing.
-    if (group === null) return;
+    if (group === null || !enabled) return;
     thorFocus.register(id, {
       group,
       trapId,
@@ -112,39 +131,58 @@ export function useThorFocusRegistration(options: ThorFocusableOptions): {
       // re-registering it would forget the rect it measured (the effect below carries the change).
       disabled: callbacksRef.current.disabled === true,
       onActivate: () => callbacksRef.current.onActivate?.(),
+      // P2-30: the wrapper goes in whether or not the row has an action yet — the same shape as
+      // `onActivate`. Whether it has one is the flag below, which a press re-reads, because a
+      // status row mounts before the agent that gives it an "open on top" action.
+      onOpenOnTop: () => callbacksRef.current.onOpenOnTop?.(),
+      hasOpenOnTop: callbacksRef.current.onOpenOnTop !== undefined,
       onFocus: () => callbacksRef.current.onFocus?.(),
       scrollIntoView: (rect) => callbacksRef.current.scrollIntoView?.(rect),
     });
     return () => thorFocus.unregister(id);
-  }, [group, id, initial, preferred, radius, ringLayer, shape, trapId]);
+  }, [enabled, group, id, initial, preferred, radius, ringLayer, shape, trapId]);
 
   // A button that starts or stops being pressable is the same element: only its flag changes, so a
   // re-registration (which forgets the measured rect) is not what happens here.
   useEffect(() => {
-    if (group === null) return;
+    if (group === null || !enabled) return;
     thorFocus.setDisabled(id, disabled);
-  }, [disabled, group, id]);
+  }, [disabled, enabled, group, id]);
+
+  // P2-30: "does this stop have an open-on-top action" is a fact about now, not about the render
+  // that registered it. Pushed like `disabled`, so the answer changes without a re-registration
+  // (which would forget the measured rect).
+  useEffect(() => {
+    if (group === null || !enabled) return;
+    thorFocus.setHasOpenOnTop(id, hasOpenOnTop);
+  }, [enabled, group, hasOpenOnTop, id]);
 
   const setRect = useCallback(
     (rect: ThorFocusRect | null) => {
-      if (group === null) return;
+      if (group === null || !enabled) return;
       thorFocus.setRect(id, rect);
     },
-    [group, id],
+    [enabled, group, id],
   );
 
-  const snapshot = useSyncExternalStore(
-    thorFocus.subscribe,
-    thorFocus.getSnapshot,
-    thorFocus.getSnapshot,
-  );
+  // THOR(p2-30): a boolean, not the snapshot. Every stop used to subscribe to the whole snapshot,
+  // so one press re-rendered every row on the page — a list of twenty rows and one of three rows
+  // felt nothing alike, which is what "the projects page stutters, the input page does not" was.
+  // `useSyncExternalStore` re-renders a subscriber only when its own answer changes.
+  const readFocused = useCallback(() => {
+    if (group === null || !enabled) return false;
+    const snapshot = thorFocus.getSnapshot();
+    return snapshot.visible && snapshot.focusedId === id;
+  }, [enabled, group, id]);
+  const focused = useSyncExternalStore(thorFocus.subscribe, readFocused, readFocused);
 
-  return { setRect, focused: group !== null && snapshot.visible && snapshot.focusedId === id };
+  return { setRect, focused };
 }
 
 /** Registers one element with the cursor and keeps its measured rect current. */
 export function useThorFocusable(options: ThorFocusableOptions): ThorFocusableProps {
   const { setRect, focused } = useThorFocusRegistration(options);
+  const enabled = options.enabled !== false;
   const callbacksRef = useRef(options);
   callbacksRef.current = options;
   const viewRef = useRef<View | null>(null);
@@ -178,6 +216,7 @@ export function useThorFocusable(options: ThorFocusableOptions): ThorFocusablePr
   // Card R1-03: a scroll moves this element without a layout pass, so the store asks every stop to
   // measure again after it has scrolled one into view. The next frame is when the scroll has landed.
   useEffect(() => {
+    if (!enabled) return undefined;
     let frame: number | null = null;
     const unsubscribe = thorFocus.subscribeRemeasure(() => {
       if (frame !== null) return;
@@ -190,7 +229,7 @@ export function useThorFocusable(options: ThorFocusableOptions): ThorFocusablePr
       unsubscribe();
       if (frame !== null) cancelAnimationFrame(frame);
     };
-  }, [measure]);
+  }, [enabled, measure]);
 
   // Card R2-03: the cursor lands on this element while the panel presenting it is still rising, so
   // one read keeps the position of a panel that has not arrived. Read until it stops moving; the

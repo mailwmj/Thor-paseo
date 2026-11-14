@@ -2,7 +2,8 @@ import type {
   TerminalSurfaceKeyInput,
   TerminalSurfaceTarget,
 } from "@/terminal/runtime/terminal-surface-input";
-import type { ThorKeyIntent, ThorFocusDirection } from "./key-table";
+import type { ConsoleTabId } from "../console/console-tab-store";
+import type { ThorKeyIntent, ThorFocusDirection, ThorSendToTopSource } from "./key-table";
 
 /**
  * THOR(gamepad-keys): what each intent does, expressed as the side effects it asks for.
@@ -15,14 +16,18 @@ export interface ThorKeyHandlers {
   topTab(delta: 1 | -1): void;
   /** Previous / next workspace, in the order the lower "projects" tab lists them. */
   workspace(delta: 1 | -1): void;
+  /** The tab the cross's ← → landed on, drawn from the bar's own order (P2-30). */
+  bottomTab(tab: ConsoleTabId): void;
   /** Back to the last other upper tab the user was looking at. */
   previousTopTab(): void;
   /** The same draft tab the lower "+" opens. */
   newAgent(): void;
   /** Focuses the lower composer, which raises the keyboard. */
   focusInput(): void;
-  /** Lower screen back to "input", closing its conversation page and subpage. */
-  backToInput(): void;
+  /** X: hands the lower screen's subject — the focused row, or the conversation's agent — up. */
+  sendToTop(source: ThorSendToTopSource): void;
+  /** L2/R2: one step through the agents that are waiting for a person. */
+  reminder(delta: 1 | -1): void;
   dismissKeyboard(): void;
   dismissOverlay(): void;
   closeConversation(): void;
@@ -41,6 +46,9 @@ export interface ThorKeyHandlers {
   toggleTerminalPassThrough(): void;
 }
 
+// One branch per intent kind, and the kind list is the key table's: splitting the dispatcher would
+// only move the branches somewhere else.
+// eslint-disable-next-line complexity
 export function applyThorKeyIntent(intent: ThorKeyIntent, handlers: ThorKeyHandlers): void {
   switch (intent.kind) {
     case "none":
@@ -51,6 +59,9 @@ export function applyThorKeyIntent(intent: ThorKeyIntent, handlers: ThorKeyHandl
     case "workspace":
       handlers.workspace(intent.delta);
       return;
+    case "bottom-tab":
+      handlers.bottomTab(intent.tab);
+      return;
     case "previous-top-tab":
       handlers.previousTopTab();
       return;
@@ -60,8 +71,11 @@ export function applyThorKeyIntent(intent: ThorKeyIntent, handlers: ThorKeyHandl
     case "focus-input":
       handlers.focusInput();
       return;
-    case "back-to-input":
-      handlers.backToInput();
+    case "send-to-top":
+      handlers.sendToTop(intent.source);
+      return;
+    case "reminder":
+      handlers.reminder(intent.delta);
       return;
     case "dismiss-keyboard":
       handlers.dismissKeyboard();

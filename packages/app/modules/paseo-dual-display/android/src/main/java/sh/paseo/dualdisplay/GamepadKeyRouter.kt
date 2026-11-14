@@ -14,7 +14,8 @@ import java.util.IdentityHashMap
 internal class GamepadKeyRouter(
   private val emit: (KeyEvent, String, Boolean) -> Unit,
   private val onBottomBack: () -> Boolean,
-  private val stick: GamepadStickRepeat,
+  private val sticks: GamepadSticks,
+  private val hat: GamepadHatPresses,
 ) {
   private val observed = ObservedWindows<Window, RoutedWindowCallback>()
   private val keySequence = GamepadKeySequence()
@@ -25,7 +26,8 @@ internal class GamepadKeyRouter(
   fun observe(window: Window, screen: String) {
     if (observed.installedFor(window) != null) return
     val previous = window.callback
-    val callback = RoutedWindowCallback(previous, screen, emit, onBottomBack, keySequence, stick)
+    val callback =
+      RoutedWindowCallback(previous, screen, emit, onBottomBack, keySequence, sticks, hat)
     window.callback = callback
     observed.install(window, callback)
     Log.i(
@@ -116,18 +118,34 @@ internal class RoutedKeyGate(private val keySequence: GamepadKeySequence) {
     keySequence.clear()
   }
 
-  fun decide(keyCode: Int, screen: String, isGamepadKey: () -> Boolean): RoutedKeyDecision {
+  /**
+   * P2-33: a d-pad key from a device whose cross already arrives as hat axes is the same press a
+   * second time — the hat has emitted it — so it is swallowed rather than emitted or handed on.
+   */
+  fun decide(
+    keyCode: Int,
+    screen: String,
+    deviceReportsHat: Boolean,
+    isGamepadKey: () -> Boolean,
+  ): RoutedKeyDecision {
     if (!live) return RoutedKeyDecision.PASS_THROUGH
     // The bottom window is focusable from creation, so BACK arrives here instead of reaching the
     // activity.
     if (keyCode == KeyEvent.KEYCODE_BACK && screen == GamepadKeyRouter.SCREEN_BOTTOM) {
       return RoutedKeyDecision.HANDLE_BACK
     }
+    if (deviceReportsHat && GamepadKeys.isDirectionKey(keyCode)) return RoutedKeyDecision.SWALLOW
     return if (isGamepadKey()) RoutedKeyDecision.EMIT_GAMEPAD else RoutedKeyDecision.PASS_THROUGH
   }
 }
 
-internal enum class RoutedKeyDecision { EMIT_GAMEPAD, HANDLE_BACK, PASS_THROUGH }
+internal enum class RoutedKeyDecision {
+  EMIT_GAMEPAD,
+  HANDLE_BACK,
+  /** A key this window owns and must neither emit nor hand on: the hat already sent it (P2-33). */
+  SWALLOW,
+  PASS_THROUGH,
+}
 
 internal class RoutedWindowCallback(
   val previous: Window.Callback,
@@ -135,23 +153,44 @@ internal class RoutedWindowCallback(
   private val emit: (KeyEvent, String, Boolean) -> Unit,
   private val onBottomBack: () -> Boolean,
   private val keySequence: GamepadKeySequence,
-  private val stick: GamepadStickRepeat,
+  private val sticks: GamepadSticks,
+  private val hat: GamepadHatPresses,
 ) : Window.Callback by previous {
   private val backPress = BackPressPolicy()
   private val gate = RoutedKeyGate(keySequence)
+  /**
+   * Ends what this window was holding here, once it stops receiving the readings that would end it:
+   * the cross's direction and both sticks (P2-33).
+   */
+  private val holds = HoldReleasePolicy { window ->
+    hat.onReleased(window)
+    sticks.onReleased(window)
+  }
 
   /** Stops this callback from emitting or swallowing keys even if something still holds it. */
   fun invalidate() {
     gate.invalidate()
     // A released window must not keep repeating a reading it will never correct (card P2-14 §5
-    // item 2): the rhythm ends with the window that was feeding it.
-    stick.onReleased(screen)
+    // item 2): the rhythm ends with the window that was feeding it. A held direction is released
+    // for the same reason (P2-30).
+    sticks.onReleased(screen)
+    hat.onReleased(screen)
   }
 
   /**
-   * The stick is an axis, not a key: it arrives as a generic motion event, from the window that has
-   * focus. Only the vertical axis of a pad is claimed; everything else (mouse wheel, hover, a
-   * keyboard) goes back to the previous callback untouched.
+   * A window that lost focus stops receiving motion events, so the direction it was holding would
+   * repeat until the app paused (P2-30 review, blocker). The release is the one its own reading
+   * would have produced, sent to the window that was holding the direction.
+   */
+  override fun onWindowFocusChanged(hasFocus: Boolean) {
+    holds.onWindowFocusChanged(screen, hasFocus)
+    previous.onWindowFocusChanged(hasFocus)
+  }
+
+  /**
+   * The stick and the cross are axes, not keys: both arrive as generic motion events, from the
+   * window that has focus. Only a pad's own axes are claimed; everything else (mouse wheel, hover,
+   * a keyboard) goes back to the previous callback untouched.
    */
   override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
     if (!gate.isLive) return previous.dispatchGenericMotionEvent(event)
@@ -160,14 +199,24 @@ internal class RoutedWindowCallback(
       return previous.dispatchGenericMotionEvent(event)
     }
     val device = event.device ?: return previous.dispatchGenericMotionEvent(event)
-    // A device's axis set decides which candidates exist; reading an absent axis always answers 0,
-    // and a trigger pull must not look like the stick returning to the centre.
-    val values = GamepadStick.VERTICAL_AXES
-      .filter { axis -> device.getMotionRange(axis) != null }
-      .map { axis -> event.getAxisValue(axis) }
-    if (values.isEmpty()) return previous.dispatchGenericMotionEvent(event)
-    stick.onReading(screen, GamepadStick.verticalReading(values.toFloatArray()))
-    return true
+    // P2-30: the Thor pad's d-pad is hat axes, so the cross arrives here rather than as keys.
+    var handled = false
+    if (device.getMotionRange(MotionEvent.AXIS_HAT_X) != null ||
+      device.getMotionRange(MotionEvent.AXIS_HAT_Y) != null
+    ) {
+      hat.onReading(
+        screen,
+        event.getAxisValue(MotionEvent.AXIS_HAT_X),
+        event.getAxisValue(MotionEvent.AXIS_HAT_Y),
+        event.deviceId,
+        event.source,
+      )
+      handled = true
+    }
+    // A device's axis set decides which sticks exist; reading an absent axis always answers 0, and
+    // a trigger pull must not look like a stick returning to the centre (P2-33: both sticks).
+    if (sticks.onMotion(screen, event)) handled = true
+    return if (handled) true else previous.dispatchGenericMotionEvent(event)
   }
 
   override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -175,7 +224,7 @@ internal class RoutedWindowCallback(
     if (event.action != KeyEvent.ACTION_DOWN && event.action != KeyEvent.ACTION_UP) {
       return previous.dispatchKeyEvent(event)
     }
-    val decision = gate.decide(event.keyCode, screen) {
+    val decision = gate.decide(event.keyCode, screen, hat.reportsHat(event.deviceId)) {
       GamepadKeys.isGamepadKey(
         keyCode = event.keyCode,
         source = event.source,
@@ -185,6 +234,7 @@ internal class RoutedWindowCallback(
     }
     return when (decision) {
       RoutedKeyDecision.PASS_THROUGH -> previous.dispatchKeyEvent(event)
+      RoutedKeyDecision.SWALLOW -> true
       // Forward one initial DOWN and swallow its repeats/UP so a long press cannot invoke the
       // dispatcher more than once. If the activity is unavailable, preserve default system handling
       // by delegating to the previous callback.

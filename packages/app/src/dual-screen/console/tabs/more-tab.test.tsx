@@ -91,6 +91,10 @@ vi.mock("@/stores/session-store-hooks", () => ({
 vi.mock("@/runtime/host-runtime", () => ({
   useHosts: () => HOSTS,
   useHostRuntimeConnectionStatus: () => "online",
+  // THOR(p2-33b): the page's scroll sink reads the key context, whose module graph reaches the
+  // runtime store (the plugin client state hands it a store) — it is only read when a connection
+  // asks for it, which this test never does.
+  getHostRuntimeStore: vi.fn(),
 }));
 
 vi.mock("react-i18next", async (importOriginal) => {

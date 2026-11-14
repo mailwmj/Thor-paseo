@@ -16,12 +16,14 @@ import type { ThorFocusShape } from "./focus-store";
 export function ThorFocusTarget({
   focusId,
   onActivate,
+  onOpenOnTop,
   onFocus,
   radius,
   shape,
   initial,
   preferred,
   disabled,
+  enabled,
   ringLayer,
   scrollIntoView,
   style,
@@ -30,6 +32,8 @@ export function ThorFocusTarget({
 }: {
   focusId: string;
   onActivate?: () => void;
+  /** The wrapped element's own "open on top", for Y (P2-30). */
+  onOpenOnTop?: () => void;
   onFocus?: () => void;
   /** The wrapped element's own corner radius; the ring grows it by 4. */
   radius?: number;
@@ -41,6 +45,8 @@ export function ThorFocusTarget({
   preferred?: boolean;
   /** Not a cursor stop at all (see `useThorFocusable`). */
   disabled?: boolean;
+  /** Never a stop (see `useThorFocusable`), for a target that is only reachable some of the time. */
+  enabled?: boolean;
   /** The ring layer that draws this element's ring (see `useThorFocusable`). */
   ringLayer?: string | null;
   scrollIntoView?: (rect: ThorFocusRect) => void;
@@ -51,12 +57,14 @@ export function ThorFocusTarget({
   const focusable = useThorFocusable({
     id: focusId,
     onActivate,
+    onOpenOnTop,
     onFocus,
     radius,
     shape,
     initial,
     preferred,
     disabled,
+    enabled,
     ringLayer,
     scrollIntoView,
   });

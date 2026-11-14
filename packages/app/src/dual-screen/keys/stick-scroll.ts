@@ -1,22 +1,24 @@
 /**
- * THOR(right-stick): what a right-stick reading means — how fast, and which way, the upper screen
+ * THOR(stick-scroll): what one stick reading means in dp — how fast, and which way, a screen
  * scrolls (P2-UX §4, card P2-14).
  *
- * Native publishes one axis reading at a time; this file turns a reading into dp of content scroll
- * and nothing else. No store, no timer, no React: `upper-scroll.ts` asks for one step per frame of
- * a held stick and hands it to whichever upper-screen surface has attached itself.
+ * Native publishes one stick reading at a time; this file turns a reading into dp of content scroll
+ * and nothing else. No store, no timer, no React, and no screen of its own: both drivers
+ * (`upper-scroll.ts`, `lower-scroll.ts`) ask for one step per frame of a held stick and hand it to
+ * whichever surface has attached itself.
  *
- * The axis is signed the way a thumb is: **+1 is the stick pushed down, towards the user**, and
- * the scroll follows the same direction the thumb pushes, so +1 scrolls towards newer content. If
- * the vendor axis runs the other way, native negates it before publishing (see
- * `GamepadStickEvent.axisY`).
+ * The arithmetic is one for both sticks (P2-33): the stick is signed the way a thumb is — **+1 is
+ * the stick pushed down, towards the user** — and the scroll follows the same direction the thumb
+ * pushes, so +1 scrolls towards newer content. If the vendor axis runs the other way, native negates
+ * it before publishing (see `GamepadStickEvent.axisY`).
  */
+import { THOR_STICK_DEADZONE } from "./stick-deflection";
 
 /**
- * Below this deflection the axis is noise. A resting stick on a real pad reads a few hundredths,
- * and one dp of creep per frame would walk the upper screen away from where the user left it.
+ * Below this deflection the axis is noise. A resting stick on a real pad reads a few hundredths, and
+ * one dp of creep per frame would walk the screen away from where the user left it. Sized
+ * against the jitter an L3 click makes; the value and its reasoning live in `stick-deflection.ts`.
  */
-export const THOR_STICK_DEADZONE = 0.2;
 
 /**
  * dp per second at full deflection — the ceiling the linear ramp reaches. Fast enough to cross a

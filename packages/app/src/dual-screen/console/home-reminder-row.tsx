@@ -58,15 +58,25 @@ export function HomeReminderRow({ reminder, onPress }: HomeReminderRowProps) {
   // UX-v2 card T-04: a reminder is one of the cursor's stops, and A opens it. The ring's radius
   // follows the row's own corners.
   const focusId = reminderRowFocusId(reminder.id);
-  const focusable = useThorFocusable({
-    id: focusId,
-    onActivate: handlePress,
-    radius: ROW_RADIUS,
-  });
-
   // THOR(ux-11 C): the row's other press is its workspace's own menu, the one the sidebar's row has
   // behind the kebab. A reminder whose workspace this host does not know has no menu to open.
   const workspaceEntry = reminder.workspaceEntry ?? null;
+  const handleOpenOnTop = useCallback(() => {
+    navigateToAgent({
+      serverId: reminder.serverId,
+      agentId: reminder.agentId,
+      workspaceId: reminder.workspaceId,
+    });
+  }, [reminder.agentId, reminder.serverId, reminder.workspaceId]);
+  const focusable = useThorFocusable({
+    id: focusId,
+    onActivate: handlePress,
+    // P2-33: X runs the same "send to the upper screen" the menu carries. A row without a workspace
+    // has no menu and no item, so X has nothing to send there either.
+    onOpenOnTop: workspaceEntry ? handleOpenOnTop : undefined,
+    radius: ROW_RADIUS,
+  });
+
   const menu = useThorRowMenu(focusId, workspaceEntry !== null);
   // The one item this screen adds sits at the head of the workspace's menu; the element is built
   // once per agent so the menu's prop is not a new element on every render.

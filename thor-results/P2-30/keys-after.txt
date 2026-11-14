@@ -1,0 +1,54 @@
+# P2-30 修复后：Thor 实体手柄实测（最终包）
+
+包：提交 `781b5a421`，APK sha256 `925963a6…`（设备上 `sha256sum $(pm path sh.paseo.debug)` 与构建产物一致，
+安装时间 23:39）。原始抓取（logcat / getevent）在会话里采集，下面引用的是原件行摘录；原始 txt 未入库。
+下文所有 `PaseoDual(26096)` 行都是这个包、这个进程。
+
+设备与来源：`device=Odin Controller`（`9: Odin Controller`，Classes
+`KEYBOARD | GAMEPAD | JOYSTICK | EXTERNAL`）。十字键是 HAT 轴，事件 `source=0x1000010`（JOYSTICK）；
+面键/肩键 `source=0x501`（KEYBOARD|GAMEPAD）。**没有一条来自 `Virtual`**。
+
+## 本轮实际走到的（实体按键）
+
+| 项 | 日志行（节选） | 结果 |
+| --- | --- | --- |
+| 十字键 → | `23:41:21.843 key DPAD_RIGHT action=down window=bottom device=Odin Controller repeat=0 source=0x1000010 synthetic=false hat=true` | 原生 emit；JS `23:41:21.845 ReactNativeJS: key DPAD_RIGHT down window=bottom device=Odin Controller` |
+| 十字键 ← | `23:41:26.020 key DPAD_LEFT action=down … hat=true` | 同上；23:41:21–31 共 →×5、←×4，标签栏循环一周 |
+| 十字键 ↑↓ | `23:41:26.815 key DPAD_UP action=down …` / `23:42:29.952 key DPAD_DOWN action=down …` | 同上；↑ 移焦点 |
+| 按住 ↓（自动重复） | `23:42:38.084 / 38.205 / 38.335 / 38.468` 四行 `DPAD_DOWN action=down … repeat=0` | 一次按住按 120ms 连发，走完一列不再需要连点 |
+| A | `23:45:43.719 key BUTTON_A action=down … source=0x501 hat=false` | 4 次点击都到 JS；本轮没做长按 |
+| Y | `23:46:31.041 / 33.592 / 36.092 key BUTTON_Y action=down … source=0x501` | 3 次点击都到 JS（焦点在有上屏打开动作的行上时执行该动作） |
+| 右摇杆 | `23:46:13.050 stick axisY=0.091…` → `23:46:13.091 stick axisY=1.0` | 轴是 `ABS_RZ`，上屏滚动 |
+| 左摇杆 | 该时段**没有任何 `stick` 行**（`axesFor` 在设备有 RZ/Z 时把 `AXIS_Y` 排除，左摇杆推到底发布 0，0 不再打印） | 上屏不动 |
+
+## 未在最终包上验证（设备随后关机，再没连上）
+
+`adb devices` 在这之后一直是空的，以下项**没有**最终包上的实体按键证据，不能算通过：
+
+- B、L1、R1、L2、R2、Select、Start 的实体按下（本轮没按）。
+- 项目行/workspace 行长按 A 打开菜单、菜单里「新建工作区」这一项、触摸 ⋮ 打开菜单。
+- 「状态」页行上按 Y。
+- ←→ 是否真的切换了标签（本轮只有按键行，没有中途截图）。
+
+这些键的**原生识别**在基线包（`keys-before.txt`）里是实体按键验证过的（同一台设备、同一个进程路径）：
+
+```
+23:41:05.714 key BUTTON_B action=down window=bottom device=Odin Controller
+23:41:13.484 key BUTTON_L1 action=down window=bottom device=Odin Controller
+23:41:14.549 key BUTTON_R1 action=down window=bottom device=Odin Controller
+23:41:15.787 key BUTTON_L2 action=down window=bottom device=Odin Controller
+23:41:20.510 key BUTTON_R2 action=down window=bottom device=Odin Controller
+23:41:35.678 key BUTTON_SELECT action=down window=bottom device=Odin Controller
+23:41:36.873 key BUTTON_START action=down window=bottom device=Odin Controller
+```
+
+它们的键位映射由单元测试覆盖（`key-table.test.ts`：L1/R1 → 上屏标签、L2/R2 → 工作区、
+Select → 上一个标签、Start → 新 agent；`thor-key-host.test.tsx`：同一路径执行到 store）。
+`GamepadHatTest`（8 个用例）覆盖 HAT 四方向、按住重复、换向、窗口释放。
+
+## 与修复前的对照
+
+修复前（`keys-before.txt`）：十字键在内核里只有 `EV_ABS ABS_HAT0X/0Y`，原生一行 emit 都没有，
+JS 也收不到；左摇杆的 `ABS_Y` 被当成右摇杆发布（`stick axisY=-1.0`），会滚上屏。
+修复后：十字键四方向都以 `hat=true` 出现在 `device=Odin Controller` 的行里并到达 JS；
+左摇杆不再产生非零 `stick` 读数。

@@ -1,5 +1,10 @@
 import { useCallback, useRef } from "react";
-import { revealOffset, type FocusScrollRow } from "@/components/ui/focus-scroll";
+import {
+  clampScrollOffset,
+  revealOffset,
+  type FocusScrollRow,
+  type FocusScrollViewport,
+} from "@/components/ui/focus-scroll";
 import type {
   SidebarScrollNode,
   SidebarScrollOffset,
@@ -27,10 +32,16 @@ export function useConsoleListScroll(): {
   scrollRegion: SidebarScrollRegion;
   /** `scrollIntoView` for the rows' cursor registration. */
   reveal: (row: FocusScrollRow) => void;
+  /** THOR(p2-33b): one step of the right stick, in dp. */
+  scrollBy: (deltaDp: number) => void;
+  /** THOR(p2-33b): the box the list shows, in window coordinates. */
+  viewportBox: () => FocusScrollViewport;
 } {
   const node = useRef<SidebarScrollNode | null>(null);
   const frame = useRef<SidebarScrollViewport | null>(null);
   const viewport = useRef({ top: 0, height: 0, offset: 0 });
+  // What the list's content is tall, for a step's clamp: the content-size event is the only source.
+  const contentHeight = useRef(0);
 
   const measure = useCallback(() => {
     frame.current?.measureInWindow((_x, y, _width, height) => {
@@ -59,10 +70,15 @@ export function useConsoleListScroll(): {
   // THOR(ux-11): a project collapsed or expanded under the ring. The rows have moved without a
   // press, so the box the row fits into is read again and every stop measures itself again — the
   // ring is then drawn on the row's new position instead of the one it left (`02-…` in the shots).
-  const onContentSizeChange = useCallback(() => {
-    measure();
-    thorFocus.remeasure();
-  }, [measure]);
+  // THOR(p2-33b): the height it carries is also the content's end, which a stick step clamps to.
+  const onContentSizeChange = useCallback(
+    (_width: number, height: number) => {
+      contentHeight.current = height;
+      measure();
+      thorFocus.remeasure();
+    },
+    [measure],
+  );
 
   const reveal = useCallback((row: FocusScrollRow) => {
     const next = revealOffset(row, viewport.current);
@@ -73,9 +89,29 @@ export function useConsoleListScroll(): {
     node.current?.scrollTo({ y: next, animated: false });
   }, []);
 
+  /**
+   * THOR(p2-33b): one step of the right stick, in dp. The step is clamped to the list's own ends
+   * (`clampScrollOffset`), so a stick held at the bottom does not pile up steps the list never
+   * made and the first step back moves.
+   */
+  const scrollBy = useCallback((deltaDp: number) => {
+    const next = clampScrollOffset(
+      viewport.current.offset + deltaDp,
+      contentHeight.current,
+      viewport.current.height,
+    );
+    viewport.current.offset = next;
+    node.current?.scrollTo({ y: next, animated: false });
+  }, []);
+
+  /** The box the list shows, in window coordinates — what the next press reads. */
+  const viewportBox = useCallback((): FocusScrollViewport => ({ ...viewport.current }), []);
+
   return {
     viewport: { ref: setFrame, onLayout: measure },
     scrollRegion: { setNode, onLayout: measure, onScroll, onContentSizeChange },
     reveal,
+    scrollBy,
+    viewportBox,
   };
 }

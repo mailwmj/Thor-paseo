@@ -12,8 +12,8 @@ import { StyleSheet } from "react-native-unistyles";
 import type { HighlightToken } from "@getpaseo/highlight";
 import { syntaxTokenStyleFor } from "@/styles/syntax-token-styles";
 import { useRetainedPanelActive } from "@/components/retained-panel";
-// THOR(right-stick): the upper screen's right stick scrolls this preview while its tab is the
-// visible one (card P2-14b).
+// THOR(right-stick): the upper screen's left stick scrolls this preview while its tab is the
+// visible one (card P2-14b; the upper screen's stick is the left one since P2-33).
 import { useUpperScrollSink } from "@/dual-overlays";
 import type { WorkspaceFileLocation } from "@/workspace/file-open";
 import type { EditorVisualTheme } from "../editor/extensions.web";

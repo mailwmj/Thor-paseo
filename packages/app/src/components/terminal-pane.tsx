@@ -3,8 +3,8 @@ import type { TerminalFindResult } from "@/terminal/runtime/terminal-emulator-ru
 import type { TerminalCharacterWidths } from "@/terminal/character-widths";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { useRetainedPanelActive } from "@/components/retained-panel";
-// THOR(right-stick): the upper screen's right stick scrolls this terminal's scrollback while its tab
-// is the visible one (card P2-14b).
+// THOR(right-stick): the upper screen's left stick scrolls this terminal's scrollback while its tab
+// is the visible one (card P2-14b; the upper screen's stick is the left one since P2-33).
 import { useUpperScrollSink } from "@/dual-overlays";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as Clipboard from "expo-clipboard";
@@ -381,8 +381,8 @@ export function TerminalPane({
   const isLocalHost = useIsLocalDaemon(serverId);
   useBlockMobilePanelOpenGestures(isMobile && isWorkspaceFocused && isPaneFocused && hasSelection);
   const emulatorRef = useRef<TerminalEmulatorHandle>(null);
-  // THOR(right-stick): the terminal tab's scrollback answers the right stick while it is the visible
-  // tab (card P2-14b). The emulator already owns the motion for a finger drag over the grid — the
+  // THOR(right-stick): the terminal tab's scrollback answers the upper screen's stick — the left one
+  // since P2-33 — while it is the visible tab (card P2-14b). The emulator already owns the motion for a finger drag over the grid — the
   // same `applyScroll` moves it here — so the stick only has to hand it steps. A retained pane of a
   // workspace that is not the focused one is still mounted but not presented, so it must not take
   // the stick from the tab the user is looking at (card P2-14c, review).

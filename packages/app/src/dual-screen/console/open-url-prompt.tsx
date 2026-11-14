@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import { CornerDownLeft, Globe } from "lucide-react-native";
@@ -8,6 +8,7 @@ import { EditingTextInput } from "@/components/ui/text-input";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { useRecentAddressStore } from "./browser-recent-store";
 import { ConsolePageHeader } from "./console-page-header";
+import { LowerScrollView } from "../keys/lower-scroll-sink";
 import { openBrowserTarget } from "./open-browser-target";
 import { THOR_BOTTOM } from "../shared/thor-ui";
 
@@ -57,7 +58,7 @@ export function OpenUrlPrompt({ onClose }: { onClose: () => void }) {
         {/* GATE-G: the field is the last thing on the page, so it sits above the dock the keyboard
             lifts — typing an address keeps it in view instead of scrolling off the surface. */}
         {recent.length > 0 ? (
-          <ScrollView
+          <LowerScrollView
             style={styles.recentList}
             contentContainerStyle={styles.recentContent}
             keyboardShouldPersistTaps="handled"
@@ -66,7 +67,7 @@ export function OpenUrlPrompt({ onClose }: { onClose: () => void }) {
             {recent.map((address) => (
               <RecentAddressRow key={address} address={address} onPress={open} />
             ))}
-          </ScrollView>
+          </LowerScrollView>
         ) : null}
         {rejected ? (
           <Text style={styles.error} testID="console-open-url-invalid">

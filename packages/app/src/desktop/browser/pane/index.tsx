@@ -43,8 +43,9 @@ export function BrowserPane({ browserId }: BrowserPaneProps) {
   initialUrlRef.current ??= browser?.url ?? null;
   const source = useMemo(() => ({ uri: initialUrlRef.current ?? "" }), []);
 
-  // THOR(right-stick): the stick scrolls the page itself. A WebView is its own scroll container, so
-  // the sink is one call into the page rather than a native scroll view (card P2-14b).
+  // THOR(right-stick): the upper screen's left stick scrolls the page itself. A WebView is its own
+  // scroll container, so the sink is one call into the page rather than a native scroll view
+  // (card P2-14b; the upper screen's stick is the left one since P2-33).
   const stickScrollSink = useMemo(
     () => ({
       scrollBy: (deltaDp: number) => {

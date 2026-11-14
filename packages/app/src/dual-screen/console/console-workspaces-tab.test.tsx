@@ -55,6 +55,11 @@ interface RecordedListProps {
   };
   scrollRegion?: SidebarScrollRegion;
   listHeaderComponent?: React.ReactElement;
+  projectMenuExtraItems?: (input: {
+    projectViewKey: string;
+    onNewWorkspace: () => void;
+  }) => React.ReactElement | null;
+  registerRowMenu?: (focusId: string, open: () => void) => () => void;
 }
 
 const listProps = vi.hoisted(() => ({ current: null as RecordedListProps | null }));
@@ -109,7 +114,13 @@ vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
 import { thorFocus } from "../focus/focus-store";
 import { ThorFocusScope } from "../focus/thor-focus-scope";
-import { ConsoleWorkspacesTab, consoleRowFocusId } from "./console-workspaces-tab";
+import {
+  ConsoleWorkspacesTab,
+  consoleRowFocusId,
+  isTouchOnlyRowControl,
+} from "./console-workspaces-tab";
+import { sidebarRowFocusId } from "@/components/sidebar/sidebar-row-focus";
+import { openThorRowMenu } from "./row-menu";
 
 function setModel(patch: Record<string, unknown> = {}) {
   modelProps.current = {
@@ -187,6 +198,50 @@ describe("ConsoleWorkspacesTab", () => {
       workspaceId: "ws-project-a",
     });
     expect(navigateToWorkspaceMock).not.toHaveBeenCalled();
+  });
+
+  it("offers the project's + as an item of that row's menu (P2-30)", () => {
+    act(() => {
+      root?.render(<ConsoleWorkspacesTab />);
+    });
+
+    const buildExtraItem = listProps.current?.projectMenuExtraItems;
+    expect(buildExtraItem).toBeDefined();
+    const openNewWorkspace = vi.fn();
+    const item = buildExtraItem?.({
+      projectViewKey: "project-a",
+      onNewWorkspace: openNewWorkspace,
+    });
+    // The same press the "+" runs, not a copy of it.
+    const props = item?.props as { onSelect?: () => void; testID?: string } | undefined;
+    expect(props?.onSelect).toBe(openNewWorkspace);
+    expect(props?.testID).toBe("console-project-new-workspace-project-a");
+  });
+
+  it("keeps a row's + and ⋮ out of the cursor, and the rows themselves in it (P2-30)", () => {
+    // ← → switch tabs now, so the cross never walks sideways onto these two: the pad reaches the
+    // row's menu through a long press instead.
+    expect(isTouchOnlyRowControl(sidebarRowFocusId.projectNewWorkspace("p"))).toBe(true);
+    expect(isTouchOnlyRowControl(sidebarRowFocusId.projectMenu("p"))).toBe(true);
+    expect(isTouchOnlyRowControl(sidebarRowFocusId.workspaceMenu("ws"))).toBe(true);
+    expect(isTouchOnlyRowControl(sidebarRowFocusId.projectRow("p"))).toBe(false);
+    expect(isTouchOnlyRowControl(sidebarRowFocusId.workspaceRow("ws"))).toBe(false);
+  });
+
+  it("opens a project row's menu from the pad's long press of A (P2-30)", () => {
+    act(() => {
+      root?.render(<ConsoleWorkspacesTab />);
+    });
+
+    const register = listProps.current?.registerRowMenu;
+    expect(register).toBeDefined();
+    const open = vi.fn();
+    const unregister = register?.("project-row:project-a", open) ?? (() => {});
+    // A hold reads the cursor's id, which the surface namespace adds.
+    expect(openThorRowMenu(consoleRowFocusId("project-row:project-a"))).toBe(true);
+    expect(open).toHaveBeenCalledTimes(1);
+    unregister();
+    expect(openThorRowMenu(consoleRowFocusId("project-row:project-a"))).toBe(false);
   });
 
   it("only moves the upper screen when the workspace has no agent to open", () => {

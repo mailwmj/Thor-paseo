@@ -12,10 +12,12 @@ import type { SidebarWorkspaceEntry } from "@/hooks/sidebar-workspaces-view-mode
 import { useSessionStore } from "@/stores/session-store";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
 import { useHosts, useHostRuntimeConnectionStatuses } from "@/runtime/host-runtime";
+import { navigateToAgent } from "@/utils/navigate-to-agent";
 import { useVisibleWorkspace } from "../../shared/visible-workspace";
 import { THOR_BOTTOM, thorBottomType } from "../../shared/thor-ui";
 import { useThorTimeAgo } from "../../shared/relative-time";
 import { useThorFocusable } from "../../focus/thor-focus-scope";
+import { useLowerScrollSink } from "../../keys/lower-scroll-sink";
 import { ConsoleOpenOnTopMenuItem, ConsoleWorkspaceMenuButton } from "../workspace-menu-button";
 import { openBottomConversation } from "../conversation/open-conversation";
 import { ROW_MENU_HOLD_MS, useThorRowMenu } from "../row-menu";
@@ -76,7 +78,10 @@ function ConsoleStatusTabBody() {
   const model = useConsoleStatusModel();
   const visible = useVisibleWorkspace();
   const hostLabels = useStatusHostLabels();
-  const { scrollRef, scrollProps, reveal } = useFocusScroll();
+  const { scrollRef, scrollProps, reveal, scrollBy, viewport } = useFocusScroll();
+  // THOR(p2-33b): the right stick scrolls this list, and the box it scrolls in is what decides
+  // where the ring lands on the next press.
+  useLowerScrollSink({ scrollBy, viewport }, true);
 
   // P2-UX §3c: a status row opens its agent's conversation on this screen. The workspace's agent
   // is the one the sidebar already derives for that workspace's status.
@@ -220,18 +225,6 @@ function ConsoleStatusRow({
   const meta = [hostLabel, branch, timeAgo].filter(Boolean).join(" · ");
   const handlePress = useCallback(() => onPress(workspace), [onPress, workspace]);
   const focusId = statusRowFocusId(workspace.workspaceKey);
-  // UX-v2 card S-12: a row is one stop; A opens its agent's conversation like a tap does.
-  const focusable = useThorFocusable({
-    id: focusId,
-    onActivate: handlePress,
-    radius: ROW_RADIUS,
-    initial,
-    scrollIntoView: reveal,
-  });
-
-  // THOR(ux-11 C): the row's menu is the workspace's own, the one the kebab opens. A long press on
-  // the row and the pad's A hold reach the same menu, so there is one list of actions, not two.
-  const menu = useThorRowMenu(focusId);
   // The row's agent, for the one item this screen adds; the row press resolves the same agent, and
   // both read it from the same activity index so the two cannot name different agents.
   const agentId = useSessionStore((state) =>
@@ -241,6 +234,25 @@ function ConsoleStatusRow({
       : null,
   );
   const serverId = workspace.serverId;
+  // P2-33: X runs the same "send to the upper screen" the row's menu carries, and only when that
+  // item exists.
+  const handleOpenOnTop = useCallback(() => {
+    if (!serverId || !agentId) return;
+    navigateToAgent({ serverId, agentId, workspaceId: workspace.workspaceId });
+  }, [agentId, serverId, workspace.workspaceId]);
+  // UX-v2 card S-12: a row is one stop; A opens its agent's conversation like a tap does.
+  const focusable = useThorFocusable({
+    id: focusId,
+    onActivate: handlePress,
+    onOpenOnTop: agentId && serverId ? handleOpenOnTop : undefined,
+    radius: ROW_RADIUS,
+    initial,
+    scrollIntoView: reveal,
+  });
+
+  // THOR(ux-11 C): the row's menu is the workspace's own, the one the kebab opens. A long press on
+  // the row and the pad's A hold reach the same menu, so there is one list of actions, not two.
+  const menu = useThorRowMenu(focusId);
   const extraItems = useMemo(
     () =>
       agentId && serverId ? (

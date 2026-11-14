@@ -38,6 +38,7 @@ function FocusRow({
   onActivate,
   initial,
   disabled,
+  enabled,
   ringLayer,
 }: {
   id: string;
@@ -45,6 +46,7 @@ function FocusRow({
   onActivate?: () => void;
   initial?: boolean;
   disabled?: boolean;
+  enabled?: boolean;
   ringLayer?: string;
 }) {
   const { setRect } = useThorFocusRegistration({
@@ -53,6 +55,7 @@ function FocusRow({
     onActivate,
     initial,
     disabled,
+    enabled,
     ringLayer,
   });
   useEffect(() => {
@@ -329,6 +332,61 @@ describe("the focus cursor on the lower screen", () => {
     expect(activations).toBe(1);
   });
 
+  it("re-renders only the stops whose own answer changed (P2-30)", () => {
+    // Why this matters: every stop used to subscribe to the whole snapshot, so one press re-rendered
+    // every row on the page. The projects page then stuttered while the three-row input page did
+    // not. A stop that neither gained nor lost the cursor must not render again.
+    const renders = { a: 0, b: 0, c: 0 };
+    function CountedRow({ id, top }: { id: "a" | "b" | "c"; top: number }) {
+      const { setRect } = useThorFocusRegistration({ id, radius: 6 });
+      renders[id] += 1;
+      useEffect(() => {
+        setRect({ x: 12, y: top, width: 500, height: 64 });
+      }, [setRect, top]);
+      return <div data-testid={`counted-${id}`} />;
+    }
+
+    render(
+      <ThorFocusScope root>
+        <ThorFocusScope group="content" initialFocusId="a">
+          <CountedRow id="a" top={120} />
+          <CountedRow id="b" top={200} />
+          <CountedRow id="c" top={280} />
+        </ThorFocusScope>
+      </ThorFocusScope>,
+    );
+    renders.a = 0;
+    renders.b = 0;
+    renders.c = 0;
+
+    act(() => thorFocus.move("down"));
+    act(() => thorFocus.move("down"));
+    expect(thorFocus.getSnapshot().focusedId).toBe("b");
+    expect(renders.a).toBeGreaterThan(0);
+    expect(renders.b).toBeGreaterThan(0);
+    expect(renders.c).toBe(0);
+  });
+
+  it("never lands on a stop that asked to stay out of the cursor (P2-30)", () => {
+    // A row's "+" and "⋮" are touch targets only once ← → switch tabs. They are not registered at
+    // all, rather than registered-then-skipped: every stop is measured again on each press.
+    render(
+      <ThorFocusScope root>
+        <ThorFocusScope group="content" initialFocusId="row">
+          <FocusRow id="row" top={120} />
+          <FocusRow id="row-plus" top={200} enabled={false} />
+          <FocusRow id="row-menu" top={200} enabled={false} />
+        </ThorFocusScope>
+      </ThorFocusScope>,
+    );
+
+    act(() => thorFocus.move("down"));
+    expect(thorFocus.getSnapshot().focusedId).toBe("row");
+    // Nothing below the row is a stop, so ↓ has nowhere to go.
+    act(() => thorFocus.move("down"));
+    expect(thorFocus.getSnapshot().focusedId).toBe("row");
+  });
+
   it("draws a clipped row's ring in the layer that clips it, and nowhere else (card R1-03)", () => {
     // The question card's body: its own layer sits inside the box that cuts the ring off at the
     // action bar, so the root layer must not draw this ring over the bar instead.
@@ -346,5 +404,82 @@ describe("the focus cursor on the lower screen", () => {
     // Two layers are mounted — the root's and the card body's — and only the second drew a ring.
     expect(screen.getAllByTestId("thor-focus-ring-layer")).toHaveLength(2);
     expect(screen.getAllByTestId("thor-focus-ring")).toHaveLength(1);
+  });
+});
+
+/**
+ * A status row whose "open on top" arrives after the row itself (P2-30): the row renders before the
+ * session index knows its agent, so the action exists only a render later.
+ */
+function LateOpenRow({
+  id,
+  top,
+  onOpenOnTop,
+}: {
+  id: string;
+  top: number;
+  onOpenOnTop: (() => void) | undefined;
+}) {
+  const { setRect } = useThorFocusRegistration({ id, radius: 6, initial: true, onOpenOnTop });
+  useEffect(() => {
+    setRect({ x: 12, y: top, width: 500, height: 64 });
+  }, [setRect, top]);
+  return <div data-testid={`row-${id}`} />;
+}
+
+function StatusScreen({ onOpenOnTop }: { onOpenOnTop: (() => void) | undefined }) {
+  return (
+    <ThorFocusScope root>
+      <ThorFocusScope group="content">
+        <LateOpenRow id="status-row" top={120} onOpenOnTop={onOpenOnTop} />
+      </ThorFocusScope>
+    </ThorFocusScope>
+  );
+}
+
+describe("a row's open-on-top action that arrives after it mounted (P2-30)", () => {
+  it("answers Y on the row's action of the moment, not on whether it had one at mount", () => {
+    const open = vi.fn();
+    const { rerender } = render(<StatusScreen onOpenOnTop={undefined} />);
+
+    act(() => thorFocus.move("down"));
+    expect(thorFocus.getSnapshot().focusedId).toBe("status-row");
+    expect(thorFocus.hasOpenOnTop()).toBe(false);
+
+    // The agent arrives: the same row, now with an action.
+    rerender(<StatusScreen onOpenOnTop={open} />);
+
+    expect(thorFocus.hasOpenOnTop()).toBe(true);
+    act(() => thorFocus.openOnTop());
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a stop that steps out of the cursor while the ring is on it (P2-30)", () => {
+  it("drops the ring instead of leaving it over an element the cross cannot reach", () => {
+    // The composer dock does this: on a conversation page it is where the cursor arrives, and
+    // opening a tab page turns it into a touch target only (`enabled` false). The ring must not
+    // stay behind on an element A no longer reaches.
+    const { rerender } = render(
+      <ThorFocusScope root>
+        <ThorFocusScope group="content">
+          <FocusRow id="dock" top={120} />
+        </ThorFocusScope>
+      </ThorFocusScope>,
+    );
+    act(() => thorFocus.move("down"));
+    expect(thorFocus.getSnapshot().focusedId).toBe("dock");
+    expect(screen.getByTestId("thor-focus-ring")).toBeTruthy();
+
+    rerender(
+      <ThorFocusScope root>
+        <ThorFocusScope group="content">
+          <FocusRow id="dock" top={120} enabled={false} />
+        </ThorFocusScope>
+      </ThorFocusScope>,
+    );
+
+    expect(thorFocus.getSnapshot().focusedId).toBeNull();
+    expect(screen.queryByTestId("thor-focus-ring")).toBeNull();
   });
 });

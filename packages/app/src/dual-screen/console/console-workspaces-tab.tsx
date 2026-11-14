@@ -5,17 +5,21 @@ import { SidebarDisplayPreferencesMenu } from "@/components/sidebar/display-pref
 import { SidebarModelProvider, useSidebarModel } from "@/components/sidebar/sidebar-model";
 import { SidebarWorkspaceList } from "@/components/sidebar-workspace-list";
 import type { FocusScrollRow } from "@/components/ui/focus-scroll";
-import type {
-  SidebarRowFocus,
-  SidebarRowFocusHook,
-  SidebarRowFocusInput,
+import {
+  sidebarRowFocusId,
+  type SidebarRowFocus,
+  type SidebarRowFocusHook,
+  type SidebarRowFocusInput,
 } from "@/components/sidebar/sidebar-row-focus";
 import type { SidebarWorkspaceEntry } from "@/hooks/use-sidebar-workspaces-list";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
 import { latestTopLevelAgentId } from "@/workspace-tabs/latest-agent";
 import { useThorFocusable } from "../focus/thor-focus-scope";
+import { useLowerScrollSink } from "../keys/lower-scroll-sink";
 import { openBottomConversation } from "./conversation/open-conversation";
 import { useConsoleListScroll } from "./console-list-scroll";
+import { ConsoleProjectNewWorkspaceMenuItem } from "./project-menu-item";
+import { registerThorRowMenu } from "./row-menu";
 
 /** `theme.borderRadius.lg`; a stylesheet value cannot be read outside one. */
 const ROW_RADIUS = 8;
@@ -42,9 +46,30 @@ function createConsoleRowFocus(reveal: (row: FocusScrollRow) => void): SidebarRo
       onActivate: input.onActivate,
       radius: input.radius ?? ROW_RADIUS,
       scrollIntoView: reveal,
+      // P2-30: a row's "+" and "⋮" are touch targets only now, so they are not stops at all.
+      enabled: !isTouchOnlyRowControl(input.id),
     });
   };
 }
+
+/**
+ * THOR(p2-30): the row parts the cross no longer walks onto.
+ *
+ * The user asked for the "+" and "⋮" to stay touch-only once ← → switch tabs: the pad now reaches
+ * them through the row's menu instead. Keeping them out of the cursor is also what makes ↑ ↓ on
+ * this page move at a usable speed — every stop is measured again on each press, and there were
+ * three per row.
+ */
+export function isTouchOnlyRowControl(rowId: string): boolean {
+  return TOUCH_ONLY_ROW_CONTROL_PREFIXES.some((prefix) => rowId.startsWith(prefix));
+}
+
+/** Built from the id builders, so a renamed prefix cannot silently bring the stops back. */
+const TOUCH_ONLY_ROW_CONTROL_PREFIXES = [
+  sidebarRowFocusId.projectNewWorkspace(""),
+  sidebarRowFocusId.projectMenu(""),
+  sidebarRowFocusId.workspaceMenu(""),
+];
 
 /**
  * "项目" tab (UX-v2 card S-03, UX-11 B): the sidebar's own workspace list, on the lower screen.
@@ -66,7 +91,10 @@ export function ConsoleWorkspacesTab() {
 function ConsoleWorkspacesTabBody() {
   const model = useSidebarModel();
   // Card 2: the list's own scroller, and the reveal its rows register with the cursor.
-  const { viewport, scrollRegion, reveal } = useConsoleListScroll();
+  const { viewport, scrollRegion, reveal, scrollBy, viewportBox } = useConsoleListScroll();
+  // THOR(p2-33b): the right stick scrolls the list, and the box the list shows is where the ring
+  // lands on the next press.
+  useLowerScrollSink({ scrollBy, viewport: viewportBox }, true);
   const rowFocus = useMemo(() => createConsoleRowFocus(reveal), [reveal]);
   // UX-11 B: a workspace row stands for its workspace's conversation, so the press opens the most
   // recently active top-level agent here. A workspace with no agent has no conversation to open, so
@@ -83,6 +111,31 @@ function ConsoleWorkspacesTabBody() {
       workspaceId: workspace.workspaceId,
     });
   }, []);
+
+  // THOR(p2-30): the cross no longer walks sideways to a row's "⋮", so holding A on the row opens
+  // that menu. The row registers with its own id; the surface adds the prefix the cursor uses.
+  const registerRowMenu = useCallback(
+    (focusId: string, open: () => void) => registerThorRowMenu(consoleRowFocusId(focusId), open),
+    [],
+  );
+
+  // THOR(p2-30): the pad reaches a project's actions through its "⋮" menu, so the "+"'s press goes
+  // into that menu as an item. The list hands over the very callback its "+" runs.
+  const projectMenuExtraItems = useCallback(
+    ({
+      projectViewKey,
+      onNewWorkspace,
+    }: {
+      projectViewKey: string;
+      onNewWorkspace: () => void;
+    }) => (
+      <ConsoleProjectNewWorkspaceMenuItem
+        onSelect={onNewWorkspace}
+        testID={`console-project-new-workspace-${projectViewKey}`}
+      />
+    ),
+    [],
+  );
 
   // The sidebar's own empty states speak to a sidebar (add a project, clear a filter). A console tab
   // with nothing to show is a blank page, which is what it was before the list moved here.
@@ -113,6 +166,8 @@ function ConsoleWorkspacesTabBody() {
         listHeaderComponent={projectsSectionHeaderElement}
         workspacePressOverride={handleWorkspacePress}
         useRowFocus={rowFocus}
+        projectMenuExtraItems={projectMenuExtraItems}
+        registerRowMenu={registerRowMenu}
         scrollRegion={scrollRegion}
       />
     </View>

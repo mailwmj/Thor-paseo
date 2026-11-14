@@ -10,8 +10,9 @@ import { useScreenAwake } from "./top/screen-awake";
 /**
  * Top-screen half of the dual-screen feature: keeps the shared store fed from native events, starts
  * the keep-alive foreground service on the way out of the foreground (P2-17), hosts the gamepad
- * subscribers — presses (P2-13) and the right stick's scroll (P2-14) — and raises local
- * notifications for agent state changes (P2-18).
+ * subscribers — presses (P2-13) and both sticks, the left stick scrolling the upper screen and the
+ * right one the lower (P2-14, P2-33b) — and raises local notifications for agent state changes
+ * (P2-18).
  * Mounted from `src/dual-build-mount.tsx`, so it only exists in a dual-screen build.
  */
 export function ThorDualHost() {

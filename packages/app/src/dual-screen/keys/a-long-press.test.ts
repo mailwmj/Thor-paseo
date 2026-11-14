@@ -14,11 +14,14 @@ const FREE_SCREEN: ThorKeyContext = {
   overlayVisible: false,
   conversationOpen: false,
   moreSubpageOpen: false,
+  bottomTab: "input",
   browserCanGoBack: false,
   terminal: null,
   terminalPassThrough: false,
   focusVisible: true,
+  focusOpenOnTop: false,
   focusTrapActive: false,
+  readReminderCount: () => 0,
 };
 
 function createRig(options: { hasMenu?: boolean; context?: () => ThorKeyContext } = {}) {

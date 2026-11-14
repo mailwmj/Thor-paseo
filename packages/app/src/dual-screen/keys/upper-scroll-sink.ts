@@ -1,9 +1,10 @@
 import { useEffect, useRef } from "react";
 import { useFloatingPanelLowerSurface } from "@/components/ui/floating-panel-portal";
-import { upperScroll, type ThorUpperScrollSink } from "./upper-scroll";
+import { upperScroll } from "./upper-scroll";
+import type { ThorStickScrollSink } from "./stick-scroll-driver";
 
 /**
- * THOR(right-stick): one upper-screen surface asks to be scrolled by the right stick (card P2-14b).
+ * THOR(p2-33): one upper-screen surface asks to be scrolled by the left stick (card P2-14b).
  *
  * Attached only while the surface is the upper screen's visible tab: every mounted tab keeps its
  * content alive behind `RetainedPanel`, so without the `active` half a background tab that mounted
@@ -17,7 +18,7 @@ import { upperScroll, type ThorUpperScrollSink } from "./upper-scroll";
  * A surface's callbacks may be rebuilt on any render; the attachment keeps reading the newest ones
  * instead of re-attaching every frame.
  */
-export function useUpperScrollSink(sink: ThorUpperScrollSink, active: boolean): void {
+export function useUpperScrollSink(sink: ThorStickScrollSink, active: boolean): void {
   const lowerSurface = useFloatingPanelLowerSurface();
   const latestSink = useRef(sink);
   useEffect(() => {

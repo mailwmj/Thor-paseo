@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { THOR_STICK_MAX_DP_PER_SECOND } from "./right-stick";
+import { THOR_STICK_MAX_DP_PER_SECOND } from "./stick-scroll";
 import {
   THOR_STICK_STALE_MS,
   THOR_STICK_TICK_MS,
-  createUpperScrollDriver,
-  type ThorUpperScrollSink,
-} from "./upper-scroll";
+  createStickScrollDriver,
+  type ThorStickScrollSink,
+} from "./stick-scroll-driver";
 
 /** A sink that records every step, in dp, so a test can read the scroll the driver produced. */
-function recordingSink(label = "sink"): ThorUpperScrollSink & {
+function recordingSink(label = "sink"): ThorStickScrollSink & {
   steps: number[];
   events: string[];
 } {
@@ -25,7 +25,7 @@ function recordingSink(label = "sink"): ThorUpperScrollSink & {
 
 function createDriver(options: { canScroll?: () => boolean } = {}) {
   let now = 0;
-  const driver = createUpperScrollDriver({
+  const driver = createStickScrollDriver({
     now: () => now,
     canScroll: options.canScroll ?? (() => true),
   });
@@ -46,7 +46,7 @@ function createDriver(options: { canScroll?: () => boolean } = {}) {
   };
 }
 
-describe("upper screen scroll driver", () => {
+describe("stick scroll driver", () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });

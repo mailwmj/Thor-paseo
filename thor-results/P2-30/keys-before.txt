@@ -1,0 +1,53 @@
+# P2-30 修复前：Thor 实体手柄按键实测
+
+基线 `origin/thor` = `ad7940c9f`。日志来自两次抓取，原始文件在同目录：
+
+- `before/`：设备上装的 release 包（无 JS 按键日志），完整按了一遍清单。
+- `before-js/`：debug 包 + 临时加的一行 JS 边界日志，只按了 ←→↑↓、A、L1、Y，用来确认 JS 侧收没收到。
+
+设备：`9: Odin Controller`，`Classes: KEYBOARD | GAMEPAD | JOYSTICK | EXTERNAL`，
+键布局 `/system/usr/keylayout/Vendor_2020_Product_0111.kl`（`key 0x220 DPAD_UP`…，`axis 0x10 HAT_X`、`axis 0x11 HAT_Y`）。
+adb 注入的 `Virtual` 设备是另一台（`Classes: KEYBOARD | ALPHAKEY | DPAD | VIRTUAL`），下文所有结论都不是它。
+
+## 每个键
+
+| 键 | 内核事件（`getevent -lt`，event9） | Android 侧 | 落在哪个 window | 原生 emit（`PaseoDual: key …`） | JS 收到 |
+| --- | --- | --- | --- | --- | --- |
+| A | `EV_KEY BTN_GAMEPAD` | keycode 96 `BUTTON_A` | bottom | 有 | 有（`before-js` 23:52:09.274） |
+| B | `EV_KEY BTN_EAST` | 97 `BUTTON_B` | bottom | 有 | 未单测，订阅同一入口 |
+| X | `EV_KEY BTN_NORTH` | 99 `BUTTON_X` | bottom | 有 | 同上 |
+| Y | `EV_KEY BTN_WEST` | 100 `BUTTON_Y` | bottom | 有 | 有（23:52:12.730） |
+| L1 | `EV_KEY BTN_TL` | 102 `BUTTON_L1` | bottom | 有 | 有（23:52:11.347） |
+| R1 | `EV_KEY BTN_TR` | 103 `BUTTON_R1` | bottom | 有 | 同上 |
+| L2 | `EV_KEY BTN_TL2` + `ABS_BRAKE` | 104 `BUTTON_L2` | bottom | 有（按到底时有 repeat） | 同上 |
+| R2 | `EV_KEY BTN_TR2` + `ABS_GAS` | 105 `BUTTON_R2` | bottom | 有 | 同上 |
+| Select | `EV_KEY BTN_SELECT` | 109 `BUTTON_SELECT` | bottom | 有 | 同上 |
+| Start | `EV_KEY BTN_START` | 108 `BUTTON_START` | bottom | 有 | 同上 |
+| L3（左摇杆按下） | `EV_KEY BTN_THUMBL` + `ABS_X/ABS_Y` 抖动 | 106 `BUTTON_THUMBL` | bottom | 有 | 同上 |
+| R3（右摇杆按下） | `EV_KEY BTN_THUMBR` | 107 `BUTTON_THUMBR` | bottom | 有 | 同上 |
+| ↑ | `EV_ABS ABS_HAT0Y ffffffff` | **没有 keycode**：`MotionEvent` `AXIS_HAT_Y=-1`，source `0x01000010` JOYSTICK | 无 | **无** | **无** |
+| ↓ | `EV_ABS ABS_HAT0Y 00000001` | 同上 `AXIS_HAT_Y=+1` | 无 | **无** | **无** |
+| ← | `EV_ABS ABS_HAT0X ffffffff` | `AXIS_HAT_X=-1` | 无 | **无** | **无** |
+| → | `EV_ABS ABS_HAT0X 00000001` | `AXIS_HAT_X=+1` | 无 | **无** | **无** |
+| Home | **没有任何内核事件** | 厂商固件/按键布局没有上报 | — | 无 | 无 |
+| 左摇杆推一下 | `EV_ABS ABS_X/ABS_Y` | `AXIS_X/AXIS_Y` | bottom（当成右摇杆） | `stick axisY=-1.0` | 有（错） |
+| 右摇杆推一下 | `EV_ABS ABS_Z/ABS_RZ` | `AXIS_Z/AXIS_RZ` | bottom | `stick axisY=-1.0` | 有 |
+
+按键事件的 Android source 这一轮没有记录（当时的日志行没有 `source=`）；`before-js` 与 `before` 里
+十字键连一行原生 emit 都没有，所以十字键的结论不依赖 source。
+
+## 为什么十字键不生效
+
+这个手柄的十字键在键布局里是 `axis 0x10 HAT_X`/`axis 0x11 HAT_Y`，内核只发 `EV_ABS ABS_HAT0X/0Y`。
+Android 把它变成带 `AXIS_HAT_X/0Y` 的 **motion 事件**（source JOYSTICK），不会合成 `KEYCODE_DPAD_*`。
+`GamepadKeyRouter` 的 `dispatchKeyEvent` 因此从来收不到十字键；而 `dispatchGenericMotionEvent`
+只读右摇杆的 `AXIS_RZ/AXIS_Z/AXIS_Y`，HAT 轴根本没读。结果：原生不 emit、JS 收不到、焦点环不动。
+
+`GamepadKeys.isGamepadKey` 里“source 是 gamepad 才认十字键”的那条规则和本机无关：本机十字键不是按键事件，
+adb 注入（`deviceId < 0`）才是唯一走过那条路径的输入 —— 这也是 UX-11 一直看起来正常的原因。
+
+## 顺带确认的左摇杆问题
+
+`GamepadStick.VERTICAL_AXES` 在设备有 `AXIS_RZ` 时仍然把 `AXIS_Y` 留在候选里，而 `AXIS_Y`
+是左摇杆。实测 L3 按下时抖出的 `ABS_Y`（约 -0.30）和左摇杆推到底（-1.0）都被当成“右摇杆”发布：
+上屏会跟着滚。右摇杆（`ABS_RZ`）的值和左摇杆完全一样，两个输入分不开。

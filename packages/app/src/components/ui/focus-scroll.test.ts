@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { FOCUS_SCROLL_MARGIN, revealOffset, type FocusScrollViewport } from "./focus-scroll";
+import {
+  FOCUS_SCROLL_MARGIN,
+  clampScrollOffset,
+  revealOffset,
+  type FocusScrollViewport,
+} from "./focus-scroll";
 
 /** A 400dp box whose top edge sits at y=100, scrolled to the top. */
 const viewport: FocusScrollViewport = { top: 100, height: 400, offset: 0 };
@@ -76,5 +81,41 @@ describe("keeping rows out of the band the fade covers (card R2-06)", () => {
     expect(revealOffset(row, fadedBox)).toBe(150 - FOCUS_SCROLL_MARGIN);
     // The same row does fit the box itself, and then it keeps both margins.
     expect(revealOffset(row, { ...fadedBox, bottomInset: 0 })).toBe(320 - 208);
+  });
+});
+
+// THOR(p2-33b): the lower screen's stick scrolls a region by steps, and the region is the only
+// thing that knows where its content ends.
+describe("a stick step at the end of the content (card P2-33b)", () => {
+  /** A 1000dp list in a 400dp box: the last offset it can show is 600. */
+  const stepDown = (offset: number) => clampScrollOffset(offset + 40, 1000, 400);
+
+  it("holds the offset at the content's end however many steps run past it", () => {
+    let offset = 0;
+    for (let frame = 0; frame < 40; frame += 1) offset = stepDown(offset);
+    expect(offset).toBe(600);
+  });
+
+  it("moves on the first step back after the end", () => {
+    let offset = 600;
+    // Twenty frames pushed against the bottom: the screen reported nothing for any of them.
+    for (let frame = 0; frame < 20; frame += 1) offset = stepDown(offset);
+    expect(offset).toBe(600);
+    expect(clampScrollOffset(offset - 40, 1000, 400)).toBe(560);
+  });
+
+  it("never goes above the content's start", () => {
+    expect(clampScrollOffset(-40, 1000, 400)).toBe(0);
+  });
+
+  it("holds at the start when the content is shorter than the box", () => {
+    expect(clampScrollOffset(40, 100, 400)).toBe(0);
+  });
+
+  it("leaves an unmeasured region alone", () => {
+    // Nothing has laid out yet: there is no content end to clamp against, only the start.
+    expect(clampScrollOffset(120, 0, 400)).toBe(120);
+    expect(clampScrollOffset(120, 1000, 0)).toBe(120);
+    expect(clampScrollOffset(-20, 0, 400)).toBe(0);
   });
 });

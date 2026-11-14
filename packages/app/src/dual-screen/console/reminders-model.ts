@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { i18n } from "@/i18n/i18next";
 import type { TFunction } from "i18next";
 import type { PendingPermission } from "@/types/shared";
 import { useShallow } from "zustand/shallow";
@@ -92,25 +93,16 @@ function createConsoleReminder(
   t: TFunction,
   pendingPermissions?: Map<string, PendingPermission>,
 ): ConsoleReminder | null {
-  if (agent.archivedAt || agent.background) return null;
+  const requestCount = pendingRequestCount(agent, pendingPermissions);
+  const bucket = reminderBucketFor(agent, requestCount, pendingPermissions);
+  if (!bucket) return null;
 
-  const requests = pendingPermissions
-    ? [...pendingPermissions.values()]
-        .filter((entry) => entry.agentId === agent.id)
-        .map((entry) => entry.request)
-    : agent.pendingPermissions;
-  const stalePermissionAttention =
-    pendingPermissions && requests.length === 0 && agent.attentionReason === "permission";
-  const bucket = deriveSidebarStateBucket({
-    status: agent.status,
-    pendingPermissionCount: requests.length,
-    requiresAttention: stalePermissionAttention ? false : agent.requiresAttention,
-    attentionReason: stalePermissionAttention ? null : agent.attentionReason,
-    backgroundWork: agent.backgroundWork,
-  });
-
-  if (!isReminderBucket(bucket)) return null;
-
+  const requests =
+    pendingPermissions === undefined
+      ? agent.pendingPermissions
+      : [...pendingPermissions.values()]
+          .filter((entry) => entry.agentId === agent.id)
+          .map((entry) => entry.request);
   const workspace = agent.workspaceId ? workspaces?.get(agent.workspaceId) : undefined;
   const projectName = workspace ? projectNameForWorkspace(workspace) : "";
   const agentName = agent.title?.trim() || t("agentList.fallbackTitle");
@@ -129,6 +121,43 @@ function createConsoleReminder(
     needsInputKind,
     timestamp,
   };
+}
+
+/** The requests this agent is waiting on, taken from whichever source is fresher. */
+function pendingRequestCount(
+  agent: Agent,
+  pendingPermissions?: Map<string, PendingPermission>,
+): number {
+  if (pendingPermissions === undefined) return agent.pendingPermissions.length;
+  return [...pendingPermissions.values()].filter((entry) => entry.agentId === agent.id).length;
+}
+
+/**
+ * The bucket that puts this agent in the reminder list, or null when it needs nobody.
+ *
+ * Shared by the list and by [countConsoleReminders], so the pad's triggers cannot step through a
+ * different set of agents than the page draws.
+ */
+function reminderBucketFor(
+  agent: Agent,
+  requestCount: number,
+  pendingPermissions?: Map<string, PendingPermission>,
+): ConsoleReminderBucket | null {
+  if (agent.archivedAt || agent.background) return null;
+
+  const stalePermissionAttention =
+    pendingPermissions !== undefined &&
+    requestCount === 0 &&
+    agent.attentionReason === "permission";
+  const bucket = deriveSidebarStateBucket({
+    status: agent.status,
+    pendingPermissionCount: requestCount,
+    requiresAttention: stalePermissionAttention ? false : agent.requiresAttention,
+    attentionReason: stalePermissionAttention ? null : agent.attentionReason,
+    backgroundWork: agent.backgroundWork,
+  });
+
+  return isReminderBucket(bucket) ? bucket : null;
 }
 
 function compareConsoleReminders(a: ConsoleReminder, b: ConsoleReminder): number {
@@ -213,6 +242,68 @@ export function selectConsoleReminders(
     totalCount: reminders.length,
     remainingCount,
   };
+}
+
+/**
+ * How many agents are waiting for a person (P2-33).
+ *
+ * The pad's triggers need the count alone, and they read it at press time and on every frame of a
+ * held stick: the list itself is built with a translator for the rows' names, which is work a count
+ * does not do. Same bucket rule as [selectConsoleReminders], so the two cannot disagree.
+ */
+export function countConsoleReminders(input: ConsoleRemindersInput): number {
+  let count = 0;
+  for (const server of normalizeRemindersInput(input)) {
+    if (!server.agents) continue;
+    for (const agent of server.agents.values()) {
+      const requestCount = pendingRequestCount(agent, server.pendingPermissions);
+      if (reminderBucketFor(agent, requestCount, server.pendingPermissions)) count += 1;
+    }
+  }
+  return count;
+}
+
+/**
+ * The reminder list as it is right now, for a caller outside React — the pad's triggers read it at
+ * press time, the way every other gamepad input reads what the lower screen is showing.
+ */
+export function readConsoleReminders(): ConsoleReminder[] {
+  return selectConsoleReminders(useSessionStore.getState().sessions, i18n.t).reminders;
+}
+
+/** The reminder a step through the list lands on; the caller names where it is stepping from. */
+export interface ConsoleReminderStep {
+  /** The agents waiting for a person, in the order the lower screen lists them. */
+  reminders: readonly ConsoleReminder[];
+  /**
+   * The agent the lower conversation page is showing, or null when it shows no conversation. A
+   * reminder that is no longer in the list is the same as none: the step starts at the near end.
+   */
+  current: { serverId: string; agentId: string } | null;
+  delta: 1 | -1;
+}
+
+/**
+ * P2-33: L2/R2 walk the agents that need a person, one reminder per press.
+ *
+ * The order and the set are the reminder list's own — the same rows the input page draws — so the
+ * pad cannot step through an agent that is not waiting or skip one that is. An empty list is null:
+ * there is nothing to handle, and the press has nothing to do.
+ */
+export function nextConsoleReminder(step: ConsoleReminderStep): ConsoleReminder | null {
+  const { reminders, current, delta } = step;
+  if (reminders.length === 0) return null;
+
+  const nearEnd = reminders[delta > 0 ? 0 : reminders.length - 1] ?? null;
+  if (!current) return nearEnd;
+
+  const currentIndex = reminders.findIndex(
+    (reminder) => reminder.serverId === current.serverId && reminder.agentId === current.agentId,
+  );
+  if (currentIndex < 0) return nearEnd;
+
+  const nextIndex = (currentIndex + delta + reminders.length) % reminders.length;
+  return reminders[nextIndex] ?? null;
 }
 
 export function useConsoleReminders(): ConsoleRemindersResult {

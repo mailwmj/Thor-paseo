@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.hardware.display.DisplayManager
+import android.hardware.input.InputManager
 import android.os.Bundle
 import android.os.Handler
 import android.database.ContentObserver
@@ -94,15 +95,46 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   /** Sequence of the last IME payload, so the snapshot carries the same ordering key. */
   private var imeSequence = 0L
   /**
-   * The right stick's repeat rhythm. One for the whole module: both windows are wrapped, but only
-   * the focused one receives motion events, so a second rhythm would only duplicate readings.
+   * The two sticks' repeat rhythms, one per stick (P2-33). One pair for the whole module: both
+   * windows are wrapped, but only the focused one receives motion events, so a second pair would
+   * only duplicate readings.
    */
-  private val stickRepeat = GamepadStickRepeat(
-    emit = ::publishStick,
+  private val sticks = GamepadSticks(
+    left = GamepadStickRepeat(
+      stick = GamepadStick.STICK_LEFT,
+      emit = ::publishStick,
+      post = { delayMs, action -> mainHandler.postDelayed(action, delayMs) },
+      cancel = { action -> mainHandler.removeCallbacks(action) },
+    ),
+    right = GamepadStickRepeat(
+      stick = GamepadStick.STICK_RIGHT,
+      emit = ::publishStick,
+      post = { delayMs, action -> mainHandler.postDelayed(action, delayMs) },
+      cancel = { action -> mainHandler.removeCallbacks(action) },
+    ),
+  )
+  /**
+   * The cross's repeat edges. Shared like the stick's rhythm: both windows are wrapped, but only the
+   * focused one receives motion events (P2-30).
+   */
+  private val hatPresses = GamepadHatPresses(
+    emit = { keyCode, action, screen, deviceId, source ->
+      publishPress(
+        keyCode = keyCode,
+        action = action,
+        repeatCount = 0,
+        screen = screen,
+        deviceId = deviceId,
+        source = source,
+        synthetic = false,
+        viaHat = true,
+      )
+    },
     post = { delayMs, action -> mainHandler.postDelayed(action, delayMs) },
     cancel = { action -> mainHandler.removeCallbacks(action) },
   )
-  private val keyRouter = GamepadKeyRouter(::publishKey, ::dispatchBackToTop, stickRepeat)
+  private val keyRouter =
+    GamepadKeyRouter(::publishKey, ::dispatchBackToTop, sticks, hatPresses)
   /**
    * Installs the top window's key wrapper only while the second screen is actually in use. A
    * single-screen app must behave like upstream, and an installed wrapper consumes gamepad keys
@@ -120,12 +152,28 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     override fun onChange(selfChange: Boolean) = onMain { displayChanged("bottom-panel") }
   }
 
+  /**
+   * A pad that goes away stops reporting, so the readings that would end a held direction or a held
+   * stick never arrive: without this the repeats run into a screen nobody can stop (P2-33a).
+   */
+  private val inputDeviceListener = object : InputManager.InputDeviceListener {
+    override fun onInputDeviceAdded(deviceId: Int) = Unit
+
+    override fun onInputDeviceChanged(deviceId: Int) = Unit
+
+    override fun onInputDeviceRemoved(deviceId: Int) = onMain {
+      Log.i(LOG_TAG, "input device removed id=$deviceId")
+      hatPresses.onDeviceRemoved(deviceId)
+      sticks.onDeviceRemoved(deviceId)
+    }
+  }
+
   override fun definition() = ModuleDefinition {
     Name("PaseoDualDisplay")
     Events(
       "onDisplaysChanged",
       "onGamepadKey",
-      // The right stick's vertical axis while it is off centre; see GamepadStickRepeat.
+      // One stick's reading while it is off centre, `stick` naming which one; see GamepadStickRepeat.
       "onGamepadStick",
       // One complete snapshot per change: JS keeps the highest sequence and never has to merge
       // partial payloads from different fields (P2-02 review, blocker).
@@ -292,7 +340,20 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
       updateKeepAliveTick()
     }
 
-    override fun onActivityPaused(activity: Activity) = Unit
+    /**
+     * Leaving the foreground ends a held direction and both held sticks on both screens: the
+     * windows stop receiving the readings that would end them, and a press or a scroll that
+     * repeats into a paused app is one nobody can stop (P2-30 review, blocker; sticks in P2-33).
+     */
+    override fun onActivityPaused(activity: Activity) = onMain {
+      if (!isHostActivity(activity)) {
+        Log.i(LOG_TAG, "activity paused ${activity.javaClass.simpleName} host=false")
+        return@onMain
+      }
+      Log.i(LOG_TAG, "activity paused ${activity.javaClass.simpleName} host=true")
+      hatPresses.onReleased()
+      sticks.onReleased()
+    }
 
     /**
      * The bottom screen follows the activity: on stop it is hidden and given back to the system while
@@ -363,6 +424,8 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   }
 
   private var callbacksRegistered = false
+  private var inputManager: InputManager? = null
+  private var inputDevicesObserved = false
 
   private companion object {
     /** How long a just-turned-on display needs before its density is trustworthy on this device. */
@@ -405,6 +468,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     enabled = true
     registerActivityCallbacks()
     registerBottomPanelObserver()
+    registerInputDevices()
     manager.registerDisplayListener(this, mainHandler)
     publishDisplays("enabled")
     sync("enabled")
@@ -417,11 +481,15 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     foreground = false
     displayManager?.unregisterDisplayListener(this)
     unregisterBottomPanelObserver()
+    unregisterInputDevices()
     // Unregistering from the same place that registered is what makes "module destroyed" leave no
     // lifecycle callback behind, whichever thread the module happens to be destroyed on.
     unregisterActivityCallbacks()
     clearSettleCheck()
     keyRouter.releaseAll()
+    // The windows are gone, so nothing will report the reading that ends a held stick: the pad's
+    // repeat would outlive the module that listens to it (P2-33a).
+    sticks.onReleased()
     host?.releaseAll("module-destroyed")
     host = null
     // The keep-alive service outlives the bottom window on purpose, but not the module: leaving it
@@ -711,18 +779,42 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   private fun focusSnapshot(): String =
     "topWindowFocused=${currentActivity()?.window?.decorView?.hasWindowFocus()}"
 
-  private fun publishKey(event: KeyEvent, screen: String, synthetic: Boolean) {
-    val deviceName = InputDevice.getDevice(event.deviceId)?.name ?: "unknown"
-    val action = if (event.action == KeyEvent.ACTION_UP) "up" else "down"
-    val keyName = GamepadKeys.keyName(event.keyCode)
-    Log.i(LOG_TAG, "key $keyName action=$action window=$screen device=$deviceName repeat=${event.repeatCount} synthetic=$synthetic")
+  private fun publishKey(event: KeyEvent, screen: String, synthetic: Boolean) = publishPress(
+    keyCode = event.keyCode,
+    action = event.action,
+    repeatCount = event.repeatCount,
+    screen = screen,
+    deviceId = event.deviceId,
+    source = event.source,
+    synthetic = synthetic,
+    viaHat = false,
+  )
+
+  private fun publishPress(
+    keyCode: Int,
+    action: Int,
+    repeatCount: Int,
+    screen: String,
+    deviceId: Int,
+    source: Int,
+    synthetic: Boolean,
+    viaHat: Boolean,
+  ) {
+    val deviceName = InputDevice.getDevice(deviceId)?.name ?: "unknown"
+    val actionName = if (action == KeyEvent.ACTION_UP) "up" else "down"
+    val keyName = GamepadKeys.keyName(keyCode)
+    Log.i(
+      LOG_TAG,
+      "key $keyName action=$actionName window=$screen device=$deviceName repeat=$repeatCount " +
+        "source=0x${Integer.toHexString(source)} synthetic=$synthetic hat=$viaHat",
+    )
     sendEvent(
       "onGamepadKey",
       mapOf(
-        "keyCode" to event.keyCode,
+        "keyCode" to keyCode,
         "keyName" to keyName,
-        "action" to action,
-        "repeatCount" to event.repeatCount,
+        "action" to actionName,
+        "repeatCount" to repeatCount,
         "window" to screen,
         "deviceName" to deviceName,
         "synthetic" to synthetic,
@@ -730,17 +822,25 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     )
   }
 
-  /** The last stick value JS was told about, so a held reading is logged once and not per repeat. */
-  private var publishedStick: Float? = null
+  /** The last stick reading JS was told about, so a held one is logged once and not per repeat. */
+  private var publishedStick: String? = null
 
-  private fun publishStick(axisY: Float) {
+  private fun publishStick(stick: String, x: Float, y: Float) {
     // A held reading is repeated on purpose; only the change is worth a log line, but every repeat
     // has to reach JS or the scroll stops as soon as the pad goes quiet.
-    if (publishedStick != axisY) {
-      publishedStick = axisY
-      Log.i(LOG_TAG, "stick axisY=$axisY")
+    val line = "$stick x=$x y=$y"
+    if (publishedStick != line) {
+      publishedStick = line
+      Log.i(LOG_TAG, "stick $line")
     }
-    sendEvent("onGamepadStick", mapOf("axisY" to axisY.toDouble()))
+    sendEvent(
+      "onGamepadStick",
+      mapOf(
+        "stick" to stick,
+        "axisX" to x.toDouble(),
+        "axisY" to y.toDouble(),
+      ),
+    )
   }
 
   private inline fun onMain(crossinline block: () -> Unit) {
@@ -846,6 +946,23 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     bottomPanelResolver?.unregisterContentObserver(bottomPanelObserver)
     bottomPanelResolver = null
     bottomPanelObserved = false
+  }
+
+  private fun registerInputDevices() {
+    if (inputDevicesObserved) return
+    val context = appContext.reactContext ?: return
+    val manager = context.getSystemService(InputManager::class.java) ?: return
+    manager.registerInputDeviceListener(inputDeviceListener, mainHandler)
+    // Kept like the resolver above: appContext.reactContext can be gone by teardown.
+    inputManager = manager
+    inputDevicesObserved = true
+  }
+
+  private fun unregisterInputDevices() {
+    if (!inputDevicesObserved) return
+    inputManager?.unregisterInputDeviceListener(inputDeviceListener)
+    inputManager = null
+    inputDevicesObserved = false
   }
 
   /** Main thread only: the setting is read here and folded into every dual-state payload. */

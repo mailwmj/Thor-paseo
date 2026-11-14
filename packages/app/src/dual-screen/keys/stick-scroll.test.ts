@@ -1,17 +1,13 @@
 import { describe, expect, it } from "vitest";
-import {
-  THOR_STICK_DEADZONE,
-  THOR_STICK_MAX_DP_PER_SECOND,
-  isStickScrollable,
-  stickScrollStep,
-} from "./right-stick";
+import { THOR_STICK_MAX_DP_PER_SECOND, isStickScrollable, stickScrollStep } from "./stick-scroll";
+import { THOR_STICK_DEADZONE } from "./stick-deflection";
 
 /** The scroll speed the step represents, in dp per second. */
 function speed(axisY: number): number {
   return stickScrollStep(axisY, 1000);
 }
 
-describe("right stick scroll", () => {
+describe("stick scroll", () => {
   it("does not move the upper screen inside the deadzone", () => {
     expect(stickScrollStep(0, 16)).toBe(0);
     expect(stickScrollStep(THOR_STICK_DEADZONE, 16)).toBe(0);
@@ -25,8 +21,8 @@ describe("right stick scroll", () => {
     expect(speed(1)).toBeGreaterThan(0);
     expect(speed(-1)).toBeLessThan(0);
     // A small push past the deadzone keeps the direction.
-    expect(speed(0.3)).toBeGreaterThan(0);
-    expect(speed(-0.3)).toBeLessThan(0);
+    expect(speed(THOR_STICK_DEADZONE + 0.05)).toBeGreaterThan(0);
+    expect(speed(-THOR_STICK_DEADZONE - 0.05)).toBeLessThan(0);
   });
 
   it("rises linearly with the deflection and stops at the ceiling", () => {

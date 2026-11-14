@@ -19,6 +19,7 @@ import {
   useEffect,
   useRef,
   type ReactElement,
+  type ReactNode,
   type MutableRefObject,
   type Ref,
   type ComponentProps,
@@ -161,11 +162,39 @@ interface SidebarRowInteraction {
   workspacePress: ((workspace: SidebarWorkspaceEntry) => void) | null;
   /** The surface's cursor. `undefined`: no cursor, nothing to register. */
   useRowFocus: SidebarRowFocusHook | undefined;
+  // THOR(p2-30): rows the surface adds to a project's "⋮" menu. `null`: the sidebar's own menu.
+  projectMenuExtraItems: ProjectMenuExtraItems | null;
+  // THOR(p2-30): registers a row's menu with the surface's long-press-A, keyed by the row's own id.
+  // `undefined`: the surface has no cursor holding A, and the menu opens from its kebab only.
+  registerRowMenu: RegisterRowMenu | undefined;
 }
+
+/**
+ * THOR(p2-30): a row's "⋮" menu, reachable by a long press on the row itself.
+ *
+ * The lower screen's cross no longer walks sideways onto the "⋮", so the pad opens a row's menu by
+ * holding A on the row — the same gesture the reminder and status rows already answer. The surface
+ * decides how the id is namespaced and where the registration lives; this file only names the shape.
+ */
+type RegisterRowMenu = (focusId: string, open: () => void) => () => void;
+
+/**
+ * THOR(p2-30): what a surface can add to a project's menu.
+ *
+ * The lower screen's "项目" tab keeps its project "+" for touch, but the pad reaches a row through
+ * its menu, so the press the "+" stands for has to be one of the menu's items there. `onNewWorkspace`
+ * is the "+"'s own press, handed over rather than rebuilt, so the two cannot drift.
+ */
+type ProjectMenuExtraItems = (input: {
+  projectViewKey: string;
+  onNewWorkspace: () => void;
+}) => ReactNode;
 
 const EMPTY_ROW_INTERACTION: SidebarRowInteraction = {
   workspacePress: null,
   useRowFocus: undefined,
+  projectMenuExtraItems: null,
+  registerRowMenu: undefined,
 };
 const SidebarRowInteractionContext = createContext<SidebarRowInteraction>(EMPTY_ROW_INTERACTION);
 
@@ -262,6 +291,10 @@ interface SidebarWorkspaceListProps {
   // are absent on the sidebar, which keeps the rows exactly as they were.
   workspacePressOverride?: (workspace: SidebarWorkspaceEntry) => void;
   useRowFocus?: SidebarRowFocusHook;
+  // THOR(p2-30): extra items for a project's "⋮" menu; absent on the sidebar.
+  projectMenuExtraItems?: ProjectMenuExtraItems;
+  // THOR(p2-30): lets the surface open a row's menu from its long-press-A; absent on the sidebar.
+  registerRowMenu?: RegisterRowMenu;
   // THOR(ux-11): the surface's scroller, so a row the cross moves to past the fold can be scrolled
   // into view. The sidebar passes nothing and the list keeps its own unreferenced `ScrollView`.
   scrollRegion?: SidebarScrollRegion;
@@ -477,6 +510,10 @@ function ProjectRowTrailingActions({
             projectPath={projectPath}
             onRemoveProject={onRemoveProject}
             removeProjectStatus={removeProjectStatus}
+            // THOR(p2-30): the same press the "+" beside this kebab runs.
+            onNewWorkspace={onBeginWorkspaceSetup}
+            // The row's own cursor id: holding A on the row opens this menu.
+            rowFocusId={sidebarRowFocusId.projectRow(projectViewKey)}
           />
         </View>
       ) : null}
@@ -505,18 +542,30 @@ function ProjectKebabMenu({
   projectPath,
   onRemoveProject,
   removeProjectStatus,
+  onNewWorkspace,
+  rowFocusId,
 }: {
   projectViewKey: string;
   settingsTarget: { serverId: string; projectId: string } | null;
   projectPath: string;
   onRemoveProject: () => void;
   removeProjectStatus: "idle" | "pending" | "success";
+  /** THOR(p2-30): the "+"'s press, offered as a menu item by a surface that asks for it. */
+  onNewWorkspace: () => void;
+  /** THOR(p2-30): the project row's cursor id, the stop a long press of A lands on. */
+  rowFocusId: string;
 }) {
   const { t } = useTranslation();
   // THOR(ux-11): the project kebab is a cursor stop on a surface that has one.
-  const { useRowFocus } = useSidebarRowInteraction();
+  const { useRowFocus, projectMenuExtraItems, registerRowMenu } = useSidebarRowInteraction();
+  // THOR(p2-30): `open` is lifted out of the menu so the row's long press can open the same menu.
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!registerRowMenu) return undefined;
+    return registerRowMenu(rowFocusId, () => setOpen(true));
+  }, [registerRowMenu, rowFocusId]);
   return (
-    <DropdownMenu compactMode="sheet">
+    <DropdownMenu compactMode="sheet" open={open} onOpenChange={setOpen}>
       <SidebarMenuTrigger
         hitSlop={8}
         style={projectKebabStyle}
@@ -537,6 +586,7 @@ function ProjectKebabMenu({
           onRemoveProject={onRemoveProject}
           removeProjectStatus={removeProjectStatus}
         />
+        {projectMenuExtraItems?.({ projectViewKey, onNewWorkspace })}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -692,7 +742,16 @@ function WorkspaceRowRightGroup({
     showShortcut,
   });
   const kebab = useOpenKebabMenuVisibility(showKebabInSlot);
-  const { useRowFocus } = useSidebarRowInteraction();
+  const { useRowFocus, registerRowMenu } = useSidebarRowInteraction();
+  // THOR(p2-30): the cross no longer walks onto the "⋮", so holding A on the row opens the menu its
+  // kebab opens. Registered only when the menu exists; a row without one keeps a plain long press.
+  const openMenuFromRow = kebab.menuProps.onOpenChange;
+  useEffect(() => {
+    if (!registerRowMenu || !onArchive) return undefined;
+    return registerRowMenu(sidebarRowFocusId.workspaceRow(workspace.workspaceKey), () =>
+      openMenuFromRow(true),
+    );
+  }, [onArchive, openMenuFromRow, registerRowMenu, workspace.workspaceKey]);
 
   return (
     <>
@@ -2040,6 +2099,9 @@ export function SidebarWorkspaceList({
   dragGestureHostActive,
   workspacePressOverride,
   useRowFocus,
+  // THOR(p2-30): handed to the rows through the interaction context, not through every level.
+  projectMenuExtraItems,
+  registerRowMenu,
   // THOR(ux-11): `scrollRegion` is passed down unchanged to whichever list draws the rows.
   scrollRegion,
 }: SidebarWorkspaceListProps) {
@@ -2119,8 +2181,13 @@ export function SidebarWorkspaceList({
   // THOR(ux-11): one provider for the whole list, so a row, a "+" and a "⋮" deep inside it read the
   // surface's behaviour without every level threading the same two values.
   const interaction = useMemo<SidebarRowInteraction>(
-    () => ({ workspacePress: workspacePressOverride ?? null, useRowFocus }),
-    [workspacePressOverride, useRowFocus],
+    () => ({
+      workspacePress: workspacePressOverride ?? null,
+      useRowFocus,
+      projectMenuExtraItems: projectMenuExtraItems ?? null,
+      registerRowMenu,
+    }),
+    [workspacePressOverride, useRowFocus, projectMenuExtraItems, registerRowMenu],
   );
 
   return (
@@ -2170,6 +2237,10 @@ function SidebarGroupedModeList({
   dragGestureHostActive?: boolean;
   workspacePressOverride?: (workspace: SidebarWorkspaceEntry) => void;
   useRowFocus?: SidebarRowFocusHook;
+  // THOR(p2-30): extra items for a project's "⋮" menu; absent on the sidebar.
+  projectMenuExtraItems?: ProjectMenuExtraItems;
+  // THOR(p2-30): lets the surface open a row's menu from its long-press-A; absent on the sidebar.
+  registerRowMenu?: RegisterRowMenu;
   scrollRegion?: SidebarScrollRegion;
 }) {
   const showShortcutBadges = useShowShortcutBadges();

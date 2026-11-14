@@ -97,10 +97,10 @@ export const useTabRailReveal: typeof import("./dual-screen/top/tab-rail-reveal"
     : useTabRailRevealOff;
 
 /**
- * THOR(right-stick): the upper screen's right stick scrolls the surface that calls this — the
- * timeline and the read-only file preview do (card P2-14b). A hook, not a bare attach, because it
- * has to read which surface the calling tree belongs to before attaching; with the switch off it
- * attaches nothing, so an ordinary build behaves as it always did.
+ * THOR(right-stick): the upper screen's stick scrolls the surface that calls this — the timeline and
+ * the read-only file preview do (card P2-14b). Since P2-33 that is the left stick. A hook, not a
+ * bare attach, because it has to read which surface the calling tree belongs to before attaching;
+ * with the switch off it attaches nothing, so an ordinary build behaves as it always did.
  */
 const useUpperScrollSinkOff = (): void => {};
 
@@ -141,6 +141,22 @@ export const useUpperScrollSink: typeof import("./dual-screen/keys/upper-scroll-
         require("./dual-screen/keys/upper-scroll-sink") as typeof import("./dual-screen/keys/upper-scroll-sink")
       ).useUpperScrollSink
     : useUpperScrollSinkOff;
+
+/**
+ * THOR(p2-33b): the lower screen's half of the same surface contract — the right stick scrolls the
+ * page that calls this, and a surface on the upper screen attaches nothing here. The conversation
+ * page is the one upstream surface on both screens: it calls both hooks, and each one attaches only
+ * on its own side.
+ */
+const useLowerScrollSinkOff = (): void => {};
+
+export const useLowerScrollSink: typeof import("./dual-screen/keys/lower-scroll-sink").useLowerScrollSink =
+  THOR_DUAL_ENABLED
+    ? // oxlint-disable-next-line import/no-commonjs -- Conditional require keeps dual-screen out of ordinary builds.
+      (
+        require("./dual-screen/keys/lower-scroll-sink") as typeof import("./dual-screen/keys/lower-scroll-sink")
+      ).useLowerScrollSink
+    : useLowerScrollSinkOff;
 
 /**
  * THOR(ux-v2) U-03: the top tab rail's right end names the focused workspace. `null` with the

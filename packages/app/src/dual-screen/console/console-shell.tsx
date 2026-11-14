@@ -1,5 +1,5 @@
 import { useCallback, useEffect } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StyleSheet } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
@@ -7,6 +7,7 @@ import { PressHighlight } from "@/components/ui/press-highlight";
 import { dualLog } from "../dual-screen-connection";
 import { useBottomImeInset, useBottomSurfaceMetrics, useDualActive } from "../dual-screen-store";
 import { ThorFocusScope, useThorFocusable } from "../focus/thor-focus-scope";
+import { LowerScrollView } from "../keys/lower-scroll-sink";
 import { THOR_BOTTOM } from "../shared/thor-ui";
 import { ConsoleTabBar } from "./console-tabbar";
 import { useConsoleFocusPage } from "./console-focus-page";
@@ -95,7 +96,7 @@ export function ConsoleShell() {
       return <View style={styles.emptyContainer} testID="console-input-empty" />;
     }
     return (
-      <ScrollView
+      <LowerScrollView
         contentContainerStyle={styles.reminderScrollContent}
         style={styles.scrollView}
         testID="console-input-content"
@@ -108,7 +109,7 @@ export function ConsoleShell() {
             <MoreRemindersRow count={remindersResult.remainingCount} onPress={openStatusTab} />
           ) : null}
         </View>
-      </ScrollView>
+      </LowerScrollView>
     );
   };
 

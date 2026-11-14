@@ -12,6 +12,7 @@ import type {
   TerminalSurfaceKeyInput,
   TerminalSurfaceTarget,
 } from "@/terminal/runtime/terminal-surface-input";
+import type { ConsoleTabId } from "../console/console-tab-store";
 
 /**
  * The keys this table has an opinion on: P2-13's navigation keys, the cross and L3 the terminal
@@ -31,10 +32,14 @@ export type ThorKeyId =
   | "l2"
   | "r2"
   | "l3"
+  | "r3"
   | "select"
   | "start";
 
-/** The cross. Only the terminal pass-through claims it; everywhere else it is the system's. */
+/**
+ * The cross. The terminal pass-through sends it to the terminal, a card or sheet moves inside it,
+ * and a free lower screen moves its focus cursor with it.
+ */
 type ThorDpadKeyId = "dpad-up" | "dpad-down" | "dpad-left" | "dpad-right";
 
 interface ThorKeyBinding {
@@ -53,6 +58,7 @@ export const THOR_KEY_TABLE: readonly ThorKeyBinding[] = [
   { id: "l2", keyName: "BUTTON_L2" },
   { id: "r2", keyName: "BUTTON_R2" },
   { id: "l3", keyName: "BUTTON_THUMBL" },
+  { id: "r3", keyName: "BUTTON_THUMBR" },
   { id: "select", keyName: "BUTTON_SELECT" },
   { id: "start", keyName: "BUTTON_START" },
   { id: "x", keyName: "BUTTON_X" },
@@ -77,10 +83,14 @@ export type ThorKeyIntent =
   | { kind: "none" }
   | { kind: "top-tab"; delta: 1 | -1 }
   | { kind: "workspace"; delta: 1 | -1 }
+  | { kind: "bottom-tab"; tab: ConsoleTabId }
   | { kind: "previous-top-tab" }
   | { kind: "new-agent" }
   | { kind: "focus-input" }
-  | { kind: "back-to-input" }
+  // P2-33: X hands the lower screen's current subject to the upper screen.
+  | { kind: "send-to-top"; source: ThorSendToTopSource }
+  // P2-33: L2/R2 step through the agents that need a person, in the reminder list's order.
+  | { kind: "reminder"; delta: 1 | -1 }
   | { kind: "dismiss-keyboard" }
   | { kind: "dismiss-overlay" }
   | { kind: "close-conversation" }
@@ -93,6 +103,12 @@ export type ThorKeyIntent =
   | { kind: "focus-activate" }
   | { kind: "terminal-key"; target: TerminalSurfaceTarget; input: TerminalSurfaceKeyInput }
   | { kind: "toggle-terminal-pass-through" };
+
+/**
+ * Which subject of the lower screen X sends to the upper screen (P2-33): the row the cursor is on,
+ * or the agent the conversation page is showing. The row wins when both exist.
+ */
+export type ThorSendToTopSource = "focused-row" | "conversation";
 
 /** The cross, for the focus cursor the lower screen draws itself (UX-v2 card T-04). */
 export type ThorFocusDirection = "up" | "down" | "left" | "right";
@@ -117,10 +133,29 @@ export interface ThorKeyContext {
   /** L3's switch: false means the pad drives the lower screen even while a terminal has the editor. */
   terminalPassThrough: boolean;
   /**
+   * The lower screen's tab bar position. R3 names "input" absolutely, and P2-33b's right stick
+   * steps from here to the next tab in the bar's own order.
+   */
+  bottomTab: ConsoleTabId;
+  /**
    * The lower screen's focus cursor is showing an element (UX-v2 card T-04). A can then activate
    * that element instead of doing nothing; with no cursor it keeps the table's "nothing" answer.
    */
   focusVisible: boolean;
+  /**
+   * The element under that cursor has an "open on top" action of its own (P2-30): a reminder row or
+   * a status row. X runs it; on every other stop X falls to the conversation page.
+   */
+  focusOpenOnTop: boolean;
+  /**
+   * How many agents are waiting for a person (P2-33): the length of the reminder list L2/R2 walk.
+   * An empty list leaves the triggers nothing to step to, so they answer `none` there.
+   *
+   * A reader, not a number (P2-33b review): the sticks ask for this context on every reading of a
+   * held stick, and walking every session's agents to answer a question the scroll never asks is
+   * what made the scroll cost more than it should. Only the L2/R2 branches call it.
+   */
+  readReminderCount(): number;
   /**
    * A card or a sheet holds the cursor (UX-v2 card S-12): the cross moves inside it and A presses
    * the element it is on. T-04 sent the cross to `none` there; the pages that host these cards now
@@ -144,12 +179,28 @@ export interface ThorKeyPress extends ThorKeyContext {
 const NONE: ThorKeyIntent = { kind: "none" };
 
 /**
- * An approval card is on screen: A allows, B denies, and nothing else moves the upper screen — Y
- * would close the page the card lives in, and L/R would switch tabs behind an unanswered question.
+ * L2/R2: one step through the agents that are waiting for a person. The count is only read here, so
+ * a press that is not a trigger — and a stick reading, which reads this context every frame — never
+ * pays for it.
  */
-function approvalIntent(key: ThorKeyId): ThorKeyIntent {
+function reminderIntent(delta: 1 | -1, press: ThorKeyPress): ThorKeyIntent {
+  return press.readReminderCount() > 0 ? { kind: "reminder", delta } : NONE;
+}
+
+/**
+ * An approval card is on screen: A allows, B denies, and nothing else moves the upper screen — Y
+ * would close the page the card lives in, and L1/R1 would switch workspaces behind an unanswered
+ * question.
+ *
+ * P2-33b review: the triggers are the exception. Walking the agents that need a person is
+ * navigation, not consent — it neither allows nor denies anything — and a card being up is exactly
+ * when the user wants to see who else is waiting.
+ */
+function approvalIntent(key: ThorKeyId, press: ThorKeyPress): ThorKeyIntent {
   if (key === "a") return { kind: "approval-allow" };
   if (key === "b") return { kind: "approval-deny" };
+  if (key === "l2") return reminderIntent(-1, press);
+  if (key === "r2") return reminderIntent(1, press);
   return NONE;
 }
 
@@ -182,14 +233,28 @@ const FREE_SCREEN_INTENTS: Record<
 > = {
   a: (press) => (press.focusVisible ? { kind: "focus-activate" } : NONE),
   b: backIntent,
-  x: () => ({ kind: "focus-input" }),
-  y: () => ({ kind: "back-to-input" }),
-  l1: () => ({ kind: "top-tab", delta: -1 }),
-  r1: () => ({ kind: "top-tab", delta: 1 }),
-  l2: () => ({ kind: "workspace", delta: -1 }),
-  r2: () => ({ kind: "workspace", delta: 1 }),
+  // P2-33: X is "send this to the upper screen". A row with the action of its own goes first — it
+  // is what the cursor is on — and the conversation page's agent second. Anything else has nothing
+  // to send, and the press is consumed doing nothing rather than falling through to the system.
+  x: (press) => {
+    if (press.focusVisible && press.focusOpenOnTop) {
+      return { kind: "send-to-top", source: "focused-row" };
+    }
+    if (press.conversationOpen) return { kind: "send-to-top", source: "conversation" };
+    return NONE;
+  },
+  // P2-33: Y focuses the lower composer, and a held Y talks (`y-long-press.ts`).
+  y: () => ({ kind: "focus-input" }),
+  l1: () => ({ kind: "workspace", delta: -1 }),
+  r1: () => ({ kind: "workspace", delta: 1 }),
+  // P2-33: the triggers walk the agents that need a person, in the reminder list's own order and
+  // wrapping at both ends. Nothing to handle means nothing to step to.
+  l2: (press) => reminderIntent(-1, press),
+  r2: (press) => reminderIntent(1, press),
   // L3 has one job, and it needs a terminal: everywhere else the press is consumed doing nothing.
   l3: () => NONE,
+  // P2-33: R3 is the way back to the input page from wherever the lower screen is.
+  r3: () => ({ kind: "bottom-tab", tab: "input" }),
   select: () => ({ kind: "previous-top-tab" }),
   start: () => ({ kind: "new-agent" }),
 };
@@ -223,7 +288,7 @@ function trappedIntent(key: ThorKeyId, press: ThorKeyPress): ThorKeyIntent {
     if (press.focusVisible) return { kind: "focus-activate" };
     return press.approvalVisible ? { kind: "approval-allow" } : NONE;
   }
-  if (press.approvalVisible) return approvalIntent(key);
+  if (press.approvalVisible) return approvalIntent(key, press);
   return overlayIntent(key, press);
 }
 
@@ -232,6 +297,10 @@ function trappedIntent(key: ThorKeyId, press: ThorKeyPress): ThorKeyIntent {
  * keyboard is up: there the cross stays the system's, which is what the key map's "typing" column
  * says. With no keyboard it is `focus-move` even when a terminal tab is behind it and pass-through is
  * off — that is the state in which the user asked for the pad to drive the lower screen.
+ *
+ * P2-33 withdrew P2-30's ← → tab bar: the cross only moves the ring, so nothing on the lower screen
+ * but R3 changes the tab. A card, a sheet, a menu and the terminal pass-through all answer above this
+ * function, so their direction keys are untouched.
  */
 function freeScreenIntent(key: ThorKeyId, press: ThorKeyPress): ThorKeyIntent | null {
   if (isDpadKeyId(key)) {
@@ -244,7 +313,7 @@ function freeScreenIntent(key: ThorKeyId, press: ThorKeyPress): ThorKeyIntent | 
 /**
  * The keys that type into the terminal instead of navigating (P2-UX §4, the mapping P2-10 fixed):
  * the face buttons and the cross. `null` for the keys that keep their ordinary job there — L1/R1,
- * L2/R2, Select and Start — so there is always a way off the terminal tab.
+ * L2/R2, R3, Select and Start — so there is always a way off the terminal tab.
  */
 function terminalInputFor(key: ThorKeyId): TerminalSurfaceKeyInput | null {
   switch (key) {
@@ -269,6 +338,7 @@ function terminalInputFor(key: ThorKeyId): TerminalSurfaceKeyInput | null {
     case "l2":
     case "r2":
     case "l3":
+    case "r3":
     case "select":
     case "start":
       return null;
@@ -312,6 +382,44 @@ export function canScrollUpperScreen(context: ThorKeyContext): boolean {
 }
 
 /**
+ * THOR(p2-33b): the intent a left-stick ←→ flick asks for — the upper screen's next tab.
+ *
+ * A stick is not a key, so a flick never goes through [resolveThorKeyIntent]; it still names the key
+ * table's own command, so one intent sits behind both a flick and any key that steps the bar, and
+ * `applyThorKeyIntent` is what runs it either way.
+ */
+export function stickFlickIntent(direction: 1 | -1): Extract<ThorKeyIntent, { kind: "top-tab" }> {
+  return { kind: "top-tab", delta: direction };
+}
+
+/**
+ * Whether the right stick may scroll the lower screen right now (P2-33b).
+ *
+ * The lower screen's own pages attach their scrollers, and a menu or a sheet attaches its own on top
+ * of them, so the stick follows whatever the user is looking at without the table choosing between
+ * them. The one surface that must not move is the approval card: it is asking a question, and a page
+ * scrolling behind it would be a page scrolling for nothing.
+ */
+export function canScrollLowerScreen(context: ThorKeyContext): boolean {
+  return !context.approvalVisible;
+}
+
+/**
+ * Whether a right-stick flick may step the lower tab bar (P2-33b).
+ *
+ * A conversation page is a page of its own — B is its way back, and a flick there would throw away
+ * what the user opened. A card, a sheet or a menu is asking something, and a flick inside one would
+ * change the page under the thing that has the user's attention.
+ */
+export function canStepLowerTab(context: ThorKeyContext): boolean {
+  if (context.conversationOpen) return false;
+  if (context.focusTrapActive) return false;
+  if (context.approvalVisible) return false;
+  if (context.overlayVisible) return false;
+  return true;
+}
+
+/**
  * The priority, in the order the cards fix it: approval card, then overlay, then the terminal
  * pass-through, then the free screen. A key this table does not hold returns `null` and is left
  * alone.
@@ -323,7 +431,7 @@ export function resolveThorKeyIntent(press: ThorKeyPress): ThorKeyIntent | null 
   // press held down.
   if (press.action !== "down" || press.repeatCount > 0) return NONE;
   if (press.focusTrapActive) return trappedIntent(key, press);
-  if (press.approvalVisible) return approvalIntent(key);
+  if (press.approvalVisible) return approvalIntent(key, press);
   if (press.overlayVisible) return overlayIntent(key, press);
   if (press.terminal) return terminalIntent(key, press, press.terminal);
   return freeScreenIntent(key, press);

@@ -16,6 +16,9 @@ internal object GamepadKeys {
     KeyEvent.KEYCODE_DPAD_RIGHT,
   )
 
+  /** Whether this key is one of the four directions, which a hat can report instead (P2-33). */
+  fun isDirectionKey(keyCode: Int): Boolean = keyCode in DPAD_KEYS
+
   // SOURCE_KEYBOARD, SOURCE_DPAD and SOURCE_GAMEPAD all share the SOURCE_CLASS_BUTTON bit, so the
   // whole constant is matched instead of the shared class bit.
   fun isGamepadSource(source: Int): Boolean =
