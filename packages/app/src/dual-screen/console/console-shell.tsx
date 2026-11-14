@@ -7,7 +7,7 @@ import { PressHighlight } from "@/components/ui/press-highlight";
 import { dualLog } from "../dual-screen-connection";
 import { useBottomImeInset, useBottomSurfaceMetrics, useDualActive } from "../dual-screen-store";
 import { ThorFocusScope, useThorFocusable } from "../focus/thor-focus-scope";
-import { LowerScrollView } from "../keys/lower-scroll-sink";
+import { LowerScrollView, useLowerScrollReveal } from "../keys/lower-scroll-sink";
 import { THOR_BOTTOM } from "../shared/thor-ui";
 import { ConsoleTabBar } from "./console-tabbar";
 import { useConsoleFocusPage } from "./console-focus-page";
@@ -174,11 +174,13 @@ export function ConsoleShell() {
  */
 function MoreRemindersRow({ count, onPress }: { count: number; onPress: () => void }) {
   const { t } = useTranslation();
+  const scrollIntoView = useLowerScrollReveal();
   // UX-v2 card S-12: the count line is a stop of its own — A hands the rest of the list over to the
   // status tab, exactly as the press does.
   const focusable = useThorFocusable({
     id: MORE_REMINDERS_FOCUS_ID,
     onActivate: onPress,
+    scrollIntoView,
     radius: ROW_RADIUS,
   });
   return (
