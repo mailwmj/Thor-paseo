@@ -194,14 +194,48 @@ describe("BottomVoiceOverlay", () => {
 
     const portalContainer = screen.getByTestId("portal-container");
     const overlay = screen.getByTestId("bottom-voice-overlay");
+    const card = screen.getByTestId("bottom-voice-overlay-card");
+    const transcriptSlot = screen.getByTestId("bottom-voice-overlay-transcript-slot");
     expect(portalContainer.contains(overlay)).toBe(true);
     expect(overlay.getAttribute("style")).toContain("height: 328px");
     expect(getComputedStyle(overlay).pointerEvents).toBe("none");
+    expect(getComputedStyle(overlay).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    expect(getComputedStyle(card).width).toBe("80%");
+    expect(getComputedStyle(card).borderTopLeftRadius).toBe("12px");
+    expect(getComputedStyle(card).borderTopWidth).toBe("1px");
+    expect(transcriptSlot.getAttribute("style")).toContain("height: 81px");
+    expect(screen.queryByTestId("bottom-voice-overlay-transcript")).toBeNull();
     expect(thorFocus.hasTrap()).toBe(false);
     expect(screen.getByTestId("bottom-voice-overlay-meter")).toBeTruthy();
+    expect(screen.getByTestId("bottom-voice-overlay-meter-baseline")).toBeTruthy();
     expect(screen.getByTestId("bottom-voice-overlay-hint").textContent).toBe(
       "message.speech.releaseToFinish",
     );
+  });
+
+  it("keeps the 3-line transcript slot height constant from silent start through live partial updates", async () => {
+    registerBox();
+    renderOverlay();
+
+    await act(async () => {
+      startSpeechSession({ source: "y" });
+      await settlePromises();
+    });
+
+    const initialSlotStyle = screen
+      .getByTestId("bottom-voice-overlay-transcript-slot")
+      .getAttribute("style");
+    expect(initialSlotStyle).toContain("height: 81px");
+    expect(screen.getByTestId("bottom-voice-overlay-meter-baseline")).toBeTruthy();
+
+    await act(async () => {
+      engine().onPartial({ text: "一句话" });
+    });
+
+    expect(screen.getByTestId("bottom-voice-overlay-transcript-slot").getAttribute("style")).toBe(
+      initialSlotStyle,
+    );
+    expect(screen.getByTestId("bottom-voice-overlay-transcript").textContent).toBe("一句话");
   });
 
   it("shows mic hint, keeps tail of long transcripts, enters processing on release, then fades out", async () => {
