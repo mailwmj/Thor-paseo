@@ -73,6 +73,7 @@ import {
   startSpeechSession,
   stopSpeechSession,
 } from "./speech-session";
+import { useSystemSpeech, type SystemSpeech } from "./use-system-speech";
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
@@ -103,6 +104,24 @@ async function settlePromises(): Promise<void> {
   await Promise.resolve();
 }
 
+function emptyBoxRead() {
+  return { text: "", caret: 0 };
+}
+
+function noopBoxWrite() {}
+
+let latestSpeech: SystemSpeech | null = null;
+
+function SpeechHookHarness() {
+  latestSpeech = useSystemSpeech({
+    bottomSurface: true,
+    readOnly: false,
+    read: emptyBoxRead,
+    write: noopBoxWrite,
+  });
+  return null;
+}
+
 function renderOverlay() {
   return render(
     <PortalProvider>
@@ -122,6 +141,7 @@ afterEach(() => {
   clearSpeechOverlayError();
   setBottomUpperAreaHeight(null);
   thorFocus.reset();
+  latestSpeech = null;
   mocks.startResult = true;
   mocks.toastError.mockClear();
 });
@@ -220,5 +240,48 @@ describe("BottomVoiceOverlay", () => {
     });
     expect(screen.queryByTestId("bottom-voice-overlay")).toBeNull();
     expect(getSpeechOverlayState().phase).toBe("idle");
+  });
+
+  it("shows session errors on the overlay without a toast, and falls back to toast when unmounted", async () => {
+    const { rerender } = render(
+      <PortalProvider>
+        <View testID="portal-container">
+          <FloatingPanelPortalHost name={BOTTOM_SURFACE_PORTAL_HOST} />
+        </View>
+        <BottomVoiceOverlay />
+        <SpeechHookHarness />
+      </PortalProvider>,
+    );
+
+    await act(async () => {
+      latestSpeech?.start();
+      await settlePromises();
+      engine().onError({ code: "no-speech" });
+      engine().onEnd();
+    });
+
+    expect(screen.getByTestId("bottom-voice-overlay-error").textContent).toBe(
+      "message.speech.noSpeech",
+    );
+    expect(mocks.toastError).not.toHaveBeenCalled();
+
+    rerender(
+      <PortalProvider>
+        <View testID="portal-container">
+          <FloatingPanelPortalHost name={BOTTOM_SURFACE_PORTAL_HOST} />
+        </View>
+        <SpeechHookHarness />
+      </PortalProvider>,
+    );
+
+    await act(async () => {
+      latestSpeech?.start();
+      await settlePromises();
+      engine().onError({ code: "no-speech" });
+      engine().onEnd();
+    });
+
+    expect(mocks.toastError).toHaveBeenCalledTimes(1);
+    expect(mocks.toastError).toHaveBeenCalledWith("message.speech.noSpeech");
   });
 });

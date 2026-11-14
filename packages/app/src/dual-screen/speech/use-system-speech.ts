@@ -12,10 +12,12 @@ import { useToastOptional } from "@/contexts/toast-api-context";
 import { useBottomApprovalStore } from "../console/approval/bottom-approval-store";
 import { speechErrorMessageKey } from "./speech-messages";
 import {
+  activateSpeechSink,
+  getSpeechOverlayState,
+  hasSpeechOverlay,
+  isSpeechInputLocked,
   isSpeechListening,
   isSpeechRecording,
-  isSpeechInputLocked,
-  activateSpeechSink,
   registerSpeechSink,
   startSpeechSession,
   stopSpeechSession,
@@ -78,7 +80,11 @@ export function useSystemSpeech({
   const writeRef = useRef(write);
   writeRef.current = write;
   const reportRef = useRef<(code: Parameters<typeof speechErrorMessageKey>[0]) => void>(() => {});
-  reportRef.current = (code) => toast?.error(t(speechErrorMessageKey(code)));
+  reportRef.current = (code) => {
+    // BottomVoiceOverlay displays lower-screen session errors inline, so skip the duplicate toast.
+    if (hasSpeechOverlay() && getSpeechOverlayState().phase === "error") return;
+    toast?.error(t(speechErrorMessageKey(code)));
+  };
 
   const sink = useMemo(
     () => ({

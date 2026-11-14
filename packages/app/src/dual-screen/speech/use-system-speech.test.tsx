@@ -17,6 +17,8 @@ const mocks = vi.hoisted(() => ({
   startOptions: null as { allowCurrentApproval?: boolean } | null,
   stopCalls: 0,
   locked: false,
+  overlayMounted: false,
+  overlayPhase: "idle" as "idle" | "listening" | "processing" | "error",
   unregisterCalls: 0,
   sink: null as {
     read: () => { text: string; caret: number };
@@ -30,6 +32,8 @@ vi.mock("./speech-session", () => ({
   isSpeechListening: () => mocks.listening,
   isSpeechRecording: () => mocks.listening,
   isSpeechInputLocked: () => mocks.locked,
+  hasSpeechOverlay: () => mocks.overlayMounted,
+  getSpeechOverlayState: () => ({ phase: mocks.overlayPhase }),
   subscribeSpeechListening: () => () => {},
   registerSpeechSink: (
     sink: { read: () => { text: string; caret: number }; write: (text: string) => void },
@@ -92,6 +96,8 @@ afterEach(() => {
   mocks.startOptions = null;
   mocks.stopCalls = 0;
   mocks.locked = false;
+  mocks.overlayMounted = false;
+  mocks.overlayPhase = "idle";
   mocks.unregisterCalls = 0;
   mocks.sink = null;
   mocks.toastError.mockClear();
@@ -187,6 +193,25 @@ describe("system speech on the lower screen's mic", () => {
     mic({});
     const sink = mocks.sink;
     if (!sink) throw new Error("the hook did not register its box");
+    act(() => {
+      sink.reportError("no-speech");
+    });
+    expect(mocks.toastError).toHaveBeenCalledTimes(1);
+    expect(mocks.toastError).toHaveBeenCalledWith("message.speech.noSpeech");
+  });
+
+  it("suppresses the toast while the lower-screen voice overlay is showing the error", () => {
+    mic({});
+    const sink = mocks.sink;
+    if (!sink) throw new Error("the hook did not register its box");
+    mocks.overlayMounted = true;
+    mocks.overlayPhase = "error";
+    act(() => {
+      sink.reportError("no-speech");
+    });
+    expect(mocks.toastError).not.toHaveBeenCalled();
+
+    mocks.overlayMounted = false;
     act(() => {
       sink.reportError("no-speech");
     });
