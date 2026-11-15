@@ -302,7 +302,7 @@ function conversationEntry(agentId: string): {
   return { serverId: "srv_1", workspaceId: "wks_a", agentId };
 }
 
-/** One agent waiting for a person, in the shape the reminder list hands the triggers. */
+/** THOR(p2-34b): one agent waiting for a person, in the shape the reminder list hands the shoulder keys. */
 function reminder(agentId: string): ConsoleReminder {
   return {
     id: `srv_1:${agentId}`,
@@ -453,50 +453,52 @@ describe("gamepad key host", () => {
     expect(mocks.keyHandler).toBeNull();
   });
 
-  it("walks the workspaces in the lower projects tab's order with L1 / R1 (P2-33)", () => {
-    press("BUTTON_R1");
+  // THOR(p2-34b): shoulder buttons are easier to reach, so pending conversations moved to L1/R1
+  // and workspace switching moved to L2/R2.
+  it("walks the workspaces in the lower projects tab's order with L2 / R2 (THOR(p2-34b))", () => {
+    press("BUTTON_R2");
     expect(mocks.navigateToWorkspace).toHaveBeenLastCalledWith({
       serverId: "srv_1",
       workspaceId: "wks_b",
     });
-    press("BUTTON_R1");
+    press("BUTTON_R2");
     expect(mocks.navigateToWorkspace).toHaveBeenLastCalledWith({
       serverId: "srv_2",
       workspaceId: "wks_c",
     });
-    press("BUTTON_L1");
-    press("BUTTON_L1");
+    press("BUTTON_L2");
+    press("BUTTON_L2");
     expect(mocks.navigateToWorkspace).toHaveBeenLastCalledWith({
       serverId: "srv_1",
       workspaceId: "wks_a",
     });
   });
 
-  it("steps through the agents waiting for a person with L2 / R2 (P2-33)", () => {
+  it("steps through the agents waiting for a person with L1 / R1 (THOR(p2-34b))", () => {
     // Three agents are waiting, in the order the input page lists them.
     mocks.reminders = [reminder("agt_1"), reminder("agt_2"), reminder("agt_3")];
 
     // Nothing open yet: the first press starts at the near end.
-    press("BUTTON_R2");
+    press("BUTTON_R1");
     expect(mocks.openBottomConversation).toHaveBeenLastCalledWith(conversationEntry("agt_1"));
     expect(mocks.navigateToWorkspace).not.toHaveBeenCalled();
 
     // The page that opened is what the next press steps from.
     mocks.tabs.conversation = conversationEntry("agt_1");
-    press("BUTTON_R2");
+    press("BUTTON_R1");
     expect(mocks.openBottomConversation).toHaveBeenLastCalledWith(conversationEntry("agt_2"));
 
-    // The end wraps to the first reminder, and L2 goes back the other way.
+    // The end wraps to the first reminder, and L1 goes back the other way.
     mocks.tabs.conversation = conversationEntry("agt_3");
-    press("BUTTON_R2");
+    press("BUTTON_R1");
     expect(mocks.openBottomConversation).toHaveBeenLastCalledWith(conversationEntry("agt_1"));
-    press("BUTTON_L2");
+    press("BUTTON_L1");
     expect(mocks.openBottomConversation).toHaveBeenLastCalledWith(conversationEntry("agt_2"));
   });
 
-  it("does nothing with L2 / R2 when no agent needs a person", () => {
-    press("BUTTON_R2");
-    press("BUTTON_L2");
+  it("does nothing with L1 / R1 when no agent needs a person", () => {
+    press("BUTTON_R1");
+    press("BUTTON_L1");
     expect(mocks.openBottomConversation).not.toHaveBeenCalled();
   });
 
@@ -726,8 +728,26 @@ describe("gamepad key host", () => {
     expect(mocks.sendTerminalKey).not.toHaveBeenCalled();
   });
 
+  // THOR(p2-34b): approval cards allow L1/R1 to browse other pending conversations without
+  // answering the card, while keeping L2/R2 from switching workspaces underneath it.
+  it("still walks pending conversations with L1 / R1 on an approval card while blocking L2 / R2 (THOR(p2-34b))", () => {
+    mocks.approval = { item: { key: "perm_1" } };
+    mocks.reminders = [reminder("agt_1"), reminder("agt_2")];
+    press("BUTTON_L2");
+    press("BUTTON_R2");
+    expect(mocks.navigateToWorkspace).not.toHaveBeenCalled();
+    expect(mocks.openBottomConversation).not.toHaveBeenCalled();
+
+    press("BUTTON_R1");
+    expect(mocks.openBottomConversation).toHaveBeenLastCalledWith(conversationEntry("agt_1"));
+    mocks.tabs.conversation = conversationEntry("agt_1");
+    press("BUTTON_L1");
+    expect(mocks.openBottomConversation).toHaveBeenLastCalledWith(conversationEntry("agt_2"));
+  });
+
   it("keeps the navigation keys inert while an overlay is open", () => {
     mocks.overlay = true;
+    mocks.reminders = [reminder("agt_1")];
     press("BUTTON_L1");
     press("BUTTON_R1");
     press("BUTTON_L2");
@@ -740,6 +760,7 @@ describe("gamepad key host", () => {
     expect(mocks.dispatch).not.toHaveBeenCalled();
     expect(mocks.setActiveTab).not.toHaveBeenCalled();
     expect(mocks.navigateToWorkspace).not.toHaveBeenCalled();
+    expect(mocks.openBottomConversation).not.toHaveBeenCalled();
     expect(mocks.focusBottomInput).not.toHaveBeenCalled();
   });
 
@@ -775,13 +796,16 @@ describe("gamepad key host", () => {
     expect(mocks.navigateToWorkspace).not.toHaveBeenCalled();
   });
 
-  it("still walks the workspaces with L1 over a terminal", () => {
+  it("still walks the workspaces with L2 and reminders with R1 over a terminal (THOR(p2-34b))", () => {
     mocks.layouts = { "srv_1:wks_a": layoutWithFocusedTab(TERMINAL_TAB) };
-    press("BUTTON_L1");
+    mocks.reminders = [reminder("agt_1")];
+    press("BUTTON_L2");
     expect(mocks.navigateToWorkspace).toHaveBeenCalledWith({
       serverId: "srv_2",
       workspaceId: "wks_c",
     });
+    press("BUTTON_R1");
+    expect(mocks.openBottomConversation).toHaveBeenCalledWith(conversationEntry("agt_1"));
     expect(mocks.sendTerminalKey).not.toHaveBeenCalled();
   });
 
@@ -822,9 +846,14 @@ describe("gamepad key host", () => {
   });
 
   it("ignores key ups, repeats and controls this card does not use", () => {
+    mocks.reminders = [reminder("agt_1")];
     press("BUTTON_R1", "up");
     press("BUTTON_R1", "down", 2);
+    press("BUTTON_R2", "up");
+    press("BUTTON_R2", "down", 2);
     press("DPAD_UP");
     expect(mocks.dispatch).not.toHaveBeenCalled();
+    expect(mocks.navigateToWorkspace).not.toHaveBeenCalled();
+    expect(mocks.openBottomConversation).not.toHaveBeenCalled();
   });
 });

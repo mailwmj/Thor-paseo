@@ -28,7 +28,7 @@ import { createThorKeyHandlers } from "./thor-key-handlers";
  * stores rather than closed over a render, so a press during a re-render still sees the truth.
  */
 export function ThorKeyHost() {
-  // The lower "projects" tab's order, flattened: L1/R1 walk exactly what that list shows.
+  // THOR(p2-34b): the lower "projects" tab's order, flattened; L2/R2 walk that list (moved from L1/R1).
   const model = useConsoleWorkspacesModel();
   const workspaceTargets = useMemo<SidebarShortcutWorkspaceTarget[]>(
     () =>

@@ -42,7 +42,7 @@ export function ThorStickHost() {
         leftArmed = flick.armed;
         if (flick.direction === null) return;
         // A card or a sheet is asking something: the upper screen is the key table's, and the tab
-        // bar is no more reachable by a flick than by L1/R1.
+        // bar is no more reachable by a flick than workspaces are by L2/R2 (THOR(p2-34b)).
         if (!canScrollUpperScreen(readThorKeyContext())) return;
         applyThorKeyIntent(stickFlickIntent(flick.direction), handlers);
         return;
