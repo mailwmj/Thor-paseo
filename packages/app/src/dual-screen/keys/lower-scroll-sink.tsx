@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef } from "react";
 import { ScrollView, type ScrollViewProps } from "react-native";
+import { useRetainedPanelActive } from "@/components/retained-panel";
 import { useFocusScroll, type FocusScrollRow } from "@/components/ui/focus-scroll";
 import { useFloatingPanelLowerSurface } from "@/components/ui/floating-panel-portal";
 import { thorFocus } from "../focus/focus-store";
@@ -73,7 +74,8 @@ export function useLowerScrollReveal(): ((row: FocusScrollRow) => void) | undefi
 export function LowerScrollView({ children, ...props }: ScrollViewProps) {
   const { scrollRef, scrollProps, reveal, scrollBy, viewport } = useFocusScroll();
   const sink = useMemo<ThorLowerScrollSink>(() => ({ scrollBy, viewport }), [scrollBy, viewport]);
-  useLowerScrollSink(sink, true);
+  const active = useRetainedPanelActive();
+  useLowerScrollSink(sink, active);
   return (
     <LowerScrollRevealContext.Provider value={reveal}>
       <ScrollView ref={scrollRef} {...props} {...scrollProps}>

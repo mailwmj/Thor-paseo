@@ -73,9 +73,11 @@ export function createThorKeyHandlers(
       if (!target) return;
       navigateToWorkspace({ serverId: target.serverId, workspaceId: target.workspaceId });
     },
-    bottomTab: (tab) => {
+    bottomTab: (tab, focusGroup) => {
       // The same entry the tab bar's segment press runs, so a pad switch and a touch switch clear
-      // the subpage and the conversation page identically (P2-30).
+      // the subpage and the conversation page identically. D-pad switching additionally lands on
+      // the new page's first stop after its retained panel registers.
+      if (focusGroup) thorFocus.focusInitial(focusGroup);
       useConsoleTabStore.getState().setActiveTab(tab);
     },
     previousTopTab: () => {

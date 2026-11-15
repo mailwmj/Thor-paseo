@@ -84,6 +84,7 @@ export interface BottomNewWorkspace extends BottomNewWorkspaceEntry {
 
 export interface ConsoleTabState {
   activeTab: ConsoleTabId;
+  visitedTabs: ReadonlySet<ConsoleTabId>;
   newWorkspace: BottomNewWorkspace | null;
   returnFocusId: string | null;
   openBottomNewWorkspace: (entry: BottomNewWorkspaceEntry) => void;
@@ -117,6 +118,7 @@ export interface ConsoleTabState {
   closeNewAgentPicker: () => void;
   openUrlPrompt: () => void;
   closeUrlPrompt: () => void;
+  resetVisitedTabs: () => void;
   reset: () => void;
 }
 
@@ -138,6 +140,7 @@ export function migrateConsoleTabId(tabId: ConsoleTabIdInput): ConsoleTabId {
  */
 export const useConsoleTabStore = create<ConsoleTabState>((set) => ({
   activeTab: DEFAULT_TAB,
+  visitedTabs: new Set([DEFAULT_TAB]),
   newWorkspace: null,
   returnFocusId: null,
   openBottomNewWorkspace: (entry) => {
@@ -189,25 +192,32 @@ export const useConsoleTabStore = create<ConsoleTabState>((set) => ({
   // conversation, the picker and the URL page are cleared here, and `openMoreSubpage`/
   // `openConversation`/`openNewAgentPicker`/`openUrlPrompt` are the only ways in.
   setActiveTab: (tab) =>
-    set({
-      activeTab: migrateConsoleTabId(tab),
-      newWorkspace: null,
-      returnFocusId: null,
-      moreSubpage: null,
-      conversation: null,
-      newAgentPicker: false,
-      urlPrompt: false,
+    set((state) => {
+      const activeTab = migrateConsoleTabId(tab);
+      const visitedTabs = new Set(state.visitedTabs);
+      visitedTabs.add(activeTab);
+      return {
+        activeTab,
+        visitedTabs,
+        newWorkspace: null,
+        returnFocusId: null,
+        moreSubpage: null,
+        conversation: null,
+        newAgentPicker: false,
+        urlPrompt: false,
+      };
     }),
   openMoreSubpage: (subpage) =>
-    set({
+    set((state) => ({
       activeTab: "more",
+      visitedTabs: new Set(state.visitedTabs).add("more"),
       newWorkspace: null,
       returnFocusId: null,
       moreSubpage: subpage,
       conversation: null,
       newAgentPicker: false,
       urlPrompt: false,
-    }),
+    })),
   setMoreSubpage: (subpage) => set({ moreSubpage: subpage }),
   openConversation: (conversation) =>
     set({
@@ -240,9 +250,11 @@ export const useConsoleTabStore = create<ConsoleTabState>((set) => ({
       returnFocusId: null,
     }),
   closeUrlPrompt: () => set({ urlPrompt: false }),
+  resetVisitedTabs: () => set((state) => ({ visitedTabs: new Set([state.activeTab]) })),
   reset: () =>
     set({
       activeTab: DEFAULT_TAB,
+      visitedTabs: new Set([DEFAULT_TAB]),
       newWorkspace: null,
       returnFocusId: null,
       moreSubpage: null,

@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
+import { useRetainedPanelActive } from "@/components/retained-panel";
 import { useTranslation } from "react-i18next";
 import { useFocusScroll, type FocusScrollRow } from "@/components/ui/focus-scroll";
 import { PressHighlight } from "@/components/ui/press-highlight";
@@ -79,9 +80,10 @@ function ConsoleStatusTabBody() {
   const visible = useVisibleWorkspace();
   const hostLabels = useStatusHostLabels();
   const { scrollRef, scrollProps, reveal, scrollBy, viewport } = useFocusScroll();
+  const active = useRetainedPanelActive();
   // THOR(p2-33b): the right stick scrolls this list, and the box it scrolls in is what decides
   // where the ring lands on the next press.
-  useLowerScrollSink({ scrollBy, viewport }, true);
+  useLowerScrollSink({ scrollBy, viewport }, active);
 
   // P2-UX §3c: a status row opens its agent's conversation on this screen. The workspace's agent
   // is the one the sidebar already derives for that workspace's status.

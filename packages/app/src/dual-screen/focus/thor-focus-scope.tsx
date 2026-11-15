@@ -11,6 +11,7 @@ import {
 } from "react";
 import { View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
+import { useRetainedPanelActive } from "@/components/retained-panel";
 
 import type { ThorFocusRect } from "./focus-geometry";
 import { measureRectUntilSettled } from "./measure-settled";
@@ -99,12 +100,13 @@ export function useThorFocusRegistration(options: ThorFocusableOptions): {
   setRect: (rect: ThorFocusRect | null) => void;
   focused: boolean;
 } {
+  const retainedPanelActive = useRetainedPanelActive();
   const {
     id,
     radius = 0,
     initial = false,
     disabled = false,
-    enabled = options.enabled !== false,
+    enabled = options.enabled !== false && retainedPanelActive,
   } = options;
   const shape = options.shape ?? "rect";
   const highlight = options.highlight !== false;

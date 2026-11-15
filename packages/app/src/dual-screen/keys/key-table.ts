@@ -12,7 +12,8 @@ import type {
   TerminalSurfaceKeyInput,
   TerminalSurfaceTarget,
 } from "@/terminal/runtime/terminal-surface-input";
-import type { ConsoleTabId } from "../console/console-tab-store";
+import { nextConsoleTabId, type ConsoleTabId } from "../console/console-tab-store";
+import type { ThorFocusGroup } from "../focus/focus-store";
 
 /**
  * The keys this table has an opinion on: P2-13's navigation keys, the cross and L3 the terminal
@@ -83,7 +84,7 @@ export type ThorKeyIntent =
   | { kind: "none" }
   | { kind: "top-tab"; delta: 1 | -1 }
   | { kind: "workspace"; delta: 1 | -1 }
-  | { kind: "bottom-tab"; tab: ConsoleTabId }
+  | { kind: "bottom-tab"; tab: ConsoleTabId; focus?: ThorFocusGroup }
   | { kind: "previous-top-tab" }
   | { kind: "new-agent" }
   | { kind: "focus-input" }
@@ -139,6 +140,10 @@ export interface ThorKeyContext {
    * steps from here to the next tab in the bar's own order.
    */
   bottomTab: ConsoleTabId;
+  /** The group containing the focused lower-screen stop, including when its ring is hidden by touch. */
+  focusGroup?: ThorFocusGroup | null;
+  /** The focused stop id, used for the projects page's row-specific horizontal behavior. */
+  focusedId?: string | null;
   /**
    * The lower screen's focus cursor is showing an element (UX-v2 card T-04). A can then activate
    * that element instead of doing nothing; with no cursor it keeps the table's "nothing" answer.
@@ -299,18 +304,31 @@ function trappedIntent(key: ThorKeyId, press: ThorKeyPress): ThorKeyIntent {
 }
 
 /**
- * A free lower screen gives the cross to its own focus cursor (UX-V2 card T-04), except while the
- * keyboard is up: there the cross stays the system's, which is what the key map's "typing" column
- * says. With no keyboard it is `focus-move` even when a terminal tab is behind it and pass-through is
- * off — that is the state in which the user asked for the pad to drive the lower screen.
- *
- * P2-33 withdrew P2-30's ← → tab bar: the cross only moves the ring, so nothing on the lower screen
- * but R3 changes the tab. A card, a sheet, a menu and the terminal pass-through all answer above this
- * function, so their direction keys are untouched.
+ * A free lower screen gives ←/→ to the tab bar for every ordinary console page. The tab bar itself
+ * and the five list pages both switch tabs; a projects row keeps the existing focus movement path so
+ * a future row-specific horizontal action can own those keys. Conversations, cards, sheets and the
+ * terminal pass-through are handled above this function.
  */
 function freeScreenIntent(key: ThorKeyId, press: ThorKeyPress): ThorKeyIntent | null {
   if (isDpadKeyId(key)) {
     if (press.keyboardVisible) return null;
+    const horizontal = key === "dpad-left" || key === "dpad-right";
+    if (horizontal && (press.conversationOpen || press.newWorkspaceOpen || press.moreSubpageOpen)) {
+      return { kind: "focus-move", direction: DPAD_DIRECTION[key] };
+    }
+    const projectRow = press.focusedId?.startsWith("console-projects:project-row:") === true;
+    if (
+      horizontal &&
+      !projectRow &&
+      (press.focusGroup === "tabbar" || press.focusGroup === "content")
+    ) {
+      const delta = key === "dpad-left" ? -1 : 1;
+      return {
+        kind: "bottom-tab",
+        tab: nextConsoleTabId(press.bottomTab, delta),
+        focus: press.focusGroup,
+      };
+    }
     return { kind: "focus-move", direction: DPAD_DIRECTION[key] };
   }
   return FREE_SCREEN_INTENTS[key](press);

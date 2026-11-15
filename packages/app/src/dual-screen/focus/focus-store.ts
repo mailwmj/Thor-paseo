@@ -328,8 +328,9 @@ export function createThorFocusStore() {
   }
 
   let pendingRestoreId: string | null = null;
+  let pendingInitialFocusGroup: ThorFocusGroup | null = null;
 
-  function focus(id: string, visible = true) {
+  function focus(id: string, visible = true, remeasure = true) {
     pendingStickScroll = null;
     const registration = registrations.get(id);
     if (!registration) return;
@@ -340,7 +341,7 @@ export function createThorFocusStore() {
     // The scroll has moved the rows under the cursor's rects, and a panel presented above the page
     // rises after its stops registered (card R2-03): either way the rects the cursor holds are
     // stale, so every stop re-measures from where it is now (cards R1-03, R2-03).
-    requestRemeasure();
+    if (remeasure) requestRemeasure();
     registration.onFocus?.();
   }
 
@@ -373,6 +374,11 @@ export function createThorFocusStore() {
 
   return {
     getSnapshot: () => snapshot,
+
+    getFocusedGroup(): ThorFocusGroup | null {
+      const focusedId = snapshot.focusedId;
+      return focusedId ? (registrations.get(focusedId)?.group ?? null) : null;
+    },
 
     subscribe(listener: () => void) {
       listeners.add(listener);
@@ -488,6 +494,11 @@ export function createThorFocusStore() {
       if (initialIdByGroup[group] === id) initialIdByGroup[group] = null;
     },
 
+    /** Focuses the first stop of the next page after a D-pad tab switch. */
+    focusInitial(group: ThorFocusGroup) {
+      pendingInitialFocusGroup = group;
+    },
+
     /**
      * The page changed. The remembered position belonged to the page that left, so it is dropped:
      * the next press starts at the new page's first stop (card R1-01).
@@ -503,6 +514,15 @@ export function createThorFocusStore() {
       pendingRestoreId = null;
       pendingStickScroll = null;
       const current = snapshot.focusedId ? registrations.get(snapshot.focusedId) : undefined;
+      const initialGroup = pendingInitialFocusGroup;
+      pendingInitialFocusGroup = null;
+      if (initialGroup) {
+        const initial = firstInGroup(initialGroup);
+        if (initial) {
+          focus(initial, true, false);
+          return;
+        }
+      }
       if (showing && current?.group === "tabbar") return;
       publishFocus(null, false);
     },
@@ -639,6 +659,7 @@ export function createThorFocusStore() {
     reset() {
       registrations.clear();
       pendingRestoreId = null;
+      pendingInitialFocusGroup = null;
       pendingStickScroll = null;
       const hadTrap = traps.size > 0;
       traps.clear();

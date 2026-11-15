@@ -17,7 +17,7 @@ export interface ThorKeyHandlers {
   /** Previous / next workspace, in the order the lower "projects" tab lists them. */
   workspace(delta: 1 | -1): void;
   /** The tab the cross's ← → landed on, drawn from the bar's own order (P2-30). */
-  bottomTab(tab: ConsoleTabId): void;
+  bottomTab(tab: ConsoleTabId, focus?: "tabbar" | "content"): void;
   /** Back to the last other upper tab the user was looking at. */
   previousTopTab(): void;
   /** The same draft tab the lower "+" opens. */
@@ -63,7 +63,8 @@ export function applyThorKeyIntent(intent: ThorKeyIntent, handlers: ThorKeyHandl
       handlers.workspace(intent.delta);
       return;
     case "bottom-tab":
-      handlers.bottomTab(intent.tab);
+      if (intent.focus === undefined) handlers.bottomTab(intent.tab);
+      else handlers.bottomTab(intent.tab, intent.focus);
       return;
     case "previous-top-tab":
       handlers.previousTopTab();

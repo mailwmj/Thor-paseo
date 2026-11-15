@@ -175,11 +175,32 @@ describe("a free screen", () => {
     expect(press("DPAD_DOWN")).toEqual({ kind: "focus-move", direction: "down" });
   });
 
-  it("moves the focus cursor with the cross's left and right too (P2-33 withdrew the tab bar)", () => {
-    expect(press("DPAD_LEFT")).toEqual({ kind: "focus-move", direction: "left" });
-    expect(press("DPAD_RIGHT")).toEqual({ kind: "focus-move", direction: "right" });
-    // Every lower screen, whatever tab it shows: the cross never switches the tab bar any more.
-    expect(press("DPAD_RIGHT", { bottomTab: "more" })).toEqual({
+  it("switches tabs from the tab bar and ordinary list content", () => {
+    expect(press("DPAD_LEFT", { focusGroup: "tabbar", bottomTab: "input" })).toEqual({
+      kind: "bottom-tab",
+      tab: "more",
+      focus: "tabbar",
+    });
+    expect(press("DPAD_RIGHT", { focusGroup: "content", bottomTab: "projects" })).toEqual({
+      kind: "bottom-tab",
+      tab: "status",
+      focus: "content",
+    });
+  });
+
+  it("leaves project rows and nested pages' horizontal movement to the page", () => {
+    expect(
+      press("DPAD_RIGHT", {
+        focusGroup: "content",
+        focusedId: "console-projects:project-row:project-1",
+        bottomTab: "projects",
+      }),
+    ).toEqual({ kind: "focus-move", direction: "right" });
+    expect(press("DPAD_LEFT", { focusGroup: "content", moreSubpageOpen: true })).toEqual({
+      kind: "focus-move",
+      direction: "left",
+    });
+    expect(press("DPAD_RIGHT", { focusGroup: "content", conversationOpen: true })).toEqual({
       kind: "focus-move",
       direction: "right",
     });
