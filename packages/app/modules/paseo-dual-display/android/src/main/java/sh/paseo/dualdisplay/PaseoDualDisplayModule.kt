@@ -181,7 +181,8 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
       // A nudge for JS while its host is paused; see updateKeepAliveTick().
       "onKeepAliveTick",
       // THOR(speech): Ling words arrive as they are heard, then once final, and every session ends
-      // with `onSpeechEnd`.
+      // with `onSpeechEnd`. `onSpeechLevel` streams throttled mic volume only while recording.
+      "onSpeechLevel",
       "onSpeechPartial",
       "onSpeechResult",
       "onSpeechError",
@@ -600,6 +601,10 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   }
 
   private val speechHandlers = object : LingSpeechRecognition.Handlers {
+    override fun level(level: Double) {
+      sendEvent("onSpeechLevel", mapOf("level" to level))
+    }
+
     override fun partial(text: String) {
       sendEvent("onSpeechPartial", mapOf("text" to text))
     }

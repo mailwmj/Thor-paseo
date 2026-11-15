@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { Keyboard, Platform } from "react-native";
+import * as Haptics from "expo-haptics";
 import type { SpeechErrorCode, SpeechHandlers } from "../native-contract";
 import { thorFocus } from "../focus/focus-store";
 import { useBottomApprovalStore } from "../console/approval/bottom-approval-store";
@@ -18,8 +20,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("expo-haptics", () => ({
-  ImpactFeedbackStyle: { Light: "light" },
-  impactAsync: vi.fn(),
+  ImpactFeedbackStyle: { Light: "light", Medium: "medium", Heavy: "heavy" },
+  impactAsync: vi.fn(() => Promise.resolve()),
 }));
 
 vi.mock("../native", () => ({
@@ -44,6 +46,8 @@ vi.mock("../native", () => ({
 
 import {
   cancelSpeechSession,
+  clearSpeechOverlayError,
+  getSpeechOverlayState,
   activateSpeechSink,
   isSpeechListening,
   isSpeechRecording,
@@ -51,7 +55,9 @@ import {
   startSpeechSession,
   stopSpeechSession,
   subscribeSpeechListening,
+  subscribeSpeechOverlay,
 } from "./speech-session";
+import { runWithSpeechSource } from "./speech-source";
 
 function engine(): SpeechHandlers {
   const handlers = mocks.handlers;
@@ -85,13 +91,17 @@ function createBox(text: string, caret = text.length) {
 
 /** Every box a test registered, so a test that fails mid-way cannot leave a sink behind. */
 const boxes: Array<() => void> = [];
+const originalPlatformOS = Platform.OS;
 
 afterEach(() => {
+  Platform.OS = originalPlatformOS;
+  vi.mocked(Haptics.impactAsync).mockClear();
   thorFocus.reset();
   useBottomApprovalStore.getState().publish(null);
   boxes.splice(0).forEach((unregister) => unregister());
   // A test that fails mid-session must not leave the next one listening.
   cancelSpeechSession();
+  clearSpeechOverlayError();
   mocks.supported = true;
   mocks.startResult = true;
   mocks.start = 0;
@@ -371,5 +381,187 @@ describe("speech session", () => {
     expect(seen).toStrictEqual([true, false]);
     unsubscribe();
     box.unregister();
+  });
+});
+
+describe("speech overlay state", () => {
+  it("stays idle until native confirms start, then enters listening with source and clamped levels", async () => {
+    createBox("", 0);
+    expect(getSpeechOverlayState()).toStrictEqual({
+      phase: "idle",
+      text: "",
+      level: 0,
+      source: null,
+      errorCode: null,
+    });
+
+    const phases: string[] = [];
+    const unsub = subscribeSpeechOverlay(() => phases.push(getSpeechOverlayState().phase));
+
+    runWithSpeechSource("y", () => startSpeechSession());
+    expect(getSpeechOverlayState().phase).toBe("idle");
+
+    await settle();
+    expect(getSpeechOverlayState()).toStrictEqual({
+      phase: "listening",
+      text: "",
+      level: 0,
+      source: "y",
+      errorCode: null,
+    });
+
+    engine().onLevel?.({ level: 0.65 });
+    expect(getSpeechOverlayState().level).toBe(0.65);
+
+    engine().onLevel?.({ level: 1.5 });
+    expect(getSpeechOverlayState().level).toBe(1);
+
+    engine().onLevel?.({ level: Number.NaN });
+    expect(getSpeechOverlayState().level).toBe(0);
+
+    expect(phases[0]).toBe("listening");
+    unsub();
+  });
+
+  it("tracks only the words written by the current session across partials and segments", async () => {
+    const box = createBox("before after", 7);
+    runWithSpeechSource("mic", () => startSpeechSession());
+    await settle();
+
+    engine().onPartial({ text: "一" });
+    expect(getSpeechOverlayState().text).toBe("一");
+    expect(getSpeechOverlayState().source).toBe("mic");
+
+    engine().onResult({ text: "第一段" });
+    expect(getSpeechOverlayState().text).toBe("第一段");
+    expect(box.read().text).toBe("before 第一段after");
+
+    engine().onPartial({ text: "第二" });
+    expect(getSpeechOverlayState().text).toBe("第一段第二");
+
+    engine().onResult({ text: "第二段" });
+    expect(getSpeechOverlayState().text).toBe("第一段第二段");
+    expect(box.read().text).toBe("before 第一段第二段after");
+  });
+
+  it("transitions to processing on release, ignores late levels, and resets on completion", async () => {
+    createBox("", 0);
+    startSpeechSession({ source: "y" });
+    await settle();
+
+    engine().onLevel?.({ level: 0.8 });
+    engine().onPartial({ text: "正在" });
+
+    stopSpeechSession();
+    expect(getSpeechOverlayState()).toStrictEqual({
+      phase: "processing",
+      text: "正在",
+      level: 0,
+      source: "y",
+      errorCode: null,
+    });
+
+    engine().onLevel?.({ level: 0.9 });
+    expect(getSpeechOverlayState().level).toBe(0);
+
+    engine().onResult({ text: "正在说话" });
+    expect(getSpeechOverlayState().text).toBe("正在说话");
+    expect(getSpeechOverlayState().phase).toBe("processing");
+
+    engine().onEnd();
+    expect(getSpeechOverlayState()).toStrictEqual({
+      phase: "idle",
+      text: "",
+      level: 0,
+      source: null,
+      errorCode: null,
+    });
+  });
+
+  it("enters error on failure, preserves error across trailing onEnd, and clears when dismissed", async () => {
+    createBox("", 0);
+    startSpeechSession({ source: "mic" });
+    await settle();
+
+    engine().onError({ code: "no-speech" });
+    expect(getSpeechOverlayState()).toStrictEqual({
+      phase: "error",
+      text: "",
+      level: 0,
+      source: "mic",
+      errorCode: "no-speech",
+    });
+
+    // Ling native always sends onEnd right after onError; it must not clear the error prematurely.
+    engine().onEnd();
+    expect(getSpeechOverlayState().phase).toBe("error");
+    expect(getSpeechOverlayState().errorCode).toBe("no-speech");
+
+    clearSpeechOverlayError();
+    expect(getSpeechOverlayState().phase).toBe("idle");
+  });
+
+  it("enters error with unknown when native refuses to start without an error event", async () => {
+    createBox("", 0);
+    mocks.startResult = false;
+    startSpeechSession({ source: "y" });
+    await settle();
+
+    expect(getSpeechOverlayState()).toStrictEqual({
+      phase: "error",
+      text: "",
+      level: 0,
+      source: "y",
+      errorCode: "unknown",
+    });
+  });
+
+  it("returns straight to idle when interrupted or cancelled", async () => {
+    createBox("", 0);
+    startSpeechSession({ source: "y" });
+    await settle();
+    engine().onPartial({ text: "草稿" });
+
+    engine().onError({ code: "interrupted" });
+    expect(getSpeechOverlayState()).toStrictEqual({
+      phase: "idle",
+      text: "",
+      level: 0,
+      source: null,
+      errorCode: null,
+    });
+
+    startSpeechSession({ source: "mic" });
+    await settle();
+    engine().onLevel?.({ level: 0.5 });
+    cancelSpeechSession();
+    expect(getSpeechOverlayState()).toStrictEqual({
+      phase: "idle",
+      text: "",
+      level: 0,
+      source: null,
+      errorCode: null,
+    });
+  });
+
+  it("plays heavy haptic on confirmed start and light haptic on release into processing", async () => {
+    Platform.OS = "android";
+    const dismissSpy = vi.spyOn(Keyboard, "dismiss").mockImplementation(() => {});
+    try {
+      createBox("", 0);
+      startSpeechSession({ source: "y" });
+      expect(dismissSpy).toHaveBeenCalledTimes(1);
+      expect(Haptics.impactAsync).not.toHaveBeenCalled();
+
+      await settle();
+      expect(Haptics.impactAsync).toHaveBeenCalledTimes(1);
+      expect(Haptics.impactAsync).toHaveBeenNthCalledWith(1, Haptics.ImpactFeedbackStyle.Heavy);
+
+      stopSpeechSession();
+      expect(Haptics.impactAsync).toHaveBeenCalledTimes(2);
+      expect(Haptics.impactAsync).toHaveBeenNthCalledWith(2, Haptics.ImpactFeedbackStyle.Light);
+    } finally {
+      dismissSpy.mockRestore();
+    }
   });
 });

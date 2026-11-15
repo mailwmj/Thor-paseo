@@ -8,6 +8,7 @@ import {
   type GamepadStickEvent,
   type SpeechErrorEvent,
   type SpeechHandlers,
+  type SpeechLevelEvent,
   type SpeechPartialEvent,
   type SpeechResultEvent,
   type SpeechStartOptions,
@@ -51,6 +52,10 @@ interface PaseoDualDisplayNativeModule {
   cancelSpeech?(): void;
   /** Whether this build can create the Ling recorder; absent on an older build. */
   isLingSpeechAvailable?(): boolean;
+  addListener(
+    event: "onSpeechLevel",
+    handler: (event: SpeechLevelEvent) => void,
+  ): { remove(): void };
   addListener(
     event: "onSpeechPartial",
     handler: (event: SpeechPartialEvent) => void,
@@ -169,6 +174,13 @@ export function subscribeSpeech(handlers: SpeechHandlers): () => void {
     module.addListener("onSpeechError", handlers.onError),
     module.addListener("onSpeechEnd", handlers.onEnd),
   ];
+  if (handlers.onLevel) {
+    try {
+      subscriptions.push(module.addListener("onSpeechLevel", handlers.onLevel));
+    } catch {
+      // Older native builds predate `onSpeechLevel`; keep listening without live levels.
+    }
+  }
   return () => {
     subscriptions.forEach((subscription) => subscription.remove());
   };

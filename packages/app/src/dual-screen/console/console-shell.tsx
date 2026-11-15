@@ -1,5 +1,5 @@
 import { useCallback, useEffect } from "react";
-import { Text, View } from "react-native";
+import { type LayoutChangeEvent, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StyleSheet } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
@@ -9,6 +9,7 @@ import { useBottomImeInset, useBottomSurfaceMetrics, useDualActive } from "../du
 import { ThorFocusScope, useThorFocusable } from "../focus/thor-focus-scope";
 import { LowerScrollView, useLowerScrollReveal } from "../keys/lower-scroll-sink";
 import { THOR_BOTTOM } from "../shared/thor-ui";
+import { setBottomUpperAreaHeight } from "../speech/bottom-speech-layout";
 import { ConsoleTabBar } from "./console-tabbar";
 import { useConsoleFocusPage } from "./console-focus-page";
 import { useConsoleTabStore } from "./console-tab-store";
@@ -25,6 +26,10 @@ import { ConsoleStatusTab } from "./tabs/status-tab";
 import { ConsoleUsageTab } from "./tabs/usage-tab";
 import { ConsoleMoreTab } from "./tabs/more-tab";
 
+function handleUpperAreaLayout(event: LayoutChangeEvent) {
+  setBottomUpperAreaHeight(event.nativeEvent.layout.height);
+}
+
 /**
  * The lower screen's page area.
  *
@@ -37,6 +42,8 @@ export function ConsoleShell() {
   const surface = useBottomSurfaceMetrics();
   const imeDp = useBottomImeInset();
   const dualActive = useDualActive();
+
+  useEffect(() => () => setBottomUpperAreaHeight(null), []);
 
   const activeTab = useConsoleTabStore((state) => state.activeTab);
   const conversation = useConsoleTabStore((state) => state.conversation);
@@ -142,7 +149,11 @@ export function ConsoleShell() {
   };
 
   return (
-    <SafeAreaView style={styles.shell} edges={["top", "bottom", "left", "right"]}>
+    <SafeAreaView
+      style={styles.shell}
+      edges={["top", "bottom", "left", "right"]}
+      onLayout={handleUpperAreaLayout}
+    >
       {/* UX-v2 card T-04: the cross moves between the tab bar and the page, and the root scope draws
           the ring over both so no page's clipping can cut it. */}
       <ThorFocusScope root>
