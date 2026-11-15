@@ -469,6 +469,9 @@ export const fr: TranslationResources = {
       permissionDenied: "L’autorisation du microphone est nécessaire pour la reconnaissance vocale",
       noSpeech: "Rien n’a été entendu",
       network: "La reconnaissance vocale nécessite une connexion réseau",
+      releaseToFinish: "Relâchez Y pour terminer",
+      releaseHoldToFinish: "Relâchez pour terminer",
+      recognizing: "Reconnaissance",
     },
     question: {
       responseFailed: "Impossible d’envoyer votre réponse. Réessayez.",

@@ -465,6 +465,9 @@ export const ko: TranslationResources = {
       permissionDenied: "음성 인식에는 마이크 권한이 필요합니다",
       noSpeech: "아무 소리도 들리지 않았습니다",
       network: "음성 인식에는 네트워크 연결이 필요합니다",
+      releaseToFinish: "Y에서 손을 떼어 종료",
+      releaseHoldToFinish: "손을 떼어 종료",
+      recognizing: "인식 중",
     },
     question: {
       responseFailed: "응답을 보내지 못했습니다. 다시 시도해 주세요.",

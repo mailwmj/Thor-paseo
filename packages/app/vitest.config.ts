@@ -289,6 +289,10 @@ export default defineConfig({
         find: /^react-native-svg$/,
         replacement: path.resolve(__dirname, "test-stubs/react-native-svg.ts"),
       },
+      {
+        find: /^@shopify\/react-native-skia$/,
+        replacement: path.resolve(__dirname, "test-stubs/react-native-skia.ts"),
+      },
       // Both ship untranspiled Flow and fail to parse on import, which takes out any test that
       // mounts a menu surface.
       {

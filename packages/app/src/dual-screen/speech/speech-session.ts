@@ -28,6 +28,7 @@ import {
   resolveSpeechAnchor,
   type SpeechInsertionState,
 } from "./speech-insertion";
+import { consumePendingSpeechSource, type SpeechSessionSource } from "./speech-source";
 
 /** The box the words land in. Read at press time, so it is always the box on screen. */
 export interface SpeechTextSink {
@@ -45,16 +46,47 @@ interface Registration {
   reportError: SpeechErrorReporter;
 }
 
+/** Lifecycle phases rendered by the lower-screen voice overlay. */
+export type SpeechSessionPhase = "idle" | "listening" | "processing" | "error";
+
+/** Read-only snapshot of the active lower-screen speech session for the voice overlay. */
+export interface SpeechOverlayState {
+  readonly phase: SpeechSessionPhase;
+  /** Words written by this session so far (finalized segments plus active partial). */
+  readonly text: string;
+  /** Normalized microphone loudness in `[0, 1]`; `0` outside active recording. */
+  readonly level: number;
+  readonly source: SpeechSessionSource | null;
+  readonly errorCode: SpeechErrorCode | null;
+}
+
+export interface SpeechStartSessionOptions {
+  allowCurrentApproval?: boolean;
+  source?: SpeechSessionSource;
+}
+
+const IDLE_OVERLAY_STATE: SpeechOverlayState = {
+  phase: "idle",
+  text: "",
+  level: 0,
+  source: null,
+  errorCode: null,
+};
+
 /** One running session: the box it belongs to, and where its words are being inserted. */
 interface SpeechRun {
   sink: SpeechTextSink;
   pending: boolean;
+  confirmed: boolean;
+  source: SpeechSessionSource;
+  committed: string;
   /** Where the words go, and what this session has already written there. */
   insertion: SpeechInsertionState;
   reportError: SpeechErrorReporter;
 }
 
 const listeners = new Set<() => void>();
+const overlayListeners = new Set<() => void>();
 
 let registration: Registration | null = null;
 const registrations = new Set<Registration>();
@@ -62,6 +94,8 @@ let run: SpeechRun | null = null;
 let listening = false;
 /** The press is over but the engine has not sent its final result yet. */
 let stopping = false;
+let overlayState: SpeechOverlayState = IDLE_OVERLAY_STATE;
+let mountedOverlays = 0;
 let unsubscribeNative: (() => void) | null = null;
 let unsubscribeLocks: (() => void) | null = null;
 
@@ -71,6 +105,37 @@ export function isSpeechInputLocked(): boolean {
 
 function notify(): void {
   listeners.forEach((listener) => listener());
+}
+
+function setOverlayState(next: SpeechOverlayState): void {
+  if (
+    overlayState.phase === next.phase &&
+    overlayState.text === next.text &&
+    overlayState.level === next.level &&
+    overlayState.source === next.source &&
+    overlayState.errorCode === next.errorCode
+  ) {
+    return;
+  }
+  overlayState = next;
+  overlayListeners.forEach((listener) => listener());
+}
+
+/** Clamps a raw native speech level onto `[0, 1]`, treating non-finite inputs as silence. */
+export function normalizeSpeechLevel(level: number): number {
+  if (!Number.isFinite(level)) return 0;
+  if (level <= 0) return 0;
+  if (level >= 1) return 1;
+  return level;
+}
+
+function sessionText(active: SpeechRun): string {
+  return `${active.committed}${active.insertion.spoken}`;
+}
+
+function triggerSpeechHaptic(style: Haptics.ImpactFeedbackStyle): void {
+  if (Platform.OS !== "android") return;
+  void Haptics.impactAsync(style).catch(() => {});
 }
 
 function setListening(next: boolean): void {
@@ -94,6 +159,40 @@ export function subscribeSpeechListening(listener: () => void): () => void {
   return () => {
     listeners.delete(listener);
   };
+}
+
+/** `useSyncExternalStore` subscriber for the lower-screen voice overlay state (including live level). */
+export function subscribeSpeechOverlay(listener: () => void): () => void {
+  overlayListeners.add(listener);
+  return () => {
+    overlayListeners.delete(listener);
+  };
+}
+
+export function getSpeechOverlayState(): SpeechOverlayState {
+  return overlayState;
+}
+
+/** Clears a displayed error once the overlay's fade-out completes. */
+export function clearSpeechOverlayError(): void {
+  if (overlayState.phase === "error") {
+    setOverlayState(IDLE_OVERLAY_STATE);
+  }
+}
+
+/** Tracks mounted lower-screen voice overlays so error reporting avoids duplicate toasts. */
+export function registerSpeechOverlay(): () => void {
+  mountedOverlays += 1;
+  let active = true;
+  return () => {
+    if (!active) return;
+    active = false;
+    mountedOverlays = Math.max(0, mountedOverlays - 1);
+  };
+}
+
+export function hasSpeechOverlay(): boolean {
+  return mountedOverlays > 0;
 }
 
 export function isSpeechListening(): boolean {
@@ -143,7 +242,8 @@ export function activateSpeechSink(sink: SpeechTextSink): void {
  * a failure the user can act on, it is a build without the feature, and the mic keeps working the
  * way it always did.
  */
-export function startSpeechSession(options?: { allowCurrentApproval?: boolean }): boolean {
+export function startSpeechSession(options?: SpeechStartSessionOptions): boolean {
+  const source = options?.source ?? consumePendingSpeechSource() ?? "mic";
   const approval = options?.allowCurrentApproval ? useBottomApprovalStore.getState().current : null;
   const isLocked = () => {
     if (!approval) return isSpeechInputLocked();
@@ -162,11 +262,15 @@ export function startSpeechSession(options?: { allowCurrentApproval?: boolean })
   const current = registration;
   if (!current) return false;
   if (!isSpeechSupported()) return false;
+  if (overlayState.phase === "error") setOverlayState(IDLE_OVERLAY_STATE);
   const text = current.sink.read();
   const origin = createSpeechAnchor(text.text, text.caret);
   const started: SpeechRun = {
     sink: current.sink,
     pending: true,
+    confirmed: false,
+    source,
+    committed: "",
     insertion: { anchor: origin, spoken: "" },
     reportError: current.reportError,
   };
@@ -189,6 +293,13 @@ export function startSpeechSession(options?: { allowCurrentApproval?: boolean })
     // its recording state for a session that does not exist, and every later press would be refused.
     if (run !== started) return;
     dropRun();
+    setOverlayState({
+      phase: "error",
+      text: sessionText(started),
+      level: 0,
+      source: started.source,
+      errorCode: "unknown",
+    });
     started.reportError("unknown");
   };
   void (async () => {
@@ -198,9 +309,25 @@ export function startSpeechSession(options?: { allowCurrentApproval?: boolean })
       const didStart = await startSpeech({ scope: "bottom" });
       started.pending = false;
       if (!didStart) failed();
-      else if (run === started && stopping) stopSpeech();
-      else if (run === started && Platform.OS === "android") {
-        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+      else if (run === started && stopping) {
+        setOverlayState({
+          phase: "processing",
+          text: sessionText(started),
+          level: 0,
+          source: started.source,
+          errorCode: null,
+        });
+        stopSpeech();
+      } else if (run === started) {
+        started.confirmed = true;
+        setOverlayState({
+          phase: "listening",
+          text: sessionText(started),
+          level: overlayState.phase === "listening" ? overlayState.level : 0,
+          source: started.source,
+          errorCode: null,
+        });
+        triggerSpeechHaptic(Haptics.ImpactFeedbackStyle.Heavy);
       }
     } catch {
       failed();
@@ -212,9 +339,20 @@ export function startSpeechSession(options?: { allowCurrentApproval?: boolean })
 /** Ends the press. The session stays up until the engine's final result arrives. */
 export function stopSpeechSession(): void {
   if (!listening || stopping) return;
+  const active = run;
   stopping = true;
   notify();
-  if (!run?.pending) stopSpeech();
+  if (active?.confirmed) {
+    setOverlayState({
+      phase: "processing",
+      text: sessionText(active),
+      level: 0,
+      source: active.source,
+      errorCode: null,
+    });
+    triggerSpeechHaptic(Haptics.ImpactFeedbackStyle.Light);
+  }
+  if (!active?.pending) stopSpeech();
 }
 
 /**
@@ -226,6 +364,7 @@ export function cancelSpeechSession(): void {
   if (!run) return;
   cancelSpeech();
   dropRun();
+  setOverlayState(IDLE_OVERLAY_STATE);
 }
 
 /** Writes what the engine has for this point of the session. */
@@ -238,21 +377,49 @@ function write(spoken: string): void {
   active.insertion = { anchor, spoken };
 }
 
+function syncTranscriptOverlay(active: SpeechRun): void {
+  if (!stopping) active.confirmed = true;
+  const phase = stopping ? "processing" : "listening";
+  setOverlayState({
+    phase,
+    text: sessionText(active),
+    level: phase === "listening" ? overlayState.level : 0,
+    source: active.source,
+    errorCode: null,
+  });
+}
+
 function subscribeNativeOnce(): void {
   if (unsubscribeNative) return;
   unsubscribeNative = subscribeSpeech({
+    onLevel({ level }) {
+      const active = run;
+      if (!active || stopping) return;
+      active.confirmed = true;
+      setOverlayState({
+        phase: "listening",
+        text: sessionText(active),
+        level: normalizeSpeechLevel(level),
+        source: active.source,
+        errorCode: null,
+      });
+    },
     onPartial({ text }) {
+      const active = run;
       write(text);
+      if (active) syncTranscriptOverlay(active);
     },
     onResult({ text }) {
       const active = run;
       write(text);
       if (!active) return;
       // A second result in one session continues after what was just said instead of replacing it.
+      active.committed = `${active.committed}${text}`;
       active.insertion = {
         anchor: advanceSpeechAnchor(active.insertion.anchor, text),
         spoken: "",
       };
+      syncTranscriptOverlay(active);
     },
     onError({ code }) {
       // The words already in the box stay where they are: the box never loses what it held before
@@ -261,10 +428,25 @@ function subscribeNativeOnce(): void {
       dropRun();
       // Being interrupted (the app left the foreground, another app took the microphone) is not a
       // failure the user has to read about; the session simply ends.
-      if (code !== "interrupted") active?.reportError(code);
+      if (code === "interrupted") {
+        setOverlayState(IDLE_OVERLAY_STATE);
+        return;
+      }
+      if (active) {
+        setOverlayState({
+          phase: "error",
+          text: sessionText(active),
+          level: 0,
+          source: active.source,
+          errorCode: code,
+        });
+        active.reportError(code);
+      }
     },
     onEnd() {
+      const hadRun = run !== null;
       dropRun();
+      if (hadRun) setOverlayState(IDLE_OVERLAY_STATE);
     },
   });
 }

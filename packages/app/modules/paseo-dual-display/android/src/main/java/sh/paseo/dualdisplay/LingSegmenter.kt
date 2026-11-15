@@ -56,6 +56,7 @@ class Segmenter {
     private var index = 0
 
     var onSegment: ((Segment) -> Unit)? = null
+    var onRms: ((Double) -> Unit)? = null
 
     fun feed(samples: ShortArray) {
         pending.addAll(samples, 0, samples.size)
@@ -92,6 +93,7 @@ class Segmenter {
 
     private fun step(frame: ShortArray) {
         val level = Wav.rms(frame)
+        onRms?.invoke(level)
         val high = high(frame)
         val loud = isSpeech(frame)
         val now = consumed / RATE.toDouble()

@@ -2,6 +2,7 @@ package sh.paseo.dualdisplay
 
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.log10
 import kotlin.math.sqrt
 
 /** Encoded audio ready to send to Ling, together with its MIME type. */
@@ -12,6 +13,10 @@ internal data class Clip(
 
 /** Small PCM helpers shared by the segmenter and Ling's WAV fallback. */
 internal object Wav {
+  const val MIN_LEVEL_DB = -55.0
+  const val MAX_LEVEL_DB = -10.0
+  const val LEVEL_INTERVAL_MS = 66L
+
   /** Root-mean-square amplitude, normalized to full-scale signed 16-bit PCM. */
   fun rms(samples: ShortArray): Double {
     if (samples.isEmpty()) return 0.0
@@ -21,6 +26,13 @@ internal object Wav {
       energy += normalized * normalized
     }
     return sqrt(energy / samples.size)
+  }
+
+  /** Maps normalized PCM RMS into `[0.0, 1.0]` on a dB scale (`-55 dBFS`..`-10 dBFS`). */
+  fun rmsToLevel(rms: Double): Double {
+    if (rms.isNaN() || rms <= 0.0) return 0.0
+    val db = 20.0 * log10(rms)
+    return ((db - MIN_LEVEL_DB) / (MAX_LEVEL_DB - MIN_LEVEL_DB)).coerceIn(0.0, 1.0)
   }
 
   /** Encodes mono signed 16-bit PCM as a canonical 44-byte-header RIFF/WAVE file. */
@@ -43,5 +55,22 @@ internal object Wav {
     buffer.putInt(dataSize)
     for (sample in samples) buffer.putShort(sample)
     return buffer.array()
+  }
+}
+
+/** Throttles frame RMS readings to at most one normalized level emission per `minIntervalMs`. */
+internal class LevelThrottle(private val minIntervalMs: Long = Wav.LEVEL_INTERVAL_MS) {
+  init {
+    require(minIntervalMs >= 0L) { "minIntervalMs must be non-negative" }
+  }
+
+  private var hasSent = false
+  private var lastSentMs = 0L
+
+  fun next(rms: Double, nowMs: Long): Double? {
+    if (hasSent && nowMs >= lastSentMs && nowMs - lastSentMs < minIntervalMs) return null
+    hasSent = true
+    lastSentMs = nowMs
+    return Wav.rmsToLevel(rms)
   }
 }

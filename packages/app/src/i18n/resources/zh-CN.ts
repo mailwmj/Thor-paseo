@@ -464,6 +464,9 @@ export const zhCN: TranslationResources = {
       permissionDenied: "语音识别需要麦克风权限",
       noSpeech: "没有听到声音",
       network: "语音识别需要网络",
+      releaseToFinish: "松开 Y 结束",
+      releaseHoldToFinish: "松手结束",
+      recognizing: "识别中",
     },
     question: {
       responseFailed: "未能发送你的回复，请重试。",

@@ -557,6 +557,53 @@ describe("gamepad key host", () => {
     }
   });
 
+  it("keeps B, L1/R1, L2/R2 routing identical and stops speech on Y release while voice overlay is active", () => {
+    const assertShoulderAndBackRouting = () => {
+      mocks.reminders = [reminder("agt_1"), reminder("agt_2")];
+      mocks.tabs.conversation = conversationEntry("agt_1");
+      press("BUTTON_R1");
+      expect(mocks.openBottomConversation).toHaveBeenLastCalledWith(conversationEntry("agt_2"));
+      mocks.tabs.conversation = conversationEntry("agt_2");
+      press("BUTTON_L1");
+      expect(mocks.openBottomConversation).toHaveBeenLastCalledWith(conversationEntry("agt_1"));
+      press("BUTTON_R2");
+      expect(mocks.navigateToWorkspace).toHaveBeenLastCalledWith({
+        serverId: "srv_1",
+        workspaceId: "wks_b",
+      });
+      press("BUTTON_L2");
+      expect(mocks.navigateToWorkspace).toHaveBeenLastCalledWith({
+        serverId: "srv_1",
+        workspaceId: "wks_a",
+      });
+      press("BUTTON_B");
+      expect(mocks.closeConversation).toHaveBeenCalledTimes(1);
+      expect(mocks.dismissOverlay).not.toHaveBeenCalled();
+    };
+
+    // Baseline B / L1 / R1 / L2 / R2 routing without speech active.
+    assertShoulderAndBackRouting();
+
+    resetCalls();
+    vi.useFakeTimers();
+    try {
+      press("BUTTON_Y", "down");
+      act(() => {
+        vi.advanceTimersByTime(400);
+      });
+      expect(mocks.startSpeech).toHaveBeenCalledTimes(1);
+
+      // Voice overlay does not register an overlay or focus trap, so B/L1/R1/L2/R2 behave identically.
+      assertShoulderAndBackRouting();
+
+      press("BUTTON_Y", "up");
+      expect(mocks.stopSpeech).toHaveBeenCalledTimes(1);
+      expect(mocks.focusBottomInput).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("sends the focused row to the upper screen with X (P2-33)", () => {
     mocks.focus.focusedId = "reminder-1";
     mocks.focus.visible = true;

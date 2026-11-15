@@ -50,7 +50,7 @@ import {
   composerToolbarOverhang,
   resolveComposerLeadingEdge,
 } from "@/composer/input/toolbar-rails";
-import { ArrowUp, Mic, MicOff, CornerDownLeft, Plus } from "lucide-react-native";
+import { ArrowUp, AudioLines, Mic, MicOff, CornerDownLeft, Plus } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 import { useDictation } from "@/hooks/use-dictation";
 import { hasFinePointer } from "@/hooks/pointer-capabilities";
@@ -61,6 +61,8 @@ import { useVoiceOptional } from "@/contexts/voice-context";
 import { useToast } from "@/contexts/toast-context";
 // THOR(speech): the lower screen's mic asks the phone for words; a no-op in an ordinary build.
 import { resolveMicRecording, useSystemSpeech } from "@/dual-overlays";
+// THOR(voice-entry): only the bottom-surface Ling button swaps the mic glyph for AudioLines.
+import { THOR_DUAL_ENABLED } from "@/dual-build-flag";
 import {
   collectImageFilesFromClipboardData,
   filesToImageAttachments,
@@ -405,11 +407,29 @@ function resolveHoldVoiceLabel(
   return Platform.OS === "android" && !realtime && !recording ? holdLabel : fallback;
 }
 
-function VoiceButtonIcon({
+type VoiceIconKind = "audio-lines" | "mic" | "mic-off";
+
+// THOR(voice-entry): bottom-surface Ling uses AudioLines; upper screen, realtime voice, and
+// non-Thor builds keep Mic / MicOff.
+function resolveVoiceIconKind(input: {
+  isBottomSurface?: boolean;
+  isRealtimeVoice?: boolean;
+  isMutedRealtime: boolean;
+}): VoiceIconKind {
+  if (input.isMutedRealtime) return "mic-off";
+  if (THOR_DUAL_ENABLED && input.isBottomSurface && !input.isRealtimeVoice) {
+    return "audio-lines";
+  }
+  return "mic";
+}
+
+export function VoiceButtonIcon({
   hovered,
   isDictating,
   isProcessing,
   isMutedRealtime,
+  isBottomSurface,
+  isRealtimeVoice,
   glyph,
   discGlyphSize,
 }: {
@@ -417,21 +437,32 @@ function VoiceButtonIcon({
   isDictating: boolean;
   isProcessing: boolean;
   isMutedRealtime: boolean;
+  isBottomSurface?: boolean;
+  isRealtimeVoice?: boolean;
   glyph: ToolbarGlyph;
   discGlyphSize: number;
 }) {
   if (isProcessing && !isDictating) {
     return <ThemedLoadingSpinner size="small" uniProps={iconForegroundMutedMapping} />;
   }
+  const iconKind = resolveVoiceIconKind({
+    isBottomSurface,
+    isRealtimeVoice,
+    isMutedRealtime,
+  });
   if (isDictating) {
     return (
       <View style={styles.voiceButtonRecordingDisc}>
-        <Mic size={discGlyphSize} color="white" />
+        {iconKind === "audio-lines" ? (
+          <AudioLines size={discGlyphSize} color="white" />
+        ) : (
+          <Mic size={discGlyphSize} color="white" />
+        )}
       </View>
     );
   }
   const colorMapping = glyphColorMapping(glyph, hovered);
-  const Icon = isMutedRealtime ? ThemedMicOff : ThemedMic;
+  const Icon = IDLE_VOICE_ICONS[iconKind];
   return <Icon size={glyph.size} strokeWidth={glyph.strokeWidth} uniProps={colorMapping} />;
 }
 
@@ -956,9 +987,9 @@ function SendButtonTooltip({
   );
 }
 
-type PrimaryActionKind = "send" | "active" | "voiceMode" | "none";
+export type PrimaryActionKind = "send" | "active" | "voiceMode" | "none";
 
-function resolvePrimaryActionKind(input: {
+export function resolvePrimaryActionKind(input: {
   hasSendableContent: boolean;
   allowEmptySubmit: boolean;
   isAgentRunning: boolean;
@@ -971,7 +1002,18 @@ function resolvePrimaryActionKind(input: {
   return input.offersVoiceMode ? "voiceMode" : "none";
 }
 
-function PrimaryAction({
+export function resolvePrimaryActionPresentation(input: {
+  primaryActionKind: PrimaryActionKind;
+  isFullscreen: boolean;
+}): { sendStandsIn: boolean; presentedActionKind: PrimaryActionKind } {
+  const sendStandsIn = input.isFullscreen || input.primaryActionKind === "none";
+  return {
+    sendStandsIn,
+    presentedActionKind: sendStandsIn ? "send" : input.primaryActionKind,
+  };
+}
+
+export function PrimaryAction({
   kind,
   activeActionContent,
   voiceModeContent,
@@ -2166,8 +2208,10 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
     // Fullscreen always shows Send; without content it is disabled, and looks it.
     // With nothing to send and no voice mode, a disabled Send holds the trailing disc so the row
     // does not shift when typing starts.
-    const sendStandsIn = isFullscreen || primaryActionKind === "none";
-    const presentedActionKind: PrimaryActionKind = sendStandsIn ? "send" : primaryActionKind;
+    const { sendStandsIn, presentedActionKind } = resolvePrimaryActionPresentation({
+      primaryActionKind,
+      isFullscreen,
+    });
     const isPresentedSendDisabled = resolvePresentationSendDisabled({
       standsIn: sendStandsIn,
       disabled: isSendButtonDisabled,
@@ -2210,6 +2254,9 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
           isDictating={isMicRecording}
           isProcessing={isDictationProcessing || systemSpeech.processing}
           isMutedRealtime={Boolean(isRealtimeVoiceForCurrentAgent && voice?.isMuted)}
+          // THOR(voice-entry): keep AudioLines exclusively on the bottom-surface Ling path.
+          isBottomSurface={props.isBottomSurface === true}
+          isRealtimeVoice={isRealtimeVoiceForCurrentAgent}
           glyph={toolbarGlyph}
           discGlyphSize={discGlyphSize}
         />
@@ -2220,6 +2267,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
         systemSpeech.processing,
         isRealtimeVoiceForCurrentAgent,
         voice?.isMuted,
+        props.isBottomSurface,
         toolbarGlyph,
         discGlyphSize,
       ],
@@ -2773,11 +2821,19 @@ const styles = StyleSheet.create((theme: Theme) => ({
 })) as unknown as Record<string, object>;
 
 const ThemedPlus = withUnistyles(Plus);
+// THOR(voice-entry): bottom-screen Ling icon reuses the same theme-aware unistyles wrapper.
+const ThemedAudioLines = withUnistyles(AudioLines);
 const ThemedMic = withUnistyles(Mic);
 const ThemedMicOff = withUnistyles(MicOff);
 const ThemedArrowUp = withUnistyles(ArrowUp);
 const ThemedCornerDownLeft = withUnistyles(CornerDownLeft);
 const ThemedLoadingSpinner = withUnistyles(LoadingSpinner);
+
+const IDLE_VOICE_ICONS = {
+  "audio-lines": ThemedAudioLines,
+  mic: ThemedMic,
+  "mic-off": ThemedMicOff,
+} as const;
 
 const iconForegroundMapping = (theme: Theme) => ({ color: theme.colors.foreground });
 const iconForegroundMutedMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
