@@ -128,3 +128,12 @@
 - 11-13：P2-33a 完成，`origin/p2-33a` = `d45592ce5`（基于 `e59e8fdcd`）。vitest 和 Kotlin 102 个测试全部通过，4 个变异都实测失败。L2/R2 打开下屏对话页（总设计师裁定）；按住说话从 X 挪到了 Y。P2-33b（右摇杆管下屏，`b46b50d8`）和 P2-33a 只读审查（`36aa59c4`）同时在跑。阈值仍是初值，等 `pad-raw.md`。
 - 11-13：`p2-33a-fix` = `b7d4a7f28`（手柄断开时释放、hatDevices 清理、终端直通时按住 Y 发 Ctrl+C；Kotlin 108 个全过）。`p2-33b` = `813013148`，审查 `58130ec9` 在跑。都完成后合成 `p2-33` 去真机。已知限制：设备刚连上时，第一下十字键可能走两格，只会出现在既报 HAT 又发 DPAD 键的手柄上，Thor 不受影响。
 - 11-13：`origin/p2-33` = `3c62756bf`，包含 p2-30（含修复）、p2-33a、a-fix、b，以及 33b 审查的 6 项修复。根 typecheck 通过，Kotlin 108 个通过，改动的 vitest 300 个通过，非 dual-screen 文件对 `@/dual-screen` 的 import 为 0。真机卡 `74650df8` 已改为编 `artifacts/p2-33.apk`，等 Thor 连上后采数据、按 SUMMARY 末尾的清单验收，并用 `dev-loop.ps1` 调阈值，证据放在 `p2-33-device`。真机通过后合并顺序：P2-32 → P2-31 → p2-33（P2-31 与 P2-30 在 `bottom-composer.tsx`、`console-tab-store.ts` 有冲突）。
+
+## 2026-11-15 夜间停点
+
+- `main` = `c78a87beb`：已合并 P2-34a/34b（右摇杆焦点、L1/R1 待处理对话 + L2/R2 workspace）、P2-36（方案 A 录音卡片、Ling 去语言前缀、3 并发）、P2-37（下屏只留 Ling 声纹按钮）、P2-38 第一版（`6e84cc6d2`：按下就录、卡片 150 ms、预录、自适应音量条、计时日志）、P2-39（下屏新建 workspace）、P2-40（选项卡选中胶囊 32 dp）。
+- Thor 上装的是 `artifacts/p2-38-40.apk`（sha256 `6680da76…b0b85a`）。用户已关机睡觉，真机步骤等用户开机。
+- 进行中：
+  - P2-41（pi Sol xhigh，agent `ccc84533`，分支 `p2-41-tab-switch`）：选项卡切换卡顿（A/B 实测非回归，点按到出页 0.3–0.8 s）+ 列表内 ←/→ 切换选项卡（规格已改）。
+  - P2-38 后续（agy，agent `f2628a42`，分支 `p2-38-voice-responsiveness` HEAD `bd9a05aaa`）：漏识别修复（增益/自适应门限/补录/末段/兜底）上真机后 TTS 完全不出字；已加诊断开关 `debug.paseo.ling.dump`、`debug.paseo.ling.gain`、`debug.paseo.ling.legacyseg` 和 `rawChars/parsedChars` 日志，等用户开机后做 A/B（装诊断版前先告诉用户，测完装回用户在用的包）。
+- 规则更新：`AGENTS.md` 规定 `thor-results/`、截图、日志不进提交；家里结论写在回复里。编包一律在家里主工作区（worktree 路径会超 Windows MAX_PATH）。Codex 额度不足时用 `pi/tk-gpt/gpt-6.1-sol`（xhigh）。Terra 大卡要分段派。
