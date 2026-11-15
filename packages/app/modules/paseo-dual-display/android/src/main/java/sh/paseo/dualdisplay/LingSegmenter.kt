@@ -7,6 +7,14 @@ class Segment(val index: Int, val start: Double, val samples: ShortArray) {
     val seconds get() = samples.size / Segmenter.RATE.toDouble()
 }
 
+internal data class SegmenterStats(
+    val noiseFloorDbfs: Double?,
+    val speechMedianDbfs: Double?,
+    val speechP90Dbfs: Double?,
+    val discardedSegments: Int,
+    val emittedSegments: Int,
+)
+
 /// Cuts the audio into stretches of speech by loudness alone: a pause of 0.6 s ends one, and one
 /// that runs to 2.5 s is cut at its quietest moment in the last 0.8 s. Shorter segments let dictation
 /// display text during long utterances; word-boundary quality still depends on the recording.
@@ -14,7 +22,7 @@ class Segment(val index: Int, val start: Double, val samples: ShortArray) {
 class Segmenter {
     companion object {
         const val RATE = 16000
-        private const val FRAME = 480 // 30 ms
+        internal const val FRAME = 480 // 30 ms
         private const val STEP = 160 // 10 ms: a key click is judged in these, as the Mac's VoiceActivity does
         private const val ONSET = 3 // steps of sound before it counts as speech
         // Thor's microphone delivers quiet speech below the desktop gate; -50 dBFS retains it.
@@ -29,7 +37,8 @@ class Segmenter {
         @Volatile var swell = Math.pow(10.0, 10 / 20.0) // …that swells and fades by 10 dB is a word: see isWord
         @Volatile var fade = Math.pow(10.0, 30 / 20.0) // its rise and fade reach this far under its loudest step (or gate / 4 if lower)
         @Volatile var voiced = 0.15 // a word's full frames crossing zero under this often (per sample) have voice in them: see isVoiced
-        private const val PRE_ROLL = 0.15
+        // Expand initial/segment pre-roll to ~300 ms so fast press-to-speak preserves soft word onsets.
+        internal const val PRE_ROLL = 0.30
         private const val TAIL = 0.15
         private const val CUT_WINDOW = 0.8
         @Volatile var above = 0.25 // under this share of its loud frames' energy over 100 Hz: rumble, not speech
@@ -54,6 +63,9 @@ class Segmenter {
     private var quietFrames = 0
     private var loudFrames = 0
     private var index = 0
+    private var discardedSegments = 0
+    private val quietFrameDbs = ArrayList<Double>()
+    private val speechFrameDbs = ArrayList<Double>()
 
     var onSegment: ((Segment) -> Unit)? = null
     var onRms: ((Double) -> Unit)? = null
@@ -91,11 +103,31 @@ class Segmenter {
         return said
     }
 
+    internal fun stats(): SegmenterStats {
+        val noiseFloor = percentile(quietFrameDbs, 0.50) ?: percentile(speechFrameDbs, 0.10)
+        return SegmenterStats(
+            noiseFloorDbfs = noiseFloor,
+            speechMedianDbfs = percentile(speechFrameDbs, 0.50),
+            speechP90Dbfs = percentile(speechFrameDbs, 0.90),
+            discardedSegments = discardedSegments,
+            emittedSegments = index,
+        )
+    }
+
+    private fun percentile(values: List<Double>, ratio: Double): Double? {
+        if (values.isEmpty()) return null
+        val sorted = values.sorted()
+        val idx = (ratio * (sorted.size - 1)).toInt().coerceIn(0, sorted.lastIndex)
+        return sorted[idx]
+    }
+
     private fun step(frame: ShortArray) {
         val level = Wav.rms(frame)
+        val db = Wav.rmsToDb(level)
         onRms?.invoke(level)
         val high = high(frame)
         val loud = isSpeech(frame)
+        if (loud) speechFrameDbs.add(db) else quietFrameDbs.add(db)
         val now = consumed / RATE.toDouble()
         consumed += frame.size
 
@@ -262,7 +294,11 @@ class Segmenter {
         val heard = said && !isRumble(sent, ArrayList(highs.subList(0, sent.size)))
         current.clear(); levels.clear(); highs.clear(); speech.clear()
         quietFrames = 0; loudFrames = 0
-        if (heard) onSegment?.invoke(Segment(++index, Math.round(start * 1000) / 1000.0, samples))
+        if (heard) {
+            onSegment?.invoke(Segment(++index, Math.round(start * 1000) / 1000.0, samples))
+        } else {
+            discardedSegments++
+        }
 
         // A forced cut carries on with the remainder; after a pause the remainder is silence.
         if (restSpeech.any { it }) {

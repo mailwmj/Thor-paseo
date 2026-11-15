@@ -92,4 +92,83 @@ class LingSegmenterTest {
     segmenter.flush()
     assertEquals(2, seen.size)
   }
+
+  @Test fun `rmsToDb converts zero to silence floor and positive rms to dBFS`() {
+    assertEquals(Wav.SILENCE_DB, Wav.rmsToDb(0.0), 1e-6)
+    assertEquals(Wav.SILENCE_DB, Wav.rmsToDb(-0.5), 1e-6)
+    assertEquals(Wav.SILENCE_DB, Wav.rmsToDb(Double.NaN), 1e-6)
+    assertEquals(0.0, Wav.rmsToDb(1.0), 1e-6)
+    assertEquals(-20.0, Wav.rmsToDb(0.1), 1e-6)
+  }
+
+  @Test fun `expanded pre-roll preserves 300ms before speech onset and trims earlier lead-in`() {
+    assertEquals(0.30, Segmenter.PRE_ROLL, 1e-6)
+    val chunks = mutableListOf<Segment>()
+    val segmenter = Segmenter().apply { onSegment = { chunks.add(it) } }
+    // 150 ms of marker 5 outside the 300 ms pre-roll window, then 300 ms of marker 17 inside it.
+    segmenter.feed(ShortArray(5 * Segmenter.FRAME) { 5 })
+    segmenter.feed(ShortArray(10 * Segmenter.FRAME) { 17 })
+    val speech = ShortArray(24000) { i ->
+      val envelope = if ((i / 1600) % 3 == 0) 0.15 else 1.0
+      (8000 * envelope * sin(2 * PI * 220 * i / 16000)).toInt().toShort()
+    }
+    segmenter.feed(speech)
+    segmenter.feed(ShortArray(16000))
+    segmenter.flush()
+
+    assertEquals(1, chunks.size)
+    assertEquals(0.15, chunks[0].start, 1e-6)
+    val retainedPreRoll = chunks[0].samples.copyOfRange(0, 10 * Segmenter.FRAME)
+    assertTrue(retainedPreRoll.all { it == 17.toShort() })
+  }
+
+  @Test fun `first segment captures immediate frame-zero speech without loss`() {
+    val chunks = mutableListOf<Segment>()
+    val segmenter = Segmenter().apply { onSegment = { chunks.add(it) } }
+    val speech = ShortArray(24000) { i ->
+      val envelope = if ((i / 1600) % 3 == 0) 0.2 else 1.0
+      (8000 * envelope * sin(2 * PI * 220 * i / 16000)).toInt().toShort()
+    }
+    segmenter.feed(speech)
+    segmenter.feed(ShortArray(16000))
+    segmenter.flush()
+
+    assertEquals(1, chunks.size)
+    assertEquals(0.0, chunks[0].start, 1e-6)
+    for (i in 0 until Segmenter.FRAME) {
+      assertEquals(speech[i], chunks[0].samples[i])
+    }
+  }
+
+  @Test fun `stats tracks noise floor, speech percentiles, emitted, and discarded segments`() {
+    val segmenter = Segmenter()
+    val emptyStats = segmenter.stats()
+    assertNull(emptyStats.noiseFloorDbfs)
+    assertNull(emptyStats.speechMedianDbfs)
+    assertEquals(0, emptyStats.emittedSegments)
+    assertEquals(0, emptyStats.discardedSegments)
+
+    // Steady constant tone above threshold should be rejected as non-speech noise (discarded = 1).
+    segmenter.feed(ShortArray(12000))
+    segmenter.feed(ShortArray(19200) { i -> (600 * sin(2 * PI * 220 * i / 16000)).toInt().toShort() })
+    segmenter.feed(ShortArray(16000))
+
+    // Envelope-modulated voice burst should be emitted cleanly (emitted = 1).
+    val speech = ShortArray(24000) { i ->
+      val envelope = if ((i / 1600) % 3 == 0) 0.15 else 1.0
+      (8000 * envelope * sin(2 * PI * 220 * i / 16000)).toInt().toShort()
+    }
+    segmenter.feed(speech)
+    segmenter.feed(ShortArray(16000))
+    segmenter.flush()
+
+    val stats = segmenter.stats()
+    assertEquals(1, stats.discardedSegments)
+    assertEquals(1, stats.emittedSegments)
+    assertNotNull(stats.noiseFloorDbfs)
+    assertNotNull(stats.speechMedianDbfs)
+    assertNotNull(stats.speechP90Dbfs)
+    assertTrue(stats.noiseFloorDbfs!! < -70.0)
+    assertTrue(stats.speechP90Dbfs!! >= stats.speechMedianDbfs!!)
+  }
 }
