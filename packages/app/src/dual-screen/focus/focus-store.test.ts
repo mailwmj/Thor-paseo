@@ -1118,3 +1118,21 @@ describe("right stick scroll keeps focus visible on screen", () => {
     expect(store.getSnapshot()).toMatchObject({ focusedId: "row-2", visible: true });
   });
 });
+
+it("restores the original row when it registers after returning to its page", () => {
+  const store = setup();
+  store.setPage("projects|new-workspace");
+  store.unregister("r2");
+  store.setPage("projects|tab");
+  store.restoreWhenRegistered("r2");
+  store.register("r2", {
+    group: "content",
+    trapId: null,
+    radius: 6,
+    onActivate: undefined,
+    onFocus: undefined,
+    scrollIntoView: undefined,
+  });
+  store.setRect("r2", rect(270, 188, 490));
+  expect(store.getSnapshot()).toMatchObject({ focusedId: "r2", visible: true });
+});

@@ -124,6 +124,7 @@ export interface ThorKeyContext {
   overlayVisible: boolean;
   /** The lower screen shows an agent's conversation page. */
   conversationOpen: boolean;
+  newWorkspaceOpen?: boolean;
   /** The lower screen is inside a "more" subpage. */
   moreSubpageOpen: boolean;
   /**
@@ -223,6 +224,7 @@ function overlayIntent(key: ThorKeyId, press: ThorKeyPress): ThorKeyIntent {
  */
 function backIntent(press: ThorKeyPress): ThorKeyIntent {
   if (press.keyboardVisible) return { kind: "dismiss-keyboard" };
+  if (press.newWorkspaceOpen) return { kind: "close-conversation" };
   if (press.browserCanGoBack) return { kind: "browser-back" };
   if (press.conversationOpen) return { kind: "close-conversation" };
   if (press.moreSubpageOpen) return { kind: "close-more-subpage" };

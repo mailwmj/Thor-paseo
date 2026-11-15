@@ -315,6 +315,8 @@ export function createThorFocusStore() {
     return pickInDirection(from.rect, candidates, direction);
   }
 
+  let pendingRestoreId: string | null = null;
+
   function focus(id: string, visible = true) {
     pendingStickScroll = null;
     const registration = registrations.get(id);
@@ -388,6 +390,13 @@ export function createThorFocusStore() {
       requestRemeasure();
     },
 
+    /** Restore a page's previous stop after the page has mounted. */
+    restoreWhenRegistered(id: string) {
+      const registration = registrations.get(id);
+      if (registration && !registration.disabled) focus(id);
+      else if (!registration) pendingRestoreId = id;
+    },
+
     /** An element joined a page. Registering never moves the cursor: only a press does. */
     register(id: string, registration: ThorFocusRegistrationInput) {
       registrations.set(id, {
@@ -398,7 +407,12 @@ export function createThorFocusStore() {
         onOpenOnTop: registration.onOpenOnTop,
         hasOpenOnTop: registration.hasOpenOnTop === true,
       });
-      adoptLateInitialStop(id, registration);
+      if (pendingRestoreId === id && !registration.disabled) {
+        pendingRestoreId = null;
+        focus(id);
+      } else {
+        adoptLateInitialStop(id, registration);
+      }
     },
 
     /**
@@ -473,6 +487,7 @@ export function createThorFocusStore() {
     setPage(key: string) {
       if (key === pageKey) return;
       pageKey = key;
+      pendingRestoreId = null;
       pendingStickScroll = null;
       const current = snapshot.focusedId ? registrations.get(snapshot.focusedId) : undefined;
       if (showing && current?.group === "tabbar") return;
@@ -500,6 +515,7 @@ export function createThorFocusStore() {
      * whichever visible stop the stick highlighted (THOR(p2-34a)).
      */
     move(direction: ThorFocusDirection) {
+      pendingRestoreId = null;
       pendingStickScroll = null;
       const current = snapshot.focusedId ? registrations.get(snapshot.focusedId) : undefined;
       if (!current) {
@@ -609,6 +625,7 @@ export function createThorFocusStore() {
 
     reset() {
       registrations.clear();
+      pendingRestoreId = null;
       pendingStickScroll = null;
       const hadTrap = traps.size > 0;
       traps.clear();

@@ -621,3 +621,12 @@ describe("B walks back one layer at a time and never leaves the app", () => {
     }
   });
 });
+
+it("closes the new workspace page with B after dismissing any overlay", () => {
+  expect(press("BUTTON_B", { newWorkspaceOpen: true, browserCanGoBack: true })).toEqual({
+    kind: "close-conversation",
+  });
+  expect(press("BUTTON_B", { newWorkspaceOpen: true, overlayVisible: true })).toEqual({
+    kind: "dismiss-overlay",
+  });
+});
