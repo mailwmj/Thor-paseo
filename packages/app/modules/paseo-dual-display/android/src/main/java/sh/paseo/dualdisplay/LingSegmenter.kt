@@ -98,7 +98,7 @@ class Segmenter {
 
     var onSegment: ((Segment) -> Unit)? = null
     var onRms: ((Double) -> Unit)? = null
-    var onSegmentDiscarded: ((SegmentDiscardInfo) -> Unit)? = null
+    internal var onSegmentDiscarded: ((SegmentDiscardInfo) -> Unit)? = null
 
     fun feed(samples: ShortArray) {
         pending.addAll(samples, 0, samples.size)
