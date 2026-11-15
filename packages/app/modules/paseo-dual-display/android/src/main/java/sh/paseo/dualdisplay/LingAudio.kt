@@ -15,6 +15,7 @@ internal data class Clip(
 internal object Wav {
   const val MIN_LEVEL_DB = -55.0
   const val MAX_LEVEL_DB = -10.0
+  const val SILENCE_DB = -96.0
   const val LEVEL_INTERVAL_MS = 66L
 
   /** Root-mean-square amplitude, normalized to full-scale signed 16-bit PCM. */
@@ -26,6 +27,12 @@ internal object Wav {
       energy += normalized * normalized
     }
     return sqrt(energy / samples.size)
+  }
+
+  /** Converts normalized PCM RMS into unclipped dBFS (`[-96.0, 0.0]`) for adaptive UI and logs. */
+  fun rmsToDb(rms: Double): Double {
+    if (rms.isNaN() || rms <= 0.0) return SILENCE_DB
+    return (20.0 * log10(rms)).coerceIn(SILENCE_DB, 0.0)
   }
 
   /** Maps normalized PCM RMS into `[0.0, 1.0]` on a dB scale (`-55 dBFS`..`-10 dBFS`). */

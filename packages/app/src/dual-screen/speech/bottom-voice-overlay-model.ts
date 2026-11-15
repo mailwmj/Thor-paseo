@@ -10,6 +10,7 @@ import { THOR_BOTTOM } from "../shared/thor-ui";
 import { speechErrorMessageKey } from "./speech-messages";
 import type { SpeechOverlayState } from "./speech-session";
 
+export const OVERLAY_SHOW_DELAY_MS = 150;
 export const OVERLAY_ENTER_DURATION_MS = 160;
 export const OVERLAY_EXIT_DURATION_MS = 180;
 export const OVERLAY_ERROR_HOLD_MS = 2000;
@@ -67,7 +68,7 @@ export function resolveVoiceOverlayHeight(
 export function resolveVoiceOverlayContent(state: SpeechOverlayState): VoiceOverlayContent | null {
   if (state.phase === "idle") return null;
 
-  if (state.phase === "listening") {
+  if (state.phase === "provisional" || state.phase === "listening") {
     const hintKey =
       state.source === "mic"
         ? "message.speech.releaseHoldToFinish"

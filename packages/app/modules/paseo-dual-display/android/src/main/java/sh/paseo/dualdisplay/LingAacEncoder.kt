@@ -15,13 +15,34 @@ internal object AacEncoder {
     private const val BITRATE = 24_000
     private const val TIMEOUT_US = 10_000L
 
-    fun encode(pcm: ShortArray, rate: Int = Segmenter.RATE): Clip? {
-        val freq = FREQ_INDEX[rate] ?: return null
-        val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, rate, 1).apply {
+    private fun createAudioFormat(rate: Int): MediaFormat =
+        MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, rate, 1).apply {
             setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
             setInteger(MediaFormat.KEY_BIT_RATE, BITRATE)
             setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16 * 1024)
         }
+
+    /** Pre-warms MediaCodec's AAC encoder service in the background; failures fall back to WAV. */
+    fun warmUp(rate: Int = Segmenter.RATE): Boolean {
+        if (FREQ_INDEX[rate] == null) return false
+        val format = createAudioFormat(rate)
+        var codec: MediaCodec? = null
+        return try {
+            codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
+            codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            codec.start()
+            true
+        } catch (_: Exception) {
+            false
+        } finally {
+            try { codec?.stop() } catch (_: Exception) {}
+            try { codec?.release() } catch (_: Exception) {}
+        }
+    }
+
+    fun encode(pcm: ShortArray, rate: Int = Segmenter.RATE): Clip? {
+        val freq = FREQ_INDEX[rate] ?: return null
+        val format = createAudioFormat(rate)
         val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
         try {
             codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)

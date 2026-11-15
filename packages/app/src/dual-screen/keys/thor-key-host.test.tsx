@@ -30,6 +30,8 @@ const mocks = vi.hoisted(() => ({
   focusBottomInput: vi.fn(),
   cancelFocusRetry: vi.fn(),
   startSpeech: vi.fn(() => true),
+  confirmSpeech: vi.fn(),
+  cancelSpeech: vi.fn(),
   stopSpeech: vi.fn(),
   focus: {
     focusedId: null as string | null,
@@ -87,6 +89,8 @@ vi.mock("../native", () => ({
 // here it only has to be wired in.
 vi.mock("../speech/speech-session", () => ({
   startSpeechSession: mocks.startSpeech,
+  confirmSpeechSession: mocks.confirmSpeech,
+  cancelSpeechSession: mocks.cancelSpeech,
   stopSpeechSession: mocks.stopSpeech,
 }));
 
@@ -341,6 +345,8 @@ function resetCalls() {
     mocks.focusBottomInput,
     mocks.cancelFocusRetry,
     mocks.startSpeech,
+    mocks.confirmSpeech,
+    mocks.cancelSpeech,
     mocks.stopSpeech,
     mocks.dismissKeyboard,
     mocks.dismissOverlay,
@@ -517,25 +523,37 @@ describe("gamepad key host", () => {
     expect(mocks.startNewAgent).toHaveBeenCalledWith(null);
   });
 
-  it("focuses the lower input with Y (P2-33)", () => {
+  it("focuses the lower input with Y (P2-33) and cancels provisional capture on tap", () => {
     tap("BUTTON_Y");
+    expect(mocks.startSpeech).toHaveBeenCalledWith({
+      allowCurrentApproval: true,
+      provisional: true,
+    });
+    expect(mocks.cancelSpeech).toHaveBeenCalledTimes(1);
+    expect(mocks.confirmSpeech).not.toHaveBeenCalled();
+    expect(mocks.stopSpeech).not.toHaveBeenCalled();
     expect(mocks.focusBottomInput).toHaveBeenCalledTimes(1);
-    expect(mocks.startSpeech).not.toHaveBeenCalled();
   });
 
-  it("holds Y into the phone's recognizer once the press is long enough", () => {
+  it("holds Y into the phone's recognizer immediately on down and confirms after 350ms", () => {
     vi.useFakeTimers();
     try {
       press("BUTTON_Y", "down");
-      // Nothing happens while the press could still be a tap.
-      expect(mocks.startSpeech).not.toHaveBeenCalled();
+      expect(mocks.startSpeech).toHaveBeenCalledTimes(1);
+      expect(mocks.startSpeech).toHaveBeenCalledWith({
+        allowCurrentApproval: true,
+        provisional: true,
+      });
+      expect(mocks.confirmSpeech).not.toHaveBeenCalled();
       act(() => {
         vi.advanceTimersByTime(400);
       });
       expect(mocks.startSpeech).toHaveBeenCalledTimes(1);
+      expect(mocks.confirmSpeech).toHaveBeenCalledTimes(1);
       expect(mocks.focusBottomInput).not.toHaveBeenCalled();
       press("BUTTON_Y", "up");
       expect(mocks.stopSpeech).toHaveBeenCalledTimes(1);
+      expect(mocks.cancelSpeech).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }
@@ -546,10 +564,14 @@ describe("gamepad key host", () => {
     vi.useFakeTimers();
     try {
       press("BUTTON_Y", "down");
+      expect(mocks.startSpeech).toHaveBeenCalledWith({
+        allowCurrentApproval: true,
+        provisional: true,
+      });
       act(() => {
         vi.advanceTimersByTime(400);
       });
-      expect(mocks.startSpeech).toHaveBeenCalledWith({ allowCurrentApproval: true });
+      expect(mocks.confirmSpeech).toHaveBeenCalledTimes(1);
       press("BUTTON_Y", "up");
       expect(mocks.stopSpeech).toHaveBeenCalledTimes(1);
     } finally {

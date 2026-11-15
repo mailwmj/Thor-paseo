@@ -17,10 +17,14 @@ import { findThorKeyId, type ThorKeyContext } from "./key-table";
 /** How long Y has to be held before the press is a hold and not a tap. */
 export const Y_HOLD_MS = 350;
 
-/** Talking: started by the hold, stopped by letting go. */
+/** Talking: started provisionally on press-down, confirmed at hold threshold or cancelled on tap. */
 export interface YHoldSpeech {
   /** `false` means nothing can take the words, so this press stays a tap. */
   start(): boolean;
+  /** Promotes the provisional recording into a confirmed hold session. */
+  confirm(): void;
+  /** Discards a short-press recording silently before the hold threshold. */
+  cancel(): void;
   stop(): void;
 }
 
@@ -47,7 +51,7 @@ interface Options {
   schedule?: (run: () => void, delayMs: number) => () => void;
 }
 
-type Phase = "idle" | "held" | "talking";
+type Phase = "idle" | "provisional" | "talking" | "tap-pending";
 
 function defaultSchedule(run: () => void, delayMs: number): () => void {
   const timer = setTimeout(run, delayMs);
@@ -82,14 +86,16 @@ export function createYHold({ speech, readContext, schedule = defaultSchedule }:
 
   function fire(): void {
     cancelTimer = null;
-    if (phase !== "held") return;
-    // The screen can change under a held key: a card that appeared during the press still owns it.
-    if (blocksSpeechHold(readContext())) return;
-    if (speech.start()) {
-      phase = "talking";
+    if (phase !== "provisional") return;
+    // The screen can change under a held key: a blocking surface that appeared still owns the press,
+    // so drop the provisional capture and fall back to the tap outcome on release.
+    if (blocksSpeechHold(readContext())) {
+      phase = "tap-pending";
+      speech.cancel();
       return;
     }
-    // Nothing to talk into: the press stays a tap, which is what it would have been anyway.
+    phase = "talking";
+    speech.confirm();
   }
 
   return {
@@ -97,13 +103,18 @@ export function createYHold({ speech, readContext, schedule = defaultSchedule }:
       if (findThorKeyId(event.keyName) !== "y") return { kind: "pass" };
       if (event.repeatCount > 0) return { kind: "consume" };
       if (event.action === "down") {
-        // A conflicting card or popup owns Y: no clock is armed, and the key table gets the press on the way
-        // down exactly as it did before this card.
+        // A conflicting card or popup owns Y: no capture starts, and the key table gets the press on
+        // the way down exactly as it did before this card.
         if (blocksSpeechHold(readContext())) return { kind: "pass" };
-        // A second down without an up is the same press still going: start the clock once.
+        // A second down without an up is the same press still going: arm once.
         if (phase === "idle") {
-          phase = "held";
-          cancelTimer = schedule(fire, Y_HOLD_MS);
+          if (speech.start()) {
+            phase = "provisional";
+            cancelTimer = schedule(fire, Y_HOLD_MS);
+          } else {
+            // Nothing to talk into: retain ownership of this press so release still runs the tap action.
+            phase = "tap-pending";
+          }
         }
         return { kind: "consume" };
       }
@@ -112,8 +123,13 @@ export function createYHold({ speech, readContext, schedule = defaultSchedule }:
         speech.stop();
         return { kind: "consume" };
       }
-      if (phase === "held") {
+      if (phase === "provisional") {
         clearHold();
+        phase = "idle";
+        speech.cancel();
+        return { kind: "tap" };
+      }
+      if (phase === "tap-pending") {
         phase = "idle";
         return { kind: "tap" };
       }
@@ -121,6 +137,7 @@ export function createYHold({ speech, readContext, schedule = defaultSchedule }:
     },
     dispose() {
       clearHold();
+      if (phase === "provisional") speech.cancel();
       if (phase === "talking") speech.stop();
       phase = "idle";
     },

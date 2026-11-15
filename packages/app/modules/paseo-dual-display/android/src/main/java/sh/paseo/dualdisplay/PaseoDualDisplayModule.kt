@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.database.ContentObserver
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import android.view.Display
@@ -50,6 +51,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   /** Ling recorder behind the lower screen's mic; created on the first press. */
   private var speech: LingSpeechRecognition? = null
   private var speechGeneration = 0
+  @Volatile private var lastYDownElapsedMs = -1L
   /** Whether the keep-alive tick is currently posted; see updateKeepAliveTick(). */
   private var keepAliveTicking = false
   /**
@@ -230,7 +232,16 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     // JS whether the press started anything; every failure also arrives as `onSpeechError`, because
     // a permission prompt answers long after the press.
     AsyncFunction("startSpeech") { options: Map<String, Any?>, promise: Promise ->
-      onMain { startSpeech(options["locale"] as? String, promise) }
+      onMain {
+        val source = options["source"] as? String
+        val originElapsedMs = consumeOriginElapsedMs(source)
+        Log.i(
+          LOG_TAG,
+          "ling timing event=native-start source=${source ?: "unknown"} " +
+            "t=${maxOf(0L, SystemClock.elapsedRealtime() - originElapsedMs)}ms",
+        )
+        startSpeech(options["locale"] as? String, originElapsedMs, promise)
+      }
     }
     Function("stopSpeech") {
       onMain { speech?.stop() }
@@ -536,7 +547,14 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
    * itself has no error of its own. The permission is asked for here the first time and remembered
    * by the system afterwards.
    */
-  private fun startSpeech(locale: String?, promise: Promise) {
+  private fun consumeOriginElapsedMs(source: String?): Long {
+    val now = SystemClock.elapsedRealtime()
+    val yDown = lastYDownElapsedMs
+    lastYDownElapsedMs = -1L
+    return if (source == "y" && yDown in 0L..now) yDown else now
+  }
+
+  private fun startSpeech(locale: String?, originElapsedMs: Long, promise: Promise) {
     val generation = ++speechGeneration
     val context = appContext.reactContext
     if (context == null) {
@@ -545,7 +563,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
       return
     }
     if (hasRecordAudio(context)) {
-      promise.resolve(startRecognizer())
+      promise.resolve(startRecognizer(originElapsedMs))
       return
     }
     val permissions = appContext.permissions
@@ -567,7 +585,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
             result[Manifest.permission.RECORD_AUDIO]?.status == PermissionsStatus.GRANTED
           Log.i(LOG_TAG, "speech permission granted=$granted")
           if (granted) {
-            promise.resolve(startRecognizer())
+            promise.resolve(startRecognizer(originElapsedMs))
           } else {
             speechError(SpeechRecognitionSupport.PERMISSION_DENIED, "record-audio-denied")
             promise.resolve(false)
@@ -578,10 +596,10 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     )
   }
 
-  private fun startRecognizer(): Boolean {
+  private fun startRecognizer(originElapsedMs: Long): Boolean {
     val context = appContext.reactContext ?: return false
     val current = speech ?: LingSpeechRecognition(context, speechHandlers).also { speech = it }
-    return current.start()
+    return current.start(originElapsedMs)
   }
 
   private fun hasRecordAudio(context: Context): Boolean =
@@ -601,8 +619,8 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   }
 
   private val speechHandlers = object : LingSpeechRecognition.Handlers {
-    override fun level(level: Double) {
-      sendEvent("onSpeechLevel", mapOf("level" to level))
+    override fun level(level: Double, db: Double) {
+      sendEvent("onSpeechLevel", mapOf("level" to level, "db" to db))
     }
 
     override fun partial(text: String) {
@@ -807,6 +825,10 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     val deviceName = InputDevice.getDevice(deviceId)?.name ?: "unknown"
     val actionName = if (action == KeyEvent.ACTION_UP) "up" else "down"
     val keyName = GamepadKeys.keyName(keyCode)
+    if (keyCode == KeyEvent.KEYCODE_BUTTON_Y && action == KeyEvent.ACTION_DOWN && repeatCount == 0) {
+      lastYDownElapsedMs = SystemClock.elapsedRealtime()
+      Log.i(LOG_TAG, "ling timing event=y-down t=0ms")
+    }
     Log.i(
       LOG_TAG,
       "key $keyName action=$actionName window=$screen device=$deviceName repeat=$repeatCount " +

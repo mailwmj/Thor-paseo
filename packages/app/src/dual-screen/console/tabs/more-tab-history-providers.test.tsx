@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // The bottom screen's own portal tree, as in bottom-screen-providers.test.tsx: the portal host is a
 // native surface and adds nothing to what this test is about.
 vi.mock("@gorhom/portal", () => ({
+  Portal: () => null,
   PortalProvider: ({ children }: { children: React.ReactNode }) => children,
   PortalHost: () => null,
 }));
