@@ -327,6 +327,7 @@ export function runCreateChatAgent(input: CreateChatAgentInput): Promise<SubmitO
   return submission;
 }
 
+// THOR(bottom-new-workspace): both composers must build the same first-agent request.
 export async function prepareFirstWorkspaceAgent(input: {
   payload: MessagePayload;
   composerState: NewWorkspaceComposerState;
