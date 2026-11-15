@@ -48,6 +48,10 @@ interface ThorFocusRegistration {
   initial?: boolean;
   radius: number;
   shape: ThorFocusShape;
+  /** Whether `ThorFocusRing` also paints the translucent `interactionHighlight` fill. */
+  highlight: boolean;
+  /** Optional ring stroke width override; defaults to `THOR_BOTTOM.focusRingWidth`. */
+  ringWidth?: number;
   /**
    * This element wins a tie in a move (card R1-03): the card's Ⓐ action shares its row with Ⓑ, so
    * geometry alone would always send ↓ to whichever registered first.
@@ -86,9 +90,11 @@ interface ThorFocusRegistration {
 /** A registration without the fields the store owns; `shape` falls back to the element's rect. */
 type ThorFocusRegistrationInput = Omit<
   ThorFocusRegistration,
-  "id" | "rect" | "shape" | "onOpenOnTop" | "hasOpenOnTop"
+  "id" | "rect" | "shape" | "highlight" | "onOpenOnTop" | "hasOpenOnTop"
 > & {
   shape?: ThorFocusShape;
+  /** Defaults to `true`. Set `false` when the focused control already paints its own selected fill. */
+  highlight?: boolean;
   /** The row's own "open on top"; only a row that has such an action registers one (P2-30). */
   onOpenOnTop?: () => void;
   /** Whether it exists at registration; absent means no, and only a press re-reads it. */
@@ -107,6 +113,10 @@ export interface ThorFocusSnapshot {
     shape: ThorFocusShape;
     /** Which ring layer draws it (card R1-03); `null` for the root layer. */
     layer: string | null;
+    /** Whether `ThorFocusRing` also paints `interactionHighlight` over the element. */
+    highlight: boolean;
+    /** Optional ring stroke width override; omitted uses `THOR_BOTTOM.focusRingWidth`. */
+    ringWidth?: number;
   } | null;
 }
 
@@ -169,6 +179,8 @@ export function createThorFocusStore() {
       radius: registration.radius,
       shape: registration.shape,
       layer: registration.ringLayer ?? null,
+      highlight: registration.highlight,
+      ringWidth: registration.ringWidth,
     };
   }
 
@@ -403,6 +415,7 @@ export function createThorFocusStore() {
         ...registration,
         id,
         shape: registration.shape ?? "rect",
+        highlight: registration.highlight !== false,
         rect: null,
         onOpenOnTop: registration.onOpenOnTop,
         hasOpenOnTop: registration.hasOpenOnTop === true,

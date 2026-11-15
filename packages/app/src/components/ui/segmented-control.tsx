@@ -36,6 +36,16 @@ interface SegmentedControlProps<T extends string> {
    * everywhere else, which is upstream behaviour.
    */
   onSegmentRect?: (value: T, rect: { x: number; y: number; width: number; height: number }) => void;
+  /**
+   * THOR(ux-v2): decouples the visible selected/hovered pill (`pillHeight`, `paddingHorizontal`)
+   * from the `segmentHeight` pressable touch area, and measures `onSegmentRect` from that inner
+   * pill instead of the outer touch box. Omitted everywhere else, keeping upstream untouched.
+   */
+  segmentPill?: {
+    segmentHeight: number;
+    pillHeight: number;
+    paddingHorizontal: number;
+  };
   size?: ControlSize;
   hideLabels?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -63,6 +73,7 @@ export function SegmentedControl<T extends string>({
   onValueChange,
   onSelectedPress,
   onSegmentRect,
+  segmentPill,
   size: sizeProp,
   hideLabels = false,
   style,
@@ -102,6 +113,7 @@ export function SegmentedControl<T extends string>({
             onValueChange={onValueChange}
             onSelectedPress={onSelectedPress}
             onSegmentRect={onSegmentRect}
+            segmentPill={segmentPill}
           />
         );
       })}
@@ -120,6 +132,7 @@ function SegmentItem<T extends string>({
   onValueChange,
   onSelectedPress,
   onSegmentRect,
+  segmentPill,
 }: {
   option: SegmentedControlOption<T>;
   isSelected: boolean;
@@ -131,6 +144,11 @@ function SegmentItem<T extends string>({
   onValueChange: (value: T) => void;
   onSelectedPress?: () => void;
   onSegmentRect?: (value: T, rect: { x: number; y: number; width: number; height: number }) => void;
+  segmentPill?: {
+    segmentHeight: number;
+    pillHeight: number;
+    paddingHorizontal: number;
+  };
 }) {
   // THOR(ux-v2): measured in window coordinates, which on the lower display are the surface's, so
   // the ring lands on the segment without any origin arithmetic here.
@@ -153,33 +171,51 @@ function SegmentItem<T extends string>({
     }
     onSelectedPress?.();
   }, [option.disabled, option.value, currentValue, onValueChange, onSelectedPress]);
-  const pressableStyle = useCallback(
+  const visualStateStyles = useCallback(
     ({ hovered, pressed }: PressableStateCallbackType & { hovered?: boolean }) => [
-      styles.segment,
-      segmentSizeStyle,
       isSelected && styles.segmentSelected,
       Boolean(hovered) && !isSelected && styles.segmentHover,
       pressed && !isSelected && styles.segmentPressed,
+    ],
+    [isSelected],
+  );
+  const pressableStyle = useCallback(
+    (state: PressableStateCallbackType & { hovered?: boolean }) => [
+      styles.segment,
+      segmentSizeStyle,
+      ...visualStateStyles(state),
       option.disabled && styles.segmentDisabled,
     ],
-    [isSelected, option.disabled, segmentSizeStyle],
+    [option.disabled, segmentSizeStyle, visualStateStyles],
+  );
+  const touchTargetStyle = useMemo(
+    () => [
+      styles.segmentTouchTarget,
+      segmentPill ? { height: segmentPill.segmentHeight } : undefined,
+      option.disabled && styles.segmentDisabled,
+    ],
+    [option.disabled, segmentPill],
+  );
+  const innerPillStyle = useMemo(
+    () =>
+      segmentPill
+        ? [
+            styles.segment,
+            styles.segmentInnerPill,
+            {
+              height: segmentPill.pillHeight,
+              paddingHorizontal: segmentPill.paddingHorizontal,
+            },
+          ]
+        : undefined,
+    [segmentPill],
   );
   const accessibilityState = useMemo(
     () => ({ selected: isSelected, disabled: option.disabled }),
     [isSelected, option.disabled],
   );
-  return (
-    <Pressable
-      ref={segmentRef}
-      onLayout={onSegmentRect ? reportRect : undefined}
-      accessibilityRole="button"
-      accessibilityState={accessibilityState}
-      aria-selected={isSelected}
-      disabled={option.disabled}
-      testID={option.testID}
-      onPress={handlePress}
-      style={pressableStyle}
-    >
+  const content = (
+    <>
       {option.icon ? (
         <ThemedSegmentIcon
           icon={option.icon}
@@ -193,6 +229,47 @@ function SegmentItem<T extends string>({
         </Text>
       )}
       {option.badge ? <View style={styles.badgeSlot}>{option.badge}</View> : null}
+    </>
+  );
+
+  if (segmentPill) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={accessibilityState}
+        aria-selected={isSelected}
+        disabled={option.disabled}
+        testID={option.testID}
+        onPress={handlePress}
+        style={touchTargetStyle}
+      >
+        {(state) => (
+          <View
+            ref={segmentRef}
+            onLayout={onSegmentRect ? reportRect : undefined}
+            testID={option.testID ? `${option.testID}-pill` : undefined}
+            style={[innerPillStyle, ...visualStateStyles(state)]}
+          >
+            {content}
+          </View>
+        )}
+      </Pressable>
+    );
+  }
+
+  return (
+    <Pressable
+      ref={segmentRef}
+      onLayout={onSegmentRect ? reportRect : undefined}
+      accessibilityRole="button"
+      accessibilityState={accessibilityState}
+      aria-selected={isSelected}
+      disabled={option.disabled}
+      testID={option.testID}
+      onPress={handlePress}
+      style={pressableStyle}
+    >
+      {content}
     </Pressable>
   );
 }
@@ -219,6 +296,15 @@ const styles = StyleSheet.create((theme) => {
       justifyContent: "center",
       flexShrink: 0,
       gap: theme.spacing[1],
+    },
+    segmentTouchTarget: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      flexShrink: 0,
+    },
+    segmentInnerPill: {
+      borderRadius: theme.borderRadius.full,
     },
     segmentSm: {
       ...geometry.segmentedSegmentSm,

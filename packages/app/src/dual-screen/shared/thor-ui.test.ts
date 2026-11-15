@@ -10,6 +10,8 @@ describe("THOR_BOTTOM", () => {
     expect(THOR_BOTTOM).toEqual({
       tabBarHeight: 52,
       tabSegmentHeight: 44,
+      tabSelectedHeight: 32,
+      tabSelectedPaddingHorizontal: 8,
       pageHeaderHeight: 48,
       rowHeight: 48,
       rowHeightTwoLine: 56,
@@ -21,6 +23,7 @@ describe("THOR_BOTTOM", () => {
       actionHitSlopHorizontal: 8,
       minTarget: 48,
       focusRingWidth: 2,
+      tabFocusRingWidth: 1,
       focusRingOffset: 2,
       gutter: 12,
       statusDiscSize: 28,
@@ -33,6 +36,12 @@ describe("THOR_BOTTOM", () => {
   it("keeps the derived heights consistent with their parts", () => {
     // 标签栏 = 分段 + 上下各 spacing[1]。
     expect(THOR_BOTTOM.tabBarHeight).toBe(THOR_BOTTOM.tabSegmentHeight + 4 * 2);
+    // 选中态可见胶囊收窄在 44dp 触控区内，加上上下焦点环间隙仍不超出触控区。
+    expect(THOR_BOTTOM.tabSelectedHeight).toBeLessThan(THOR_BOTTOM.tabSegmentHeight);
+    expect(THOR_BOTTOM.tabSelectedHeight + THOR_BOTTOM.focusRingOffset * 2).toBeLessThanOrEqual(
+      THOR_BOTTOM.tabSegmentHeight,
+    );
+    expect(THOR_BOTTOM.tabFocusRingWidth).toBeLessThan(THOR_BOTTOM.focusRingWidth);
     // 操作条 = 按钮 + 上下各 spacing[1.5]（UX-v2 紧凑操作条）。
     expect(THOR_BOTTOM.actionBarHeight).toBe(THOR_BOTTOM.actionButtonHeight + 6 * 2);
     // 卡 R2-03：32dp 按钮的命中区用它上下各 6dp 撑满 44dp 的条高。
