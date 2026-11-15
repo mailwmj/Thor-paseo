@@ -45,8 +45,10 @@ vi.mock("../native", () => ({
 }));
 
 import {
+  SPEECH_CARD_REVEAL_DELAY_MS,
   cancelSpeechSession,
   clearSpeechOverlayError,
+  confirmSpeechSession,
   getSpeechOverlayState,
   activateSpeechSink,
   isSpeechListening,
@@ -385,42 +387,66 @@ describe("speech session", () => {
 });
 
 describe("speech overlay state", () => {
-  it("stays idle until native confirms start, then enters listening with source and clamped levels", async () => {
-    createBox("", 0);
-    expect(getSpeechOverlayState()).toStrictEqual({
-      phase: "idle",
-      text: "",
-      level: 0,
-      source: null,
-      errorCode: null,
-    });
+  it("reveals the card at ~150ms without waiting for native start, and tracks adaptive levels", async () => {
+    vi.useFakeTimers();
+    try {
+      createBox("", 0);
+      expect(getSpeechOverlayState()).toStrictEqual({
+        phase: "idle",
+        cardVisible: false,
+        text: "",
+        level: 0,
+        source: null,
+        errorCode: null,
+      });
 
-    const phases: string[] = [];
-    const unsub = subscribeSpeechOverlay(() => phases.push(getSpeechOverlayState().phase));
+      const states: Array<{ phase: string; cardVisible: boolean }> = [];
+      const unsub = subscribeSpeechOverlay(() => {
+        const snap = getSpeechOverlayState();
+        states.push({ phase: snap.phase, cardVisible: snap.cardVisible });
+      });
 
-    runWithSpeechSource("y", () => startSpeechSession());
-    expect(getSpeechOverlayState().phase).toBe("idle");
+      runWithSpeechSource("y", () => startSpeechSession({ provisional: true }));
+      expect(getSpeechOverlayState()).toStrictEqual({
+        phase: "provisional",
+        cardVisible: false,
+        text: "",
+        level: 0,
+        source: "y",
+        errorCode: null,
+      });
 
-    await settle();
-    expect(getSpeechOverlayState()).toStrictEqual({
-      phase: "listening",
-      text: "",
-      level: 0,
-      source: "y",
-      errorCode: null,
-    });
+      await settle();
+      expect(getSpeechOverlayState().cardVisible).toBe(false);
 
-    engine().onLevel?.({ level: 0.65 });
-    expect(getSpeechOverlayState().level).toBe(0.65);
+      vi.advanceTimersByTime(SPEECH_CARD_REVEAL_DELAY_MS);
+      expect(getSpeechOverlayState().cardVisible).toBe(true);
 
-    engine().onLevel?.({ level: 1.5 });
-    expect(getSpeechOverlayState().level).toBe(1);
+      confirmSpeechSession();
+      expect(getSpeechOverlayState().phase).toBe("listening");
 
-    engine().onLevel?.({ level: Number.NaN });
-    expect(getSpeechOverlayState().level).toBe(0);
+      // Ambient baseline frames stay 0; normal speech moves into mid-high; NaN is treated as silence.
+      for (let i = 0; i < 6; i += 1) {
+        engine().onLevel?.({ level: 0, db: -64 });
+        vi.advanceTimersByTime(66);
+      }
+      expect(getSpeechOverlayState().level).toBe(0);
 
-    expect(phases[0]).toBe("listening");
-    unsub();
+      for (let i = 0; i < 6; i += 1) {
+        engine().onLevel?.({ level: 0.5, db: -28 });
+        vi.advanceTimersByTime(66);
+      }
+      expect(getSpeechOverlayState().level).toBeGreaterThanOrEqual(0.55);
+      expect(getSpeechOverlayState().level).toBeLessThanOrEqual(1);
+
+      engine().onLevel?.({ level: Number.NaN });
+      expect(getSpeechOverlayState().level).toBe(0);
+
+      expect(states[0]).toStrictEqual({ phase: "provisional", cardVisible: false });
+      unsub();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("tracks only the words written by the current session across partials and segments", async () => {
@@ -445,37 +471,45 @@ describe("speech overlay state", () => {
   });
 
   it("transitions to processing on release, ignores late levels, and resets on completion", async () => {
-    createBox("", 0);
-    startSpeechSession({ source: "y" });
-    await settle();
+    vi.useFakeTimers();
+    try {
+      createBox("", 0);
+      startSpeechSession({ source: "y" });
+      await settle();
+      vi.advanceTimersByTime(SPEECH_CARD_REVEAL_DELAY_MS);
 
-    engine().onLevel?.({ level: 0.8 });
-    engine().onPartial({ text: "正在" });
+      engine().onLevel?.({ level: 0.8, db: -22 });
+      engine().onPartial({ text: "正在" });
 
-    stopSpeechSession();
-    expect(getSpeechOverlayState()).toStrictEqual({
-      phase: "processing",
-      text: "正在",
-      level: 0,
-      source: "y",
-      errorCode: null,
-    });
+      stopSpeechSession();
+      expect(getSpeechOverlayState()).toStrictEqual({
+        phase: "processing",
+        cardVisible: true,
+        text: "正在",
+        level: 0,
+        source: "y",
+        errorCode: null,
+      });
 
-    engine().onLevel?.({ level: 0.9 });
-    expect(getSpeechOverlayState().level).toBe(0);
+      engine().onLevel?.({ level: 0.9, db: -18 });
+      expect(getSpeechOverlayState().level).toBe(0);
 
-    engine().onResult({ text: "正在说话" });
-    expect(getSpeechOverlayState().text).toBe("正在说话");
-    expect(getSpeechOverlayState().phase).toBe("processing");
+      engine().onResult({ text: "正在说话" });
+      expect(getSpeechOverlayState().text).toBe("正在说话");
+      expect(getSpeechOverlayState().phase).toBe("processing");
 
-    engine().onEnd();
-    expect(getSpeechOverlayState()).toStrictEqual({
-      phase: "idle",
-      text: "",
-      level: 0,
-      source: null,
-      errorCode: null,
-    });
+      engine().onEnd();
+      expect(getSpeechOverlayState()).toStrictEqual({
+        phase: "idle",
+        cardVisible: false,
+        text: "",
+        level: 0,
+        source: null,
+        errorCode: null,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("enters error on failure, preserves error across trailing onEnd, and clears when dismissed", async () => {
@@ -486,6 +520,7 @@ describe("speech overlay state", () => {
     engine().onError({ code: "no-speech" });
     expect(getSpeechOverlayState()).toStrictEqual({
       phase: "error",
+      cardVisible: true,
       text: "",
       level: 0,
       source: "mic",
@@ -509,6 +544,7 @@ describe("speech overlay state", () => {
 
     expect(getSpeechOverlayState()).toStrictEqual({
       phase: "error",
+      cardVisible: true,
       text: "",
       level: 0,
       source: "y",
@@ -525,6 +561,7 @@ describe("speech overlay state", () => {
     engine().onError({ code: "interrupted" });
     expect(getSpeechOverlayState()).toStrictEqual({
       phase: "idle",
+      cardVisible: false,
       text: "",
       level: 0,
       source: null,
@@ -533,10 +570,11 @@ describe("speech overlay state", () => {
 
     startSpeechSession({ source: "mic" });
     await settle();
-    engine().onLevel?.({ level: 0.5 });
+    engine().onLevel?.({ level: 0.5, db: -28 });
     cancelSpeechSession();
     expect(getSpeechOverlayState()).toStrictEqual({
       phase: "idle",
+      cardVisible: false,
       text: "",
       level: 0,
       source: null,
@@ -549,7 +587,7 @@ describe("speech overlay state", () => {
     const dismissSpy = vi.spyOn(Keyboard, "dismiss").mockImplementation(() => {});
     try {
       createBox("", 0);
-      startSpeechSession({ source: "y" });
+      startSpeechSession({ source: "mic" });
       expect(dismissSpy).toHaveBeenCalledTimes(1);
       expect(Haptics.impactAsync).not.toHaveBeenCalled();
 
@@ -561,6 +599,71 @@ describe("speech overlay state", () => {
       expect(Haptics.impactAsync).toHaveBeenCalledTimes(2);
       expect(Haptics.impactAsync).toHaveBeenNthCalledWith(2, Haptics.ImpactFeedbackStyle.Light);
     } finally {
+      dismissSpy.mockRestore();
+    }
+  });
+
+  it("defers haptic and keyboard dismiss during provisional Y press, suppresses errors on short tap, and confirms at 350ms", async () => {
+    Platform.OS = "android";
+    const dismissSpy = vi.spyOn(Keyboard, "dismiss").mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.useFakeTimers();
+    try {
+      const box = createBox("", 0);
+
+      // Case 1: short release (< 150ms) when native fails immediately stays completely silent.
+      mocks.startResult = false;
+      startSpeechSession({ source: "y", provisional: true });
+      expect(dismissSpy).not.toHaveBeenCalled();
+      expect(Haptics.impactAsync).not.toHaveBeenCalled();
+      await settle();
+      vi.advanceTimersByTime(100);
+      expect(getSpeechOverlayState().cardVisible).toBe(false);
+      expect(getSpeechOverlayState().phase).toBe("provisional");
+      cancelSpeechSession();
+      expect(getSpeechOverlayState().phase).toBe("idle");
+      expect(box.errors).toStrictEqual([]);
+      expect(Haptics.impactAsync).not.toHaveBeenCalled();
+
+      // Case 2: native fails early (missing-key) while held past 350ms -> surfaces on confirm without haptic.
+      mocks.startResult = true;
+      startSpeechSession({ source: "y", provisional: true });
+      await settle();
+      engine().onError({ code: "missing-key" });
+      engine().onEnd();
+      expect(box.errors).toStrictEqual([]);
+      vi.advanceTimersByTime(SPEECH_CARD_REVEAL_DELAY_MS);
+      expect(getSpeechOverlayState().cardVisible).toBe(true);
+      expect(getSpeechOverlayState().phase).toBe("provisional");
+      vi.advanceTimersByTime(200);
+      confirmSpeechSession();
+      expect(getSpeechOverlayState().phase).toBe("error");
+      expect(getSpeechOverlayState().errorCode).toBe("missing-key");
+      expect(box.errors).toStrictEqual(["missing-key"]);
+      expect(Haptics.impactAsync).not.toHaveBeenCalled();
+      clearSpeechOverlayError();
+
+      // Case 3: successful provisional hold reveals card at 150ms, plays haptic and dismisses keyboard on confirm.
+      startSpeechSession({ source: "y", provisional: true });
+      await settle();
+      expect(dismissSpy).not.toHaveBeenCalled();
+      expect(Haptics.impactAsync).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(SPEECH_CARD_REVEAL_DELAY_MS);
+      expect(getSpeechOverlayState().cardVisible).toBe(true);
+      vi.advanceTimersByTime(200);
+      confirmSpeechSession();
+      expect(dismissSpy).toHaveBeenCalledTimes(1);
+      expect(Haptics.impactAsync).toHaveBeenCalledTimes(1);
+      expect(Haptics.impactAsync).toHaveBeenNthCalledWith(1, Haptics.ImpactFeedbackStyle.Heavy);
+      expect(getSpeechOverlayState().phase).toBe("listening");
+      expect(
+        logSpy.mock.calls.some(
+          ([msg]) => typeof msg === "string" && msg.includes("speech timing event=card-visible"),
+        ),
+      ).toBe(true);
+    } finally {
+      vi.useRealTimers();
+      logSpy.mockRestore();
       dismissSpy.mockRestore();
     }
   });

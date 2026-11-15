@@ -13,6 +13,8 @@ import type { GamepadKeyEvent, SpeechHandlers } from "../native-contract";
 const mocks = vi.hoisted(() => ({
   handlers: null as SpeechHandlers | null,
   startResult: true,
+  deferStart: false,
+  resolveStart: null as ((started: boolean) => void) | null,
   toastError: vi.fn(),
   translate: (key: string) => key,
 }));
@@ -21,6 +23,7 @@ vi.mock("react-native-reanimated", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   useAnimatedStyle: (factory: () => unknown) => factory(),
   useFrameCallback: () => ({ setActive: () => {}, isActive: false, callbackId: 0 }),
+  withTiming: <T,>(toValue: T) => toValue,
 }));
 
 vi.mock("react-i18next", async (importOriginal) => ({
@@ -58,7 +61,14 @@ vi.mock("../native", async (importOriginal) => ({
       mocks.handlers = null;
     };
   },
-  startSpeech: () => Promise.resolve(mocks.startResult),
+  startSpeech: () => {
+    if (mocks.deferStart) {
+      return new Promise<boolean>((resolve) => {
+        mocks.resolveStart = resolve;
+      });
+    }
+    return Promise.resolve(mocks.startResult);
+  },
   stopSpeech: vi.fn(),
   cancelSpeech: vi.fn(),
 }));
@@ -67,11 +77,13 @@ import {
   BOTTOM_SURFACE_PORTAL_HOST,
   FloatingPanelPortalHost,
 } from "@/components/ui/floating-panel-portal";
+import { OVERLAY_SHOW_DELAY_MS } from "./bottom-voice-overlay-model";
 import { setBottomUpperAreaHeight } from "./bottom-speech-layout";
 import { BottomVoiceOverlay } from "./bottom-voice-overlay";
 import {
   cancelSpeechSession,
   clearSpeechOverlayError,
+  confirmSpeechSession,
   getSpeechOverlayState,
   registerSpeechSink,
   startSpeechSession,
@@ -179,26 +191,36 @@ afterEach(() => {
   thorFocus.reset();
   latestSpeech = null;
   mocks.startResult = true;
+  mocks.deferStart = false;
+  mocks.resolveStart = null;
   mocks.toastError.mockClear();
 });
 
 describe("BottomVoiceOverlay", () => {
-  it("renders nothing while idle and portals non-interactive content into BOTTOM_PORTAL_HOST", async () => {
+  it("pre-mounts the hidden Skia canvas on mount and reveals the same canvas into BOTTOM_PORTAL_HOST", async () => {
+    vi.useFakeTimers();
     registerBox();
     renderOverlay();
-    expect(screen.queryByTestId("bottom-voice-overlay")).toBeNull();
+
+    const portalContainer = screen.getByTestId("portal-container");
+    const overlay = screen.getByTestId("bottom-voice-overlay");
+    const preMountedCanvas = screen.getByTestId("bottom-voice-overlay-canvas");
+    expect(portalContainer.contains(overlay)).toBe(true);
+    expect(getComputedStyle(overlay).opacity).toBe("0");
+    expect(screen.queryByTestId("bottom-voice-overlay-hint")).toBeNull();
 
     await act(async () => {
       setBottomUpperAreaHeight(328);
       startSpeechSession({ source: "y" });
       await settlePromises();
+      vi.advanceTimersByTime(OVERLAY_SHOW_DELAY_MS);
     });
 
-    const portalContainer = screen.getByTestId("portal-container");
-    const overlay = screen.getByTestId("bottom-voice-overlay");
     const card = screen.getByTestId("bottom-voice-overlay-card");
     const canvas = screen.getByTestId("bottom-voice-overlay-canvas");
-    expect(portalContainer.contains(overlay)).toBe(true);
+    // Pre-mounted Skia canvas instance is reused on press rather than created lazily.
+    expect(canvas).toBe(preMountedCanvas);
+    expect(getComputedStyle(overlay).opacity).toBe("1");
     expect(overlay.getAttribute("style")).toContain("height: 328px");
     expect(overlay.getAttribute("style")).toContain("padding: 12px 12px 12px 12px");
     expect(getComputedStyle(overlay).pointerEvents).toBe("none");
@@ -222,13 +244,55 @@ describe("BottomVoiceOverlay", () => {
     );
   });
 
+  it("keeps the card hidden when released within 150ms, shows at 150ms without native ack, and switches to error on failure", async () => {
+    vi.useFakeTimers();
+    registerBox();
+    renderOverlay();
+
+    // Case 1: release < 150 ms never displays the card.
+    await act(async () => {
+      startSpeechSession({ source: "y", provisional: true });
+      vi.advanceTimersByTime(100);
+    });
+    expect(getComputedStyle(screen.getByTestId("bottom-voice-overlay")).opacity).toBe("0");
+    expect(screen.queryByTestId("bottom-voice-overlay-hint")).toBeNull();
+
+    await act(async () => {
+      cancelSpeechSession();
+      vi.advanceTimersByTime(200);
+    });
+    expect(getComputedStyle(screen.getByTestId("bottom-voice-overlay")).opacity).toBe("0");
+    expect(screen.queryByTestId("bottom-voice-overlay-hint")).toBeNull();
+
+    // Case 2: slow native start still reveals the card at 150 ms, then flips to error if start fails.
+    mocks.deferStart = true;
+    await act(async () => {
+      startSpeechSession({ source: "mic" });
+      vi.advanceTimersByTime(OVERLAY_SHOW_DELAY_MS);
+    });
+    expect(getComputedStyle(screen.getByTestId("bottom-voice-overlay")).opacity).toBe("1");
+    expect(screen.getByTestId("bottom-voice-overlay-hint").textContent).toBe(
+      "message.speech.releaseHoldToFinish",
+    );
+
+    await act(async () => {
+      mocks.resolveStart?.(false);
+      await settlePromises();
+    });
+    expect(screen.getByTestId("bottom-voice-overlay-error").textContent).toBe(
+      "message.speech.unavailable",
+    );
+  });
+
   it("writes streamed partials only to the composer sink and never shows transcript text in the card", async () => {
+    vi.useFakeTimers();
     const box = registerBox();
     renderOverlay();
 
     await act(async () => {
       startSpeechSession({ source: "y" });
       await settlePromises();
+      vi.advanceTimersByTime(OVERLAY_SHOW_DELAY_MS);
     });
 
     await act(async () => {
@@ -249,6 +313,7 @@ describe("BottomVoiceOverlay", () => {
     await act(async () => {
       startSpeechSession({ source: "mic" });
       await settlePromises();
+      vi.advanceTimersByTime(OVERLAY_SHOW_DELAY_MS);
     });
 
     expect(screen.getByTestId("bottom-voice-overlay-hint").textContent).toBe(
@@ -257,7 +322,7 @@ describe("BottomVoiceOverlay", () => {
 
     const longText = `${"前面内容".repeat(25)}末尾关键字`;
     await act(async () => {
-      engine().onLevel?.({ level: 0.72 });
+      engine().onLevel?.({ level: 0.72, db: -24 });
       engine().onPartial({ text: longText });
     });
 
@@ -275,13 +340,15 @@ describe("BottomVoiceOverlay", () => {
     await act(async () => {
       engine().onEnd();
     });
-    // Still fading out before 180ms elapses, then unmounts cleanly.
-    expect(screen.queryByTestId("bottom-voice-overlay")).not.toBeNull();
+    // Still holding exit frame content before 180ms elapses, then clears back to hidden pre-mount.
+    expect(screen.queryByTestId("bottom-voice-overlay-hint")).not.toBeNull();
 
     await act(async () => {
       vi.advanceTimersByTime(190);
     });
-    expect(screen.queryByTestId("bottom-voice-overlay")).toBeNull();
+    expect(screen.queryByTestId("bottom-voice-overlay-hint")).toBeNull();
+    expect(getComputedStyle(screen.getByTestId("bottom-voice-overlay")).opacity).toBe("0");
+    expect(screen.queryByTestId("bottom-voice-overlay-canvas")).not.toBeNull();
   });
 
   it("holds error message for ~2s then fades out and clears session error", async () => {
@@ -309,7 +376,8 @@ describe("BottomVoiceOverlay", () => {
     await act(async () => {
       vi.advanceTimersByTime(300);
     });
-    expect(screen.queryByTestId("bottom-voice-overlay")).toBeNull();
+    expect(screen.queryByTestId("bottom-voice-overlay-error")).toBeNull();
+    expect(getComputedStyle(screen.getByTestId("bottom-voice-overlay")).opacity).toBe("0");
     expect(getSpeechOverlayState().phase).toBe("idle");
   });
 
@@ -381,7 +449,10 @@ describe("BottomVoiceOverlay", () => {
     const stopSpy = vi.fn(stopSpeechSession);
     const hold = createYHold({
       speech: {
-        start: () => startSpeechSession({ allowCurrentApproval: true, source: "y" }),
+        start: () =>
+          startSpeechSession({ allowCurrentApproval: true, source: "y", provisional: true }),
+        confirm: confirmSpeechSession,
+        cancel: cancelSpeechSession,
         stop: stopSpy,
       },
       readContext: () => keyContext(),

@@ -149,6 +149,8 @@ export interface SpeechStartOptions {
   locale?: string;
   /** Identifies the push-to-talk surface for native lifecycle diagnostics. */
   scope?: "bottom" | "composer";
+  /** Trigger input source so native aligns timing metrics to press-down when triggered by Y. */
+  source?: "y" | "mic";
 }
 
 /** What the engine has heard so far. It replaces the previous partial, it does not extend it. */
@@ -159,6 +161,8 @@ export interface SpeechPartialEvent {
 /** Normalized live microphone loudness in `[0, 1]`, emitted only while recording. */
 export interface SpeechLevelEvent {
   level: number;
+  /** Unclipped frame loudness in dBFS (`[-96, 0]`), when supplied by native. */
+  db?: number;
 }
 
 /** The session's final words. They replace the partial results of the same session. */
