@@ -138,7 +138,7 @@ class LingCaptureSessionTest {
     assertTrue(emitted.isEmpty())
   }
 
-  @Test fun `fallback emits whole session when segments=0 and discarded>0`() {
+  @Test fun `fallback emits whole session when segments is 0 and discarded above 0`() {
     // Two constant -46 dBFS tones separated by > 0.6 s pause -> Segmenter rejects both via isSteady
     // (`segments = 0`, `discarded = 2`), triggering whole-session fallback.
     val steadyAmp = 230.0

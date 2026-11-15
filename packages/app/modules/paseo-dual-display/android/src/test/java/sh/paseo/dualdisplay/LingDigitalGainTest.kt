@@ -62,7 +62,7 @@ class LingDigitalGainTest {
     assertTrue("expected pause noise to return near -57 dBFS, got $pauseOutDb", pauseOutDb < -54.0)
   }
 
-  @Test fun `gain enforces +24 dB ceiling and 0 dB floor on loud speech`() {
+  @Test fun `gain enforces 24 dB ceiling and 0 dB floor on loud speech`() {
     // Whisper (-53 dBFS over -65 dBFS floor): target -26 needs +27 dB -> capped at +24 dB.
     val whisperGain = DigitalGainProcessor()
     val floor = sineFrame(-65.0, freqHz = 95.0)
