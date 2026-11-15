@@ -15,7 +15,13 @@ import React, {
   useState,
   useSyncExternalStore,
 } from "react";
-import { type LayoutChangeEvent, Text, useWindowDimensions, View } from "react-native";
+import {
+  type LayoutChangeEvent,
+  StyleSheet as RNStyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
@@ -106,6 +112,15 @@ function useBottomVoiceUpperAreaHeight(): number | null {
   );
 }
 
+const IDLE_DISPLAY_STATE: SpeechOverlayState = {
+  phase: "idle",
+  cardVisible: false,
+  source: null,
+  errorCode: null,
+  text: "",
+  level: 0,
+};
+
 export function BottomVoiceOverlay() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -114,17 +129,18 @@ export function BottomVoiceOverlay() {
   const rawState = useSpeechVisualState();
   const liveLevelSV = useSharedValue(getSpeechOverlayState().level);
 
+  const initialShowing = rawState.cardVisible && rawState.phase !== "idle";
   const [displayState, setDisplayState] = useState<SpeechOverlayState>(rawState);
-  const [mounted, setMounted] = useState(rawState.phase !== "idle");
-  const [visible, setVisible] = useState(rawState.phase !== "idle");
+  const [showing, setShowing] = useState(initialShowing);
+  const [visible, setVisible] = useState(initialShowing);
   const [measuredCardSize, setMeasuredCardSize] = useState<{
     width: number;
     height: number;
   } | null>(null);
 
-  const opacity = useSharedValue(rawState.phase === "idle" ? 0 : 1);
-  const mountedRef = useRef(mounted);
-  mountedRef.current = mounted;
+  const opacity = useSharedValue(initialShowing ? 1 : 0);
+  const showingRef = useRef(showing);
+  showingRef.current = showing;
   const exitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const errorHoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -152,9 +168,14 @@ export function BottomVoiceOverlay() {
   useEffect(() => {
     clearTimers();
 
-    if (rawState.phase === "listening" || rawState.phase === "processing") {
+    if (
+      rawState.cardVisible &&
+      (rawState.phase === "provisional" ||
+        rawState.phase === "listening" ||
+        rawState.phase === "processing")
+    ) {
       setDisplayState(rawState);
-      setMounted(true);
+      setShowing(true);
       setVisible(true);
       opacity.value = withTiming(1, { duration: OVERLAY_ENTER_DURATION_MS });
       return clearTimers;
@@ -162,7 +183,7 @@ export function BottomVoiceOverlay() {
 
     if (rawState.phase === "error") {
       setDisplayState(rawState);
-      setMounted(true);
+      setShowing(true);
       setVisible(true);
       opacity.value = withTiming(1, { duration: OVERLAY_ENTER_DURATION_MS });
       errorHoldTimerRef.current = setTimeout(() => {
@@ -171,29 +192,27 @@ export function BottomVoiceOverlay() {
         opacity.value = withTiming(0, { duration: OVERLAY_EXIT_DURATION_MS });
         exitTimerRef.current = setTimeout(() => {
           exitTimerRef.current = null;
-          setMounted(false);
-          setDisplayState({
-            phase: "idle",
-            cardVisible: false,
-            source: null,
-            errorCode: null,
-            text: "",
-            level: 0,
-          });
+          setShowing(false);
+          setDisplayState(IDLE_DISPLAY_STATE);
           clearSpeechOverlayError();
         }, OVERLAY_EXIT_DURATION_MS);
       }, OVERLAY_ERROR_HOLD_MS);
       return clearTimers;
     }
 
-    if (!mountedRef.current) return clearTimers;
+    if (!showingRef.current) {
+      // Short press (< 150 ms) or initial idle: keep pre-mounted canvas hidden with zero flash.
+      setVisible(false);
+      opacity.value = 0;
+      return clearTimers;
+    }
 
     setVisible(false);
     opacity.value = withTiming(0, { duration: OVERLAY_EXIT_DURATION_MS });
     exitTimerRef.current = setTimeout(() => {
       exitTimerRef.current = null;
-      setMounted(false);
-      setDisplayState(rawState);
+      setShowing(false);
+      setDisplayState(IDLE_DISPLAY_STATE);
     }, OVERLAY_EXIT_DURATION_MS);
     return clearTimers;
   }, [rawState, clearTimers, opacity]);
@@ -233,28 +252,35 @@ export function BottomVoiceOverlay() {
     [insets.top, insets.left, insets.right, upperAreaHeight],
   );
   const frameStyle = useMemo(
-    () => [styles.frame, frameBoundsStyle, animatedFrameStyle],
+    () => [frameStyles.frame, frameBoundsStyle, animatedFrameStyle],
     [frameBoundsStyle, animatedFrameStyle],
   );
 
-  const content = mounted ? resolveVoiceOverlayContent(displayState) : null;
-  if (!mounted || !content) return null;
+  // Pre-mount the Skia canvas at lower-screen initialization and toggle fade/RAF only, never tearing
+  // down or re-creating GPU surfaces on press-down.
+  const content = showing ? resolveVoiceOverlayContent(displayState) : null;
 
   return (
     <Portal hostName={BOTTOM_SURFACE_PORTAL_HOST}>
-      <Animated.View pointerEvents="none" style={frameStyle} testID="bottom-voice-overlay">
+      <Animated.View
+        pointerEvents="none"
+        style={frameStyle}
+        testID="bottom-voice-overlay"
+        accessibilityElementsHidden={!showing}
+        importantForAccessibility={showing ? "no" : "no-hide-descendants"}
+      >
         {/* Read `styles.card` directly at render time; never cache in `useMemo` while idle. */}
         <View style={styles.card} testID="bottom-voice-overlay-card" onLayout={handleCardLayout}>
           <ThemedVoiceCardCanvas
             width={canvasWidth}
             height={canvasHeight}
-            glowMode={content.glowMode}
-            waveMode={content.waveMode}
+            glowMode={content?.glowMode ?? "reactive"}
+            waveMode={content?.waveMode ?? "scrolling"}
             liveLevel={liveLevelSV}
             visible={visible}
           />
           <View style={styles.hintSlot}>
-            {content.errorMessageKey ? (
+            {content?.errorMessageKey ? (
               <>
                 <ThemedCircleAlert
                   size={ICON_SIZE.md}
@@ -272,10 +298,11 @@ export function BottomVoiceOverlay() {
               </>
             ) : (
               <>
-                {displayState.phase === "listening" ? (
+                {content &&
+                (displayState.phase === "listening" || displayState.phase === "provisional") ? (
                   <ThemedMic size={ICON_SIZE.sm} uniProps={mutedIconMapping} />
                 ) : null}
-                {content.hintKey ? (
+                {content?.hintKey ? (
                   <Text
                     style={styles.hintText}
                     numberOfLines={1}
@@ -293,7 +320,7 @@ export function BottomVoiceOverlay() {
   );
 }
 
-const styles = StyleSheet.create((theme) => ({
+const frameStyles = RNStyleSheet.create({
   frame: {
     position: "absolute",
     top: 0,
@@ -302,6 +329,9 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: "center",
     justifyContent: "center",
   },
+});
+
+const styles = StyleSheet.create((theme) => ({
   card: {
     flex: 1,
     width: "100%",
