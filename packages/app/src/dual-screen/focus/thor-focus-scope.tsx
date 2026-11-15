@@ -52,6 +52,10 @@ export interface ThorFocusableOptions {
   radius?: number;
   /** `pill` for a control drawn as a pill: the ring takes the same full corners (card R1-04). */
   shape?: ThorFocusShape;
+  /** Whether the ring also paints the translucent `interactionHighlight` fill (defaults to `true`). */
+  highlight?: boolean;
+  /** Optional ring border width override; omitted uses `THOR_BOTTOM.focusRingWidth`. */
+  ringWidth?: number;
   /**
    * The band's first stop (UX-v2 card S-12): where the cross lands when it enters the band or when
    * its page comes back. Only one element per band should set it.
@@ -103,6 +107,8 @@ export function useThorFocusRegistration(options: ThorFocusableOptions): {
     enabled = options.enabled !== false,
   } = options;
   const shape = options.shape ?? "rect";
+  const highlight = options.highlight !== false;
+  const ringWidth = options.ringWidth;
   const preferred = options.preferred === true;
   const ringLayer = options.ringLayer ?? null;
   /** Whether the element has its own "open on top" as of this render (P2-30). */
@@ -123,6 +129,8 @@ export function useThorFocusRegistration(options: ThorFocusableOptions): {
       initial,
       radius,
       shape,
+      highlight,
+      ringWidth,
       preferred,
       ringLayer,
       // Card R1-03: a disabled button is registered, so it keeps its geometry, but the cursor
@@ -140,7 +148,19 @@ export function useThorFocusRegistration(options: ThorFocusableOptions): {
       scrollIntoView: (rect) => callbacksRef.current.scrollIntoView?.(rect),
     });
     return () => thorFocus.unregister(id);
-  }, [enabled, group, id, initial, preferred, radius, ringLayer, shape, trapId]);
+  }, [
+    enabled,
+    group,
+    highlight,
+    id,
+    initial,
+    preferred,
+    radius,
+    ringLayer,
+    ringWidth,
+    shape,
+    trapId,
+  ]);
 
   // A button that starts or stops being pressable is the same element: only its flag changes, so a
   // re-registration (which forgets the measured rect) is not what happens here.

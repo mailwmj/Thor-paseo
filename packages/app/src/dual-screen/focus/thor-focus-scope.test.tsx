@@ -292,6 +292,36 @@ describe("the focus cursor on the lower screen", () => {
     expect(cornerRadius(screen.getByTestId("thor-focus-ring-highlight"))).toBe("6px");
   });
 
+  it("omits the stacked highlight layer and uses a custom thin stroke when requested", () => {
+    function ThinPill({ id }: { id: string }) {
+      const { setRect } = useThorFocusRegistration({
+        id,
+        radius: 16,
+        shape: "pill",
+        highlight: false,
+        ringWidth: 1,
+      });
+      useEffect(() => {
+        setRect({ x: 12, y: 10, width: 80, height: 32 });
+      }, [setRect]);
+      return <div data-testid={`pill-${id}`} />;
+    }
+
+    render(
+      <ThorFocusScope root>
+        <ThorFocusScope group="content" initialFocusId="tab-pill">
+          <ThinPill id="tab-pill" />
+        </ThorFocusScope>
+      </ThorFocusScope>,
+    );
+
+    act(() => thorFocus.move("down"));
+    const ring = screen.getByTestId("thor-focus-ring");
+    expect(screen.queryByTestId("thor-focus-ring-highlight")).toBeNull();
+    expect(cornerRadius(ring)).toBe("9999px");
+    expect(ring.style.getPropertyValue("border-top-width")).toBe("1px");
+  });
+
   it("shows the ring again after coming back from a subpage (screenshot 28b)", () => {
     const { rerender } = render(<PagedScreen page="more" onSelect={noop} />);
 

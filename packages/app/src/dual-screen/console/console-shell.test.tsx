@@ -133,6 +133,8 @@ vi.stubGlobal("React", React);
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
 import { THOR_BOTTOM } from "../shared/thor-ui";
+import { thorFocus } from "../focus/focus-store";
+import { ThorFocusScope } from "../focus/thor-focus-scope";
 import { ConsoleTabBar } from "./console-tabbar";
 import { HomeReminderRow } from "./home-reminder-row";
 import { ConsoleShell } from "./console-shell";
@@ -492,6 +494,164 @@ describe("ConsoleTabBar", () => {
 
     expect(useConsoleTabStore.getState().conversation).toBeNull();
     expect(useConsoleTabStore.getState().newAgentPicker).toBe(true);
+  });
+
+  it("keeps 44dp touch targets while rendering a shorter 32dp surface3 pill for the selected tab", () => {
+    act(() => {
+      root?.render(<ConsoleTabBar alertCount={19} />);
+    });
+
+    const inputTouch = container?.querySelector<HTMLElement>('[data-testid="console-tab-input"]');
+    const inputPill = container?.querySelector<HTMLElement>(
+      '[data-testid="console-tab-input-pill"]',
+    );
+    const projectsTouch = container?.querySelector<HTMLElement>(
+      '[data-testid="console-tab-projects"]',
+    );
+    const projectsPill = container?.querySelector<HTMLElement>(
+      '[data-testid="console-tab-projects-pill"]',
+    );
+    expect(inputTouch).not.toBeNull();
+    expect(inputPill).not.toBeNull();
+    expect(projectsTouch).not.toBeNull();
+    expect(projectsPill).not.toBeNull();
+
+    // Outer touch targets stay at 44dp without a bright fill.
+    expect(parseFloat(inputTouch!.style.height)).toBe(THOR_BOTTOM.tabSegmentHeight);
+    expect(parseFloat(projectsTouch!.style.height)).toBe(THOR_BOTTOM.tabSegmentHeight);
+    expect(inputTouch!.style.backgroundColor).toBe("");
+    expect(projectsTouch!.style.backgroundColor).toBe("");
+
+    // Inner pill shrinks to 32dp high and 8dp horizontal padding, filled with surface3 + foreground
+    // while keeping the "19" alert badge centered inside the 32dp height.
+    expect(parseFloat(inputPill!.style.height)).toBe(THOR_BOTTOM.tabSelectedHeight);
+    expect(parseFloat(inputPill!.style.paddingLeft)).toBe(THOR_BOTTOM.tabSelectedPaddingHorizontal);
+    expect(parseFloat(inputPill!.style.paddingRight)).toBe(
+      THOR_BOTTOM.tabSelectedPaddingHorizontal,
+    );
+    expect(inputPill!.style.borderTopLeftRadius).toBe("9999px");
+    expect(inputPill!.style.alignItems).toBe("center");
+    expect(inputPill!.textContent).toContain("19");
+    expect(inputPill!.style.backgroundColor).toBe("rgb(228, 228, 231)");
+
+    // Label colors match Upstream SegmentedControl tokens (`foreground` vs `foregroundMuted`), never accent.
+    const selectedLabel = Array.from(inputPill!.querySelectorAll<HTMLElement>("*")).find(
+      (el) => el.textContent === "输入",
+    );
+    const unselectedLabel = Array.from(projectsPill!.querySelectorAll<HTMLElement>("*")).find(
+      (el) => el.textContent === "项目",
+    );
+    expect(selectedLabel?.style.color).toBe("rgb(17, 17, 17)");
+    expect(unselectedLabel?.style.color).toBe("rgb(102, 102, 102)");
+    expect(projectsPill!.style.backgroundColor).toBe("");
+    expect(parseFloat(projectsPill!.style.height)).toBe(THOR_BOTTOM.tabSelectedHeight);
+  });
+
+  it("targets focus measurement and thin highlight-free ring on the 32dp inner pill", async () => {
+    const observed: { target: Element; callback: ResizeObserverCallback }[] = [];
+    let active = true;
+    const originalResizeObserver = globalThis.ResizeObserver;
+    class MockResizeObserver implements ResizeObserver {
+      private callback: ResizeObserverCallback;
+      constructor(callback: ResizeObserverCallback) {
+        this.callback = callback;
+      }
+      observe(target: Element) {
+        if (active) observed.push({ target, callback: this.callback });
+      }
+      unobserve() {}
+      disconnect() {}
+    }
+    globalThis.ResizeObserver = MockResizeObserver;
+    thorFocus.reset();
+
+    try {
+      await act(async () => {
+        root?.render(
+          <ThorFocusScope root>
+            <ThorFocusScope group="tabbar">
+              <ConsoleTabBar alertCount={19} />
+            </ThorFocusScope>
+          </ThorFocusScope>,
+        );
+      });
+
+      const inputTouch = container?.querySelector<HTMLElement>('[data-testid="console-tab-input"]');
+      const inputPill = container?.querySelector<HTMLElement>(
+        '[data-testid="console-tab-input-pill"]',
+      );
+      expect(inputTouch).not.toBeNull();
+      expect(inputPill).not.toBeNull();
+
+      // Only the visible inner pill registers a layout observer for focus measurement, not the 44dp touch box.
+      const observedTargets = observed.map((entry) => entry.target);
+      expect(observedTargets).toContain(inputPill);
+      expect(observedTargets).not.toContain(inputTouch);
+
+      inputPill!.getBoundingClientRect = () =>
+        ({
+          x: 12,
+          y: 10,
+          left: 12,
+          top: 10,
+          width: 72,
+          height: THOR_BOTTOM.tabSelectedHeight,
+          right: 84,
+          bottom: 10 + THOR_BOTTOM.tabSelectedHeight,
+          toJSON: () => ({}),
+        }) as DOMRect;
+      inputTouch!.getBoundingClientRect = () =>
+        ({
+          x: 12,
+          y: 4,
+          left: 12,
+          top: 4,
+          width: 72,
+          height: THOR_BOTTOM.tabSegmentHeight,
+          right: 84,
+          bottom: 4 + THOR_BOTTOM.tabSegmentHeight,
+          toJSON: () => ({}),
+        }) as DOMRect;
+
+      const pillObserver = observed.find((entry) => entry.target === inputPill)!;
+      await act(async () => {
+        pillObserver.callback(
+          [{ target: inputPill! } as unknown as ResizeObserverEntry],
+          pillObserver as unknown as ResizeObserver,
+        );
+      });
+
+      // Moving focus onto the tabbar shows a thin stroke following the 32dp pill without an extra highlight layer.
+      await act(async () => {
+        thorFocus.move("down");
+        // Let `ThorFocusRingLayer`'s `measureRectUntilSettled` RAF settle inside act.
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+      const snapshot = thorFocus.getSnapshot();
+      expect(snapshot.focusedId).toBe("console-tab-focus-input");
+      expect(snapshot.ring?.rect.height).toBe(THOR_BOTTOM.tabSelectedHeight);
+      expect(snapshot.ring?.radius).toBe(THOR_BOTTOM.tabSelectedHeight / 2);
+      expect(snapshot.ring?.shape).toBe("pill");
+      expect(snapshot.ring?.highlight).toBe(false);
+      expect(snapshot.ring?.ringWidth).toBe(THOR_BOTTOM.tabFocusRingWidth);
+
+      const ring = container?.querySelector<HTMLElement>('[data-testid="thor-focus-ring"]');
+      expect(ring).not.toBeNull();
+      expect(container?.querySelector('[data-testid="thor-focus-ring-highlight"]')).toBeNull();
+      expect(parseFloat(ring!.style.height)).toBe(
+        THOR_BOTTOM.tabSelectedHeight + THOR_BOTTOM.focusRingOffset * 2,
+      );
+      expect(parseFloat(ring!.style.width)).toBe(72 + THOR_BOTTOM.focusRingOffset * 2);
+      expect(ring!.style.getPropertyValue("border-top-width")).toBe(
+        `${THOR_BOTTOM.tabFocusRingWidth}px`,
+      );
+      expect(ring!.style.borderTopLeftRadius).toBe("9999px");
+    } finally {
+      active = false;
+      observed.length = 0;
+      thorFocus.reset();
+      globalThis.ResizeObserver = originalResizeObserver;
+    }
   });
 });
 
