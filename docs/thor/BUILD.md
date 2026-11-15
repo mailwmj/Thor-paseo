@@ -4,13 +4,13 @@
 
 ## 工具链
 
-在 Windows PowerShell 5.1 中运行，脚本按 5.1 写，不需要 PowerShell 7。先加载仓库工具链：
+在 Windows PowerShell 7 中运行，不要另起 Windows PowerShell 5.1。先加载仓库工具链：
 
 ```powershell
 . .\scripts\thor\env.ps1
 ```
 
-该脚本通过 mise 选择仓库所需的 Java、Android SDK、Gradle、Node 和 adb。新 PowerShell 会话重新执行一次。用 `adb.ps1` 和 `gradle.ps1` 运行设备及 Gradle 命令，不要依赖机器上的其他版本。在 bash 里工作时，用 `mise env` 导出同一套工具链，再直接跑脚本里的同等命令（例如 `npm run build:apk:arm64`）。
+该脚本通过 mise 选择仓库所需的 Java、Android SDK、Gradle、Node 和 adb。新 PowerShell 会话重新执行一次。用 `adb.ps1` 和 `gradle.ps1` 运行设备及 Gradle 命令，不要依赖机器上的其他版本。没有 PowerShell 7 的会话在 bash 里工作，用 `mise env` 导出同一套工具链，再直接跑脚本里的同等命令（例如 `npm run build:apk:arm64`）。
 
 ## 构建 APK
 
