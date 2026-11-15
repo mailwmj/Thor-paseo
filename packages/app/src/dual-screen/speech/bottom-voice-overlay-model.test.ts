@@ -21,6 +21,7 @@ import type { SpeechOverlayState } from "./speech-session";
 function state(overrides: Partial<SpeechOverlayState> = {}): SpeechOverlayState {
   return {
     phase: "idle",
+    cardVisible: true,
     text: "",
     level: 0,
     source: "y",

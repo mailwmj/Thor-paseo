@@ -73,6 +73,7 @@ function getVisualOverlaySnapshot(): SpeechOverlayState {
   if (
     cachedVisualState &&
     cachedVisualState.phase === next.phase &&
+    cachedVisualState.cardVisible === next.cardVisible &&
     cachedVisualState.source === next.source &&
     cachedVisualState.errorCode === next.errorCode
   ) {
@@ -80,6 +81,7 @@ function getVisualOverlaySnapshot(): SpeechOverlayState {
   }
   cachedVisualState = {
     phase: next.phase,
+    cardVisible: next.cardVisible,
     source: next.source,
     errorCode: next.errorCode,
     text: "",
@@ -172,6 +174,7 @@ export function BottomVoiceOverlay() {
           setMounted(false);
           setDisplayState({
             phase: "idle",
+            cardVisible: false,
             source: null,
             errorCode: null,
             text: "",
