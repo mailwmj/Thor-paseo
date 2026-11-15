@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { hostProjectFromRoute } from "@/projects/host-project-model";
-import { createMultiplicityWorkspace } from "./create-workspace-with-agent";
+import { createMultiplicityWorkspace, runCreateChatAgent } from "./create-workspace-with-agent";
 
 describe("createMultiplicityWorkspace", () => {
   it("passes workspace and agent settings to the daemon and propagates errors", async () => {
@@ -51,5 +51,63 @@ describe("createMultiplicityWorkspace", () => {
         firstAgentContext: { prompt: "hello", attachments: [] },
       },
     ]);
+  });
+});
+
+describe("runCreateChatAgent", () => {
+  it("forwards the message and composer choices and keeps the draft when creation fails", async () => {
+    const failure = new Error("creation failed");
+    const requests: unknown[] = [];
+    const cleared: string[] = [];
+    const composerState = {
+      selectedProvider: "codex",
+      effectiveModeId: "plan",
+      effectiveModelId: "model",
+      effectiveThinkingOptionId: "high",
+      providerOptions: {},
+      metadata: {},
+    } as unknown as NonNullable<Parameters<typeof runCreateChatAgent>[0]["composerState"]>;
+    await expect(
+      runCreateChatAgent({
+        payload: { text: "hello", attachments: [], cwd: "/repo" },
+        composerState,
+        ensureWorkspace: async (request) => {
+          requests.push(request);
+          throw failure;
+        },
+        serverId: "host",
+        draftKey: "draft",
+        draftId: "draft",
+        draftContextScopeKey: null,
+        clearDraft: (lifecycle) => cleared.push(lifecycle),
+        supportsForgeSearch: false,
+        resolveClient: () => {
+          throw new Error("unexpected client");
+        },
+        isStillOnCreateScreen: () => true,
+        labels: { composerStateRequired: "composer required", selectModel: "model required" },
+      }),
+    ).rejects.toBe(failure);
+    expect(requests).toEqual([
+      expect.objectContaining({
+        cwd: "/repo",
+        prompt: "hello",
+        attachments: [],
+        withInitialAgent: true,
+        agent: expect.objectContaining({
+          config: {
+            provider: "codex",
+            cwd: "/repo",
+            modeId: "plan",
+            model: "model",
+            thinkingOptionId: "high",
+            providerOptions: {},
+          },
+          initialPrompt: "hello",
+          clientMessageId: "draft:initial-message",
+        }),
+      }),
+    ]);
+    expect(cleared).toEqual([]);
   });
 });
