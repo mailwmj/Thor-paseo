@@ -4,6 +4,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { PortalProvider } from "@gorhom/portal";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { darkMidnightTheme, darkTheme, lightTheme, type Theme } from "@/styles/theme";
+import { hexColorWithAlpha } from "@/utils/color";
 import type { SpeechHandlers } from "../native-contract";
 
 type AnyStyle = Record<string, unknown>;
@@ -80,7 +81,6 @@ const themeHarness = vi.hoisted(() => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    latestVolumeMeterProps: null as Record<string, unknown> | null,
     latestMicProps: null as Record<string, unknown> | null,
     latestAlertProps: null as Record<string, unknown> | null,
     handlers: null as SpeechHandlers | null,
@@ -143,23 +143,12 @@ vi.mock("react-native-unistyles", () => ({
 vi.mock("react-native-reanimated", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   useAnimatedStyle: (factory: () => unknown) => factory(),
+  useFrameCallback: () => ({ setActive: () => {}, isActive: false, callbackId: 0 }),
 }));
 
 vi.mock("react-i18next", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   useTranslation: () => ({ t: (key: string) => key }),
-}));
-
-vi.mock("@/components/volume-meter", () => ({
-  VolumeMeter: (props: Record<string, unknown>) => {
-    themeHarness.latestVolumeMeterProps = props;
-    return React.createElement("div", {
-      "data-testid": "mock-volume-meter",
-      "data-color": props.color,
-      "data-muted": String(props.isMuted),
-      "data-volume": String(props.volume),
-    });
-  },
 }));
 
 vi.mock("lucide-react-native", () => ({
@@ -221,7 +210,6 @@ describe("BottomVoiceOverlay theme reactivity", () => {
 
   beforeEach(() => {
     themeHarness.setTheme(lightTheme);
-    themeHarness.latestVolumeMeterProps = null;
     themeHarness.latestMicProps = null;
     themeHarness.latestAlertProps = null;
     unregister = registerSpeechSink(
@@ -271,14 +259,24 @@ describe("BottomVoiceOverlay theme reactivity", () => {
     );
     expect(getComputedStyle(card).borderTopWidth).toBe("1px");
 
-    const baseline = screen.getByTestId("bottom-voice-overlay-meter-baseline");
-    expect(getComputedStyle(baseline).backgroundColor).toBe(hexToRgbCss(darkTheme.colors.accent));
-    expect(themeHarness.latestVolumeMeterProps?.color).toBe(darkTheme.colors.accent);
-    expect(themeHarness.latestVolumeMeterProps?.isMuted).toBe(false);
+    const canvas = screen.getByTestId("bottom-voice-overlay-canvas");
+    const linear = canvas.querySelector('[data-skia="LinearGradient"]');
+    const radials = canvas.querySelectorAll('[data-skia="RadialGradient"]');
+    expect(linear?.getAttribute("data-colors")).toBe(
+      JSON.stringify([darkTheme.colors.accentBright, darkTheme.colors.accent]),
+    );
+    expect(radials[0]?.getAttribute("data-colors")).toBe(
+      JSON.stringify([
+        hexColorWithAlpha(darkTheme.colors.accentBright, 0.25),
+        hexColorWithAlpha(darkTheme.colors.accent, 0.16),
+        hexColorWithAlpha(darkTheme.colors.accent, 0.04),
+        hexColorWithAlpha(darkTheme.colors.accent, 0),
+      ]),
+    );
     expect(themeHarness.latestMicProps?.color).toBe(darkTheme.colors.foregroundMuted);
   });
 
-  it("uses accent when listening, muted foregroundMuted when processing, and statusDanger on error across themes", async () => {
+  it("tracks Skia radial glow, bar gradient, card surface, and error danger tokens across themes", async () => {
     themeHarness.setTheme(darkMidnightTheme);
 
     render(
@@ -294,34 +292,55 @@ describe("BottomVoiceOverlay theme reactivity", () => {
     });
 
     const card = screen.getByTestId("bottom-voice-overlay-card");
-    const baseline = screen.getByTestId("bottom-voice-overlay-meter-baseline");
+    const canvas = screen.getByTestId("bottom-voice-overlay-canvas");
     expect(getComputedStyle(card).backgroundColor).toBe(
       hexToRgbCss(darkMidnightTheme.colors.surface1),
     );
-    expect(themeHarness.latestVolumeMeterProps?.color).toBe(darkMidnightTheme.colors.accent);
-    expect(getComputedStyle(baseline).backgroundColor).toBe(
-      hexToRgbCss(darkMidnightTheme.colors.accent),
+    expect(canvas.querySelector('[data-skia="LinearGradient"]')?.getAttribute("data-colors")).toBe(
+      JSON.stringify([darkMidnightTheme.colors.accentBright, darkMidnightTheme.colors.accent]),
+    );
+    expect(
+      canvas.querySelectorAll('[data-skia="RadialGradient"]')[0]?.getAttribute("data-colors"),
+    ).toBe(
+      JSON.stringify([
+        hexColorWithAlpha(darkMidnightTheme.colors.accentBright, 0.25),
+        hexColorWithAlpha(darkMidnightTheme.colors.accent, 0.16),
+        hexColorWithAlpha(darkMidnightTheme.colors.accent, 0.04),
+        hexColorWithAlpha(darkMidnightTheme.colors.accent, 0),
+      ]),
     );
 
-    // Live theme switch to light while visible updates both surface and withUnistyles meter color.
+    // Live theme switch to light while visible updates surface, Skia glow alpha stops, and bar gradient.
     await act(async () => {
       themeHarness.setTheme(lightTheme);
     });
     expect(getComputedStyle(card).backgroundColor).toBe(hexToRgbCss(lightTheme.colors.surface1));
-    expect(themeHarness.latestVolumeMeterProps?.color).toBe(lightTheme.colors.accent);
+    expect(canvas.querySelector('[data-skia="LinearGradient"]')?.getAttribute("data-colors")).toBe(
+      JSON.stringify([lightTheme.colors.accentBright, lightTheme.colors.accent]),
+    );
+    expect(
+      canvas.querySelectorAll('[data-skia="RadialGradient"]')[0]?.getAttribute("data-colors"),
+    ).toBe(
+      JSON.stringify([
+        hexColorWithAlpha(lightTheme.colors.accentBright, 0.16),
+        hexColorWithAlpha(lightTheme.colors.accent, 0.08),
+        hexColorWithAlpha(lightTheme.colors.accent, 0.015),
+        hexColorWithAlpha(lightTheme.colors.accent, 0),
+      ]),
+    );
 
-    // Entering processing switches the meter and baseline to static foregroundMuted.
+    // Processing dims the accent glow while keeping theme-owned bar gradient and muted hint.
     await act(async () => {
       stopSpeechSession();
     });
-    expect(themeHarness.latestVolumeMeterProps?.color).toBe(lightTheme.colors.foregroundMuted);
-    expect(themeHarness.latestVolumeMeterProps?.isMuted).toBe(true);
-    expect(themeHarness.latestVolumeMeterProps?.volume).toBe(0);
-    expect(getComputedStyle(baseline).backgroundColor).toBe(
+    expect(screen.getByTestId("bottom-voice-overlay-hint").textContent).toBe(
+      "message.speech.recognizing",
+    );
+    expect(getComputedStyle(screen.getByTestId("bottom-voice-overlay-hint")).color).toBe(
       hexToRgbCss(lightTheme.colors.foregroundMuted),
     );
 
-    // Error state switches back to dark and verifies statusDanger on icon and error text.
+    // Error state switches back to dark and verifies statusDanger on icon, text, bar fill, and glow.
     await act(async () => {
       themeHarness.setTheme(darkTheme);
       themeHarness.handlers?.onError({ code: "no-speech" });
@@ -330,6 +349,18 @@ describe("BottomVoiceOverlay theme reactivity", () => {
     expect(themeHarness.latestAlertProps?.color).toBe(darkTheme.colors.statusDanger);
     expect(getComputedStyle(screen.getByTestId("bottom-voice-overlay-error")).color).toBe(
       hexToRgbCss(darkTheme.colors.statusDanger),
+    );
+    expect(canvas.querySelector('[data-skia="LinearGradient"]')?.getAttribute("data-colors")).toBe(
+      JSON.stringify([darkTheme.colors.statusDanger, darkTheme.colors.statusDanger]),
+    );
+    expect(
+      canvas.querySelectorAll('[data-skia="RadialGradient"]')[1]?.getAttribute("data-colors"),
+    ).toBe(
+      JSON.stringify([
+        hexColorWithAlpha(darkTheme.colors.statusDanger, 0.22),
+        hexColorWithAlpha(darkTheme.colors.statusDanger, 0.1),
+        hexColorWithAlpha(darkTheme.colors.statusDanger, 0),
+      ]),
     );
   });
 });

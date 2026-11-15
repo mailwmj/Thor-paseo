@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("react-native-reanimated", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   useAnimatedStyle: (factory: () => unknown) => factory(),
+  useFrameCallback: () => ({ setActive: () => {}, isActive: false, callbackId: 0 }),
 }));
 
 vi.mock("react-i18next", async (importOriginal) => ({
@@ -94,6 +95,7 @@ function registerBox() {
     (code) => mocks.toastError(code),
   );
   unregisters.push(unreg);
+  return { read: () => state };
 }
 
 function engine(): SpeechHandlers {
@@ -195,26 +197,33 @@ describe("BottomVoiceOverlay", () => {
     const portalContainer = screen.getByTestId("portal-container");
     const overlay = screen.getByTestId("bottom-voice-overlay");
     const card = screen.getByTestId("bottom-voice-overlay-card");
-    const transcriptSlot = screen.getByTestId("bottom-voice-overlay-transcript-slot");
+    const canvas = screen.getByTestId("bottom-voice-overlay-canvas");
     expect(portalContainer.contains(overlay)).toBe(true);
     expect(overlay.getAttribute("style")).toContain("height: 328px");
+    expect(overlay.getAttribute("style")).toContain("padding: 12px 12px 12px 12px");
     expect(getComputedStyle(overlay).pointerEvents).toBe("none");
     expect(getComputedStyle(overlay).backgroundColor).toBe("rgba(0, 0, 0, 0)");
-    expect(getComputedStyle(card).width).toBe("80%");
-    expect(getComputedStyle(card).borderTopLeftRadius).toBe("12px");
+    expect(getComputedStyle(card).width).toBe("100%");
+    expect(getComputedStyle(card).borderTopLeftRadius).toBe("24px");
     expect(getComputedStyle(card).borderTopWidth).toBe("1px");
-    expect(transcriptSlot.getAttribute("style")).toContain("height: 81px");
+    expect(screen.queryByTestId("bottom-voice-overlay-transcript-slot")).toBeNull();
     expect(screen.queryByTestId("bottom-voice-overlay-transcript")).toBeNull();
+    expect(screen.queryByTestId("bottom-voice-overlay-meter")).toBeNull();
     expect(thorFocus.hasTrap()).toBe(false);
-    expect(screen.getByTestId("bottom-voice-overlay-meter")).toBeTruthy();
-    expect(screen.getByTestId("bottom-voice-overlay-meter-baseline")).toBeTruthy();
+    expect(canvas.querySelectorAll('[data-skia="RadialGradient"]')).toHaveLength(2);
+    expect(canvas.querySelectorAll('[data-skia="LinearGradient"]')).toHaveLength(1);
+    const bars = canvas.querySelectorAll('[data-skia="RoundedRect"]');
+    expect(bars).toHaveLength(13);
+    expect(bars[0]?.getAttribute("data-width")).toBe("7");
+    expect(bars[0]?.getAttribute("data-height")).toBe("7");
+    expect(bars[0]?.getAttribute("data-r")).toBe("3.5");
     expect(screen.getByTestId("bottom-voice-overlay-hint").textContent).toBe(
       "message.speech.releaseToFinish",
     );
   });
 
-  it("keeps the 3-line transcript slot height constant from silent start through live partial updates", async () => {
-    registerBox();
+  it("writes streamed partials only to the composer sink and never shows transcript text in the card", async () => {
+    const box = registerBox();
     renderOverlay();
 
     await act(async () => {
@@ -222,25 +231,19 @@ describe("BottomVoiceOverlay", () => {
       await settlePromises();
     });
 
-    const initialSlotStyle = screen
-      .getByTestId("bottom-voice-overlay-transcript-slot")
-      .getAttribute("style");
-    expect(initialSlotStyle).toContain("height: 81px");
-    expect(screen.getByTestId("bottom-voice-overlay-meter-baseline")).toBeTruthy();
-
     await act(async () => {
       engine().onPartial({ text: "一句话" });
     });
 
-    expect(screen.getByTestId("bottom-voice-overlay-transcript-slot").getAttribute("style")).toBe(
-      initialSlotStyle,
-    );
-    expect(screen.getByTestId("bottom-voice-overlay-transcript").textContent).toBe("一句话");
+    expect(box.read().text).toBe("一句话");
+    expect(screen.queryByTestId("bottom-voice-overlay-transcript-slot")).toBeNull();
+    expect(screen.queryByTestId("bottom-voice-overlay-transcript")).toBeNull();
+    expect(screen.getByTestId("bottom-voice-overlay").textContent).not.toContain("一句话");
   });
 
-  it("shows mic hint, keeps tail of long transcripts, enters processing on release, then fades out", async () => {
+  it("shows mic hint, omits transcript text from card, enters processing on release, then fades out", async () => {
     vi.useFakeTimers();
-    registerBox();
+    const box = registerBox();
     renderOverlay();
 
     await act(async () => {
@@ -258,9 +261,9 @@ describe("BottomVoiceOverlay", () => {
       engine().onPartial({ text: longText });
     });
 
-    const transcript = screen.getByTestId("bottom-voice-overlay-transcript");
-    expect(transcript.textContent?.startsWith("…")).toBe(true);
-    expect(transcript.textContent?.endsWith("末尾关键字")).toBe(true);
+    expect(box.read().text).toBe(longText);
+    expect(screen.queryByTestId("bottom-voice-overlay-transcript")).toBeNull();
+    expect(screen.getByTestId("bottom-voice-overlay").textContent).not.toContain("末尾关键字");
 
     await act(async () => {
       stopSpeechSession();
@@ -272,11 +275,11 @@ describe("BottomVoiceOverlay", () => {
     await act(async () => {
       engine().onEnd();
     });
-    // Still fading out before 150ms elapses, then unmounts cleanly.
+    // Still fading out before 180ms elapses, then unmounts cleanly.
     expect(screen.queryByTestId("bottom-voice-overlay")).not.toBeNull();
 
     await act(async () => {
-      vi.advanceTimersByTime(160);
+      vi.advanceTimersByTime(190);
     });
     expect(screen.queryByTestId("bottom-voice-overlay")).toBeNull();
   });

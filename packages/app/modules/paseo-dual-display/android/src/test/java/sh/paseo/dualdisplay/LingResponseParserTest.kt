@@ -70,8 +70,10 @@ class LingResponseParserTest {
     for (prefix in listOf("E", "En", "Eng", "Engl", "Engli", "Englis", "English", "English ")) {
       assertNull("expected null for partial prefix '$prefix'", LingResponseParser.partial(prefix))
     }
-    assertEquals("o", LingResponseParser.partial("English o"))
+    assertNull(LingResponseParser.partial("English o"))
+    assertEquals("ok", LingResponseParser.partial("English ok"))
     assertEquals("one", LingResponseParser.partial("English one"))
+    assertEquals("o", LingResponseParser.parse("English o"))
 
     assertNull(LingResponseParser.partial("中"))
     assertNull(LingResponseParser.partial("中文"))

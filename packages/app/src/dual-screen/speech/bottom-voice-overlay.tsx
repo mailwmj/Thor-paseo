@@ -1,4 +1,12 @@
-import {
+/**
+ * THOR(speech) P2-36: lower-screen voice overlay card (Scheme A).
+ *
+ * Renders ONLY visual state cues (top hint row, centered radial glow, 13-bar Skia waveform) in a
+ * non-interactive rounded card that almost fills the area above the bottom composer dock with
+ * page-consistent outer margins (`CARD_OUTER_GUTTER`). Recognized speech goes directly to the
+ * composer input; focus and overlay key traps are never touched.
+ */
+import React, {
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -7,20 +15,24 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { StyleSheet as RNStyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { type LayoutChangeEvent, Text, useWindowDimensions, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { Portal } from "@gorhom/portal";
 import { useTranslation } from "react-i18next";
 import { CircleAlert, Mic } from "lucide-react-native";
-import { VolumeMeter } from "@/components/volume-meter";
+import { ICON_SIZE, ICON_STROKE_WIDTH, type Theme } from "@/styles/theme";
 import { BOTTOM_SURFACE_PORTAL_HOST } from "@/components/ui/floating-panel-portal";
-import { ICON_STROKE_WIDTH, type Theme } from "@/styles/theme";
 import { getBottomUpperAreaHeight, subscribeBottomUpperAreaHeight } from "./bottom-speech-layout";
 import {
+  CARD_OUTER_GUTTER,
+  OVERLAY_ENTER_DURATION_MS,
+  OVERLAY_ERROR_HOLD_MS,
+  OVERLAY_EXIT_DURATION_MS,
   resolveVoiceOverlayContent,
   resolveVoiceOverlayHeight,
+  VOICE_CARD_RADIUS,
 } from "./bottom-voice-overlay-model";
 import {
   clearSpeechOverlayError,
@@ -29,270 +41,296 @@ import {
   subscribeSpeechOverlay,
   type SpeechOverlayState,
 } from "./speech-session";
+import { VoiceCardCanvas } from "./voice-card-canvas";
 
-const FADE_IN_MS = 150;
-const FADE_OUT_MS = 150;
-const ERROR_HOLD_MS = 2000;
-const TRANSCRIPT_MAX_LINES = 3;
-
-const ACTIVE_METER_PROPS = (theme: Theme) => ({ color: theme.colors.accent });
-const MUTED_METER_PROPS = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
-const MUTED_HINT_ICON_PROPS = (theme: Theme) => ({
-  size: theme.iconSize.sm,
+const mutedIconMapping = (theme: Theme) => ({
   color: theme.colors.foregroundMuted,
 });
-const DANGER_ICON_PROPS = (theme: Theme) => ({
-  size: theme.iconSize.lg,
+
+const dangerIconMapping = (theme: Theme) => ({
   color: theme.colors.statusDanger,
 });
 
-const ThemedVolumeMeter = withUnistyles(VolumeMeter);
+const canvasThemeMapping = (theme: Theme) => ({
+  accent: theme.colors.accent,
+  accentBright: theme.colors.accentBright,
+  statusDanger: theme.colors.statusDanger,
+  colorScheme: theme.colorScheme,
+});
+
+const ThemedVoiceCardCanvas = withUnistyles(VoiceCardCanvas, canvasThemeMapping);
 const ThemedMic = withUnistyles(Mic);
 const ThemedCircleAlert = withUnistyles(CircleAlert);
 
-function ThorSpeechVolumeMeter({ level, active }: { level: number; active: boolean }) {
-  return (
-    <View style={styles.meterWrap} testID="bottom-voice-overlay-meter">
-      <View style={styles.meterScaled}>
-        <ThemedVolumeMeter
-          volume={active ? level : 0}
-          isMuted={!active}
-          isSpeaking={active && level > 0.05}
-          orientation="horizontal"
-          variant="default"
-          uniProps={active ? ACTIVE_METER_PROPS : MUTED_METER_PROPS}
-        />
-      </View>
-      <View
-        style={[
-          styles.meterBaseline,
-          active ? styles.meterBaselineActive : styles.meterBaselineMuted,
-        ]}
-        testID="bottom-voice-overlay-meter-baseline"
-      />
-    </View>
+let cachedVisualState: SpeechOverlayState | null = null;
+
+/**
+ * React-subscribed overlay snapshot omitting `text` and `level` so streaming transcripts and 15Hz
+ * loudness samples never trigger React tree re-renders.
+ */
+function getVisualOverlaySnapshot(): SpeechOverlayState {
+  const next = getSpeechOverlayState();
+  if (
+    cachedVisualState &&
+    cachedVisualState.phase === next.phase &&
+    cachedVisualState.source === next.source &&
+    cachedVisualState.errorCode === next.errorCode
+  ) {
+    return cachedVisualState;
+  }
+  cachedVisualState = {
+    phase: next.phase,
+    source: next.source,
+    errorCode: next.errorCode,
+    text: "",
+    level: 0,
+  };
+  return cachedVisualState;
+}
+
+function useSpeechVisualState(): SpeechOverlayState {
+  return useSyncExternalStore(
+    subscribeSpeechOverlay,
+    getVisualOverlaySnapshot,
+    getVisualOverlaySnapshot,
   );
 }
 
-/**
- * Non-interactive voice status overlay for the lower Thor screen.
- *
- * Renders into `BOTTOM_SURFACE_PORTAL_HOST` (`BOTTOM_PORTAL_HOST`), occupies only the upper region
- * above the composer so the input bar stays visible and tappable, and never registers a focusable
- * or trap so hardware keys retain their normal meaning.
- */
-export function BottomVoiceOverlay() {
-  const { t } = useTranslation();
-  const { height: windowHeight } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
-
-  const state = useSyncExternalStore(
-    subscribeSpeechOverlay,
-    getSpeechOverlayState,
-    getSpeechOverlayState,
-  );
-  const upperAreaHeight = useSyncExternalStore(
+function useBottomVoiceUpperAreaHeight(): number | null {
+  return useSyncExternalStore(
     subscribeBottomUpperAreaHeight,
     getBottomUpperAreaHeight,
     getBottomUpperAreaHeight,
   );
+}
+
+export function BottomVoiceOverlay() {
+  const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
+  const upperAreaHeight = useBottomVoiceUpperAreaHeight();
+  const rawState = useSpeechVisualState();
+  const liveLevelSV = useSharedValue(getSpeechOverlayState().level);
+
+  const [displayState, setDisplayState] = useState<SpeechOverlayState>(rawState);
+  const [mounted, setMounted] = useState(rawState.phase !== "idle");
+  const [visible, setVisible] = useState(rawState.phase !== "idle");
+  const [measuredCardSize, setMeasuredCardSize] = useState<{
+    width: number;
+    height: number;
+  } | null>(null);
+
+  const opacity = useSharedValue(rawState.phase === "idle" ? 0 : 1);
+  const mountedRef = useRef(mounted);
+  mountedRef.current = mounted;
+  const exitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const errorHoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useLayoutEffect(() => registerSpeechOverlay(), []);
 
-  const [visibleState, setVisibleState] = useState<SpeechOverlayState | null>(() =>
-    state.phase === "idle" ? null : state,
-  );
-  const opacity = useSharedValue(state.phase === "idle" ? 0 : 1);
-  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    const syncLevel = () => {
+      liveLevelSV.value = getSpeechOverlayState().level;
+    };
+    syncLevel();
+    return subscribeSpeechOverlay(syncLevel);
+  }, [liveLevelSV]);
 
   const clearTimers = useCallback(() => {
-    if (holdTimerRef.current !== null) {
-      clearTimeout(holdTimerRef.current);
-      holdTimerRef.current = null;
+    if (exitTimerRef.current) {
+      clearTimeout(exitTimerRef.current);
+      exitTimerRef.current = null;
     }
-    if (hideTimerRef.current !== null) {
-      clearTimeout(hideTimerRef.current);
-      hideTimerRef.current = null;
+    if (errorHoldTimerRef.current) {
+      clearTimeout(errorHoldTimerRef.current);
+      errorHoldTimerRef.current = null;
     }
   }, []);
 
   useEffect(() => {
-    if (state.phase !== "idle") {
-      setVisibleState(state);
-    }
-  }, [state]);
-
-  useEffect(() => {
     clearTimers();
-    if (state.phase === "listening" || state.phase === "processing") {
-      opacity.value = withTiming(1, { duration: FADE_IN_MS });
+
+    if (rawState.phase === "listening" || rawState.phase === "processing") {
+      setDisplayState(rawState);
+      setMounted(true);
+      setVisible(true);
+      opacity.value = withTiming(1, { duration: OVERLAY_ENTER_DURATION_MS });
       return clearTimers;
     }
-    if (state.phase === "error") {
-      opacity.value = withTiming(1, { duration: FADE_IN_MS });
-      holdTimerRef.current = setTimeout(() => {
-        holdTimerRef.current = null;
-        opacity.value = withTiming(0, { duration: FADE_OUT_MS });
-        hideTimerRef.current = setTimeout(() => {
-          hideTimerRef.current = null;
-          setVisibleState(null);
+
+    if (rawState.phase === "error") {
+      setDisplayState(rawState);
+      setMounted(true);
+      setVisible(true);
+      opacity.value = withTiming(1, { duration: OVERLAY_ENTER_DURATION_MS });
+      errorHoldTimerRef.current = setTimeout(() => {
+        errorHoldTimerRef.current = null;
+        setVisible(false);
+        opacity.value = withTiming(0, { duration: OVERLAY_EXIT_DURATION_MS });
+        exitTimerRef.current = setTimeout(() => {
+          exitTimerRef.current = null;
+          setMounted(false);
+          setDisplayState({
+            phase: "idle",
+            source: null,
+            errorCode: null,
+            text: "",
+            level: 0,
+          });
           clearSpeechOverlayError();
-        }, FADE_OUT_MS);
-      }, ERROR_HOLD_MS);
+        }, OVERLAY_EXIT_DURATION_MS);
+      }, OVERLAY_ERROR_HOLD_MS);
       return clearTimers;
     }
-    opacity.value = withTiming(0, { duration: FADE_OUT_MS });
-    hideTimerRef.current = setTimeout(() => {
-      hideTimerRef.current = null;
-      setVisibleState(null);
-    }, FADE_OUT_MS);
+
+    if (!mountedRef.current) return clearTimers;
+
+    setVisible(false);
+    opacity.value = withTiming(0, { duration: OVERLAY_EXIT_DURATION_MS });
+    exitTimerRef.current = setTimeout(() => {
+      exitTimerRef.current = null;
+      setMounted(false);
+      setDisplayState(rawState);
+    }, OVERLAY_EXIT_DURATION_MS);
     return clearTimers;
-  }, [clearTimers, opacity, state.errorCode, state.phase]);
+  }, [rawState, clearTimers, opacity]);
 
-  const content = visibleState ? resolveVoiceOverlayContent(visibleState) : null;
-  const overlayHeight = resolveVoiceOverlayHeight(upperAreaHeight, windowHeight);
+  const handleCardLayout = useCallback((event: LayoutChangeEvent) => {
+    const { width, height } = event.nativeEvent.layout;
+    if (width <= 0 || height <= 0) return;
+    setMeasuredCardSize((prev) => {
+      if (prev && Math.abs(prev.width - width) < 0.5 && Math.abs(prev.height - height) < 0.5) {
+        return prev;
+      }
+      return { width, height };
+    });
+  }, []);
 
-  const animatedStyle = useAnimatedStyle(() => ({
+  const animatedFrameStyle = useAnimatedStyle(() => ({
     opacity: opacity.value,
   }));
+
+  const verticalMargins = insets.top + CARD_OUTER_GUTTER * 2;
+  const horizontalMargins = insets.left + insets.right + CARD_OUTER_GUTTER * 2;
+  const fallbackHeight = resolveVoiceOverlayHeight(upperAreaHeight, verticalMargins);
+  const fallbackWidth = Math.max(240, Math.round(windowWidth - horizontalMargins));
+  const canvasWidth = measuredCardSize?.width ?? fallbackWidth;
+  const canvasHeight = measuredCardSize?.height ?? fallbackHeight;
+
   const frameBoundsStyle = useMemo(
-    () => ({ height: overlayHeight, paddingTop: insets.top }),
-    [insets.top, overlayHeight],
+    () => ({
+      paddingTop: insets.top + CARD_OUTER_GUTTER,
+      paddingBottom: CARD_OUTER_GUTTER,
+      paddingLeft: insets.left + CARD_OUTER_GUTTER,
+      paddingRight: insets.right + CARD_OUTER_GUTTER,
+      ...(upperAreaHeight !== null && upperAreaHeight > 0
+        ? { height: upperAreaHeight }
+        : { bottom: 0 }),
+    }),
+    [insets.top, insets.left, insets.right, upperAreaHeight],
   );
   const frameStyle = useMemo(
-    () => [rnStyles.frame, frameBoundsStyle, animatedStyle],
-    [animatedStyle, frameBoundsStyle],
+    () => [styles.frame, frameBoundsStyle, animatedFrameStyle],
+    [frameBoundsStyle, animatedFrameStyle],
   );
 
-  if (!content) return null;
+  const content = mounted ? resolveVoiceOverlayContent(displayState) : null;
+  if (!mounted || !content) return null;
 
   return (
     <Portal hostName={BOTTOM_SURFACE_PORTAL_HOST}>
       <Animated.View pointerEvents="none" style={frameStyle} testID="bottom-voice-overlay">
-        {/* Read `styles.card` directly at render time; caching it in `useMemo` while idle froze
-            the startup adaptive light theme across the async dark-theme transition. */}
-        <View style={styles.card} testID="bottom-voice-overlay-card">
-          {content.kind === "error" ? (
-            <View style={styles.errorState}>
-              <ThemedCircleAlert
-                uniProps={DANGER_ICON_PROPS}
-                strokeWidth={ICON_STROKE_WIDTH}
-                testID="bottom-voice-overlay-error-icon"
-              />
-              <Text style={styles.errorText} numberOfLines={3} testID="bottom-voice-overlay-error">
-                {t(content.messageKey)}
-              </Text>
-            </View>
-          ) : (
-            <>
-              <ThorSpeechVolumeMeter level={content.level} active={content.kind === "listening"} />
-              <View style={styles.transcriptSlot} testID="bottom-voice-overlay-transcript-slot">
-                {content.transcript.length > 0 ? (
+        {/* Read `styles.card` directly at render time; never cache in `useMemo` while idle. */}
+        <View style={styles.card} testID="bottom-voice-overlay-card" onLayout={handleCardLayout}>
+          <ThemedVoiceCardCanvas
+            width={canvasWidth}
+            height={canvasHeight}
+            glowMode={content.glowMode}
+            waveMode={content.waveMode}
+            liveLevel={liveLevelSV}
+            visible={visible}
+          />
+          <View style={styles.hintSlot}>
+            {content.errorMessageKey ? (
+              <>
+                <ThemedCircleAlert
+                  size={ICON_SIZE.md}
+                  strokeWidth={ICON_STROKE_WIDTH}
+                  uniProps={dangerIconMapping}
+                  testID="bottom-voice-overlay-error-icon"
+                />
+                <Text
+                  style={styles.errorText}
+                  numberOfLines={2}
+                  testID="bottom-voice-overlay-error"
+                >
+                  {t(content.errorMessageKey)}
+                </Text>
+              </>
+            ) : (
+              <>
+                {displayState.phase === "listening" ? (
+                  <ThemedMic size={ICON_SIZE.sm} uniProps={mutedIconMapping} />
+                ) : null}
+                {content.hintKey ? (
                   <Text
-                    style={styles.transcript}
-                    numberOfLines={TRANSCRIPT_MAX_LINES}
-                    ellipsizeMode="head"
-                    testID="bottom-voice-overlay-transcript"
+                    style={styles.hintText}
+                    numberOfLines={1}
+                    testID="bottom-voice-overlay-hint"
                   >
-                    {content.transcript}
+                    {t(content.hintKey)}
                   </Text>
                 ) : null}
-              </View>
-              <View style={styles.hintRow}>
-                {content.kind === "listening" ? (
-                  <ThemedMic uniProps={MUTED_HINT_ICON_PROPS} strokeWidth={ICON_STROKE_WIDTH} />
-                ) : null}
-                <Text style={styles.hintText} numberOfLines={1} testID="bottom-voice-overlay-hint">
-                  {t(content.hintKey)}
-                </Text>
-              </View>
-            </>
-          )}
+              </>
+            )}
+          </View>
         </View>
       </Animated.View>
     </Portal>
   );
 }
 
-// Plain React Native style: passed to Reanimated Animated.View so Unistyles never binds directly to it.
-const rnStyles = RNStyleSheet.create({
+const styles = StyleSheet.create((theme) => ({
   frame: {
     position: "absolute",
     top: 0,
     left: 0,
     right: 0,
-    justifyContent: "center",
     alignItems: "center",
+    justifyContent: "center",
   },
-});
-
-const styles = StyleSheet.create((theme) => ({
   card: {
-    width: "80%",
-    backgroundColor: theme.colors.surface1,
-    borderRadius: theme.borderRadius.xl,
-    borderWidth: theme.borderWidth[1],
-    borderColor: theme.colors.border,
-    paddingVertical: theme.spacing[4],
-    paddingHorizontal: theme.spacing[4],
-    alignItems: "center",
-    justifyContent: "center",
-    gap: theme.spacing[3],
-    ...theme.shadow.md,
-  },
-  meterWrap: {
-    alignItems: "center",
-    justifyContent: "center",
-    gap: theme.spacing[1],
-  },
-  meterScaled: {
-    alignItems: "center",
-    justifyContent: "center",
-    transform: [{ scale: 1.25 }],
-  },
-  meterBaseline: {
-    width: 72,
-    height: 3,
-    borderRadius: theme.borderRadius.full,
-  },
-  meterBaselineActive: {
-    backgroundColor: theme.colors.accent,
-  },
-  meterBaselineMuted: {
-    backgroundColor: theme.colors.foregroundMuted,
-    opacity: theme.opacity[50],
-  },
-  transcriptSlot: {
+    flex: 1,
     width: "100%",
-    height: Math.round(theme.fontSize.lg * 1.5) * TRANSCRIPT_MAX_LINES,
-    justifyContent: "center",
-    alignItems: "center",
+    borderRadius: VOICE_CARD_RADIUS,
+    backgroundColor: theme.colors.surface1,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    overflow: "hidden",
+    paddingTop: 24,
+    paddingHorizontal: 24,
+    paddingBottom: 24,
+    ...theme.shadow.lg,
   },
-  transcript: {
-    fontSize: theme.fontSize.lg,
-    lineHeight: Math.round(theme.fontSize.lg * 1.5),
-    color: theme.colors.foreground,
-    textAlign: "center",
-  },
-  hintRow: {
+  hintSlot: {
+    minHeight: 22,
+    width: "100%",
+    zIndex: 1,
     flexDirection: "row",
     alignItems: "center",
-    gap: theme.spacing[2],
+    justifyContent: "center",
+    gap: theme.spacing[1.5],
   },
   hintText: {
-    fontSize: theme.fontSize.base,
+    fontSize: theme.fontSize.sm,
+    lineHeight: 20,
+    fontWeight: theme.fontWeight.normal,
     color: theme.colors.foregroundMuted,
   },
-  errorState: {
-    minHeight: Math.round(theme.fontSize.lg * 1.5) * TRANSCRIPT_MAX_LINES,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: theme.spacing[2],
-  },
   errorText: {
-    fontSize: theme.fontSize.lg,
+    fontSize: theme.fontSize.base,
+    lineHeight: 20,
+    fontWeight: theme.fontWeight.medium,
     color: theme.colors.statusDanger,
-    textAlign: "center",
   },
 }));
