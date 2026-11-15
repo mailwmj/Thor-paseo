@@ -263,3 +263,13 @@ export const resolveMicRecording: typeof import("./dual-screen/speech/use-system
         require("./dual-screen/speech/use-system-speech") as typeof import("./dual-screen/speech/use-system-speech")
       ).resolveMicRecording
     : (dictating) => dictating;
+
+// THOR(bottom-new-workspace): only a dual build can open the lower setup page.
+export const openBottomWorkspaceFromProject:
+  | typeof import("./dual-screen/console/open-new-workspace").openBottomWorkspaceFromProject
+  | undefined = THOR_DUAL_ENABLED
+  ? // oxlint-disable-next-line import/no-commonjs -- Conditional require keeps dual-screen out of ordinary builds.
+    (
+      require("./dual-screen/console/open-new-workspace") as typeof import("./dual-screen/console/open-new-workspace")
+    ).openBottomWorkspaceFromProject
+  : undefined;

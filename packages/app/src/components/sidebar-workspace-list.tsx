@@ -1,3 +1,7 @@
+// THOR(bottom-new-workspace): lower-surface project actions open the lower setup page.
+import { beginProjectWorkspace } from "@/components/sidebar/new-workspace-entry";
+import { openBottomWorkspaceFromProject } from "@/dual-overlays";
+import { useFloatingPanelLowerSurface } from "@/components/ui/floating-panel-portal";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import {
   View,
@@ -51,7 +55,6 @@ import { useSidebarCollapsedSectionsStore } from "@/stores/sidebar-collapsed-sec
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { useSidebarRowInputs } from "@/components/sidebar/use-sidebar-row-inputs";
 import {
-  buildNewWorkspaceRoute,
   buildProjectSettingsRoute,
   parseHostWorkspaceRouteFromPathname,
 } from "@/utils/host-routes";
@@ -150,6 +153,9 @@ import { useLocalDaemonServerId } from "@/hooks/use-is-local-daemon";
 import type { HostBadgeModel } from "@/hosts/appearance";
 import { PullRequestStateIcon } from "@/git/pull-request-state-icon";
 import { bySizing } from "@/components/ui/control-geometry";
+
+// THOR(bottom-new-workspace): lower and upper entries share the routing decision.
+const navigateToNewWorkspace = (href: string) => router.navigate(href as Href);
 
 const workspaceKeyExtractor = (workspace: SidebarWorkspacePlacement) => workspace.workspaceKey;
 
@@ -902,17 +908,19 @@ function NewWorkspaceGhostRow({
   onWorkspacePress?: () => void;
 }) {
   const { t } = useTranslation();
+  const isLowerSurface = useFloatingPanelLowerSurface();
   const handlePress = useCallback(() => {
-    onWorkspacePress?.();
-    router.navigate(
-      buildNewWorkspaceRoute({
-        serverId: worktreeTarget.serverId,
-        sourceDirectory: worktreeTarget.iconWorkingDir,
-        displayName,
-        projectId: worktreeTarget.projectId,
-      }) as Href,
-    );
-  }, [displayName, onWorkspacePress, worktreeTarget]);
+    // THOR(bottom-new-workspace): the shared row sends lower actions to its own page.
+    beginProjectWorkspace({
+      isLowerSurface,
+      project,
+      target: worktreeTarget,
+      displayName,
+      onWorkspacePress,
+      openLower: openBottomWorkspaceFromProject,
+      navigate: navigateToNewWorkspace,
+    });
+  }, [displayName, isLowerSurface, onWorkspacePress, project, worktreeTarget]);
   const rowStyle = useCallback(
     ({ hovered = false, pressed }: PressableStateCallbackType & { hovered?: boolean }) => [
       styles.newWorkspaceGhostRow,
@@ -986,20 +994,22 @@ function ProjectHeaderRow({
   const localDaemonServerId = useLocalDaemonServerId();
   const projectPath = resolveSidebarProjectLocalPath(project, localDaemonServerId);
   const settingsTarget = project.hosts[0] ?? null;
+  const isLowerSurface = useFloatingPanelLowerSurface();
   const handleBeginWorkspaceSetup = useCallback(() => {
     if (!worktreeTarget) {
       return;
     }
-    onWorkspacePress?.();
-    router.navigate(
-      buildNewWorkspaceRoute({
-        serverId: worktreeTarget.serverId,
-        sourceDirectory: worktreeTarget.iconWorkingDir,
-        displayName,
-        projectId: worktreeTarget.projectId,
-      }) as Href,
-    );
-  }, [displayName, onWorkspacePress, worktreeTarget]);
+    // THOR(bottom-new-workspace): the shared row sends lower actions to its own page.
+    beginProjectWorkspace({
+      isLowerSurface,
+      project,
+      target: worktreeTarget,
+      displayName,
+      onWorkspacePress,
+      openLower: openBottomWorkspaceFromProject,
+      navigate: navigateToNewWorkspace,
+    });
+  }, [displayName, isLowerSurface, onWorkspacePress, project, worktreeTarget]);
   const interaction = useLongPressDragInteraction({
     drag,
     menuController,
