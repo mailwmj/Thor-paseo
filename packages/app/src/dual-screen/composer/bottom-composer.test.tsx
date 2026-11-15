@@ -219,7 +219,12 @@ vi.mock("@/panels/agent-panel", () => ({
   },
 }));
 
+vi.mock("./new-workspace-composer", () => ({
+  NewWorkspaceComposer: () => <div data-testid="new-workspace-composer" />,
+}));
+
 import { BottomComposerScreen, subpageHidesDock, COMPOSER_FOCUS_ID } from "./bottom-composer";
+import { hostProjectFromRoute } from "@/projects/host-project-model";
 import { bottomSurfaceFocus } from "@/composer/bottom-surface-focus";
 import { usePaneContext } from "@/panels/pane-context";
 import { useConsoleTabStore } from "@/dual-screen/console/console-tab-store";
@@ -775,6 +780,38 @@ describe("bottom composer screen", () => {
     await act(async () => root.unmount());
     useConsoleTabStore.getState().reset();
     thorFocus.reset();
+  });
+
+  it("targets the new workspace draft even without an upper workspace tab", async () => {
+    const sessions = new ComposerEditingSessions();
+    const node = document.createElement("div");
+    const root = createRoot(node);
+    state.active = true;
+    state.mounted = true;
+    state.layout = undefined;
+    useConsoleTabStore.getState().reset();
+    const project = hostProjectFromRoute({
+      serverId: "host",
+      projectId: "project",
+      sourceDirectory: "/repo",
+    })!;
+    useConsoleTabStore.getState().openBottomNewWorkspace({
+      serverId: "host",
+      project,
+      source: "projects",
+      sourceFocusId: "row",
+    });
+    await act(async () =>
+      root.render(
+        <ComposerEditingSessionsProvider sessions={sessions}>
+          <BottomComposerScreen />
+        </ComposerEditingSessionsProvider>,
+      ),
+    );
+    expect(node.querySelector('[data-testid="new-workspace-composer"]')).not.toBeNull();
+    expect(node.querySelector('[data-testid="bottom-composer-disabled"]')).toBeNull();
+    await act(async () => root.unmount());
+    useConsoleTabStore.getState().reset();
   });
 
   it("names the missing recipient in the read-only composer instead of leaving it blank", async () => {

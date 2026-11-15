@@ -47,11 +47,13 @@ function ChoiceField({
   choices,
   onSelect,
   selectedId,
+  disabled,
 }: {
   id: string;
   label: string;
   value: string;
   selectedId: string;
+  disabled: boolean;
   icon: ReactNode;
   choices: Choice[];
   onSelect: (id: string) => void;
@@ -62,7 +64,7 @@ function ChoiceField({
     id: `new-workspace:${id}`,
     onActivate: openMenu,
     radius: 8,
-    enabled: hasMultipleChoices(choices),
+    enabled: hasMultipleChoices(choices) && !disabled,
   });
   if (!hasMultipleChoices(choices)) return null;
   return (
@@ -70,6 +72,7 @@ function ChoiceField({
       <View ref={focus.ref} onLayout={focus.onLayout}>
         <FieldTrigger
           variant="field"
+          disabled={disabled}
           label={label}
           value={value}
           icon={icon}
@@ -164,12 +167,20 @@ export function BottomNewWorkspacePage({ entry }: { entry: BottomNewWorkspace })
   useEffect(() => {
     setup.syncInputs({
       serverId,
-      locked: false,
+      locked: entry.pending,
       project: projectId ? { id: projectId, name: entry.project.projectName } : null,
       canCreateWorktree,
       supportsMetadata,
     });
-  }, [setup, serverId, projectId, entry.project.projectName, canCreateWorktree, supportsMetadata]);
+  }, [
+    setup,
+    serverId,
+    projectId,
+    entry.project.projectName,
+    entry.pending,
+    canCreateWorktree,
+    supportsMetadata,
+  ]);
   const isolation = setupState.manualIsolation ?? preferences.isolation ?? "local";
   const effectiveIsolation = isolation === "worktree" && canCreateWorktree ? "worktree" : "local";
   const { status } = useCheckoutStatusQuery({ serverId, cwd: sourceDirectory });
@@ -228,6 +239,7 @@ export function BottomNewWorkspacePage({ entry }: { entry: BottomNewWorkspace })
       <LowerScrollView contentContainerStyle={styles.fields}>
         <ChoiceField
           id="host"
+          disabled={entry.pending}
           label={t("newWorkspace.fields.host")}
           value={hostChoices.find((host) => host.id === serverId)?.label ?? serverId}
           icon={hostIcon}
@@ -237,6 +249,7 @@ export function BottomNewWorkspacePage({ entry }: { entry: BottomNewWorkspace })
         />
         <ChoiceField
           id="isolation"
+          disabled={entry.pending}
           label={t("newWorkspace.isolation.label")}
           value={t(`newWorkspace.isolation.${effectiveIsolation}`)}
           icon={effectiveIsolation === "worktree" ? branchIcon : folderIcon}
@@ -247,6 +260,7 @@ export function BottomNewWorkspacePage({ entry }: { entry: BottomNewWorkspace })
         {(!supportsMultiplicity || effectiveIsolation === "worktree") && (
           <ChoiceField
             id="branch"
+            disabled={entry.pending}
             label={t("newWorkspace.fields.branch")}
             value={base?.kind === "branch" ? base.name : ""}
             icon={branchIcon}
@@ -255,9 +269,18 @@ export function BottomNewWorkspacePage({ entry }: { entry: BottomNewWorkspace })
             onSelect={selectBranch}
           />
         )}
+        <WorkspaceError error={entry.error} />
       </LowerScrollView>
     </View>
   );
+}
+
+function WorkspaceError({ error }: { error: string | null }) {
+  return error ? (
+    <Text accessibilityRole="alert" style={styles.error}>
+      {error}
+    </Text>
+  ) : null;
 }
 
 const styles = StyleSheet.create((theme) => ({
@@ -282,6 +305,7 @@ const styles = StyleSheet.create((theme) => ({
     color: theme.colors.foreground,
     fontWeight: theme.fontWeight.semibold,
   },
+  error: { color: theme.colors.statusDanger, fontSize: theme.fontSize.sm },
   fields: {
     paddingHorizontal: theme.spacing[3],
     paddingBottom: theme.spacing[3],

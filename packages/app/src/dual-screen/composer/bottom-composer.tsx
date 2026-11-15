@@ -56,6 +56,7 @@ import { sendFeedback, useSendFeedback } from "./feedback";
 import { topComposerActions } from "@/composer/top-surface-actions";
 import { BottomKeyboardShiftProvider } from "./keyboard-shift";
 import { TerminalComposer } from "./terminal-composer";
+import { NewWorkspaceComposer } from "./new-workspace-composer";
 import { useTrackRail } from "./track-rail";
 import { truncateReplyTitle } from "./reply-placeholder";
 import {
@@ -98,6 +99,8 @@ const emptyText: ComposerTextSource = { getSnapshot: () => "", subscribe: () => 
 const emptyReplacement: TextReplacement = { kind: "initial", key: "disabled", text: "" };
 const emptyAttachments: UserComposerAttachment[] = [];
 
+// The dock resolves several existing targets and the new-workspace target in one place.
+// eslint-disable-next-line complexity
 export function BottomComposerScreen() {
   const [fullscreen, setFullscreen] = useState(false);
   const visible = useVisibleWorkspace();
@@ -107,6 +110,7 @@ export function BottomComposerScreen() {
   const engaged = useDualSurfaceMounted();
   const surface = useBottomSurfaceMetrics();
   const conversation = useConsoleTabStore((state) => state.conversation);
+  const newWorkspace = useConsoleTabStore((state) => state.newWorkspace);
   // P2-UX §3c: while the lower conversation page is open the editor talks to that agent, even
   // when the upper screen is showing someone else. Leaving the page restores the upper follow.
   const conversationSelection = useMemo(
@@ -191,8 +195,9 @@ export function BottomComposerScreen() {
     if (keyboardWasUp.current) setDockRevealed(false);
   }, [dockRevealed, imeInset]);
   if (!engaged) return null;
+  const compact = surface ? surface.widthDp < 600 : true;
   const targetKey = target ? resolveComposerTargetKey(target) : null;
-  const content =
+  let content =
     selection && workspaceKey && target && targetKey ? (
       <WorkspaceComposerEditingSessionsProvider workspaceKey={workspaceKey}>
         <ComposerEditingScope tabId={target.tabId} targetKey={targetKey}>
@@ -203,7 +208,7 @@ export function BottomComposerScreen() {
             workspaceKey={workspaceKey}
             commandTab={commandTab}
             target={target}
-            compact={surface ? surface.widthDp < 600 : true}
+            compact={compact}
             surfaceHeight={surface?.heightDp}
           />
         </ComposerEditingScope>
@@ -212,9 +217,20 @@ export function BottomComposerScreen() {
       <EmptyDock
         serverId={selection?.serverId ?? ""}
         workspaceId={selection?.workspaceId}
-        compact={surface ? surface.widthDp < 600 : true}
+        compact={compact}
       />
     );
+  if (newWorkspace) {
+    content = (
+      <NewWorkspaceComposer
+        key={newWorkspace.draftId}
+        entry={newWorkspace}
+        onFullscreenChange={setFullscreen}
+        compact={compact}
+        surfaceHeight={surface?.heightDp}
+      />
+    );
+  }
   // UX-v2 card S-12: the input area is a stop of the lower screen's cursor. Its own root scope
   // draws the ring here, because this dock sits below the console's content scope; A raises the
   // keyboard exactly as X does, and on a conversation page the dock is where the cursor starts.
@@ -228,7 +244,7 @@ export function BottomComposerScreen() {
         // THOR(p2-30): on a tab page the dock is not a cursor stop. The cross moved into the input
         // box when someone walked down a list, which reads as the ring leaving the page: X focuses
         // the editor, and a conversation page still starts on it.
-        enabled={conversation !== null}
+        enabled={conversation !== null || newWorkspace !== null}
       >
         {content}
       </ThorFocusTarget>

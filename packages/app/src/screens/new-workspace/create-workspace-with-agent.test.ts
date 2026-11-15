@@ -5,6 +5,7 @@ import { hostProjectFromRoute } from "@/projects/host-project-model";
 import {
   createMultiplicityWorkspace,
   createWorkspaceWithAgent,
+  prepareFirstWorkspaceAgent,
   runCreateChatAgent,
 } from "./create-workspace-with-agent";
 
@@ -250,5 +251,49 @@ describe("createWorkspaceWithAgent", () => {
         agent: { config: { provider: "codex", cwd: "/repo" }, initialPrompt: "hello" },
       }),
     ).rejects.toBe(failure);
+  });
+});
+
+describe("prepareFirstWorkspaceAgent", () => {
+  it("carries first-message attachments and model choices into the agent request", async () => {
+    const file = {
+      type: "uploaded_file" as const,
+      id: "file-1",
+      fileName: "notes.txt",
+      mimeType: "text/plain",
+      size: 4,
+      path: "/uploads/notes.txt",
+    };
+    const composerState = {
+      effectiveModeId: "plan",
+      effectiveModelId: "model",
+      effectiveThinkingOptionId: "high",
+      providerOptions: { temperature: 1 },
+      metadata: {},
+    } as unknown as Parameters<typeof prepareFirstWorkspaceAgent>[0]["composerState"];
+    const result = await prepareFirstWorkspaceAgent({
+      payload: { text: "hello", cwd: "/repo", attachments: [{ kind: "file", attachment: file }] },
+      composerState,
+      provider: "codex",
+      draftId: "draft",
+      supportsForgeSearch: true,
+    });
+    expect(result).toEqual({
+      agent: {
+        config: {
+          provider: "codex",
+          cwd: "/repo",
+          modeId: "plan",
+          model: "model",
+          thinkingOptionId: "high",
+          providerOptions: { temperature: 1 },
+        },
+        initialPrompt: "hello",
+        clientMessageId: "draft:initial-message",
+        images: undefined,
+        attachments: [file],
+      },
+      workspaceNamingAttachments: [file],
+    });
   });
 });

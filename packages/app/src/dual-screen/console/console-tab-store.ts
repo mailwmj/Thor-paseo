@@ -1,4 +1,6 @@
 import { create } from "zustand";
+import { createNameId } from "mnemonic-id";
+import { generateDraftId } from "@/stores/draft-keys";
 import { getHostProjectId, type HostProjectListItem } from "@/projects/host-project-model";
 import {
   createNewWorkspaceSetup,
@@ -61,6 +63,8 @@ export interface ConsoleConversation {
   serverId: string;
   workspaceId: string;
   agentId: string;
+  source?: "projects";
+  sourceFocusId?: string | null;
 }
 
 export interface BottomNewWorkspaceEntry {
@@ -72,6 +76,10 @@ export interface BottomNewWorkspaceEntry {
 
 export interface BottomNewWorkspace extends BottomNewWorkspaceEntry {
   setup: NewWorkspaceSetup;
+  draftId: string;
+  worktreeSlug: string;
+  pending: boolean;
+  error: string | null;
 }
 
 export interface ConsoleTabState {
@@ -80,6 +88,7 @@ export interface ConsoleTabState {
   returnFocusId: string | null;
   openBottomNewWorkspace: (entry: BottomNewWorkspaceEntry) => void;
   setNewWorkspaceServerId: (serverId: string) => void;
+  setNewWorkspaceSubmission: (pending: boolean, error: string | null) => void;
   closeBottomNewWorkspace: () => void;
   clearReturnFocus: () => void;
   moreSubpage: ConsoleMoreSubpage | null;
@@ -144,7 +153,14 @@ export const useConsoleTabStore = create<ConsoleTabState>((set) => ({
       { persistIsolation: () => {}, syncBaseAttachment: () => {} },
     );
     set({
-      newWorkspace: { ...entry, setup },
+      newWorkspace: {
+        ...entry,
+        setup,
+        draftId: generateDraftId(),
+        worktreeSlug: createNameId(),
+        pending: false,
+        error: null,
+      },
       conversation: null,
       newAgentPicker: false,
       urlPrompt: false,
@@ -154,6 +170,10 @@ export const useConsoleTabStore = create<ConsoleTabState>((set) => ({
   setNewWorkspaceServerId: (serverId) =>
     set((state) =>
       state.newWorkspace ? { newWorkspace: { ...state.newWorkspace, serverId } } : {},
+    ),
+  setNewWorkspaceSubmission: (pending, error) =>
+    set((state) =>
+      state.newWorkspace ? { newWorkspace: { ...state.newWorkspace, pending, error } } : {},
     ),
   closeBottomNewWorkspace: () =>
     set((state) => ({
@@ -197,7 +217,11 @@ export const useConsoleTabStore = create<ConsoleTabState>((set) => ({
       newWorkspace: null,
       returnFocusId: null,
     }),
-  closeConversation: () => set({ conversation: null }),
+  closeConversation: () =>
+    set((state) => ({
+      conversation: null,
+      returnFocusId: state.conversation?.sourceFocusId ?? null,
+    })),
   openNewAgentPicker: () =>
     set({
       newAgentPicker: true,

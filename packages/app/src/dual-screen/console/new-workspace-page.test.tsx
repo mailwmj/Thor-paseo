@@ -151,6 +151,11 @@ describe("bottom new workspace page", () => {
       refName: "feature",
     });
   });
+  it("shows creation errors on the page", () => {
+    mount();
+    act(() => useConsoleTabStore.getState().setNewWorkspaceSubmission(false, "offline"));
+    expect(container.textContent).toContain("offline");
+  });
   it("changes host and clears a branch selected on the previous host", () => {
     data.hosts = [
       { serverId: "host", label: "Host" },

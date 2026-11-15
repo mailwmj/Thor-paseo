@@ -327,6 +327,50 @@ export function runCreateChatAgent(input: CreateChatAgentInput): Promise<SubmitO
   return submission;
 }
 
+export async function prepareFirstWorkspaceAgent(input: {
+  payload: MessagePayload;
+  composerState: NewWorkspaceComposerState;
+  provider: AgentProvider;
+  draftId: string | undefined;
+  supportsForgeSearch: boolean;
+}): Promise<{
+  agent: NonNullable<CreateWorkspaceRequestOptions["agent"]>;
+  workspaceNamingAttachments: AgentAttachment[];
+}> {
+  const attachmentSubmitFormat = resolveComposerAttachmentSubmitFormat({
+    supportsForgeAttachments: input.supportsForgeSearch,
+  });
+  const { attachments: reviewAttachments } = splitComposerAttachmentsForSubmit(
+    input.payload.attachments,
+    {
+      format: attachmentSubmitFormat,
+    },
+  );
+  const workspaceNamingAttachments = getWorkspaceNamingAttachments(reviewAttachments);
+  const wirePayload = splitComposerAttachmentsForSubmit(input.payload.attachments, {
+    format: attachmentSubmitFormat,
+  });
+  const images = await encodeImages(wirePayload.images);
+  const initialAgent: NonNullable<CreateWorkspaceRequestOptions["agent"]> = {
+    config: {
+      provider: input.provider,
+      cwd: input.payload.cwd,
+      modeId: input.composerState.effectiveModeId || undefined,
+      model: input.composerState.effectiveModelId || undefined,
+      thinkingOptionId: input.composerState.effectiveThinkingOptionId || undefined,
+      providerOptions: input.composerState.providerOptions,
+    },
+    ...(Object.keys(input.composerState.metadata).length > 0
+      ? { metadata: input.composerState.metadata }
+      : {}),
+    initialPrompt: input.payload.text,
+    clientMessageId: `${input.draftId}:initial-message`,
+    images: images?.length ? images : undefined,
+    attachments: wirePayload.attachments?.length ? wirePayload.attachments : undefined,
+  };
+  return { agent: initialAgent, workspaceNamingAttachments };
+}
+
 async function createWorkspaceChatAgent(input: CreateChatAgentInput): Promise<SubmitOutcome> {
   const { payload, composerState, ensureWorkspace, serverId, clearDraft } = input;
   const clearConsumedDraft = captureWorkspaceDraftCleanup(input);
@@ -338,34 +382,15 @@ async function createWorkspaceChatAgent(input: CreateChatAgentInput): Promise<Su
   if (!provider) {
     throw new Error(input.labels.selectModel);
   }
-  const attachmentSubmitFormat = resolveComposerAttachmentSubmitFormat({
-    supportsForgeAttachments: input.supportsForgeSearch,
+  const { agent: initialAgent, workspaceNamingAttachments } = await prepareFirstWorkspaceAgent({
+    payload,
+    composerState,
+    provider,
+    draftId: input.draftId,
+    supportsForgeSearch: input.supportsForgeSearch,
   });
-  const { attachments: reviewAttachments } = splitComposerAttachmentsForSubmit(attachments, {
-    format: attachmentSubmitFormat,
-  });
-  const workspaceNamingAttachments = getWorkspaceNamingAttachments(reviewAttachments);
-  const wirePayload = splitComposerAttachmentsForSubmit(attachments, {
-    format: attachmentSubmitFormat,
-  });
-  const images = await encodeImages(wirePayload.images);
   let navigated = false;
   let outcome: SubmitOutcome = "background";
-  const initialAgent: NonNullable<CreateWorkspaceRequestOptions["agent"]> = {
-    config: {
-      provider,
-      cwd,
-      modeId: composerState.effectiveModeId || undefined,
-      model: composerState.effectiveModelId || undefined,
-      thinkingOptionId: composerState.effectiveThinkingOptionId || undefined,
-      providerOptions: composerState.providerOptions,
-    },
-    ...(Object.keys(composerState.metadata).length > 0 ? { metadata: composerState.metadata } : {}),
-    initialPrompt: text,
-    clientMessageId: `${input.draftId}:initial-message`,
-    images: images?.length ? images : undefined,
-    attachments: wirePayload.attachments?.length ? wirePayload.attachments : undefined,
-  };
   const execute = async (requestedAgent = initialAgent): Promise<AgentSnapshotPayload> => {
     const { agent } = await ensureWorkspace({
       cwd,
