@@ -104,3 +104,62 @@ internal object LingResponseParser {
     return LANGUAGE_NAMES.any { it.uppercase().startsWith(bare) }
   }
 }
+
+internal data class LingStreamAccumulatorStats(
+  val text: String?,
+  val rawChars: Int,
+  val parsedChars: Int,
+  val chunks: Int,
+)
+
+/** Tracks per-segment SSE chunk counts and raw vs parsed character totals without logging content. */
+internal class LingSseAccumulator {
+  private val content = StringBuilder()
+  var lastPartial: String = ""
+    private set
+  var chunks: Int = 0
+    private set
+
+  fun onChunk() {
+    chunks += 1
+  }
+
+  fun onDelta(delta: String): String? {
+    if (delta.isEmpty()) return null
+    content.append(delta)
+    val partial = LingResponseParser.partial(content.toString())
+    if (!partial.isNullOrBlank() && partial != lastPartial) {
+      lastPartial = partial
+      return partial
+    }
+    return null
+  }
+
+  fun finish(aborted: Boolean = false): LingStreamAccumulatorStats {
+    val raw = content.toString()
+    val parsed = if (aborted) {
+      null
+    } else {
+      LingResponseParser.parse(raw).ifBlank { lastPartial }.takeIf { it.isNotBlank() }
+    }
+    return LingStreamAccumulatorStats(
+      text = parsed,
+      rawChars = raw.length,
+      parsedChars = parsed?.length ?: 0,
+      chunks = chunks,
+    )
+  }
+}
+
+internal fun formatLingRequestEndLog(
+  segmentIndex: Int,
+  endMs: Long,
+  durMs: Long,
+  status: String,
+  hasResult: Boolean,
+  rawChars: Int,
+  parsedChars: Int,
+  chunks: Int,
+): String =
+  "ling seg=$segmentIndex event=request-end t=${endMs}ms durMs=$durMs " +
+    "status=$status hasResult=$hasResult rawChars=$rawChars parsedChars=$parsedChars chunks=$chunks"

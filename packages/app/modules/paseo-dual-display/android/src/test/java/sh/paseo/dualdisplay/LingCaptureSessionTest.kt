@@ -297,7 +297,7 @@ class LingCaptureSessionTest {
     assertEquals(listOf("fallback-triggered", "segment-1"), events)
   }
 
-  @Test fun `debug audio dump defaults off and retains at most 3 newest files`() {
+  @Test fun `debug audio dump defaults off and retains at most 3 newest file pairs`() {
     assertFalse(LingDebugAudioDump.isEnabled { null })
     assertFalse(LingDebugAudioDump.isEnabled { "" })
     assertFalse(LingDebugAudioDump.isEnabled { "0" })
@@ -310,25 +310,80 @@ class LingCaptureSessionTest {
 
     val tempDir = Files.createTempDirectory("ling-dump-test").toFile()
     try {
-      val written = mutableListOf<String>()
+      val keptExpected = mutableListOf<String>()
       for (i in 1..5) {
+        val mtime = 1_700_000_000_000L + i * 10L
         val file = LingDebugAudioDump.writeAndPrune(
           dumpDir = tempDir,
           mimeType = if (i % 2 == 0) "audio/wav" else "audio/aac",
           bytes = byteArrayOf(i.toByte(), 2, 3),
           sessionId = 7L,
           segmentIndex = i,
+          pcmWavBytes = byteArrayOf(9, i.toByte(), 7),
           nowMs = 1_700_000_000_000L,
-        )
-        file!!.setLastModified(1_700_000_000_000L + i * 10L)
-        written.add(file.name)
+        )!!
+        val stem = file.nameWithoutExtension
+        val pcmFile = java.io.File(tempDir, "$stem${LingDebugAudioDump.PCM_WAV_SUFFIX}")
+        assertTrue(pcmFile.isFile)
+        file.setLastModified(mtime)
+        pcmFile.setLastModified(mtime)
+        if (i >= 3) {
+          keptExpected.add(file.name)
+          keptExpected.add(pcmFile.name)
+        }
       }
 
       val remaining = tempDir.listFiles()?.map { it.name }?.sorted() ?: emptyList()
-      assertEquals(LingDebugAudioDump.MAX_FILES, remaining.size)
-      assertEquals(written.takeLast(LingDebugAudioDump.MAX_FILES), remaining)
+      assertEquals(LingDebugAudioDump.MAX_FILES * 2, remaining.size)
+      assertEquals(keptExpected.sorted(), remaining)
     } finally {
       tempDir.deleteRecursively()
     }
+  }
+
+  @Test fun `session flags default gain on and legacyseg off and obey property overrides`() {
+    val defaults = LingDebugFlags.readSessionFlags { null }
+    assertTrue(defaults.gainEnabled)
+    assertFalse(defaults.legacySeg)
+
+    val blanks = LingDebugFlags.readSessionFlags { "" }
+    assertTrue(blanks.gainEnabled)
+    assertFalse(blanks.legacySeg)
+
+    val disabled = LingDebugFlags.readSessionFlags { key ->
+      when (key) {
+        LingDebugFlags.GAIN_PROP_KEY -> "0"
+        LingDebugFlags.LEGACY_SEG_PROP_KEY -> "1"
+        else -> null
+      }
+    }
+    assertFalse(disabled.gainEnabled)
+    assertTrue(disabled.legacySeg)
+
+    val boolForm = LingDebugFlags.readSessionFlags { key ->
+      when (key) {
+        LingDebugFlags.GAIN_PROP_KEY -> " false "
+        LingDebugFlags.LEGACY_SEG_PROP_KEY -> " true "
+        else -> null
+      }
+    }
+    assertFalse(boolForm.gainEnabled)
+    assertTrue(boolForm.legacySeg)
+
+    val frames = ambientFrames(15, amplitude = 20.0) + speechFrames(25, amplitude = 260.0) + ambientFrames(25, amplitude = 20.0)
+    val source = ScriptedPcmSource(frames)
+    val tail = ReleaseTailController(400L) { source.elapsedMs }
+    val emitted = mutableListOf<Segment>()
+    val outcome = LingCaptureRunner.run(
+      source = source,
+      tail = tail,
+      gainEnabled = false,
+    ) { emitted.add(it) }
+
+    assertEquals(1, emitted.size)
+    assertEquals(0.0, outcome.gainStats.effectiveGainDb, 1e-6)
+    assertEquals(0.0, outcome.gainStats.maxAppliedGainDb, 1e-6)
+    val maxSample = emitted[0].samples.maxOf { kotlin.math.abs(it.toInt()) }
+    assertTrue("expected raw PCM without gain boost (max <= 265), got $maxSample", maxSample <= 265)
   }
 }

@@ -193,18 +193,48 @@ internal data class CaptureOutcome(
   val usedFallback: Boolean,
 )
 
+/** Session-scoped diagnostic switches read once from Android system properties at session start. */
+internal data class LingSessionFlags(
+  val gainEnabled: Boolean = true,
+  val legacySeg: Boolean = false,
+)
+
+/** Reads runtime diagnostic flags (`debug.paseo.ling.*`) with pure-JVM defaults when offline. */
+internal object LingDebugFlags {
+  const val GAIN_PROP_KEY = "debug.paseo.ling.gain"
+  const val LEGACY_SEG_PROP_KEY = "debug.paseo.ling.legacyseg"
+
+  fun readSessionFlags(reader: (String) -> String? = ::readSystemProperty): LingSessionFlags {
+    val gainRaw = reader(GAIN_PROP_KEY)?.trim()?.lowercase(Locale.US)
+    val legacyRaw = reader(LEGACY_SEG_PROP_KEY)?.trim()?.lowercase(Locale.US)
+    val gainEnabled = gainRaw != "0" && gainRaw != "false"
+    val legacySeg = legacyRaw == "1" || legacyRaw == "true"
+    return LingSessionFlags(gainEnabled = gainEnabled, legacySeg = legacySeg)
+  }
+
+  internal fun readSystemProperty(key: String): String? = try {
+    val cls = Class.forName("android.os.SystemProperties")
+    val method = cls.getMethod("get", String::class.java, String::class.java)
+    method.invoke(null, key, "") as? String
+  } catch (_: Throwable) {
+    null
+  }
+}
+
 /**
  * Debug-only audio dump helper gated by `adb shell setprop debug.paseo.ling.dump 1` (off by
- * default) for inspecting TTS reproduction clips via `adb pull`. Retains at most [MAX_FILES].
+ * default) for inspecting TTS reproduction clips via `adb pull`. Writes both the encoded clip and
+ * its matching `.pcm.wav` pre-encode WAV, retaining at most [MAX_FILES] newest dump entries.
  */
 internal object LingDebugAudioDump {
   const val PROP_KEY = "debug.paseo.ling.dump"
   const val DIR_NAME = "ling-dump"
+  const val PCM_WAV_SUFFIX = ".pcm.wav"
   const val MAX_FILES = 3
   private val writeLock = Any()
   private var sequence = 0L
 
-  fun isEnabled(reader: (String) -> String? = ::readSystemProperty): Boolean {
+  fun isEnabled(reader: (String) -> String? = LingDebugFlags::readSystemProperty): Boolean {
     val value = reader(PROP_KEY)?.trim()?.lowercase(Locale.US) ?: return false
     return value == "1" || value == "true"
   }
@@ -220,6 +250,7 @@ internal object LingDebugAudioDump {
     bytes: ByteArray,
     sessionId: Long,
     segmentIndex: Int,
+    pcmWavBytes: ByteArray? = null,
     nowMs: Long = System.currentTimeMillis(),
     maxFiles: Int = MAX_FILES,
   ): File? {
@@ -227,38 +258,48 @@ internal object LingDebugAudioDump {
     return synchronized(writeLock) {
       if (!dumpDir.exists() && !dumpDir.mkdirs()) return@synchronized null
       sequence += 1L
-      val name = String.format(
+      val stem = String.format(
         Locale.US,
-        "ling-%013d-%06d-s%d-seg%d.%s",
+        "ling-%013d-%06d-s%d-seg%d",
         nowMs.coerceAtLeast(0L),
         sequence,
         sessionId,
         segmentIndex,
-        extensionForMimeType(mimeType),
       )
-      val target = File(dumpDir, name)
+      val target = File(dumpDir, "$stem.${extensionForMimeType(mimeType)}")
       target.writeBytes(bytes)
+      if (pcmWavBytes != null && pcmWavBytes.isNotEmpty()) {
+        File(dumpDir, "$stem$PCM_WAV_SUFFIX").writeBytes(pcmWavBytes)
+      }
       pruneOldest(dumpDir, maxFiles)
       target
     }
   }
 
-  private fun pruneOldest(dumpDir: File, maxFiles: Int) {
-    val files = dumpDir.listFiles()?.filter { it.isFile } ?: return
-    if (files.size <= maxFiles) return
-    val ordered = files.sortedWith(compareBy<File>({ it.lastModified() }, { it.name }))
-    val toDelete = ordered.size - maxFiles
-    for (i in 0 until toDelete) {
-      ordered[i].delete()
+  private fun dumpGroupKey(name: String): String = when {
+    name.endsWith(PCM_WAV_SUFFIX) -> name.removeSuffix(PCM_WAV_SUFFIX)
+    else -> {
+      val dot = name.lastIndexOf('.')
+      if (dot > 0) name.substring(0, dot) else name
     }
   }
 
-  private fun readSystemProperty(key: String): String? = try {
-    val cls = Class.forName("android.os.SystemProperties")
-    val method = cls.getMethod("get", String::class.java, String::class.java)
-    method.invoke(null, key, "") as? String
-  } catch (_: Throwable) {
-    null
+  private fun pruneOldest(dumpDir: File, maxEntries: Int) {
+    val files = dumpDir.listFiles()?.filter { it.isFile } ?: return
+    val groups = files.groupBy { dumpGroupKey(it.name) }
+    if (groups.size <= maxEntries) return
+    val ordered = groups.entries.sortedWith(
+      compareBy<Map.Entry<String, List<File>>>(
+        { entry -> entry.value.minOf { it.lastModified() } },
+        { entry -> entry.key },
+      ),
+    )
+    val toDelete = ordered.size - maxEntries
+    for (i in 0 until toDelete) {
+      for (file in ordered[i].value) {
+        file.delete()
+      }
+    }
   }
 }
 
@@ -271,6 +312,7 @@ internal object LingCaptureRunner {
     source: PcmSource,
     tail: ReleaseTailController,
     gain: DigitalGainProcessor = DigitalGainProcessor(),
+    gainEnabled: Boolean = true,
     segmenter: Segmenter = Segmenter(),
     fallback: FallbackAudioBuffer = FallbackAudioBuffer(),
     onFirstFrame: (samples: Int) -> Unit = {},
@@ -298,11 +340,11 @@ internal object LingCaptureRunner {
             onFirstFrame(count)
           }
           val rawSlice = if (count == buffer.size) buffer.copyOf() else buffer.copyOf(count)
-          val gained = gain.process(rawSlice)
+          val processed = if (gainEnabled) gain.process(rawSlice) else rawSlice
           if (!normalEmitted) {
-            fallback.append(gained)
+            fallback.append(processed)
           }
-          segmenter.feed(gained)
+          segmenter.feed(processed)
         }
         count == 0 -> {
           // Transient 0-sample read on Android: keep looping while `tail.shouldContinueReading()`.

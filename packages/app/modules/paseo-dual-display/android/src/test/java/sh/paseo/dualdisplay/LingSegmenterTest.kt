@@ -485,4 +485,38 @@ class LingSegmenterTest {
     assertFalse(steadyDiscards[0].fromFlush)
     assertTrue(steadyDiscards[0].topRatio < Segmenter.steady)
   }
+
+  @Test fun `legacyseg mode uses fixed -50 dBFS threshold and legacy steady and rumble checks`() {
+    val legacySubGate = Segmenter(legacyMode = true)
+    val subGateChunks = mutableListOf<Segment>()
+    legacySubGate.onSegment = { subGateChunks.add(it) }
+    val lowNoiseAmp = LingDigitalGain.dbToLinear(-68.0) * 32768.0 / 0.6736
+    legacySubGate.feed(ambientNoise(12000, amplitude = lowNoiseAmp))
+    // -54 dBFS modulated speech sits below fixed 0.003 (~-50.5 dBFS) gate, so legacy mode stays silent.
+    val speechMinus54Amp = LingDigitalGain.dbToLinear(-54.0) * 32768.0 * sqrt(2.0)
+    legacySubGate.feed(modulatedSpeechWithNoise(24000, speechAmp = speechMinus54Amp, noiseAmp = lowNoiseAmp))
+    legacySubGate.feed(ambientNoise(16000, amplitude = lowNoiseAmp))
+    legacySubGate.flush()
+
+    assertTrue(subGateChunks.isEmpty())
+    assertEquals(Wav.rmsToDb(Segmenter.threshold), legacySubGate.stats().thresholdDbfs, 1e-6)
+
+    // Modulated -44 dBFS speech passes legacy gate while steady 220 Hz tone is rejected as steady.
+    val legacyActive = Segmenter(legacyMode = true)
+    val emitted = mutableListOf<Segment>()
+    val discarded = mutableListOf<SegmentDiscardInfo>()
+    legacyActive.onSegment = { emitted.add(it) }
+    legacyActive.onSegmentDiscarded = { discarded.add(it) }
+    legacyActive.feed(ambientNoise(12000, amplitude = lowNoiseAmp))
+    legacyActive.feed(ShortArray(19200) { i -> (600 * sin(2 * PI * 220 * i / Segmenter.RATE)).toInt().toShort() })
+    legacyActive.feed(ambientNoise(16000, amplitude = lowNoiseAmp))
+    legacyActive.feed(modulatedSpeechWithNoise(24000, speechAmp = 280.0, noiseAmp = lowNoiseAmp))
+    legacyActive.feed(ambientNoise(16000, amplitude = lowNoiseAmp))
+    legacyActive.flush()
+
+    assertEquals(1, emitted.size)
+    assertEquals(1, discarded.size)
+    assertEquals("steady", discarded[0].reason)
+    assertFalse(legacyActive.stats().tailRule4Used)
+  }
 }

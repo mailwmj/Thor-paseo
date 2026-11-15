@@ -34,7 +34,7 @@ internal data class SegmentDiscardInfo(
 /// that runs to 2.5 s is cut at its quietest moment in the last 0.8 s. Shorter segments let dictation
 /// display text during long utterances; word-boundary quality still depends on the recording.
 /// Not thread-safe: fed from the listening worker only.
-class Segmenter {
+class Segmenter(private val legacyMode: Boolean = false) {
     companion object {
         const val RATE = 16000
         internal const val FRAME = 480 // 30 ms
@@ -43,6 +43,8 @@ class Segmenter {
         internal const val NOISE_MARGIN_DB = 6.0
         internal const val MIN_THRESHOLD_DB = -60.0
         internal const val INITIAL_THRESHOLD_DB = -54.0
+        private const val LEGACY_STEADY = 2.0
+        private const val LEGACY_DIPS = 2.5
         private const val MAX_TRACKED_NOISE_FRAMES = 250
         private const val STEADY_BOOTSTRAP_FRAMES = 15
         private const val STEADY_BOOTSTRAP_SPREAD_DB = 5.0
@@ -91,8 +93,8 @@ class Segmenter {
     private val idleNoiseDbs = ArrayDeque<Double>()
     private val idleNoiseHighs = ArrayDeque<Double>()
     private var trackedNoiseFloorDbfs: Double? = null
-    private var currentThresholdDbfs = INITIAL_THRESHOLD_DB
-    private var currentThresholdRms = dbToRms(INITIAL_THRESHOLD_DB)
+    private var currentThresholdDbfs = if (legacyMode) Wav.rmsToDb(threshold) else INITIAL_THRESHOLD_DB
+    private var currentThresholdRms = if (legacyMode) threshold else dbToRms(INITIAL_THRESHOLD_DB)
     private var currentNoiseRms = 0.0
     private var currentNoiseHighRms = 0.0
 
@@ -111,14 +113,14 @@ class Segmenter {
     /// Ends the open segment (listening stopped).
     fun flush() {
         if (current.size > 0) {
-            close(current.size - quietFrames * FRAME + (TAIL * RATE).toInt(), fromFlush = true)
+            close(current.size - quietFrames * FRAME + (TAIL * RATE).toInt(), fromFlush = !legacyMode)
         }
     }
 
     /// Whether the frame holds speech: sound that has lasted 30 ms, judged in 10 ms steps against the
     /// active adaptive threshold, so a lone key click neither opens a segment nor breaks a pause.
     private fun isSpeech(frame: ShortArray): Boolean {
-        val line = currentThresholdRms
+        val line = if (legacyMode) threshold else currentThresholdRms
         var said = false
         var early = sounding > 0
         var i = 0
@@ -135,10 +137,14 @@ class Segmenter {
     }
 
     internal fun stats(): SegmenterStats {
-        val noiseFloor = trackedNoiseFloorDbfs ?: percentile(quietFrameDbs, 0.50) ?: percentile(speechFrameDbs, 0.10)
+        val noiseFloor = if (legacyMode) {
+            percentile(quietFrameDbs, 0.50) ?: percentile(speechFrameDbs, 0.10)
+        } else {
+            trackedNoiseFloorDbfs ?: percentile(quietFrameDbs, 0.50) ?: percentile(speechFrameDbs, 0.10)
+        }
         return SegmenterStats(
             noiseFloorDbfs = noiseFloor,
-            thresholdDbfs = currentThresholdDbfs,
+            thresholdDbfs = if (legacyMode) Wav.rmsToDb(threshold) else currentThresholdDbfs,
             speechMedianDbfs = percentile(speechFrameDbs, 0.50),
             speechP90Dbfs = percentile(speechFrameDbs, 0.90),
             discardedSegments = discardedSegments,
@@ -198,7 +204,7 @@ class Segmenter {
             quietFrameDbs.add(db)
             // Only true idle or settled pause (>= 120 ms quiet) feeds the ambient floor tracker so
             // brief consonant/syllable dips inside an active utterance never pull the gate upward.
-            if (current.size == 0 || quietFrames >= 4) {
+            if (!legacyMode && (current.size == 0 || quietFrames >= 4)) {
                 idleNoiseDbs.addLast(db)
                 if (idleNoiseDbs.size > MAX_TRACKED_NOISE_FRAMES) idleNoiseDbs.removeFirst()
                 idleNoiseHighs.addLast(high)
@@ -206,8 +212,8 @@ class Segmenter {
                 noiseSampleAdded = true
             }
         }
-        if (noiseSampleAdded || (!loud && idleNoiseDbs.isEmpty()) ||
-            (idleNoiseDbs.isEmpty() && quietFrameDbs.isEmpty() && speechFrameDbs.size >= STEADY_BOOTSTRAP_FRAMES)
+        if (!legacyMode && (noiseSampleAdded || (!loud && idleNoiseDbs.isEmpty()) ||
+            (idleNoiseDbs.isEmpty() && quietFrameDbs.isEmpty() && speechFrameDbs.size >= STEADY_BOOTSTRAP_FRAMES))
         ) {
             updateNoiseModel()
         }
@@ -249,12 +255,18 @@ class Segmenter {
         }
     }
 
+    private fun activeGateRms(): Double = if (legacyMode) threshold else currentThresholdRms
+
+    private fun activeFloorRms(): Double = if (legacyMode) 0.0 else currentNoiseRms
+
     /// Steady sound just over the gate (a fan, hum, hiss) isn't speech: evaluated on excess
     /// amplitude above the tracked noise floor so quiet speech over room noise still clears `dips`.
     private fun steadyMetrics(frameLevels: List<Double>): Triple<Boolean, Double, Double> {
-        val gate = currentThresholdRms
-        val floor = currentNoiseRms
-        val netGate = maxOf(1e-9, netRms(gate, floor))
+        val gate = activeGateRms()
+        val floor = activeFloorRms()
+        val netGate = if (legacyMode) gate else maxOf(1e-9, netRms(gate, floor))
+        val steadyLimit = if (legacyMode) LEGACY_STEADY else steady
+        val dipsLimit = if (legacyMode) LEGACY_DIPS else dips
         val first = frameLevels.indexOfFirst { it >= gate }
         val last = frameLevels.indexOfLast { it >= gate }
         if (first < 0 || last <= first) return Triple(false, 0.0, 0.0)
@@ -263,20 +275,20 @@ class Segmenter {
         val topRatio = top[(0.9 * (top.size - 1)).toInt()] / top[(0.1 * (top.size - 1)).toInt()]
         val low = body.map { maxOf(netRms(it, floor), netGate / 8) }.sorted()
         val dipRatio = low[(0.5 * (low.size - 1)).toInt()] / low[(0.1 * (low.size - 1)).toInt()]
-        return Triple(topRatio < steady && dipRatio < dips, topRatio, dipRatio)
+        return Triple(topRatio < steadyLimit && dipRatio < dipsLimit, topRatio, dipRatio)
     }
 
     internal fun isSteady(frameLevels: List<Double>): Boolean = steadyMetrics(frameLevels).first
 
     /// A short word on its own: swells and fades by 10 dB over quiet background noise before and after.
     internal fun isWord(frameLevels: List<Double>): Boolean {
-        val gate = currentThresholdRms
-        val floor = currentNoiseRms
-        val netGate = maxOf(1e-9, netRms(gate, floor))
+        val gate = activeGateRms()
+        val floor = activeFloorRms()
+        val netGate = if (legacyMode) gate else maxOf(1e-9, netRms(gate, floor))
         val first = frameLevels.indexOfFirst { it >= gate }
         val last = frameLevels.indexOfLast { it >= gate }
         if (first < 0 || (last - first + 1) * FRAME > short * RATE) return false
-        val quietLimit = maxOf(netGate / 2, floor * 0.75)
+        val quietLimit = if (legacyMode) gate / 4 else maxOf(netGate / 2, floor * 0.75)
         val q = lead ?: return false
         if (last + 1 >= frameLevels.size) return false
         val tailMin = frameLevels.subList(last + 1, frameLevels.size).minOrNull()!!
@@ -291,13 +303,25 @@ class Segmenter {
             i += STEP
         }
         if (steps.isEmpty()) return false
-        val rise = maxOf(floor * 0.75, minOf(netGate / 4, steps.max() / fade))
-        val stepsPerFrame = FRAME / STEP
-        var from = minOf(first * stepsPerFrame, steps.lastIndex)
-        var to = minOf(last * stepsPerFrame + stepsPerFrame - 1, steps.lastIndex)
-        while (from > 0 && steps[from - 1] >= rise) from--
-        while (to + 1 < steps.size && steps[to + 1] >= rise) to++
-        if (to < from) return false
+        val rise = if (legacyMode) {
+            minOf(quietLimit, steps.max() / fade)
+        } else {
+            maxOf(floor * 0.75, minOf(netGate / 4, steps.max() / fade))
+        }
+        var from: Int
+        var to: Int
+        if (legacyMode) {
+            from = steps.indexOfFirst { it >= rise }
+            to = steps.indexOfLast { it >= rise }
+            if (from < 0 || to < from) return false
+        } else {
+            val stepsPerFrame = FRAME / STEP
+            from = minOf(first * stepsPerFrame, steps.lastIndex)
+            to = minOf(last * stepsPerFrame + stepsPerFrame - 1, steps.lastIndex)
+            while (from > 0 && steps[from - 1] >= rise) from--
+            while (to + 1 < steps.size && steps[to + 1] >= rise) to++
+            if (to < from) return false
+        }
         val body = steps.subList(from, to + 1).map { maxOf(it, netGate / 8) }.sorted()
         val low = maxOf(2, (0.05 * (body.size - 1)).toInt())
         return low < body.size && body[(0.9 * (body.size - 1)).toInt()] >= swell * body[low] && isVoiced(frameLevels, samples)
@@ -335,9 +359,9 @@ class Segmenter {
 
     /// Rumble, not speech: under a quarter of excess energy above the noise floor is over 100 Hz.
     private fun rumbleMetrics(frameLevels: List<Double>, frameHighs: List<Double>): Pair<Boolean, Double> {
-        val gate = currentThresholdRms
-        val floorSq = currentNoiseRms * currentNoiseRms
-        val floorHighSq = currentNoiseHighRms * currentNoiseHighRms
+        val gate = activeGateRms()
+        val floorSq = if (legacyMode) 0.0 else currentNoiseRms * currentNoiseRms
+        val floorHighSq = if (legacyMode) 0.0 else currentNoiseHighRms * currentNoiseHighRms
         var full = 0.0; var above = 0.0
         for (i in 0 until minOf(frameLevels.size, frameHighs.size)) {
             if (frameLevels[i] < gate) continue
@@ -361,9 +385,9 @@ class Segmenter {
         val restHighs = ArrayList(highs.subList(minOf(highs.size, end / FRAME), highs.size))
         val restSpeech = ArrayList(speech.subList(minOf(speech.size, end / FRAME), speech.size))
         val start = currentStart
-        val gate = currentThresholdRms
-        val floor = currentNoiseRms
-        val netGate = netRms(gate, floor)
+        val gate = activeGateRms()
+        val floor = activeFloorRms()
+        val netGate = if (legacyMode) gate else netRms(gate, floor)
         val sent = ArrayList(levels.subList(0, minOf(levels.size, end / FRAME)))
         val sentSpeech = speech.subList(0, sent.size)
         val sentLoudCount = maxOf(sentSpeech.count { it }, sent.count { it >= gate })
@@ -411,8 +435,12 @@ class Segmenter {
             false
         }
         if (fromFlush && heard) tailRule4Used = true
-        val noiseFloorSnapshot = trackedNoiseFloorDbfs ?: percentile(quietFrameDbs, 0.50) ?: percentile(speechFrameDbs, 0.10)
-        val thresholdSnapshot = currentThresholdDbfs
+        val noiseFloorSnapshot = if (legacyMode) {
+            percentile(quietFrameDbs, 0.50) ?: percentile(speechFrameDbs, 0.10)
+        } else {
+            trackedNoiseFloorDbfs ?: percentile(quietFrameDbs, 0.50) ?: percentile(speechFrameDbs, 0.10)
+        }
+        val thresholdSnapshot = if (legacyMode) Wav.rmsToDb(threshold) else currentThresholdDbfs
         current.clear(); levels.clear(); highs.clear(); speech.clear()
         quietFrames = 0; loudFrames = 0
         if (heard) {

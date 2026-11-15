@@ -92,6 +92,7 @@ internal class LingSpeechRecognition(
     val sessionCoordinator: LingSegmentCoordinator
     val sessionTail: ReleaseTailController
     val sessionHasResult = AtomicBoolean(false)
+    val sessionFlags = LingDebugFlags.readSessionFlags()
     synchronized(lock) {
       if (active) {
         postError(SpeechRecognitionSupport.BUSY, "already-listening")
@@ -150,7 +151,7 @@ internal class LingSpeechRecognition(
       }
     }
     audioExecutor.execute {
-      prepareAndRecord(currentSession, originElapsedMs, sessionTail, sessionCoordinator, apiKeySlot)
+      prepareAndRecord(currentSession, originElapsedMs, sessionTail, sessionCoordinator, apiKeySlot, sessionFlags)
     }
     Log.i(LOG_TAG, "ling speech start queued t=${elapsedSinceOriginMs(originElapsedMs)}ms")
     return true
@@ -254,6 +255,7 @@ internal class LingSpeechRecognition(
     sessionTail: ReleaseTailController,
     sessionCoordinator: LingSegmentCoordinator,
     apiKeySlot: DeferredKey,
+    sessionFlags: LingSessionFlags,
   ) {
     val shouldBailEarly = synchronized(lock) {
       currentSession != sessionId || cancelled || emittedError || !sessionTail.shouldContinueReading()
@@ -317,7 +319,7 @@ internal class LingSpeechRecognition(
       return
     }
     Log.i(LOG_TAG, "ling speech started rate=${Segmenter.RATE} buffer=$bufferSize")
-    record(currentSession, created, originElapsedMs, sessionTail, apiKeySlot, sessionCoordinator)
+    record(currentSession, created, originElapsedMs, sessionTail, apiKeySlot, sessionCoordinator, sessionFlags)
   }
 
   private fun attachAgc(audio: AudioRecord): Pair<AutomaticGainControl?, Boolean> {
@@ -356,16 +358,17 @@ internal class LingSpeechRecognition(
     sessionTail: ReleaseTailController,
     apiKeySlot: DeferredKey,
     sessionCoordinator: LingSegmentCoordinator,
+    sessionFlags: LingSessionFlags,
   ) {
     val gain = DigitalGainProcessor()
-    val segmenter = Segmenter()
+    val segmenter = Segmenter(legacyMode = sessionFlags.legacySeg)
     val fallback = FallbackAudioBuffer()
     val throttle = LevelThrottle()
     var agc: AutomaticGainControl? = null
     var agcEnabled = false
     val fallbackTriggered = AtomicBoolean(false)
     try {
-      val (createdAgc, enabled) = attachAgc(audio)
+      val (createdAgc, enabled) = if (sessionFlags.gainEnabled) attachAgc(audio) else (null to false)
       agc = createdAgc
       agcEnabled = enabled
       audio.startRecording()
@@ -414,6 +417,7 @@ internal class LingSpeechRecognition(
         source = source,
         tail = sessionTail,
         gain = gain,
+        gainEnabled = sessionFlags.gainEnabled,
         segmenter = segmenter,
         fallback = fallback,
         onFirstFrame = { count ->
@@ -448,7 +452,7 @@ internal class LingSpeechRecognition(
       }
     } finally {
       segmenter.onSegmentDiscarded = null
-      logSessionStats(segmenter.stats(), gain.stats(), agcEnabled, fallbackTriggered.get(), cancelled)
+      logSessionStats(segmenter.stats(), gain.stats(), agcEnabled, fallbackTriggered.get(), cancelled, sessionFlags)
       try {
         audio.stop()
       } catch (_: IllegalStateException) {
@@ -510,18 +514,22 @@ internal class LingSpeechRecognition(
 
     if (LingDebugAudioDump.isEnabled()) {
       try {
-        val dumpDir = File(appContext.filesDir, LingDebugAudioDump.DIR_NAME)
+        val baseDir = appContext.getExternalFilesDir(null) ?: appContext.filesDir
+        val dumpDir = File(baseDir, LingDebugAudioDump.DIR_NAME)
+        val pcmWav = Wav.bytes(segment.samples)
         val dumped = LingDebugAudioDump.writeAndPrune(
           dumpDir = dumpDir,
           mimeType = clip.mimeType,
           bytes = clip.bytes,
           sessionId = currentSession,
           segmentIndex = segment.index,
+          pcmWavBytes = pcmWav,
         )
         if (dumped != null) {
           Log.i(
             LOG_TAG,
-            "ling debug dump seg=${segment.index} mime=${clip.mimeType} bytes=${clip.bytes.size} file=${dumped.name}",
+            "ling debug dump seg=${segment.index} mime=${clip.mimeType} bytes=${clip.bytes.size} " +
+              "pcmBytes=${pcmWav.size} path=${dumped.absolutePath}",
           )
         }
       } catch (error: Exception) {
@@ -564,6 +572,9 @@ internal class LingSpeechRecognition(
     var connection: HttpURLConnection? = null
     var outcome = "ok"
     var hasResult = false
+    var rawChars = 0
+    var parsedChars = 0
+    var chunks = 0
     try {
       val opened = (URL(ENDPOINT).openConnection() as HttpURLConnection).apply {
         requestMethod = "POST"
@@ -588,9 +599,12 @@ internal class LingSpeechRecognition(
         fail(currentSession, SpeechRecognitionSupport.NETWORK, "http=$status${detail?.let { " detail=$it" } ?: ""}")
         return null
       }
-      val result = readStream(segment.index, originElapsedMs, opened, handle)
-      hasResult = !result.isNullOrBlank()
-      return result
+      val streamStats = readStream(segment.index, originElapsedMs, opened, handle)
+      rawChars = streamStats.rawChars
+      parsedChars = streamStats.parsedChars
+      chunks = streamStats.chunks
+      hasResult = !streamStats.text.isNullOrBlank()
+      return streamStats.text
     } catch (error: Exception) {
       if (handle.isAborted) {
         outcome = "cancelled"
@@ -607,7 +621,16 @@ internal class LingSpeechRecognition(
       if (handle.isAborted && outcome == "ok") outcome = "cancelled"
       Log.i(
         LOG_TAG,
-        "ling seg=${segment.index} event=request-end t=${endMs}ms durMs=${endMs - reqStartMs} status=$outcome hasResult=$hasResult",
+        formatLingRequestEndLog(
+          segmentIndex = segment.index,
+          endMs = endMs,
+          durMs = endMs - reqStartMs,
+          status = outcome,
+          hasResult = hasResult,
+          rawChars = rawChars,
+          parsedChars = parsedChars,
+          chunks = chunks,
+        ),
       )
     }
   }
@@ -617,9 +640,8 @@ internal class LingSpeechRecognition(
     originElapsedMs: Long,
     connection: HttpURLConnection,
     handle: LingSegmentHandle,
-  ): String? {
-    val content = StringBuilder()
-    var lastPartial = ""
+  ): LingStreamAccumulatorStats {
+    val accumulator = LingSseAccumulator()
     var loggedFirstToken = false
     BufferedReader(InputStreamReader(connection.inputStream, StandardCharsets.UTF_8)).use { reader ->
       while (!handle.isAborted) {
@@ -627,6 +649,8 @@ internal class LingSpeechRecognition(
         if (!line.startsWith("data:")) continue
         val payload = line.substringAfter("data:").trim()
         if (payload == "[DONE]") break
+        if (payload.isEmpty()) continue
+        accumulator.onChunk()
         val delta = try {
           JSONObject(payload).optJSONArray("choices")?.optJSONObject(0)
             ?.optJSONObject("delta")?.optString("content", "") ?: ""
@@ -642,16 +666,10 @@ internal class LingSpeechRecognition(
             Log.i(LOG_TAG, "ling timing event=first-seg-first-sse t=${sseMs}ms")
           }
         }
-        content.append(delta)
-        val partial = LingResponseParser.partial(content.toString())
-        if (!partial.isNullOrBlank() && partial != lastPartial) {
-          lastPartial = partial
-          handle.emitPartial(partial)
-        }
+        accumulator.onDelta(delta)?.let { handle.emitPartial(it) }
       }
     }
-    if (handle.isAborted) return null
-    return LingResponseParser.parse(content.toString()).ifBlank { lastPartial }.takeIf { it.isNotBlank() }
+    return accumulator.finish(aborted = handle.isAborted)
   }
 
   private fun readError(connection: HttpURLConnection): String? = try {
@@ -707,6 +725,7 @@ internal class LingSpeechRecognition(
     agcEnabled: Boolean,
     usedFallback: Boolean,
     wasCancelled: Boolean,
+    flags: LingSessionFlags,
   ) {
     Log.i(
       LOG_TAG,
@@ -718,7 +737,8 @@ internal class LingSpeechRecognition(
         "maxAppliedGainDb=${String.format(Locale.US, "%.1f", gainStats.maxAppliedGainDb)} " +
         "agc=$agcEnabled " +
         "discarded=${stats.discardedSegments} segments=${stats.emittedSegments} " +
-        "tailRule4=${stats.tailRule4Used} fallback=$usedFallback cancelled=$wasCancelled",
+        "tailRule4=${stats.tailRule4Used} fallback=$usedFallback " +
+        "gainFlag=${if (flags.gainEnabled) 1 else 0} legacySeg=${if (flags.legacySeg) 1 else 0} cancelled=$wasCancelled",
     )
   }
 

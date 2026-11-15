@@ -96,4 +96,48 @@ class LingResponseParserTest {
     assertFalse(LingPrompt.USER.contains("ORIGINAL:"))
     assertFalse(LingPrompt.USER.contains("two lines", ignoreCase = true))
   }
+
+  @Test fun `sse accumulator tracks chunk counts alongside rawChars and parsedChars`() {
+    val noneStream = LingSseAccumulator()
+    noneStream.onChunk()
+    noneStream.onDelta("NO")
+    noneStream.onChunk()
+    noneStream.onDelta("NE")
+    val noneStats = noneStream.finish()
+    assertNull(noneStats.text)
+    assertEquals(4, noneStats.rawChars)
+    assertEquals(0, noneStats.parsedChars)
+    assertEquals(2, noneStats.chunks)
+    assertEquals(
+      "ling seg=1 event=request-end t=120ms durMs=50 status=ok hasResult=false rawChars=4 parsedChars=0 chunks=2",
+      formatLingRequestEndLog(
+        segmentIndex = 1,
+        endMs = 120L,
+        durMs = 50L,
+        status = "ok",
+        hasResult = false,
+        rawChars = noneStats.rawChars,
+        parsedChars = noneStats.parsedChars,
+        chunks = noneStats.chunks,
+      ),
+    )
+
+    val normalStream = LingSseAccumulator()
+    normalStream.onChunk() // empty-delta metadata chunk
+    normalStream.onChunk()
+    assertNull(normalStream.onDelta("中文："))
+    normalStream.onChunk()
+    assertEquals("你好", normalStream.onDelta("你好"))
+    val normalStats = normalStream.finish()
+    assertEquals("你好", normalStats.text)
+    assertEquals(5, normalStats.rawChars)
+    assertEquals(2, normalStats.parsedChars)
+    assertEquals(3, normalStats.chunks)
+
+    val emptyStats = LingSseAccumulator().finish()
+    assertNull(emptyStats.text)
+    assertEquals(0, emptyStats.rawChars)
+    assertEquals(0, emptyStats.parsedChars)
+    assertEquals(0, emptyStats.chunks)
+  }
 }
