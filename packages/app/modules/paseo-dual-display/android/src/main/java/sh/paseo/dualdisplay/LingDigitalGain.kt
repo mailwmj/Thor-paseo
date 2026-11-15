@@ -33,7 +33,7 @@ internal object LingDigitalGain {
   const val TARGET_SPEECH_DB = -26.0
   const val MAX_GAIN_DB = 24.0
   const val INITIAL_FLOOR_MAX_DB = -54.0
-  const val MIN_SPEECH_ABS_DB = -55.0
+  const val MIN_SPEECH_ABS_DB = -63.0
   const val SPEECH_TRIGGER_SNR_DB = 6.0
   const val APPLY_SNR_FLOOR_DB = 3.0
   const val APPLY_SNR_FULL_DB = 6.0
@@ -45,11 +45,11 @@ internal object LingDigitalGain {
   const val FLOOR_SPEECH_RISE_TAU_MS = 18_000.0
   const val FLOOR_AMBIENT_BAND_DB = 10.0
 
-  const val SPEECH_UP_TAU_MS = 50.0
-  const val SPEECH_DOWN_TAU_MS = 450.0
+  const val SPEECH_UP_TAU_MS = 120.0
+  const val SPEECH_DOWN_TAU_MS = 2500.0
   const val GAIN_ATTACK_TAU_MS = 15.0
-  const val GAIN_RELEASE_TAU_MS = 35.0
-  const val GAIN_NOISE_RELEASE_TAU_MS = 10.0
+  const val GAIN_RELEASE_TAU_MS = 45.0
+  const val GAIN_NOISE_RELEASE_TAU_MS = 12.0
 
   const val LIMITER_KNEE = 0.80
   const val LIMITER_CEILING = 0.999
@@ -74,7 +74,11 @@ internal object LingDigitalGain {
     val elapsedMs = if (dtMs.isFinite() && dtMs > 0.0) dtMs else 0.0
     val isAboveSpeechMin = db >= MIN_SPEECH_ABS_DB
 
-    if (!state.initialized) {
+    // Anchor the floor on the first non-silent ambient frame rather than pre-warm digital zeros so
+    // room noise (~-57..-68 dBFS) arriving after initial zero buffers is not misclassified as speech.
+    val shouldSeedFloor = !state.initialized ||
+      (state.rawNoiseFloorDb <= DIGITAL_SILENCE_THRESHOLD_DB && !state.hasSpeech && db > DIGITAL_SILENCE_THRESHOLD_DB)
+    if (shouldSeedFloor) {
       val initFloor = minOf(db, INITIAL_FLOOR_MAX_DB)
       val snrDb = db - initFloor
       val isSpeech = isAboveSpeechMin && snrDb >= SPEECH_TRIGGER_SNR_DB
@@ -90,7 +94,7 @@ internal object LingDigitalGain {
         speechLevelDb = speechDb,
         makeupGainDb = makeup,
         appliedGainDb = applied,
-        maxAppliedGainDb = applied,
+        maxAppliedGainDb = maxOf(state.maxAppliedGainDb, applied),
       )
     }
 

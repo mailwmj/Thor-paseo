@@ -13,6 +13,7 @@ import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
+import java.io.File
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
@@ -362,7 +363,7 @@ internal class LingSpeechRecognition(
     val throttle = LevelThrottle()
     var agc: AutomaticGainControl? = null
     var agcEnabled = false
-    var usedFallback = false
+    val fallbackTriggered = AtomicBoolean(false)
     try {
       val (createdAgc, enabled) = attachAgc(audio)
       agc = createdAgc
@@ -378,6 +379,18 @@ internal class LingSpeechRecognition(
             postLevel(currentSession, level, Wav.rmsToDb(rms))
           }
         }
+      }
+      segmenter.onSegmentDiscarded = { info ->
+        Log.i(
+          LOG_TAG,
+          "ling seg discarded reason=${info.reason} fromFlush=${info.fromFlush} " +
+            "durMs=${info.durationMs} loudMs=${info.loudMs} " +
+            "topRatio=${String.format(Locale.US, "%.2f", info.topRatio)} " +
+            "dipRatio=${String.format(Locale.US, "%.2f", info.dipRatio)} " +
+            "aboveRatio=${String.format(Locale.US, "%.2f", info.aboveRatio)} " +
+            "floorDbfs=${formatDbfs(info.noiseFloorDbfs)} " +
+            "threshDbfs=${formatDbfs(info.thresholdDbfs)}",
+        )
       }
       val source = object : PcmSource {
         override fun read(buffer: ShortArray): Int {
@@ -413,17 +426,20 @@ internal class LingSpeechRecognition(
           val detail = if (count == AudioRecord.ERROR_DEAD_OBJECT) "audio-dead-object" else "audio-read=$count"
           fail(currentSession, SpeechRecognitionSupport.AUDIO, detail)
         },
+        onFallbackTriggered = { fallbackStats ->
+          fallbackTriggered.set(true)
+          Log.i(
+            LOG_TAG,
+            "ling session fallback triggered discarded=${fallbackStats.discardedSegments} " +
+              "t=${elapsedSinceOriginMs(originElapsedMs)}ms",
+          )
+        },
         onSegment = { segment ->
           enqueue(currentSession, segment, originElapsedMs, apiKeySlot, sessionCoordinator)
         },
       )
-      usedFallback = outcome.usedFallback
-      if (usedFallback) {
-        Log.i(
-          LOG_TAG,
-          "ling session fallback triggered discarded=${outcome.stats.discardedSegments} " +
-            "t=${elapsedSinceOriginMs(originElapsedMs)}ms",
-        )
+      if (outcome.usedFallback) {
+        fallbackTriggered.set(true)
       }
     } catch (error: RuntimeException) {
       if (!cancelled) {
@@ -431,7 +447,8 @@ internal class LingSpeechRecognition(
         fail(currentSession, SpeechRecognitionSupport.AUDIO, "record-failed")
       }
     } finally {
-      logSessionStats(segmenter.stats(), gain.stats(), agcEnabled, usedFallback, cancelled)
+      segmenter.onSegmentDiscarded = null
+      logSessionStats(segmenter.stats(), gain.stats(), agcEnabled, fallbackTriggered.get(), cancelled)
       try {
         audio.stop()
       } catch (_: IllegalStateException) {
@@ -490,6 +507,27 @@ internal class LingSpeechRecognition(
       Clip(Wav.bytes(segment.samples), "audio/wav")
     }
     if (handle.isAborted) return null
+
+    if (LingDebugAudioDump.isEnabled()) {
+      try {
+        val dumpDir = File(appContext.filesDir, LingDebugAudioDump.DIR_NAME)
+        val dumped = LingDebugAudioDump.writeAndPrune(
+          dumpDir = dumpDir,
+          mimeType = clip.mimeType,
+          bytes = clip.bytes,
+          sessionId = currentSession,
+          segmentIndex = segment.index,
+        )
+        if (dumped != null) {
+          Log.i(
+            LOG_TAG,
+            "ling debug dump seg=${segment.index} mime=${clip.mimeType} bytes=${clip.bytes.size} file=${dumped.name}",
+          )
+        }
+      } catch (error: Exception) {
+        Log.w(LOG_TAG, "ling debug dump failed seg=${segment.index}", error)
+      }
+    }
 
     val audio = Base64.encodeToString(clip.bytes, Base64.NO_WRAP)
     val request = JSONObject().apply {

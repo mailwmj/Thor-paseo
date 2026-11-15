@@ -62,7 +62,8 @@ internal object AacEncoder {
                     if (i >= 0) {
                         val buf = codec.getInputBuffer(i)!!
                         buf.clear()
-                        val n = minOf(buf.remaining(), bytes.remaining())
+                        val rawAvailable = minOf(buf.remaining(), bytes.remaining())
+                        val n = if (rawAvailable >= 2) rawAvailable and -2 else rawAvailable
                         val slice = bytes.slice(); slice.limit(n); buf.put(slice)
                         bytes.position(bytes.position() + n)
                         val timeUs = fed * 1_000_000L / rate

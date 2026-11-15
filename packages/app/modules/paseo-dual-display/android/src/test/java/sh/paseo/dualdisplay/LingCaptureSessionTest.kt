@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.nio.file.Files
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -261,6 +262,73 @@ class LingCaptureSessionTest {
       }
     } finally {
       executor.shutdownNow()
+    }
+  }
+
+  @Test fun `fallback callback runs before onSegment so session stats observe fallback enabled`() {
+    val steadyAmp = 230.0
+    fun steadyTone(frames: Int): List<ShortArray> {
+      var sampleIdx = 0
+      return List(frames) {
+        ShortArray(Segmenter.FRAME) {
+          val i = sampleIdx++
+          (steadyAmp * sin(2 * PI * 220.0 * i / 16000)).toInt().toShort()
+        }
+      }
+    }
+    val frames = ambientFrames(15) + steadyTone(35) + ambientFrames(25)
+    val source = ScriptedPcmSource(frames)
+    val tail = ReleaseTailController(400L) { source.elapsedMs }
+    val events = mutableListOf<String>()
+
+    val outcome = LingCaptureRunner.run(
+      source = source,
+      tail = tail,
+      onFallbackTriggered = { stats ->
+        assertTrue(stats.discardedSegments >= 1)
+        events.add("fallback-triggered")
+      },
+      onSegment = { segment ->
+        events.add("segment-${segment.index}")
+      },
+    )
+
+    assertTrue(outcome.usedFallback)
+    assertEquals(listOf("fallback-triggered", "segment-1"), events)
+  }
+
+  @Test fun `debug audio dump defaults off and retains at most 3 newest files`() {
+    assertFalse(LingDebugAudioDump.isEnabled { null })
+    assertFalse(LingDebugAudioDump.isEnabled { "" })
+    assertFalse(LingDebugAudioDump.isEnabled { "0" })
+    assertFalse(LingDebugAudioDump.isEnabled { "false" })
+    assertTrue(LingDebugAudioDump.isEnabled { "1" })
+    assertTrue(LingDebugAudioDump.isEnabled { " true " })
+
+    assertEquals("aac", LingDebugAudioDump.extensionForMimeType("audio/aac"))
+    assertEquals("wav", LingDebugAudioDump.extensionForMimeType("audio/wav"))
+
+    val tempDir = Files.createTempDirectory("ling-dump-test").toFile()
+    try {
+      val written = mutableListOf<String>()
+      for (i in 1..5) {
+        val file = LingDebugAudioDump.writeAndPrune(
+          dumpDir = tempDir,
+          mimeType = if (i % 2 == 0) "audio/wav" else "audio/aac",
+          bytes = byteArrayOf(i.toByte(), 2, 3),
+          sessionId = 7L,
+          segmentIndex = i,
+          nowMs = 1_700_000_000_000L,
+        )
+        file!!.setLastModified(1_700_000_000_000L + i * 10L)
+        written.add(file.name)
+      }
+
+      val remaining = tempDir.listFiles()?.map { it.name }?.sorted() ?: emptyList()
+      assertEquals(LingDebugAudioDump.MAX_FILES, remaining.size)
+      assertEquals(written.takeLast(LingDebugAudioDump.MAX_FILES), remaining)
+    } finally {
+      tempDir.deleteRecursively()
     }
   }
 }

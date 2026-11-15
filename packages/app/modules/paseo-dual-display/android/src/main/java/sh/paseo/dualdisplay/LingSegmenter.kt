@@ -17,6 +17,19 @@ internal data class SegmenterStats(
     val tailRule4Used: Boolean = false,
 )
 
+/** Diagnostic snapshot emitted whenever [Segmenter] discards a candidate segment. */
+internal data class SegmentDiscardInfo(
+    val reason: String,
+    val fromFlush: Boolean,
+    val durationMs: Long,
+    val loudMs: Long,
+    val topRatio: Double,
+    val dipRatio: Double,
+    val aboveRatio: Double,
+    val noiseFloorDbfs: Double?,
+    val thresholdDbfs: Double,
+)
+
 /// Cuts the audio into stretches of speech by loudness alone: a pause of 0.6 s ends one, and one
 /// that runs to 2.5 s is cut at its quietest moment in the last 0.8 s. Shorter segments let dictation
 /// display text during long utterances; word-boundary quality still depends on the recording.
@@ -39,8 +52,8 @@ class Segmenter {
         @Volatile var minSpeech = 0.25
         @Volatile var minFlushSpeech = 0.1
         @Volatile var minWord = 0.2 // a word on its own (isWord): this much over gate / 4
-        @Volatile var steady = 2.0 // frames' 90th / 10th percentile below this: not speech…
-        @Volatile var dips = 2.5 // …unless the median is this far over the 10th, quiet ones held at gate / 8
+        @Volatile var steady = 1.40 // frames' 90th / 10th percentile below this: not speech…
+        @Volatile var dips = 1.75 // …unless the median is this far over the 10th, quiet ones held at gate / 8
         @Volatile var short = 2.0 // a sound up to this long, with real quiet (gate / 4) on both sides…
         @Volatile var swell = Math.pow(10.0, 10 / 20.0) // …that swells and fades by 10 dB is a word: see isWord
         @Volatile var fade = Math.pow(10.0, 30 / 20.0) // its rise and fade reach this far under its loudest step (or gate / 4 if lower)
@@ -85,6 +98,7 @@ class Segmenter {
 
     var onSegment: ((Segment) -> Unit)? = null
     var onRms: ((Double) -> Unit)? = null
+    var onSegmentDiscarded: ((SegmentDiscardInfo) -> Unit)? = null
 
     fun feed(samples: ShortArray) {
         pending.addAll(samples, 0, samples.size)
@@ -237,19 +251,22 @@ class Segmenter {
 
     /// Steady sound just over the gate (a fan, hum, hiss) isn't speech: evaluated on excess
     /// amplitude above the tracked noise floor so quiet speech over room noise still clears `dips`.
-    internal fun isSteady(frameLevels: List<Double>): Boolean {
+    private fun steadyMetrics(frameLevels: List<Double>): Triple<Boolean, Double, Double> {
         val gate = currentThresholdRms
         val floor = currentNoiseRms
         val netGate = maxOf(1e-9, netRms(gate, floor))
         val first = frameLevels.indexOfFirst { it >= gate }
         val last = frameLevels.indexOfLast { it >= gate }
-        if (first < 0 || last <= first) return false
+        if (first < 0 || last <= first) return Triple(false, 0.0, 0.0)
         val body = frameLevels.subList(first, last + 1)
         val top = body.map { maxOf(netRms(it, floor), netGate) }.sorted()
-        if (top[(0.9 * (top.size - 1)).toInt()] >= steady * top[(0.1 * (top.size - 1)).toInt()]) return false
+        val topRatio = top[(0.9 * (top.size - 1)).toInt()] / top[(0.1 * (top.size - 1)).toInt()]
         val low = body.map { maxOf(netRms(it, floor), netGate / 8) }.sorted()
-        return low[(0.5 * (low.size - 1)).toInt()] < dips * low[(0.1 * (low.size - 1)).toInt()]
+        val dipRatio = low[(0.5 * (low.size - 1)).toInt()] / low[(0.1 * (low.size - 1)).toInt()]
+        return Triple(topRatio < steady && dipRatio < dips, topRatio, dipRatio)
     }
+
+    internal fun isSteady(frameLevels: List<Double>): Boolean = steadyMetrics(frameLevels).first
 
     /// A short word on its own: swells and fades by 10 dB over quiet background noise before and after.
     internal fun isWord(frameLevels: List<Double>): Boolean {
@@ -259,7 +276,7 @@ class Segmenter {
         val first = frameLevels.indexOfFirst { it >= gate }
         val last = frameLevels.indexOfLast { it >= gate }
         if (first < 0 || (last - first + 1) * FRAME > short * RATE) return false
-        val quietLimit = maxOf(netGate / 4, floor * 0.55)
+        val quietLimit = maxOf(netGate / 2, floor * 0.75)
         val q = lead ?: return false
         if (last + 1 >= frameLevels.size) return false
         val tailMin = frameLevels.subList(last + 1, frameLevels.size).minOrNull()!!
@@ -317,7 +334,7 @@ class Segmenter {
     }
 
     /// Rumble, not speech: under a quarter of excess energy above the noise floor is over 100 Hz.
-    internal fun isRumble(frameLevels: List<Double>, frameHighs: List<Double>): Boolean {
+    private fun rumbleMetrics(frameLevels: List<Double>, frameHighs: List<Double>): Pair<Boolean, Double> {
         val gate = currentThresholdRms
         val floorSq = currentNoiseRms * currentNoiseRms
         val floorHighSq = currentNoiseHighRms * currentNoiseHighRms
@@ -327,8 +344,13 @@ class Segmenter {
             full += maxOf(0.0, frameLevels[i] * frameLevels[i] - floorSq)
             above += maxOf(0.0, frameHighs[i] * frameHighs[i] - floorHighSq)
         }
-        return full > 0.0 && above < Segmenter.above * full
+        if (full <= 0.0) return false to 0.0
+        val ratio = above / full
+        return (above < Segmenter.above * full) to ratio
     }
+
+    internal fun isRumble(frameLevels: List<Double>, frameHighs: List<Double>): Boolean =
+        rumbleMetrics(frameLevels, frameHighs).first
 
     /// Emits `current[0 until end]` and keeps what follows as the start of the next segment.
     private fun close(endAt: Int, fromFlush: Boolean = false) {
@@ -345,17 +367,52 @@ class Segmenter {
         val sent = ArrayList(levels.subList(0, minOf(levels.size, end / FRAME)))
         val sentSpeech = speech.subList(0, sent.size)
         val sentLoudCount = maxOf(sentSpeech.count { it }, sent.count { it >= gate })
+        val durationMs = samples.size * 1000L / RATE
+        val loudMs = (if (fromFlush) sentLoudCount else loudFrames) * FRAME * 1000L / RATE
+        var discardReason = "unknown"
+        var topRatio = 0.0
+        var dipRatio = 0.0
+        var aboveRatio = 0.0
         // On release flush, skip `isWord`, `minSpeech`, and `isSteady` so low-level/smooth final
         // words with >= 0.1 s above the active threshold are never discarded.
-        val said = if (fromFlush) {
-            sentLoudCount * FRAME >= minFlushSpeech * RATE
-        } else if (isWord(levels)) {
-            sent.count { netRms(it, floor) >= netGate / 4 } * FRAME >= minWord * RATE
-        } else {
-            loudFrames * FRAME >= minSpeech * RATE && !isSteady(sent)
+        val said = when {
+            fromFlush -> (sentLoudCount * FRAME >= minFlushSpeech * RATE).also {
+                if (!it) discardReason = "flush-too-short"
+            }
+            isWord(levels) -> (sent.count { netRms(it, floor) >= netGate / 4 } * FRAME >= minWord * RATE).also {
+                if (!it) discardReason = "word-too-short"
+            }
+            loudFrames * FRAME < minSpeech * RATE -> {
+                discardReason = "too-short"
+                false
+            }
+            else -> {
+                val (steadySound, tr, dr) = steadyMetrics(sent)
+                topRatio = tr
+                dipRatio = dr
+                if (steadySound) {
+                    discardReason = "steady"
+                    false
+                } else {
+                    true
+                }
+            }
         }
-        val heard = said && !isRumble(sent, ArrayList(highs.subList(0, sent.size)))
+        val heard = if (said) {
+            val (rumbleSound, ar) = rumbleMetrics(sent, ArrayList(highs.subList(0, sent.size)))
+            aboveRatio = ar
+            if (rumbleSound) {
+                discardReason = "rumble"
+                false
+            } else {
+                true
+            }
+        } else {
+            false
+        }
         if (fromFlush && heard) tailRule4Used = true
+        val noiseFloorSnapshot = trackedNoiseFloorDbfs ?: percentile(quietFrameDbs, 0.50) ?: percentile(speechFrameDbs, 0.10)
+        val thresholdSnapshot = currentThresholdDbfs
         current.clear(); levels.clear(); highs.clear(); speech.clear()
         quietFrames = 0; loudFrames = 0
         if (heard) {
@@ -365,6 +422,19 @@ class Segmenter {
             onSegment?.invoke(segment)
         } else {
             discardedSegments++
+            onSegmentDiscarded?.invoke(
+                SegmentDiscardInfo(
+                    reason = discardReason,
+                    fromFlush = fromFlush,
+                    durationMs = durationMs,
+                    loudMs = loudMs,
+                    topRatio = topRatio,
+                    dipRatio = dipRatio,
+                    aboveRatio = aboveRatio,
+                    noiseFloorDbfs = noiseFloorSnapshot,
+                    thresholdDbfs = thresholdSnapshot,
+                ),
+            )
         }
 
         // A forced cut carries on with the remainder; after a pause the remainder is silence.

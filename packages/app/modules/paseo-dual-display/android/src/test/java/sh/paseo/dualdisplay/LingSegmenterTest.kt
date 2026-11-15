@@ -9,7 +9,10 @@ import org.junit.Test
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.pow
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 class LingSegmenterTest {
   private fun ambientNoise(size: Int, amplitude: Double = 65.0): ShortArray {
@@ -310,5 +313,176 @@ class LingSegmenterTest {
     assertEquals(0, stats.emittedSegments)
     assertEquals(1, stats.discardedSegments)
     assertFalse(stats.tailRule4Used)
+  }
+
+  @Test fun `realistic -55 dBFS multi-frequency modulated pulse speech over -68 dBFS floor emits unclipped correlated PCM`() {
+    val noiseAmp = LingDigitalGain.dbToLinear(-68.0) * 32768.0 / 0.6736
+    val phraseDurSamples = (1.23 * Segmenter.RATE).toInt()
+    val rawPhrase = DoubleArray(phraseDurSamples)
+    val freqs = doubleArrayOf(165.0, 215.0, 145.0, 190.0, 240.0, 175.0)
+    val vowelLen = (0.16 * Segmenter.RATE).toInt()
+    val dipLen = (0.045 * Segmenter.RATE).toInt()
+    val syllLen = vowelLen + dipLen
+    for (i in 0 until phraseDurSamples) {
+      val sIdx = i / syllLen
+      val pos = i % syllLen
+      val f0 = freqs[sIdx % freqs.size]
+      val weight = 0.75 + 0.50 * ((sIdx % 3) / 2.0)
+      val env = if (pos < vowelLen) {
+        weight * sin(PI * pos / vowelLen).pow(0.45)
+      } else {
+        0.15
+      }
+      val t = i.toDouble() / Segmenter.RATE
+      val carrier = 0.55 * sin(2 * PI * f0 * t) +
+        0.30 * sin(2 * PI * (3.0 * f0) * t) +
+        0.15 * sin(2 * PI * (5.5 * f0) * t)
+      rawPhrase[i] = env * carrier
+    }
+    val frameRmsList = ArrayList<Double>()
+    var offset = 0
+    while (offset + Segmenter.FRAME <= rawPhrase.size) {
+      var sum = 0.0
+      for (k in offset until offset + Segmenter.FRAME) sum += rawPhrase[k] * rawPhrase[k]
+      frameRmsList.add(sqrt(sum / Segmenter.FRAME))
+      offset += Segmenter.FRAME
+    }
+    frameRmsList.sort()
+    val medianRawRms = frameRmsList[frameRmsList.size / 2]
+    val speechScale = (LingDigitalGain.dbToLinear(-55.0) * 32768.0) / medianRawRms
+
+    val preNoise = ambientNoise((0.6 * Segmenter.RATE).toInt(), amplitude = noiseAmp)
+    val midNoise = ambientNoise(phraseDurSamples, amplitude = noiseAmp)
+    val postNoise = ambientNoise((0.8 * Segmenter.RATE).toInt(), amplitude = noiseAmp)
+    val speechSamples = ShortArray(phraseDurSamples) { i ->
+      (rawPhrase[i] * speechScale + midNoise[i]).toInt().coerceIn(-32767, 32767).toShort()
+    }
+    val fullInput = preNoise + speechSamples + postNoise
+    val wholeSamples = (fullInput.size / Segmenter.FRAME) * Segmenter.FRAME
+
+    val gain = DigitalGainProcessor()
+    val chunks = mutableListOf<Segment>()
+    val segmenter = Segmenter().apply { onSegment = { chunks.add(it) } }
+    val boostedAll = ShortArray(wholeSamples)
+    var pos = 0
+    while (pos < wholeSamples) {
+      val slice = fullInput.copyOfRange(pos, pos + Segmenter.FRAME)
+      val boosted = gain.process(slice)
+      System.arraycopy(boosted, 0, boostedAll, pos, Segmenter.FRAME)
+      segmenter.feed(boosted)
+      pos += Segmenter.FRAME
+    }
+    segmenter.flush()
+
+    assertEquals(1, chunks.size)
+    val stats = segmenter.stats()
+    assertEquals(1, stats.emittedSegments)
+    assertEquals(0, stats.discardedSegments)
+
+    val emitted = chunks[0]
+    val segStartSample = Math.round(emitted.start * Segmenter.RATE / Segmenter.FRAME).toInt() * Segmenter.FRAME
+    assertTrue(emitted.samples.size >= phraseDurSamples)
+    for (i in emitted.samples.indices) {
+      assertTrue("PCM saturated or clipped at $i: ${emitted.samples[i]}", abs(emitted.samples[i].toInt()) < 32767)
+      assertEquals(boostedAll[segStartSample + i], emitted.samples[i])
+    }
+
+    // Active speech window after gain attack settling: verify correlation and gain scaling vs raw PCM.
+    val activeStartInSeg = preNoise.size - segStartSample + (0.35 * Segmenter.RATE).toInt()
+    val activeEndInSeg = minOf(emitted.samples.size, preNoise.size - segStartSample + phraseDurSamples - (0.15 * Segmenter.RATE).toInt())
+    assertTrue(activeEndInSeg - activeStartInSeg > 4000)
+    val expectedLinearGain = 10.0.pow(gain.stats().effectiveGainDb / 20.0)
+    var dot = 0.0
+    var normRaw = 0.0
+    var normBoost = 0.0
+    val ratios = ArrayList<Double>()
+    for (i in activeStartInSeg until activeEndInSeg) {
+      val r = fullInput[segStartSample + i].toDouble()
+      val b = emitted.samples[i].toDouble()
+      dot += r * b
+      normRaw += r * r
+      normBoost += b * b
+      if (abs(r) > 45.0) ratios.add(b / r)
+    }
+    val pearson = dot / sqrt(normRaw * normBoost)
+    ratios.sort()
+    val medianRatio = ratios[ratios.size / 2]
+    assertTrue("expected boosted vs raw correlation > 0.985, got $pearson", pearson > 0.985)
+    assertEquals(expectedLinearGain, medianRatio, expectedLinearGain * 0.06)
+
+    // Pre-encode WAV serialization stays valid 16 kHz mono 16-bit LE.
+    val wav = Wav.bytes(emitted.samples)
+    assertEquals(44 + emitted.samples.size * 2, wav.size)
+    assertEquals("RIFF", String(wav.copyOfRange(0, 4)))
+  }
+
+  @Test fun `connected TTS-style -54 dBFS speech is not false-discarded while steady tone reports discard reason`() {
+    val noiseAmp = LingDigitalGain.dbToLinear(-68.0) * 32768.0 / 0.6736
+    val ttsSamples = (1.8 * Segmenter.RATE).toInt()
+    val rawTts = DoubleArray(ttsSamples)
+    val dipLin = LingDigitalGain.dbToLinear(-5.5)
+    val dipLen = (0.030 * Segmenter.RATE).toInt()
+    val syllLen = (0.220 * Segmenter.RATE).toInt()
+    val f0s = doubleArrayOf(155.0, 178.0, 138.0, 192.0, 148.0, 168.0)
+    for (i in 0 until ttsSamples) {
+      val sylIdx = i / syllLen
+      val pos = i % syllLen
+      val f0 = f0s[sylIdx % f0s.size]
+      val env = when {
+        pos < dipLen -> dipLin + (1.0 - dipLin) * (0.5 - 0.5 * kotlin.math.cos(PI * pos / dipLen))
+        pos > syllLen - dipLen -> 1.0 - (1.0 - dipLin) * (0.5 - 0.5 * kotlin.math.cos(PI * (pos - (syllLen - dipLen)) / dipLen))
+        else -> (0.85 + 0.30 * ((sylIdx % 5) / 4.0))
+      }
+      val t = i.toDouble() / Segmenter.RATE
+      rawTts[i] = env * (0.55 * sin(2 * PI * f0 * t) + 0.35 * sin(2 * PI * 3 * f0 * t) + 0.25 * sin(2 * PI * 7 * f0 * t))
+    }
+    val fRms = ArrayList<Double>()
+    var off = 0
+    while (off + Segmenter.FRAME <= rawTts.size) {
+      var s = 0.0
+      for (k in off until off + Segmenter.FRAME) s += rawTts[k] * rawTts[k]
+      fRms.add(sqrt(s / Segmenter.FRAME))
+      off += Segmenter.FRAME
+    }
+    fRms.sort()
+    val ttsScale = (LingDigitalGain.dbToLinear(-54.0) * 32768.0) / fRms[fRms.size / 2]
+
+    val pre = ambientNoise((0.6 * Segmenter.RATE).toInt(), amplitude = noiseAmp)
+    val mid = ambientNoise(ttsSamples, amplitude = noiseAmp)
+    val post = ambientNoise((0.8 * Segmenter.RATE).toInt(), amplitude = noiseAmp)
+    val mixedTts = ShortArray(ttsSamples) { i ->
+      (rawTts[i] * ttsScale + mid[i]).toInt().coerceIn(-32767, 32767).toShort()
+    }
+    val stream = pre + mixedTts + post
+
+    val gain = DigitalGainProcessor()
+    val chunks = mutableListOf<Segment>()
+    val discarded = mutableListOf<SegmentDiscardInfo>()
+    val segmenter = Segmenter().apply {
+      onSegment = { chunks.add(it) }
+      onSegmentDiscarded = { discarded.add(it) }
+    }
+    var p = 0
+    while (p + Segmenter.FRAME <= stream.size) {
+      segmenter.feed(gain.process(stream.copyOfRange(p, p + Segmenter.FRAME)))
+      p += Segmenter.FRAME
+    }
+    segmenter.flush()
+
+    assertTrue("expected connected TTS to emit cleanly, discarded=$discarded", chunks.isNotEmpty())
+    assertEquals(0, discarded.size)
+
+    // Genuine steady constant tone must still be rejected and report `steady` reason + metrics.
+    val steadyDiscards = mutableListOf<SegmentDiscardInfo>()
+    val steadySeg = Segmenter().apply { onSegmentDiscarded = { steadyDiscards.add(it) } }
+    steadySeg.feed(pre)
+    steadySeg.feed(ShortArray(19200) { i -> (600 * sin(2 * PI * 220 * i / Segmenter.RATE)).toInt().toShort() })
+    steadySeg.feed(post)
+    steadySeg.flush()
+
+    assertEquals(1, steadyDiscards.size)
+    assertEquals("steady", steadyDiscards[0].reason)
+    assertFalse(steadyDiscards[0].fromFlush)
+    assertTrue(steadyDiscards[0].topRatio < Segmenter.steady)
   }
 }

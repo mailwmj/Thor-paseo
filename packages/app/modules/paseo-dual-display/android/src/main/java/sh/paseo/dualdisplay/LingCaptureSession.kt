@@ -1,5 +1,8 @@
 package sh.paseo.dualdisplay
 
+import java.io.File
+import java.util.Locale
+
 /** Abstract 16 kHz mono PCM stream so capture lifecycle and tail logic are testable without Android. */
 internal interface PcmSource {
   companion object {
@@ -191,6 +194,75 @@ internal data class CaptureOutcome(
 )
 
 /**
+ * Debug-only audio dump helper gated by `adb shell setprop debug.paseo.ling.dump 1` (off by
+ * default) for inspecting TTS reproduction clips via `adb pull`. Retains at most [MAX_FILES].
+ */
+internal object LingDebugAudioDump {
+  const val PROP_KEY = "debug.paseo.ling.dump"
+  const val DIR_NAME = "ling-dump"
+  const val MAX_FILES = 3
+  private val writeLock = Any()
+  private var sequence = 0L
+
+  fun isEnabled(reader: (String) -> String? = ::readSystemProperty): Boolean {
+    val value = reader(PROP_KEY)?.trim()?.lowercase(Locale.US) ?: return false
+    return value == "1" || value == "true"
+  }
+
+  fun extensionForMimeType(mimeType: String): String = when (mimeType) {
+    "audio/aac" -> "aac"
+    else -> "wav"
+  }
+
+  fun writeAndPrune(
+    dumpDir: File,
+    mimeType: String,
+    bytes: ByteArray,
+    sessionId: Long,
+    segmentIndex: Int,
+    nowMs: Long = System.currentTimeMillis(),
+    maxFiles: Int = MAX_FILES,
+  ): File? {
+    if (maxFiles <= 0 || bytes.isEmpty()) return null
+    return synchronized(writeLock) {
+      if (!dumpDir.exists() && !dumpDir.mkdirs()) return@synchronized null
+      sequence += 1L
+      val name = String.format(
+        Locale.US,
+        "ling-%013d-%06d-s%d-seg%d.%s",
+        nowMs.coerceAtLeast(0L),
+        sequence,
+        sessionId,
+        segmentIndex,
+        extensionForMimeType(mimeType),
+      )
+      val target = File(dumpDir, name)
+      target.writeBytes(bytes)
+      pruneOldest(dumpDir, maxFiles)
+      target
+    }
+  }
+
+  private fun pruneOldest(dumpDir: File, maxFiles: Int) {
+    val files = dumpDir.listFiles()?.filter { it.isFile } ?: return
+    if (files.size <= maxFiles) return
+    val ordered = files.sortedWith(compareBy<File>({ it.lastModified() }, { it.name }))
+    val toDelete = ordered.size - maxFiles
+    for (i in 0 until toDelete) {
+      ordered[i].delete()
+    }
+  }
+
+  private fun readSystemProperty(key: String): String? = try {
+    val cls = Class.forName("android.os.SystemProperties")
+    val method = cls.getMethod("get", String::class.java, String::class.java)
+    method.invoke(null, key, "") as? String
+  } catch (_: Throwable) {
+    null
+  }
+}
+
+/**
  * Runs one capture session's PCM -> [DigitalGainProcessor] -> [Segmenter] -> [FallbackAudioBuffer]
  * pipeline and enforces clean cancellation vs post-release tail flush.
  */
@@ -203,6 +275,7 @@ internal object LingCaptureRunner {
     fallback: FallbackAudioBuffer = FallbackAudioBuffer(),
     onFirstFrame: (samples: Int) -> Unit = {},
     onReadError: (errorCode: Int) -> Unit = {},
+    onFallbackTriggered: (SegmenterStats) -> Unit = {},
     onSegment: (Segment) -> Unit,
   ): CaptureOutcome {
     var normalEmitted = false
@@ -253,6 +326,7 @@ internal object LingCaptureRunner {
       val fallbackSegment = fallback.buildSegment(segmentIndex = 1)
       if (fallbackSegment != null) {
         usedFallback = true
+        onFallbackTriggered(stats)
         onSegment(fallbackSegment)
       }
     }
