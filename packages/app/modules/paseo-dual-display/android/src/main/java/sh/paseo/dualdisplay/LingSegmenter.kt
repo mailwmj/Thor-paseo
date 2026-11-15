@@ -295,7 +295,10 @@ class Segmenter {
         current.clear(); levels.clear(); highs.clear(); speech.clear()
         quietFrames = 0; loudFrames = 0
         if (heard) {
-            onSegment?.invoke(Segment(++index, Math.round(start * 1000) / 1000.0, samples))
+            // Increment index unconditionally; placing `++index` inside `onSegment?.invoke(...)`
+            // short-circuits `emittedSegments` to 0 whenever no listener is attached.
+            val segment = Segment(++index, Math.round(start * 1000) / 1000.0, samples)
+            onSegment?.invoke(segment)
         } else {
             discardedSegments++
         }

@@ -171,4 +171,30 @@ class LingSegmenterTest {
     assertTrue(stats.noiseFloorDbfs!! < -70.0)
     assertTrue(stats.speechP90Dbfs!! >= stats.speechMedianDbfs!!)
   }
+
+  @Test fun `flush emits final segment immediately on release without waiting for pause threshold`() {
+    val chunks = mutableListOf<Segment>()
+    val segmenter = Segmenter().apply { onSegment = { chunks.add(it) } }
+    segmenter.feed(ShortArray(12000))
+    val firstSpeech = ShortArray(24000) { i ->
+      val envelope = if ((i / 1600) % 3 == 0) 0.15 else 1.0
+      (8000 * envelope * sin(2 * PI * 220 * i / 16000)).toInt().toShort()
+    }
+    segmenter.feed(firstSpeech)
+    segmenter.feed(ShortArray(16000))
+    assertEquals(1, chunks.size)
+
+    // Second utterance stops right at release (zero trailing pause frames before flush).
+    val finalSpeech = ShortArray(16000) { i ->
+      val envelope = if ((i / 1600) % 3 == 0) 0.15 else 1.0
+      (8000 * envelope * sin(2 * PI * 220 * i / 16000)).toInt().toShort()
+    }
+    segmenter.feed(finalSpeech)
+    assertEquals(1, chunks.size)
+
+    segmenter.flush()
+    assertEquals(2, chunks.size)
+    assertEquals(2, chunks[1].index)
+    assertEquals(2, segmenter.stats().emittedSegments)
+  }
 }
