@@ -24,7 +24,6 @@ import {
 import { captureWorkspaceDraftCleanup } from "./background-handoff";
 import { retriedAgentRequest } from "./retry-agent-request";
 
-type SubmitOutcome = "navigated" | "background";
 import type {
   CreateWorkspaceRequestOptions,
   DaemonClient,
@@ -37,7 +36,17 @@ import type {
 import type { JsonValue } from "@getpaseo/protocol/agent-types";
 import { getHostProjectId, type HostProjectListItem } from "@/projects/host-projects";
 import { normalizeWorkspaceDescriptor } from "@/stores/session-store";
-import { startsNewBranch, type PickerCheckoutRequest } from "../new-workspace-picker-item";
+import {
+  defaultBasePickerItem,
+  pickerItemToCheckoutRequest,
+  startsNewBranch,
+  type PickerCheckoutRequest,
+  type PickerItem,
+} from "../new-workspace-picker-item";
+import { ensureCheckoutStatus } from "@/git/checkout-status-cache";
+import type { QueryClient } from "@tanstack/react-query";
+
+type SubmitOutcome = "navigated" | "background";
 
 function buildFirstAgentContext(input: {
   prompt: string;
@@ -122,6 +131,91 @@ export async function createMultiplicityWorkspace(input: {
     : normalizedWorkspace;
   input.mergeWorkspaces(input.serverId, [workspaceForInitialMerge]);
   return { workspace: normalizedWorkspace, agent: payload.agent };
+}
+
+/** Inputs common to chat, empty and terminal workspace creation. */
+export interface EnsureNewWorkspaceInput {
+  serverId: string;
+  project: HostProjectListItem | null;
+  sourceDirectory: string | null;
+  isolation: "local" | "worktree";
+  supportsWorkspaceMultiplicity: boolean;
+  selectedItem: PickerItem | null;
+  branchName: string | null;
+  metadata: Readonly<Record<string, JsonValue>>;
+  idempotencyKey: string;
+  worktreeSlug: string;
+  queryClient: QueryClient;
+  resolveClient: () => DaemonClient;
+  existing?: WorkspaceCreationResult | { workspace: null };
+  onCreated?: (result: WorkspaceCreationResult) => void;
+  mergeWorkspaces: Parameters<typeof createMultiplicityWorkspace>[0]["mergeWorkspaces"];
+  createFailedMessage: string;
+  /** Context used for workspace naming; the agent request carries its own full message. */
+  prompt: string;
+  attachments: AgentAttachment[];
+  withInitialAgent: boolean;
+  agent?: CreateWorkspaceRequestOptions["agent"];
+  onEvent?: (snapshot: CreationSnapshot) => void;
+}
+
+export async function ensureNewWorkspace(
+  input: EnsureNewWorkspaceInput,
+): Promise<WorkspaceCreationResult> {
+  if (input.existing?.workspace) return input.existing;
+  if (!input.project) throw new Error("Choose a project");
+  if (!input.sourceDirectory) throw new Error("Choose a host for this project");
+  const client = input.resolveClient();
+  const createsWorktree = !input.supportsWorkspaceMultiplicity || input.isolation === "worktree";
+  const status = createsWorktree
+    ? await ensureCheckoutStatus({
+        queryClient: input.queryClient,
+        client,
+        serverId: input.serverId,
+        cwd: input.sourceDirectory,
+      })
+    : null;
+  const result = await createMultiplicityWorkspace({
+    idempotencyKey: input.idempotencyKey,
+    worktreeSlug: input.worktreeSlug,
+    client,
+    isolation: createsWorktree ? "worktree" : "local",
+    project: input.project,
+    sourceDirectory: input.sourceDirectory,
+    checkoutRequest: status
+      ? pickerItemToCheckoutRequest(input.selectedItem ?? defaultBasePickerItem(status))
+      : undefined,
+    branchName: input.branchName,
+    metadata: input.metadata,
+    withInitialAgent: input.withInitialAgent,
+    agent: input.agent,
+    onEvent: input.onEvent,
+    prompt: input.prompt,
+    attachments: input.attachments,
+    mergeWorkspaces: input.mergeWorkspaces,
+    serverId: input.serverId,
+    createFailedMessage: input.createFailedMessage,
+  });
+  input.onCreated?.(result);
+  return result;
+}
+
+/** Creates a workspace and its first agent, returning their identifiers after creation succeeds. */
+export async function createWorkspaceWithAgent(
+  input: Omit<EnsureNewWorkspaceInput, "withInitialAgent" | "agent"> & {
+    agent: NonNullable<CreateWorkspaceRequestOptions["agent"]>;
+  },
+): Promise<
+  WorkspaceCreationResult & { agent: AgentSnapshotPayload; workspaceId: string; agentId: string }
+> {
+  const result = await ensureNewWorkspace({ ...input, withInitialAgent: true });
+  if (!result.agent) throw new Error("Workspace creation returned no agent");
+  return {
+    ...result,
+    agent: result.agent,
+    workspaceId: result.workspace.id,
+    agentId: result.agent.id,
+  };
 }
 
 interface SubmitDraftInput {

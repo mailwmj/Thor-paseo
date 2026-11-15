@@ -21,7 +21,6 @@ import { useToast } from "@/contexts/toast-context";
 import { useAgentInputDraft } from "@/composer/draft/input-draft";
 import { useForgeSearchQuery } from "@/git/use-forge-search-query";
 import { useCheckoutStatusQuery } from "@/git/use-status-query";
-import { ensureCheckoutStatus } from "@/git/checkout-status-cache";
 import { useDaemonConfig } from "@/hooks/use-daemon-config";
 import { resolveTerminalProfiles } from "@getpaseo/protocol/terminal-profiles";
 import type { TerminalProfile } from "@getpaseo/protocol/messages";
@@ -75,7 +74,6 @@ import {
   buildPickerOptionData,
   defaultBasePickerItem,
   pickerItemLabel,
-  pickerItemToCheckoutRequest,
   type BranchPickerDetail,
   type PickerItem,
   type PickerOptionData,
@@ -110,7 +108,8 @@ import {
 import { useNewWorkspaceScreenPresence } from "./new-workspace/screen-presence";
 // THOR(bottom-new-workspace): share workspace creation with the lower screen.
 import {
-  createMultiplicityWorkspace,
+  createWorkspaceWithAgent,
+  ensureNewWorkspace,
   runCreateChatAgent,
   type WorkspaceCreationResult,
 } from "./new-workspace/create-workspace-with-agent";
@@ -836,51 +835,35 @@ export function NewWorkspaceScreen({
       agent?: CreateWorkspaceRequestOptions["agent"];
       onEvent?: (snapshot: CreationSnapshot) => void;
     }) => {
-      if (creationResult.workspace) {
-        return creationResult;
-      }
-      if (!selectedProject) {
-        throw new Error("Choose a project");
-      }
-      if (!selectedSourceDirectory) {
-        throw new Error("Choose a host for this project");
-      }
-      const connectedClient = withConnectedClient();
-      const createsWorktree = !supportsWorkspaceMultiplicity || effectiveIsolation === "worktree";
-      const checkoutStatusForCreate = createsWorktree
-        ? await ensureCheckoutStatus({
-            queryClient,
-            client: connectedClient,
-            serverId: selectedServerId,
-            cwd: selectedSourceDirectory,
-          })
-        : null;
-      const checkoutRequest = checkoutStatusForCreate
-        ? pickerItemToCheckoutRequest(
-            selectedItem ?? defaultBasePickerItem(checkoutStatusForCreate),
-          )
-        : undefined;
-      const normalizedWorkspace = await createMultiplicityWorkspace({
-        idempotencyKey: creationIdentity.draftId,
-        worktreeSlug: creationIdentity.worktreeSlug,
-        client: connectedClient,
-        isolation: createsWorktree ? "worktree" : "local",
+      const common = {
+        serverId: selectedServerId,
         project: selectedProject,
         sourceDirectory: selectedSourceDirectory,
-        checkoutRequest,
+        isolation: effectiveIsolation,
+        supportsWorkspaceMultiplicity,
+        selectedItem,
         branchName: setup.getSnapshot().branch,
         metadata: setup.getSnapshot().metadata,
-        withInitialAgent: input.withInitialAgent,
+        idempotencyKey: creationIdentity.draftId,
+        worktreeSlug: creationIdentity.worktreeSlug,
+        queryClient,
+        resolveClient: withConnectedClient,
+        existing: creationResult,
+        onCreated: setCreationResult,
+        mergeWorkspaces,
+        createFailedMessage: t("newWorkspace.errors.createWorktreeFailed"),
         prompt: input.prompt,
         attachments: input.attachments,
-        agent: input.agent,
         onEvent: input.onEvent,
-        mergeWorkspaces,
-        serverId: selectedServerId,
-        createFailedMessage: t("newWorkspace.errors.createWorktreeFailed"),
+      };
+      if (input.withInitialAgent && input.agent) {
+        return createWorkspaceWithAgent({ ...common, agent: input.agent });
+      }
+      return ensureNewWorkspace({
+        ...common,
+        withInitialAgent: input.withInitialAgent,
+        agent: input.agent,
       });
-      setCreationResult(normalizedWorkspace);
-      return normalizedWorkspace;
     },
     [
       creationIdentity,

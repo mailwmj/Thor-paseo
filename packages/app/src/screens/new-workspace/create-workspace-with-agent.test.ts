@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { QueryClient } from "@tanstack/react-query";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { hostProjectFromRoute } from "@/projects/host-project-model";
-import { createMultiplicityWorkspace, runCreateChatAgent } from "./create-workspace-with-agent";
+import {
+  createMultiplicityWorkspace,
+  createWorkspaceWithAgent,
+  runCreateChatAgent,
+} from "./create-workspace-with-agent";
 
 describe("createMultiplicityWorkspace", () => {
   it("passes workspace and agent settings to the daemon and propagates errors", async () => {
@@ -109,5 +114,141 @@ describe("runCreateChatAgent", () => {
       }),
     ]);
     expect(cleared).toEqual([]);
+  });
+});
+
+describe("createWorkspaceWithAgent", () => {
+  it("creates the selected worktree and returns both identifiers", async () => {
+    const calls: unknown[] = [];
+    const merges: unknown[] = [];
+    const project = hostProjectFromRoute({
+      serverId: "host",
+      projectId: "project",
+      sourceDirectory: "/repo",
+    })!;
+    const client = {
+      getCheckoutStatus: async (cwd: string) => {
+        calls.push({ checkout: cwd });
+        return { currentBranch: "main", isGit: true };
+      },
+      createWorkspace: async (request: unknown) => {
+        calls.push(request);
+        return {
+          workspace: {
+            id: "workspace-1",
+            projectId: "project",
+            projectDisplayName: "repo",
+            projectRootPath: "/repo",
+            workspaceDirectory: "/repo-wt",
+            projectKind: "git",
+            workspaceKind: "worktree",
+            name: "new",
+            status: "running",
+          },
+          agent: { id: "agent-1" },
+        };
+      },
+    } as unknown as DaemonClient;
+    const attachment = { type: "text" as const, mimeType: "text/plain" as const, text: "context" };
+    const agent = {
+      config: {
+        provider: "codex" as const,
+        cwd: "/repo",
+        model: "model",
+        modeId: "plan",
+        thinkingOptionId: "high",
+      },
+      initialPrompt: "hello",
+      clientMessageId: "msg-1",
+      attachments: [attachment],
+    };
+    const result = await createWorkspaceWithAgent({
+      serverId: "host",
+      project,
+      sourceDirectory: "/repo",
+      isolation: "worktree",
+      supportsWorkspaceMultiplicity: true,
+      selectedItem: {
+        kind: "branch",
+        name: "feature",
+        refName: "refs/heads/feature",
+        accessibilityLabel: "feature",
+      },
+      branchName: "new-branch",
+      metadata: { color: "blue" },
+      idempotencyKey: "draft",
+      worktreeSlug: "slug",
+      queryClient: new QueryClient(),
+      resolveClient: () => client,
+      mergeWorkspaces: (server, workspaces) => merges.push({ server, workspaces }),
+      createFailedMessage: "failed",
+      prompt: "hello",
+      attachments: [attachment],
+      agent,
+    });
+    expect({ workspaceId: result.workspaceId, agentId: result.agentId }).toEqual({
+      workspaceId: "workspace-1",
+      agentId: "agent-1",
+    });
+    expect(calls).toEqual([
+      { checkout: "/repo" },
+      {
+        idempotencyKey: "draft",
+        agent,
+        onEvent: undefined,
+        source: {
+          kind: "worktree",
+          cwd: "/repo",
+          projectId: "project",
+          worktreeSlug: "slug",
+          action: "branch-off",
+          refName: "refs/heads/feature",
+          branchName: "new-branch",
+        },
+        firstAgentContext: { prompt: "hello", attachments: [attachment] },
+        metadata: { color: "blue" },
+      },
+    ]);
+    expect(merges).toEqual([
+      {
+        server: "host",
+        workspaces: [expect.objectContaining({ id: "workspace-1", status: "running" })],
+      },
+    ]);
+  });
+
+  it("propagates workspace creation failure", async () => {
+    const failure = new Error("offline");
+    const client = {
+      createWorkspace: async () => {
+        throw failure;
+      },
+    } as unknown as DaemonClient;
+    const project = hostProjectFromRoute({
+      serverId: "host",
+      projectId: "project",
+      sourceDirectory: "/repo",
+    })!;
+    await expect(
+      createWorkspaceWithAgent({
+        serverId: "host",
+        project,
+        sourceDirectory: "/repo",
+        isolation: "local",
+        supportsWorkspaceMultiplicity: true,
+        selectedItem: null,
+        branchName: null,
+        metadata: {},
+        idempotencyKey: "draft",
+        worktreeSlug: "slug",
+        queryClient: new QueryClient(),
+        resolveClient: () => client,
+        mergeWorkspaces: () => {},
+        createFailedMessage: "failed",
+        prompt: "hello",
+        attachments: [],
+        agent: { config: { provider: "codex", cwd: "/repo" }, initialPrompt: "hello" },
+      }),
+    ).rejects.toBe(failure);
   });
 });
