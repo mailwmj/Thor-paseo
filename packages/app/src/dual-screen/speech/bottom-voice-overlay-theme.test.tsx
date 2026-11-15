@@ -190,6 +190,7 @@ import {
   FloatingPanelPortalHost,
 } from "@/components/ui/floating-panel-portal";
 import { BottomVoiceOverlay } from "./bottom-voice-overlay";
+import { OVERLAY_SHOW_DELAY_MS } from "./bottom-voice-overlay-model";
 import {
   cancelSpeechSession,
   clearSpeechOverlayError,
@@ -222,6 +223,7 @@ describe("BottomVoiceOverlay theme reactivity", () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     cleanup();
     unregister?.();
     unregister = null;
@@ -229,15 +231,18 @@ describe("BottomVoiceOverlay theme reactivity", () => {
     clearSpeechOverlayError();
   });
 
-  it("picks up the dark theme even when mounted idle during initial light startup", async () => {
-    // Mounted idle under adaptive light startup before AppearanceProvider applies persisted dark.
+  it("picks up the dark theme even when pre-mounted idle during initial light startup", async () => {
+    vi.useFakeTimers();
+    // Pre-mounted hidden under adaptive light startup before AppearanceProvider applies persisted dark.
     render(
       <PortalProvider>
         <FloatingPanelPortalHost name={BOTTOM_SURFACE_PORTAL_HOST} />
         <BottomVoiceOverlay />
       </PortalProvider>,
     );
-    expect(screen.queryByTestId("bottom-voice-overlay-card")).toBeNull();
+    const preMountedCard = screen.getByTestId("bottom-voice-overlay-card");
+    const preMountedCanvas = screen.getByTestId("bottom-voice-overlay-canvas");
+    expect(getComputedStyle(screen.getByTestId("bottom-voice-overlay")).opacity).toBe("0");
 
     // Persisted dark theme loads asynchronously while the overlay is still idle.
     await act(async () => {
@@ -247,10 +252,14 @@ describe("BottomVoiceOverlay theme reactivity", () => {
     await act(async () => {
       startSpeechSession({ source: "y" });
       await settle();
+      vi.advanceTimersByTime(OVERLAY_SHOW_DELAY_MS);
     });
 
-    // Must not render lightTheme.colors.surface1 (#fafafa white); must use darkTheme tokens.
+    // Must keep the pre-mounted nodes and use darkTheme tokens, never frozen lightTheme tokens.
     const card = screen.getByTestId("bottom-voice-overlay-card");
+    const canvas = screen.getByTestId("bottom-voice-overlay-canvas");
+    expect(card).toBe(preMountedCard);
+    expect(canvas).toBe(preMountedCanvas);
     expect(normalizeCssColor(getComputedStyle(card).backgroundColor)).toBe(
       hexToRgbCss(darkTheme.colors.surface1),
     );
@@ -259,7 +268,6 @@ describe("BottomVoiceOverlay theme reactivity", () => {
     );
     expect(getComputedStyle(card).borderTopWidth).toBe("1px");
 
-    const canvas = screen.getByTestId("bottom-voice-overlay-canvas");
     const linear = canvas.querySelector('[data-skia="LinearGradient"]');
     const radials = canvas.querySelectorAll('[data-skia="RadialGradient"]');
     expect(linear?.getAttribute("data-colors")).toBe(
@@ -277,6 +285,7 @@ describe("BottomVoiceOverlay theme reactivity", () => {
   });
 
   it("tracks Skia radial glow, bar gradient, card surface, and error danger tokens across themes", async () => {
+    vi.useFakeTimers();
     themeHarness.setTheme(darkMidnightTheme);
 
     render(
@@ -289,6 +298,7 @@ describe("BottomVoiceOverlay theme reactivity", () => {
     await act(async () => {
       startSpeechSession({ source: "mic" });
       await settle();
+      vi.advanceTimersByTime(OVERLAY_SHOW_DELAY_MS);
     });
 
     const card = screen.getByTestId("bottom-voice-overlay-card");

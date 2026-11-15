@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Buffer } from "buffer";
 import type { ProviderSnapshotEntry } from "@getpaseo/protocol/agent-types";
+import { ProviderSnapshotEntrySchema } from "@getpaseo/protocol/messages";
 import { compactProviderSnapshot } from "@getpaseo/protocol/provider-snapshot-codec";
 import { createProviderSnapshotCache, type ProviderSnapshotCache } from "./provider-snapshot-cache";
 
@@ -130,6 +131,34 @@ function writeSnapshot(
 }
 
 describe("provider snapshot cache", () => {
+  it("accepts empty ACP thinking IDs and removes them from the app catalog", async () => {
+    const incoming = ProviderSnapshotEntrySchema.parse({
+      provider: "pi",
+      status: "ready",
+      enabled: true,
+      models: [
+        {
+          provider: "pi",
+          id: "model",
+          label: "Model",
+          thinkingOptions: [
+            { id: "", label: "Automatic" },
+            { id: "high", label: "High" },
+          ],
+        },
+      ],
+    });
+    const cache = createProviderSnapshotCache(createStorage());
+    const materialized = await cache.materialize("server-1", {
+      requestId: "catalog",
+      generatedAt: "2026-09-01T00:00:00.000Z",
+      entries: [incoming],
+    });
+    expect(materialized.entries[0]?.models?.[0]?.thinkingOptions).toEqual([
+      { id: "high", label: "High" },
+    ]);
+  });
+
   it("normalizes duplicate model identities in live, legacy and persisted catalogs", async () => {
     const storage = createStorage();
     const entries = snapshotEntries("shared");

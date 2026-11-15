@@ -5,6 +5,7 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Base64
 import android.util.Log
 import org.json.JSONArray
@@ -14,8 +15,11 @@ import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.charset.StandardCharsets
+import java.util.Locale
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicReference
 
 internal object LingPrompt {
   const val SYSTEM =
@@ -29,11 +33,29 @@ internal class LingSpeechRecognition(
   private val handlers: Handlers,
 ) {
   interface Handlers {
-    fun level(level: Double)
+    fun level(level: Double, db: Double)
     fun partial(text: String)
     fun result(text: String)
     fun error(code: String, detail: String)
     fun end()
+  }
+
+  private class DeferredKey {
+    private val latch = CountDownLatch(1)
+    private val value = AtomicReference<String?>(null)
+
+    fun resolve(secret: String?) {
+      value.set(secret)
+      latch.countDown()
+    }
+
+    fun await(): String? = try {
+      latch.await()
+      value.get()
+    } catch (_: InterruptedException) {
+      Thread.currentThread().interrupt()
+      null
+    }
   }
 
   private val appContext = context.applicationContext
@@ -41,6 +63,9 @@ internal class LingSpeechRecognition(
   private val keyStore = LingKeyStore(appContext)
   private val audioExecutor: ExecutorService = Executors.newSingleThreadExecutor { task ->
     Thread(task, "paseo-ling-audio").apply { isDaemon = true }
+  }
+  private val prepExecutor: ExecutorService = Executors.newFixedThreadPool(2) { task ->
+    Thread(task, "paseo-ling-prep").apply { isDaemon = true }
   }
   private val requestExecutor: ExecutorService = Executors.newFixedThreadPool(MAX_CONCURRENT_REQUESTS) { task ->
     Thread(task, "paseo-ling-request").apply { isDaemon = true }
@@ -57,7 +82,7 @@ internal class LingSpeechRecognition(
   private var coordinator: LingSegmentCoordinator? = null
   private var emittedError = false
 
-  fun start(): Boolean {
+  fun start(originElapsedMs: Long = SystemClock.elapsedRealtime()): Boolean {
     val currentSession: Long
     val sessionCoordinator: LingSegmentCoordinator
     synchronized(lock) {
@@ -82,57 +107,40 @@ internal class LingSpeechRecognition(
       coordinator = sessionCoordinator
     }
 
-    val apiKey = keyStore.load()
-    if (apiKey.isNullOrBlank()) {
-      Log.w(LOG_TAG, "ling speech start refused reason=missing-key")
-      fail(currentSession, "missing-key", "ling-api-key-not-configured")
-      return true
-    }
-
-    val minBuffer = AudioRecord.getMinBufferSize(
-      Segmenter.RATE,
-      AudioFormat.CHANNEL_IN_MONO,
-      AudioFormat.ENCODING_PCM_16BIT,
-    )
-    if (minBuffer <= 0) {
-      fail(currentSession, SpeechRecognitionSupport.AUDIO, "invalid-audio-buffer=$minBuffer")
-      return true
-    }
-    val bufferSize = maxOf(minBuffer * 2, Segmenter.RATE / 2)
-    val created = try {
-      AudioRecord(
-        MediaRecorder.AudioSource.VOICE_RECOGNITION,
-        Segmenter.RATE,
-        AudioFormat.CHANNEL_IN_MONO,
-        AudioFormat.ENCODING_PCM_16BIT,
-        bufferSize,
-      )
-    } catch (error: RuntimeException) {
-      Log.w(LOG_TAG, "ling speech audio create failed", error)
-      fail(currentSession, SpeechRecognitionSupport.AUDIO, "create-failed")
-      return true
-    }
-    if (created.state != AudioRecord.STATE_INITIALIZED) {
-      created.release()
-      fail(currentSession, SpeechRecognitionSupport.AUDIO, "audio-not-initialized")
-      return true
-    }
-    val shouldStart = synchronized(lock) {
-      if (currentSession != sessionId || cancelled) {
-        active = false
-        false
-      } else {
-        recorder = created
-        true
+    val apiKeySlot = DeferredKey()
+    // Dispatch recorder startup, keystore lookup + AAC encoder warm-up, and Ling HTTPS pool
+    // pre-warm in parallel so start() never serializes hardware or TLS latency on the caller thread.
+    prepExecutor.execute {
+      var loaded: String? = null
+      try {
+        loaded = keyStore.load()
+      } catch (_: Exception) {
+        loaded = null
+      } finally {
+        apiKeySlot.resolve(loaded)
+      }
+      if (loaded.isNullOrBlank()) {
+        Log.w(LOG_TAG, "ling speech start refused reason=missing-key")
+        fail(currentSession, "missing-key", "ling-api-key-not-configured")
+        return@execute
+      }
+      if (!isSessionCancelledOrDead(currentSession)) {
+        synchronized(codecLock) {
+          if (!isSessionCancelledOrDead(currentSession)) {
+            AacEncoder.warmUp()
+          }
+        }
       }
     }
-    if (!shouldStart) {
-      created.release()
-      sessionCoordinator.markRecordingFinished()
-      return true
+    prepExecutor.execute {
+      if (!isSessionCancelledOrDead(currentSession)) {
+        prewarmConnection(currentSession, originElapsedMs)
+      }
     }
-    audioExecutor.execute { record(currentSession, created, bufferSize, apiKey, sessionCoordinator) }
-    Log.i(LOG_TAG, "ling speech started rate=${Segmenter.RATE} buffer=$bufferSize")
+    audioExecutor.execute {
+      prepareAndRecord(currentSession, originElapsedMs, sessionCoordinator, apiKeySlot)
+    }
+    Log.i(LOG_TAG, "ling speech start queued t=${elapsedSinceOriginMs(originElapsedMs)}ms")
     return true
   }
 
@@ -174,6 +182,7 @@ internal class LingSpeechRecognition(
   fun release() {
     cancel()
     audioExecutor.shutdownNow()
+    prepExecutor.shutdownNow()
     requestExecutor.shutdownNow()
     recorder = null
   }
@@ -181,8 +190,10 @@ internal class LingSpeechRecognition(
   companion object {
     private const val LOG_TAG = "PaseoDualDisplay"
     private const val ENDPOINT = "https://api.ant-ling.com/v1/chat/completions"
+    private const val PREWARM_ENDPOINT = "https://api.ant-ling.com/"
     private const val MODEL = "Ming-3.0-audio-flash"
     private const val CONNECT_TIMEOUT_MS = 10_000
+    private const val PREWARM_TIMEOUT_MS = 5_000
     private const val READ_TIMEOUT_MS = 60_000
     private const val MAX_CONCURRENT_REQUESTS = 3
 
@@ -197,33 +208,141 @@ internal class LingSpeechRecognition(
     }
   }
 
-  private fun elapsedMs(startNs: Long): Long = maxOf(0L, (System.nanoTime() - startNs) / 1_000_000L)
+  private fun elapsedSinceOriginMs(originElapsedMs: Long): Long =
+    maxOf(0L, SystemClock.elapsedRealtime() - originElapsedMs)
+
+  private fun isSessionCancelledOrDead(currentSession: Long): Boolean = synchronized(lock) {
+    currentSession != sessionId || cancelled || emittedError
+  }
+
+  private fun prewarmConnection(currentSession: Long, originElapsedMs: Long) {
+    var connection: HttpURLConnection? = null
+    try {
+      val opened = (URL(PREWARM_ENDPOINT).openConnection() as HttpURLConnection).apply {
+        requestMethod = "HEAD"
+        connectTimeout = PREWARM_TIMEOUT_MS
+        readTimeout = PREWARM_TIMEOUT_MS
+        useCaches = false
+      }
+      connection = opened
+      if (isSessionCancelledOrDead(currentSession)) {
+        opened.disconnect()
+        return
+      }
+      opened.connect()
+      runCatching { opened.responseCode }
+      runCatching { opened.inputStream?.close() }
+      runCatching { opened.errorStream?.close() }
+      Log.i(LOG_TAG, "ling timing event=http-prewarm ok=true t=${elapsedSinceOriginMs(originElapsedMs)}ms")
+    } catch (_: Exception) {
+      connection?.disconnect()
+    }
+  }
+
+  private fun prepareAndRecord(
+    currentSession: Long,
+    originElapsedMs: Long,
+    sessionCoordinator: LingSegmentCoordinator,
+    apiKeySlot: DeferredKey,
+  ) {
+    if (synchronized(lock) { currentSession != sessionId || cancelled || stopRequested || emittedError }) {
+      synchronized(lock) {
+        if (currentSession == sessionId) active = false
+      }
+      sessionCoordinator.markRecordingFinished()
+      return
+    }
+    val minBuffer = AudioRecord.getMinBufferSize(
+      Segmenter.RATE,
+      AudioFormat.CHANNEL_IN_MONO,
+      AudioFormat.ENCODING_PCM_16BIT,
+    )
+    if (minBuffer <= 0) {
+      fail(currentSession, SpeechRecognitionSupport.AUDIO, "invalid-audio-buffer=$minBuffer")
+      sessionCoordinator.markRecordingFinished()
+      return
+    }
+    val bufferSize = maxOf(minBuffer * 2, Segmenter.RATE / 2)
+    val created = try {
+      AudioRecord(
+        MediaRecorder.AudioSource.VOICE_RECOGNITION,
+        Segmenter.RATE,
+        AudioFormat.CHANNEL_IN_MONO,
+        AudioFormat.ENCODING_PCM_16BIT,
+        bufferSize,
+      )
+    } catch (error: RuntimeException) {
+      Log.w(LOG_TAG, "ling speech audio create failed", error)
+      fail(currentSession, SpeechRecognitionSupport.AUDIO, "create-failed")
+      sessionCoordinator.markRecordingFinished()
+      return
+    }
+    if (created.state != AudioRecord.STATE_INITIALIZED) {
+      created.release()
+      fail(currentSession, SpeechRecognitionSupport.AUDIO, "audio-not-initialized")
+      sessionCoordinator.markRecordingFinished()
+      return
+    }
+    val shouldStart = synchronized(lock) {
+      if (currentSession != sessionId || cancelled || stopRequested || emittedError) {
+        if (currentSession == sessionId) active = false
+        false
+      } else {
+        recorder = created
+        true
+      }
+    }
+    if (!shouldStart) {
+      created.release()
+      sessionCoordinator.markRecordingFinished()
+      return
+    }
+    Log.i(LOG_TAG, "ling speech started rate=${Segmenter.RATE} buffer=$bufferSize")
+    record(currentSession, created, originElapsedMs, apiKeySlot, sessionCoordinator)
+  }
 
   private fun record(
     currentSession: Long,
     audio: AudioRecord,
-    bufferSize: Int,
-    apiKey: String,
+    originElapsedMs: Long,
+    apiKeySlot: DeferredKey,
     sessionCoordinator: LingSegmentCoordinator,
   ) {
     val segmenter = Segmenter()
     val throttle = LevelThrottle()
-    val buffer = ShortArray(maxOf(1024, bufferSize / 2))
+    // Read in 30 ms frames (Segmenter.FRAME) while keeping a 500 ms AudioRecord ring buffer so the
+    // first PCM frame and 66 ms UI meter arrive promptly instead of blocking for 250 ms.
+    val buffer = ShortArray(Segmenter.FRAME)
+    var loggedFirstFrame = false
     try {
       audio.startRecording()
-      val startNs = System.nanoTime()
+      Log.i(
+        LOG_TAG,
+        "ling timing event=recorder-started t=${elapsedSinceOriginMs(originElapsedMs)}ms",
+      )
       segmenter.onSegment = { segment ->
-        enqueue(currentSession, segment, startNs, apiKey, sessionCoordinator)
+        enqueue(currentSession, segment, originElapsedMs, apiKeySlot, sessionCoordinator)
       }
       segmenter.onRms = { rms ->
         if (!stopRequested && !cancelled) {
-          throttle.next(rms, System.nanoTime() / 1_000_000L)?.let { postLevel(currentSession, it) }
+          throttle.next(rms, System.nanoTime() / 1_000_000L)?.let { level ->
+            postLevel(currentSession, level, Wav.rmsToDb(rms))
+          }
         }
       }
       while (!stopRequested && !cancelled) {
         val count = audio.read(buffer, 0, buffer.size)
         when {
-          count > 0 -> segmenter.feed(buffer.copyOf(count))
+          count > 0 -> {
+            if (!loggedFirstFrame) {
+              loggedFirstFrame = true
+              Log.i(
+                LOG_TAG,
+                "ling timing event=first-frame t=${elapsedSinceOriginMs(originElapsedMs)}ms samples=$count",
+              )
+            }
+            segmenter.feed(buffer.copyOf(count))
+          }
           count == AudioRecord.ERROR_DEAD_OBJECT -> {
             fail(currentSession, SpeechRecognitionSupport.AUDIO, "audio-dead-object")
             break
@@ -242,6 +361,7 @@ internal class LingSpeechRecognition(
         fail(currentSession, SpeechRecognitionSupport.AUDIO, "record-failed")
       }
     } finally {
+      logSessionStats(segmenter.stats(), cancelled)
       try {
         audio.stop()
       } catch (_: IllegalStateException) {
@@ -259,28 +379,34 @@ internal class LingSpeechRecognition(
   private fun enqueue(
     currentSession: Long,
     segment: Segment,
-    startNs: Long,
-    apiKey: String,
+    originElapsedMs: Long,
+    apiKeySlot: DeferredKey,
     sessionCoordinator: LingSegmentCoordinator,
   ) {
     if (sessionCoordinator.isAborted) return
+    val cutMs = elapsedSinceOriginMs(originElapsedMs)
     Log.i(
       LOG_TAG,
-      "ling seg=${segment.index} event=cut t=${elapsedMs(startNs)}ms audioMs=${(segment.seconds * 1000).toLong()}",
+      "ling seg=${segment.index} event=cut t=${cutMs}ms audioMs=${(segment.seconds * 1000).toLong()}",
     )
+    if (segment.index == 1) {
+      Log.i(LOG_TAG, "ling timing event=first-seg-cut t=${cutMs}ms")
+    }
     sessionCoordinator.submit(segment.index) { handle ->
-      transcribe(currentSession, segment, startNs, apiKey, handle)
+      transcribe(currentSession, segment, originElapsedMs, apiKeySlot, handle)
     }
   }
 
   private fun transcribe(
     currentSession: Long,
     segment: Segment,
-    startNs: Long,
-    apiKey: String,
+    originElapsedMs: Long,
+    apiKeySlot: DeferredKey,
     handle: LingSegmentHandle,
   ): String? {
     if (handle.isAborted) return null
+    val apiKey = apiKeySlot.await()
+    if (handle.isAborted || apiKey.isNullOrBlank()) return null
     val clip = try {
       synchronized(codecLock) {
         AacEncoder.encode(segment.samples)
@@ -318,7 +444,7 @@ internal class LingSpeechRecognition(
       })
     }
 
-    val reqStartMs = elapsedMs(startNs)
+    val reqStartMs = elapsedSinceOriginMs(originElapsedMs)
     Log.i(
       LOG_TAG,
       "ling seg=${segment.index} event=request-start t=${reqStartMs}ms codec=${clip.mimeType} bytes=${clip.bytes.size}",
@@ -350,7 +476,7 @@ internal class LingSpeechRecognition(
         fail(currentSession, SpeechRecognitionSupport.NETWORK, "http=$status${detail?.let { " detail=$it" } ?: ""}")
         return null
       }
-      val result = readStream(segment.index, startNs, opened, handle)
+      val result = readStream(segment.index, originElapsedMs, opened, handle)
       hasResult = !result.isNullOrBlank()
       return result
     } catch (error: Exception) {
@@ -365,7 +491,7 @@ internal class LingSpeechRecognition(
     } finally {
       handle.detachCancel()
       connection?.disconnect()
-      val endMs = elapsedMs(startNs)
+      val endMs = elapsedSinceOriginMs(originElapsedMs)
       if (handle.isAborted && outcome == "ok") outcome = "cancelled"
       Log.i(
         LOG_TAG,
@@ -376,7 +502,7 @@ internal class LingSpeechRecognition(
 
   private fun readStream(
     segmentIndex: Int,
-    startNs: Long,
+    originElapsedMs: Long,
     connection: HttpURLConnection,
     handle: LingSegmentHandle,
   ): String? {
@@ -398,7 +524,11 @@ internal class LingSpeechRecognition(
         if (delta.isEmpty()) continue
         if (!loggedFirstToken) {
           loggedFirstToken = true
-          Log.i(LOG_TAG, "ling seg=$segmentIndex event=first-sse t=${elapsedMs(startNs)}ms")
+          val sseMs = elapsedSinceOriginMs(originElapsedMs)
+          Log.i(LOG_TAG, "ling seg=$segmentIndex event=first-sse t=${sseMs}ms")
+          if (segmentIndex == 1) {
+            Log.i(LOG_TAG, "ling timing event=first-seg-first-sse t=${sseMs}ms")
+          }
         }
         content.append(delta)
         val partial = LingResponseParser.partial(content.toString())
@@ -447,15 +577,29 @@ internal class LingSpeechRecognition(
     if (finishNow) activeCoordinator?.markRecordingFinished()
   }
 
-  private fun postLevel(currentSession: Long, level: Double) {
+  private fun postLevel(currentSession: Long, level: Double, db: Double) {
     if (stopRequested || cancelled) return
     postMain {
       val allowed = synchronized(lock) {
         currentSession == sessionId && !stopRequested && !cancelled && !emittedError
       }
-      if (allowed) handlers.level(level)
+      if (allowed) handlers.level(level, db)
     }
   }
+
+  private fun logSessionStats(stats: SegmenterStats, wasCancelled: Boolean) {
+    Log.i(
+      LOG_TAG,
+      "ling session stats noiseFloorDbfs=${formatDbfs(stats.noiseFloorDbfs)} " +
+        "speechMedianDbfs=${formatDbfs(stats.speechMedianDbfs)} " +
+        "speechP90Dbfs=${formatDbfs(stats.speechP90Dbfs)} " +
+        "discarded=${stats.discardedSegments} segments=${stats.emittedSegments} " +
+        "cancelled=$wasCancelled",
+    )
+  }
+
+  private fun formatDbfs(value: Double?): String =
+    value?.let { String.format(Locale.US, "%.1f", it) } ?: "na"
 
   private fun postPartial(currentSession: Long, text: String) = postMain {
     val allowed = synchronized(lock) { currentSession == sessionId && !cancelled && !emittedError }

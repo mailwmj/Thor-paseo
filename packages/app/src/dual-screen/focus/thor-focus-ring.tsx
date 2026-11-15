@@ -123,7 +123,7 @@ function ThorFocusRing({ origin, layerId }: { origin: ThorFocusRect; layerId: st
   }, [opacity, reduceMotion, ring]);
 
   if (!ring) return null;
-  const { rect, radius, shape } = ring;
+  const { rect, radius, shape, highlight, ringWidth } = ring;
   // A pill keeps its full corners whatever radius the element reported: a `Button` is drawn as a
   // pill, and a ring with the element's row radius leaves the four corners of the highlight
   // showing grey (card R1-04).
@@ -132,22 +132,25 @@ function ThorFocusRing({ origin, layerId }: { origin: ThorFocusRect; layerId: st
     shape === "pill" ? styles.pill : { borderRadius: radius + RING_RADIUS_GROWTH };
   return (
     <Animated.View style={[styles.layer, { opacity }]}>
-      <View
-        style={[
-          styles.highlight,
-          {
-            left: rect.x - origin.x,
-            top: rect.y - origin.y,
-            width: rect.width,
-            height: rect.height,
-          },
-          highlightCorners,
-        ]}
-        testID="thor-focus-ring-highlight"
-      />
+      {highlight ? (
+        <View
+          style={[
+            styles.highlight,
+            {
+              left: rect.x - origin.x,
+              top: rect.y - origin.y,
+              width: rect.width,
+              height: rect.height,
+            },
+            highlightCorners,
+          ]}
+          testID="thor-focus-ring-highlight"
+        />
+      ) : null}
       <View
         style={[
           styles.ring,
+          ringWidth !== undefined && { borderWidth: ringWidth },
           {
             left: rect.x - origin.x - RING_INSET,
             top: rect.y - origin.y - RING_INSET,

@@ -3,6 +3,7 @@ import {
   CARD_OUTER_GUTTER,
   DEFAULT_CARD_HEIGHT,
   MIN_CARD_HEIGHT,
+  OVERLAY_SHOW_DELAY_MS,
   WAVE_BAR_COUNT,
   WAVE_DOT_SIZE,
   WAVE_EDGE_ENVELOPE,
@@ -21,6 +22,7 @@ import type { SpeechOverlayState } from "./speech-session";
 function state(overrides: Partial<SpeechOverlayState> = {}): SpeechOverlayState {
   return {
     phase: "idle",
+    cardVisible: true,
     text: "",
     level: 0,
     source: "y",
@@ -49,17 +51,23 @@ describe("resolveVoiceOverlayContent", () => {
     expect(resolveVoiceOverlayContent(state({ phase: "idle" }))).toBeNull();
   });
 
-  it("maps key-held listening without exposing any transcript preview", () => {
-    const content = resolveVoiceOverlayContent(
-      state({ phase: "listening", source: "y", text: "应该只进输入框", level: 0.72 }),
+  it("maps key-held listening and provisional phase without exposing any transcript preview", () => {
+    expect(OVERLAY_SHOW_DELAY_MS).toBe(150);
+    const provisionalContent = resolveVoiceOverlayContent(
+      state({ phase: "provisional", source: "y", text: "应该只进输入框", level: 0.72 }),
     );
-    expect(content).toEqual({
+    expect(provisionalContent).toEqual({
       visible: true,
       hintKey: "message.speech.releaseToFinish",
       errorMessageKey: null,
       glowMode: "reactive",
       waveMode: "scrolling",
     });
+
+    const content = resolveVoiceOverlayContent(
+      state({ phase: "listening", source: "y", text: "应该只进输入框", level: 0.72 }),
+    );
+    expect(content).toEqual(provisionalContent);
   });
 
   it("maps press-and-hold mic listening to the release-hold hint", () => {

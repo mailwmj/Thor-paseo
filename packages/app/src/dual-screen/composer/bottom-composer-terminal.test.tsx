@@ -82,6 +82,8 @@ vi.mock("@/stores/workspace-layout-store", () => {
   return { useWorkspaceLayoutStore: store, collectAllTabs, findPaneById };
 });
 
+vi.mock("./new-workspace-composer", () => ({ NewWorkspaceComposer: () => null }));
+
 import { BottomComposerScreen } from "./bottom-composer";
 import { useConsoleTabStore } from "@/dual-screen/console/console-tab-store";
 

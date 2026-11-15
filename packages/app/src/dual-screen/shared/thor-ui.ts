@@ -14,6 +14,10 @@ export const THOR_BOTTOM = {
   tabBarHeight: 52,
   /** `SegmentedControl` 分段高度。 */
   tabSegmentHeight: 44,
+  /** 选中态与悬浮高亮的内部可见胶囊高度（外层触控区仍由 `tabSegmentHeight` 保持 44dp）。 */
+  tabSelectedHeight: 32,
+  /** 内部胶囊左右内边距（取 `spacing[2]` = 8dp，在窄栏中给标题和徽标留出余量）。 */
+  tabSelectedPaddingHorizontal: 8,
   /** 页头（更多子页、对话页）总高，含 1px 下边线。 */
   pageHeaderHeight: 48,
   /** 单行列表行。 */
@@ -36,6 +40,8 @@ export const THOR_BOTTOM = {
   minTarget: 48,
   /** 焦点环线宽。 */
   focusRingWidth: 2,
+  /** 标签栏焦点环细描边线宽（跟随内部可见胶囊，不与 `surface3` 叠出过粗高亮）。 */
+  tabFocusRingWidth: 1,
   /** 焦点环与元素之间的间隙。 */
   focusRingOffset: 2,
   /** 下屏左右边距，等于 `spacing[3]`。 */

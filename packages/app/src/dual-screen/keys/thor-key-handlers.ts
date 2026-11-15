@@ -149,7 +149,9 @@ export function createThorKeyHandlers(
       // needs to line it up with the snapshot lines `dual-screen-connection` already writes
       // (`mounted=`, `foreground=`) and with the IME inset changes.
       dualLog("conversation close from bottom back key");
-      useConsoleTabStore.getState().closeConversation();
+      const tabs = useConsoleTabStore.getState();
+      if (tabs.newWorkspace) tabs.closeBottomNewWorkspace();
+      else tabs.closeConversation();
     },
     closeMoreSubpage: () => {
       useConsoleTabStore.getState().setMoreSubpage(null);

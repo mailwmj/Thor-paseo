@@ -83,10 +83,22 @@ export class ProviderSnapshotCacheMissError extends Error {
 // COMPAT(duplicateModelCatalog): added in v0.8.1, remove after 2027-03-14 once
 // the daemon floor is v0.8.1 and pre-fix cached catalogs are no longer supported.
 // Keep the original compact body/hash: normalization belongs to its decoded view.
+// COMPAT(emptyProviderThinkingOptionId): added in v0.15.4, remove after 2027-03-31 once
+// the daemon floor rejects empty ACP option IDs before publishing provider catalogs.
 function normalizeCatalogs(entries: ProviderSnapshotEntry[]): ProviderSnapshotEntry[] {
   return entries.map((entry) => {
     if (!entry.models) return entry;
-    const models = normalizeAgentModelCatalog(entry.models);
+    const modelsWithValidThinkingOptions = entry.models.some((model) =>
+      model.thinkingOptions?.some((option) => option.id.length === 0),
+    )
+      ? entry.models.map((model) => {
+          const thinkingOptions = model.thinkingOptions?.filter((option) => option.id.length > 0);
+          return thinkingOptions && thinkingOptions.length !== model.thinkingOptions?.length
+            ? { ...model, thinkingOptions }
+            : model;
+        })
+      : entry.models;
+    const models = normalizeAgentModelCatalog(modelsWithValidThinkingOptions);
     return models === entry.models ? entry : { ...entry, models };
   });
 }

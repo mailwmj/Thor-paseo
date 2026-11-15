@@ -150,8 +150,19 @@ export function VoiceCardCanvas({
       elapsedSecSV.value = 0;
     }
     if (!visible) {
+      historySV.value = createWaveHistory();
       smoothedEnergySV.value = 0;
       accumulatorMsSV.value = 0;
+      elapsedSecSV.value = 0;
+      accentGlowOpacitySV.value = resolveAccentGlowOpacity(glowMode, 0);
+      accentGlowScaleSV.value = resolveAccentGlowScale(glowMode, 0);
+      errorGlowOpacitySV.value = resolveErrorGlowOpacity(glowMode);
+      const centerY = waveCenterYSV.value;
+      for (let i = 0; i < WAVE_BAR_COUNT; i++) {
+        barHeights[i].value = WAVE_DOT_SIZE;
+        barYs[i].value = centerY - WAVE_DOT_SIZE * 0.5;
+        barOpacities[i].value = resolveWaveBarOpacity("scrolling", i, 0, 0);
+      }
     }
   }, [
     waveMode,
@@ -159,10 +170,17 @@ export function VoiceCardCanvas({
     visible,
     modeSV,
     glowModeSV,
+    waveCenterYSV,
     historySV,
     accumulatorMsSV,
     elapsedSecSV,
     smoothedEnergySV,
+    accentGlowOpacitySV,
+    accentGlowScaleSV,
+    errorGlowOpacitySV,
+    barHeights,
+    barYs,
+    barOpacities,
   ]);
 
   useEffect(() => {

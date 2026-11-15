@@ -1,13 +1,8 @@
 import { getDualSnapshot, subscribeDualSnapshot } from "./native";
 import { computeDualActive, useDualScreenStore } from "./dual-screen-store";
+import { dualLog } from "./dual-log";
 
-/**
- * JS logs land in logcat as `ReactNativeJS`; the `PaseoDual` prefix is what keeps them greppable
- * next to the native ones.
- */
-export function dualLog(message: string): void {
-  console.log(`PaseoDual: ${message}`);
-}
+export { dualLog };
 
 /**
  * Feeds the store from native snapshots, starting from one.

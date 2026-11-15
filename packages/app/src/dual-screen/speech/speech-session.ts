@@ -17,10 +17,17 @@ import {
   subscribeSpeech,
 } from "../native";
 import type { SpeechErrorCode } from "../native-contract";
+import { dualLog } from "../dual-log";
 import { thorFocus } from "../focus/focus-store";
 import { Keyboard, Platform } from "react-native";
 import * as Haptics from "expo-haptics";
 import { useBottomApprovalStore } from "../console/approval/bottom-approval-store";
+import {
+  createAdaptiveLevelState,
+  resolveSpeechInputDb,
+  stepAdaptiveLevel,
+  type AdaptiveLevelState,
+} from "./adaptive-level";
 import {
   advanceSpeechAnchor,
   composeSpeechText,
@@ -46,15 +53,19 @@ interface Registration {
   reportError: SpeechErrorReporter;
 }
 
+/** Card reveals ~150 ms after press-down so short taps (< 150 ms) never flash UI. */
+export const SPEECH_CARD_REVEAL_DELAY_MS = 150;
+
 /** Lifecycle phases rendered by the lower-screen voice overlay. */
-export type SpeechSessionPhase = "idle" | "listening" | "processing" | "error";
+export type SpeechSessionPhase = "idle" | "provisional" | "listening" | "processing" | "error";
 
 /** Read-only snapshot of the active lower-screen speech session for the voice overlay. */
 export interface SpeechOverlayState {
   readonly phase: SpeechSessionPhase;
+  readonly cardVisible: boolean;
   /** Words written by this session so far (finalized segments plus active partial). */
   readonly text: string;
-  /** Normalized microphone loudness in `[0, 1]`; `0` outside active recording. */
+  /** Adaptive microphone loudness in `[0, 1]` for display only; `0` outside active recording. */
   readonly level: number;
   readonly source: SpeechSessionSource | null;
   readonly errorCode: SpeechErrorCode | null;
@@ -63,10 +74,12 @@ export interface SpeechOverlayState {
 export interface SpeechStartSessionOptions {
   allowCurrentApproval?: boolean;
   source?: SpeechSessionSource;
+  provisional?: boolean;
 }
 
 const IDLE_OVERLAY_STATE: SpeechOverlayState = {
   phase: "idle",
+  cardVisible: false,
   text: "",
   level: 0,
   source: null,
@@ -76,13 +89,20 @@ const IDLE_OVERLAY_STATE: SpeechOverlayState = {
 /** One running session: the box it belongs to, and where its words are being inserted. */
 interface SpeechRun {
   sink: SpeechTextSink;
+  provisional: boolean;
+  cardVisible: boolean;
   pending: boolean;
   confirmed: boolean;
+  pendingError: SpeechErrorCode | null;
   source: SpeechSessionSource;
   committed: string;
   /** Where the words go, and what this session has already written there. */
   insertion: SpeechInsertionState;
   reportError: SpeechErrorReporter;
+  adaptive: AdaptiveLevelState;
+  lastLevelAtMs: number | null;
+  startedAtMs: number;
+  revealTimer: ReturnType<typeof setTimeout> | null;
 }
 
 const listeners = new Set<() => void>();
@@ -110,6 +130,7 @@ function notify(): void {
 function setOverlayState(next: SpeechOverlayState): void {
   if (
     overlayState.phase === next.phase &&
+    overlayState.cardVisible === next.cardVisible &&
     overlayState.text === next.text &&
     overlayState.level === next.level &&
     overlayState.source === next.source &&
@@ -119,6 +140,23 @@ function setOverlayState(next: SpeechOverlayState): void {
   }
   overlayState = next;
   overlayListeners.forEach((listener) => listener());
+}
+
+function monotonicNowMs(): number {
+  if (typeof globalThis.performance?.now === "function") {
+    return globalThis.performance.now();
+  }
+  return Date.now();
+}
+
+function activePhase(target: SpeechRun): SpeechSessionPhase {
+  return target.provisional ? "provisional" : "listening";
+}
+
+function logSpeechTiming(event: string, source: SpeechSessionSource, elapsedMs: number): void {
+  dualLog(
+    `speech timing event=${event} source=${source} t=${Math.max(0, Math.round(elapsedMs))}ms`,
+  );
 }
 
 /** Clamps a raw native speech level onto `[0, 1]`, treating non-finite inputs as silence. */
@@ -146,6 +184,10 @@ function setListening(next: boolean): void {
 
 /** Ends the bookkeeping of one session, leaving whatever it wrote in the box alone. */
 function dropRun(): void {
+  if (run?.revealTimer) {
+    clearTimeout(run.revealTimer);
+    run.revealTimer = null;
+  }
   unsubscribeLocks?.();
   unsubscribeLocks = null;
   run = null;
@@ -263,16 +305,25 @@ export function startSpeechSession(options?: SpeechStartSessionOptions): boolean
   if (!current) return false;
   if (!isSpeechSupported()) return false;
   if (overlayState.phase === "error") setOverlayState(IDLE_OVERLAY_STATE);
+  const provisional = options?.provisional === true;
   const text = current.sink.read();
   const origin = createSpeechAnchor(text.text, text.caret);
+  const startedAtMs = monotonicNowMs();
   const started: SpeechRun = {
     sink: current.sink,
+    provisional,
+    cardVisible: false,
     pending: true,
     confirmed: false,
+    pendingError: null,
     source,
     committed: "",
     insertion: { anchor: origin, spoken: "" },
     reportError: current.reportError,
+    adaptive: createAdaptiveLevelState(),
+    lastLevelAtMs: null,
+    startedAtMs,
+    revealTimer: null,
   };
   run = started;
   const cancelIfLocked = () => {
@@ -286,32 +337,62 @@ export function startSpeechSession(options?: SpeechStartSessionOptions): boolean
   };
   stopping = false;
   setListening(true);
-  if (Platform.OS === "android") Keyboard.dismiss();
+  if (Platform.OS === "android" && !provisional) Keyboard.dismiss();
   subscribeNativeOnce();
-  const failed = () => {
-    // Native answered "nothing started" without an error event. Without this the mic would stay on
-    // its recording state for a session that does not exist, and every later press would be refused.
+  logSpeechTiming("js-start", source, 0);
+  started.revealTimer = setTimeout(() => {
+    started.revealTimer = null;
     if (run !== started) return;
+    started.cardVisible = true;
+    logSpeechTiming("card-visible", started.source, monotonicNowMs() - started.startedAtMs);
+    if (started.pendingError && !started.provisional) return;
+    setOverlayState({
+      phase: stopping ? "processing" : activePhase(started),
+      cardVisible: true,
+      text: sessionText(started),
+      level: stopping ? 0 : overlayState.level,
+      source: started.source,
+      errorCode: null,
+    });
+  }, SPEECH_CARD_REVEAL_DELAY_MS);
+  setOverlayState({
+    phase: activePhase(started),
+    cardVisible: false,
+    text: "",
+    level: 0,
+    source,
+    errorCode: null,
+  });
+  const handleFailure = (code: SpeechErrorCode) => {
+    if (run !== started) return;
+    started.pending = false;
+    if (started.provisional) {
+      // Hold failures silently until 350 ms so a short tap still cancels without error UI.
+      started.pendingError ??= code;
+      return;
+    }
     dropRun();
     setOverlayState({
       phase: "error",
+      cardVisible: true,
       text: sessionText(started),
       level: 0,
       source: started.source,
-      errorCode: "unknown",
+      errorCode: code,
     });
-    started.reportError("unknown");
+    started.reportError(code);
   };
   void (async () => {
     try {
       // A rejected start is a session that never happened; native reports its own reason as an
       // event, so this only catches the bridge failing or answering "nothing started".
-      const didStart = await startSpeech({ scope: "bottom" });
+      const didStart = await startSpeech({ scope: "bottom", source });
       started.pending = false;
-      if (!didStart) failed();
+      if (!didStart) handleFailure("unknown");
       else if (run === started && stopping) {
         setOverlayState({
           phase: "processing",
+          cardVisible: started.cardVisible,
           text: sessionText(started),
           level: 0,
           source: started.source,
@@ -321,19 +402,58 @@ export function startSpeechSession(options?: SpeechStartSessionOptions): boolean
       } else if (run === started) {
         started.confirmed = true;
         setOverlayState({
-          phase: "listening",
+          phase: activePhase(started),
+          cardVisible: started.cardVisible,
           text: sessionText(started),
-          level: overlayState.phase === "listening" ? overlayState.level : 0,
+          level:
+            overlayState.phase === "listening" || overlayState.phase === "provisional"
+              ? overlayState.level
+              : 0,
           source: started.source,
           errorCode: null,
         });
-        triggerSpeechHaptic(Haptics.ImpactFeedbackStyle.Heavy);
+        if (!started.provisional) {
+          triggerSpeechHaptic(Haptics.ImpactFeedbackStyle.Heavy);
+        }
       }
     } catch {
-      failed();
+      handleFailure("unknown");
     }
   })();
   return true;
+}
+
+/** Promotes a provisional press-down capture into a confirmed hold session. */
+export function confirmSpeechSession(): void {
+  const active = run;
+  if (!active || !active.provisional) return;
+  active.provisional = false;
+  if (active.pendingError) {
+    const code = active.pendingError;
+    dropRun();
+    setOverlayState({
+      phase: "error",
+      cardVisible: true,
+      text: sessionText(active),
+      level: 0,
+      source: active.source,
+      errorCode: code,
+    });
+    active.reportError(code);
+    return;
+  }
+  if (Platform.OS === "android") Keyboard.dismiss();
+  setOverlayState({
+    phase: stopping ? "processing" : "listening",
+    cardVisible: active.cardVisible,
+    text: sessionText(active),
+    level: stopping ? 0 : overlayState.level,
+    source: active.source,
+    errorCode: null,
+  });
+  if (active.confirmed && !stopping) {
+    triggerSpeechHaptic(Haptics.ImpactFeedbackStyle.Heavy);
+  }
 }
 
 /** Ends the press. The session stays up until the engine's final result arrives. */
@@ -345,6 +465,7 @@ export function stopSpeechSession(): void {
   if (active?.confirmed) {
     setOverlayState({
       phase: "processing",
+      cardVisible: active.cardVisible,
       text: sessionText(active),
       level: 0,
       source: active.source,
@@ -379,11 +500,12 @@ function write(spoken: string): void {
 
 function syncTranscriptOverlay(active: SpeechRun): void {
   if (!stopping) active.confirmed = true;
-  const phase = stopping ? "processing" : "listening";
+  const phase = stopping ? "processing" : activePhase(active);
   setOverlayState({
     phase,
+    cardVisible: active.cardVisible,
     text: sessionText(active),
-    level: phase === "listening" ? overlayState.level : 0,
+    level: stopping ? 0 : overlayState.level,
     source: active.source,
     errorCode: null,
   });
@@ -392,14 +514,21 @@ function syncTranscriptOverlay(active: SpeechRun): void {
 function subscribeNativeOnce(): void {
   if (unsubscribeNative) return;
   unsubscribeNative = subscribeSpeech({
-    onLevel({ level }) {
+    onLevel({ level, db }) {
       const active = run;
       if (!active || stopping) return;
       active.confirmed = true;
+      const now = monotonicNowMs();
+      const dtMs = active.lastLevelAtMs === null ? 66 : Math.max(0, now - active.lastLevelAtMs);
+      active.lastLevelAtMs = now;
+      const stepped = stepAdaptiveLevel(active.adaptive, resolveSpeechInputDb({ level, db }), dtMs);
+      active.adaptive = stepped.state;
+      if (active.pendingError) return;
       setOverlayState({
-        phase: "listening",
+        phase: activePhase(active),
+        cardVisible: active.cardVisible,
         text: sessionText(active),
-        level: normalizeSpeechLevel(level),
+        level: stepped.level,
         source: active.source,
         errorCode: null,
       });
@@ -425,28 +554,39 @@ function subscribeNativeOnce(): void {
       // The words already in the box stay where they are: the box never loses what it held before
       // the press, and it does not lose a half-heard sentence either.
       const active = run;
-      dropRun();
+      if (!active) return;
       // Being interrupted (the app left the foreground, another app took the microphone) is not a
       // failure the user has to read about; the session simply ends.
       if (code === "interrupted") {
+        dropRun();
         setOverlayState(IDLE_OVERLAY_STATE);
         return;
       }
-      if (active) {
-        setOverlayState({
-          phase: "error",
-          text: sessionText(active),
-          level: 0,
-          source: active.source,
-          errorCode: code,
-        });
-        active.reportError(code);
+      if (active.provisional) {
+        active.pending = false;
+        active.pendingError ??= code;
+        return;
       }
+      dropRun();
+      setOverlayState({
+        phase: "error",
+        cardVisible: true,
+        text: sessionText(active),
+        level: 0,
+        source: active.source,
+        errorCode: code,
+      });
+      active.reportError(code);
     },
     onEnd() {
-      const hadRun = run !== null;
+      const active = run;
+      if (!active) return;
+      if (active.provisional && active.pendingError) {
+        // Keep the buffered provisional error until either 350 ms confirms it or short release drops it.
+        return;
+      }
       dropRun();
-      if (hadRun) setOverlayState(IDLE_OVERLAY_STATE);
+      setOverlayState(IDLE_OVERLAY_STATE);
     },
   });
 }

@@ -58,6 +58,12 @@ interface ConsoleTabBarProps {
   onTabChange?: (tab: ConsoleTabId) => void;
 }
 
+const TAB_SEGMENT_PILL = {
+  segmentHeight: THOR_BOTTOM.tabSegmentHeight,
+  pillHeight: THOR_BOTTOM.tabSelectedHeight,
+  paddingHorizontal: THOR_BOTTOM.tabSelectedPaddingHorizontal,
+} as const;
+
 export function ConsoleTabBar({
   alertCount = 0,
   alertTone = "muted",
@@ -135,6 +141,7 @@ export function ConsoleTabBar({
         onValueChange={handleSelectTab}
         onSelectedPress={handleSelectedPress}
         onSegmentRect={handleSegmentRect}
+        segmentPill={TAB_SEGMENT_PILL}
         size="md"
         style={styles.segmentedOverride}
         testID="console-tabbar"
@@ -150,8 +157,10 @@ function tabFocusId(tab: ConsoleTabId): string {
 }
 
 /**
- * A segment's registration, kept out of the option list: `SegmentedControl` draws the segments
- * itself, so the cursor is registered beside it and measured from the rect it reports.
+ * Keeps tab-segment focus registration beside `SegmentedControl`: `SegmentedControl` renders
+ * the 44dp `Pressable` touch targets (respecting `no-raw-pressable` and upstream hover/a11y)
+ * and measures the visible 32dp inner pill via `onSegmentRect` -> `thorFocus.setRect`, which
+ * avoids registering duplicate focus targets or wrapping upstream views.
  */
 function ThorTabSegment({ id, select }: { id: string; select: () => void }) {
   useThorFocusRegistration({
@@ -159,9 +168,12 @@ function ThorTabSegment({ id, select }: { id: string; select: () => void }) {
     onActivate: select,
     // Moving onto a segment selects its tab, which is what makes ← → switch tabs.
     onFocus: select,
-    // A segment is a full pill; the ring takes the same shape (card R1-04).
-    radius: THOR_BOTTOM.tabSegmentHeight / 2,
+    // Follow the visible inner pill (`tabSelectedHeight`), with a thin 1dp stroke and no
+    // stacked `interactionHighlight` layer over `surface3`.
+    radius: THOR_BOTTOM.tabSelectedHeight / 2,
     shape: "pill",
+    highlight: false,
+    ringWidth: THOR_BOTTOM.tabFocusRingWidth,
   });
   return null;
 }
@@ -211,10 +223,9 @@ const styles = StyleSheet.create((theme) => ({
   segmentedOverride: {
     gap: theme.spacing[2],
     marginRight: "auto",
-    // The control has no 44dp segment tier: `md` caps the container at 44dp and leaves its segments
-    // at 40. Stretching them to the container height gets the 44dp segment the card asks for
-    // without touching the upstream control's font size or padding.
+    // Keep the row at the 44dp touch target height while `segmentPill` centers the shorter
+    // 32dp visible pill inside each pressable.
     height: THOR_BOTTOM.tabSegmentHeight,
-    alignItems: "stretch",
+    alignItems: "center",
   },
 }));

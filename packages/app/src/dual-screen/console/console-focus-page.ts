@@ -20,6 +20,7 @@ export interface ConsoleFocusPage {
   moreSubpage: ConsoleMoreSubpage | null;
   conversation: ConsoleConversation | null;
   newAgentPicker: boolean;
+  newWorkspace?: boolean;
 }
 
 export function consoleFocusPageKey(page: ConsoleFocusPage): string {
@@ -29,7 +30,8 @@ export function consoleFocusPageKey(page: ConsoleFocusPage): string {
 
 /** The one thing that replaces the tab's own content, if any. */
 function pageVariant(page: ConsoleFocusPage): string {
-  const { conversation, moreSubpage, newAgentPicker } = page;
+  const { conversation, moreSubpage, newAgentPicker, newWorkspace } = page;
+  if (newWorkspace) return "new-workspace";
   if (conversation) {
     return `conversation:${conversation.serverId}:${conversation.workspaceId}:${conversation.agentId}`;
   }
@@ -47,7 +49,14 @@ export function useConsoleFocusPage(): void {
   const moreSubpage = useConsoleTabStore((state) => state.moreSubpage);
   const conversation = useConsoleTabStore((state) => state.conversation);
   const newAgentPicker = useConsoleTabStore((state) => state.newAgentPicker);
-  const pageKey = consoleFocusPageKey({ activeTab, moreSubpage, conversation, newAgentPicker });
+  const newWorkspace = useConsoleTabStore((state) => state.newWorkspace);
+  const pageKey = consoleFocusPageKey({
+    activeTab,
+    moreSubpage,
+    conversation,
+    newAgentPicker,
+    newWorkspace: newWorkspace !== null,
+  });
 
   useEffect(() => {
     thorFocus.setPage(pageKey);
