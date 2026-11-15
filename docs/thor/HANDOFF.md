@@ -1,4 +1,4 @@
-# 总设计师交接文档（2026-11-09 更新）
+﻿# 总设计师交接文档（2026-11-09 更新）
 
 > 写给接任的总设计师（Opus 5.5）。用户 = 项目负责人（mailwmj），**用中文回复**。上一任总设计师是 agent `c9ea808c-5ed3-42b1-8dcf-a50c341ec8f1`（本机）；它创建的子 agent 的通知仍会发给它，它会转发给你。
 
@@ -134,6 +134,6 @@
 - `main` = `c78a87beb`：已合并 P2-34a/34b（右摇杆焦点、L1/R1 待处理对话 + L2/R2 workspace）、P2-36（方案 A 录音卡片、Ling 去语言前缀、3 并发）、P2-37（下屏只留 Ling 声纹按钮）、P2-38 第一版（`6e84cc6d2`：按下就录、卡片 150 ms、预录、自适应音量条、计时日志）、P2-39（下屏新建 workspace）、P2-40（选项卡选中胶囊 32 dp）。
 - Thor 上装的是 `artifacts/p2-38-40.apk`（sha256 `6680da76…b0b85a`）。用户已关机睡觉，真机步骤等用户开机。
 - 进行中：
-  - P2-41（pi Sol xhigh，agent `ccc84533`，分支 `p2-41-tab-switch`）：选项卡切换卡顿（A/B 实测非回归，点按到出页 0.3–0.8 s）+ 列表内 ←/→ 切换选项卡（规格已改）。
+  - P2-41（pi Sol xhigh，agent `ccc84533`）：已完成并通过总设计师审阅，分支 `p2-41-tab-switch` HEAD `c8ef91337`（保留已访问的选项卡页，隐藏页不注册焦点、不挂滚动接管；列表内 ←/→ 切换选项卡）。家里电脑夜里离线，**待做**：家里在主工作区跑 6 个相关 vitest、编 `artifacts/p2-41.apk`，用户开机后装机试用，确认后合进 `main`。
   - P2-38 后续（agy，agent `f2628a42`，分支 `p2-38-voice-responsiveness` HEAD `bd9a05aaa`）：漏识别修复（增益/自适应门限/补录/末段/兜底）上真机后 TTS 完全不出字；已加诊断开关 `debug.paseo.ling.dump`、`debug.paseo.ling.gain`、`debug.paseo.ling.legacyseg` 和 `rawChars/parsedChars` 日志，等用户开机后做 A/B（装诊断版前先告诉用户，测完装回用户在用的包）。
 - 规则更新：`AGENTS.md` 规定 `thor-results/`、截图、日志不进提交；家里结论写在回复里。编包一律在家里主工作区（worktree 路径会超 Windows MAX_PATH）。Codex 额度不足时用 `pi/tk-gpt/gpt-6.1-sol`（xhigh）。Terra 大卡要分段派。
