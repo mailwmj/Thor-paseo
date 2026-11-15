@@ -1,6 +1,7 @@
 package sh.paseo.dualdisplay
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -11,6 +12,29 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 class LingSegmenterTest {
+  private fun ambientNoise(size: Int, amplitude: Double = 65.0): ShortArray {
+    // Mix incommensurate harmonics above and below 100 Hz to model steady -57 dBFS room noise.
+    return ShortArray(size) { i ->
+      val v = 0.55 * sin(2 * PI * 73.0 * i / 16000) +
+        0.55 * sin(2 * PI * 197.0 * i / 16000) +
+        0.55 * sin(2 * PI * 521.0 * i / 16000)
+      (amplitude * v).toInt().toShort()
+    }
+  }
+
+  private fun modulatedSpeechWithNoise(
+    size: Int,
+    speechAmp: Double,
+    noiseAmp: Double = 65.0,
+    freqHz: Double = 220.0,
+  ): ShortArray {
+    val noise = ambientNoise(size, noiseAmp)
+    return ShortArray(size) { i ->
+      val envelope = if ((i / 1600) % 3 == 0) 0.15 else 1.0
+      val s = speechAmp * envelope * sin(2 * PI * freqHz * i / 16000) + noise[i]
+      s.toInt().coerceIn(-32767, 32767).toShort()
+    }
+  }
   @Test fun `silence does not produce a request`() {
     val chunks = mutableListOf<Segment>()
     val segmenter = Segmenter().apply { onSegment = { chunks.add(it) } }
@@ -169,6 +193,8 @@ class LingSegmenterTest {
     assertNotNull(stats.speechMedianDbfs)
     assertNotNull(stats.speechP90Dbfs)
     assertTrue(stats.noiseFloorDbfs!! < -70.0)
+    assertEquals(Segmenter.MIN_THRESHOLD_DB, stats.thresholdDbfs, 0.5)
+    assertFalse(stats.tailRule4Used)
     assertTrue(stats.speechP90Dbfs!! >= stats.speechMedianDbfs!!)
   }
 
@@ -195,6 +221,94 @@ class LingSegmenterTest {
     segmenter.flush()
     assertEquals(2, chunks.size)
     assertEquals(2, chunks[1].index)
-    assertEquals(2, segmenter.stats().emittedSegments)
+    val stats = segmenter.stats()
+    assertEquals(2, stats.emittedSegments)
+    assertTrue(stats.tailRule4Used)
+  }
+
+  @Test fun `quiet -48 dBFS speech over -57 dBFS noise floor cuts segment cleanly`() {
+    val chunks = mutableListOf<Segment>()
+    val segmenter = Segmenter().apply { onSegment = { chunks.add(it) } }
+    // ~0.75 s of -57 dBFS room noise establishes noise floor (~ -57 dBFS) -> gate (~ -51 dBFS).
+    segmenter.feed(ambientNoise(12000, amplitude = 69.0))
+    // 1.5 s of -48 dBFS speech modulated over the -57 dBFS ambient floor.
+    segmenter.feed(modulatedSpeechWithNoise(24000, speechAmp = 185.0, noiseAmp = 69.0))
+    // 1.0 s trailing room noise closes the segment cleanly on pause.
+    segmenter.feed(ambientNoise(16000, amplitude = 69.0))
+    segmenter.flush()
+
+    assertEquals(1, chunks.size)
+    val stats = segmenter.stats()
+    assertEquals(1, stats.emittedSegments)
+    assertEquals(0, stats.discardedSegments)
+    assertTrue(stats.noiseFloorDbfs!! in -58.5..-55.5)
+    assertTrue(stats.thresholdDbfs in -52.5..-49.5)
+  }
+
+  @Test fun `relative isSteady rejects constant -50 dBFS hum over -57 dBFS floor while rumble check isolates excess energy`() {
+    val chunks = mutableListOf<Segment>()
+    val segmenter = Segmenter().apply { onSegment = { chunks.add(it) } }
+    // Establish -57 dBFS low-frequency rumble noise floor (mostly 45 Hz).
+    val rumbleFloor = ShortArray(12000) { i ->
+      (65.0 * sin(2 * PI * 45.0 * i / 16000)).toInt().toShort()
+    }
+    segmenter.feed(rumbleFloor)
+    // Steady constant -49 dBFS tone over the floor -> still discarded by isSteady.
+    val steadyHum = ShortArray(19200) { i ->
+      val v = 160.0 * sin(2 * PI * 220.0 * i / 16000) + 65.0 * sin(2 * PI * 45.0 * i / 16000)
+      v.toInt().toShort()
+    }
+    segmenter.feed(steadyHum)
+    segmenter.feed(rumbleFloor)
+    assertEquals(0, chunks.size)
+    assertEquals(1, segmenter.stats().discardedSegments)
+
+    // -48 dBFS 220 Hz speech atop the same 45 Hz -57 dBFS rumble floor still clears isRumble.
+    val speechOverRumble = ShortArray(24000) { i ->
+      val envelope = if ((i / 1600) % 3 == 0) 0.15 else 1.0
+      val v = 185.0 * envelope * sin(2 * PI * 220.0 * i / 16000) + 65.0 * sin(2 * PI * 45.0 * i / 16000)
+      v.toInt().toShort()
+    }
+    segmenter.feed(speechOverRumble)
+    segmenter.feed(rumbleFloor)
+    segmenter.flush()
+    assertEquals(1, chunks.size)
+  }
+
+  @Test fun `flush emits 0_8 s low-level final utterance and skips strict isWord and minSpeech filters`() {
+    val chunks = mutableListOf<Segment>()
+    val segmenter = Segmenter().apply { onSegment = { chunks.add(it) } }
+    segmenter.feed(ambientNoise(12000, amplitude = 69.0))
+    // 0.8 s (12800 samples) smooth low-level final vowel at -48 dBFS right before button release.
+    val finalLowUtterance = ShortArray(12800) { i ->
+      val v = 185.0 * sin(2 * PI * 220.0 * (i % 16000) / 16000) +
+        (69.0 * (0.55 * sin(2 * PI * 73.0 * i / 16000) +
+          0.55 * sin(2 * PI * 197.0 * i / 16000) +
+          0.55 * sin(2 * PI * 521.0 * i / 16000)))
+      v.toInt().coerceIn(-32767, 32767).toShort()
+    }
+    segmenter.feed(finalLowUtterance)
+    assertEquals(0, chunks.size)
+
+    segmenter.flush()
+    assertEquals(1, chunks.size)
+    val stats = segmenter.stats()
+    assertEquals(1, stats.emittedSegments)
+    assertTrue(stats.tailRule4Used)
+  }
+
+  @Test fun `flush still drops clicks shorter than 0_1 s above threshold`() {
+    val chunks = mutableListOf<Segment>()
+    val segmenter = Segmenter().apply { onSegment = { chunks.add(it) } }
+    segmenter.feed(ambientNoise(12000, amplitude = 69.0))
+    // Only 2 frames (60 ms < 100 ms) exceed threshold before release.
+    segmenter.feed(ShortArray(960) { i -> (8000 * sin(2 * PI * 220 * i / 16000)).toInt().toShort() })
+    segmenter.flush()
+
+    assertTrue(chunks.isEmpty())
+    val stats = segmenter.stats()
+    assertEquals(0, stats.emittedSegments)
+    assertEquals(1, stats.discardedSegments)
+    assertFalse(stats.tailRule4Used)
   }
 }

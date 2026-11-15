@@ -3,6 +3,8 @@ package sh.paseo.dualdisplay
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.audiofx.AudioEffect
+import android.media.audiofx.AutomaticGainControl
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -19,6 +21,7 @@ import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 internal object LingPrompt {
@@ -80,11 +83,14 @@ internal class LingSpeechRecognition(
   @Volatile private var recorder: AudioRecord? = null
   private var sessionId = 0L
   private var coordinator: LingSegmentCoordinator? = null
+  private var captureTail: ReleaseTailController? = null
   private var emittedError = false
 
   fun start(originElapsedMs: Long = SystemClock.elapsedRealtime()): Boolean {
     val currentSession: Long
     val sessionCoordinator: LingSegmentCoordinator
+    val sessionTail: ReleaseTailController
+    val sessionHasResult = AtomicBoolean(false)
     synchronized(lock) {
       if (active) {
         postError(SpeechRecognitionSupport.BUSY, "already-listening")
@@ -96,12 +102,17 @@ internal class LingSpeechRecognition(
       emittedError = false
       sessionId += 1
       currentSession = sessionId
+      sessionTail = ReleaseTailController(POST_RELEASE_TAIL_MS) { SystemClock.elapsedRealtime() }
+      captureTail = sessionTail
       sessionCoordinator = LingSegmentCoordinator(
         executor = requestExecutor,
         onPartial = { text -> postPartial(currentSession, text) },
-        onResult = { text -> postResult(currentSession, text) },
+        onResult = { text ->
+          sessionHasResult.set(true)
+          postResult(currentSession, text)
+        },
         onComplete = { count, wasCancelled, wasFailed ->
-          finishSession(currentSession, count, wasCancelled, wasFailed)
+          finishSession(currentSession, count, sessionHasResult.get(), wasCancelled, wasFailed)
         },
       )
       coordinator = sessionCoordinator
@@ -138,25 +149,20 @@ internal class LingSpeechRecognition(
       }
     }
     audioExecutor.execute {
-      prepareAndRecord(currentSession, originElapsedMs, sessionCoordinator, apiKeySlot)
+      prepareAndRecord(currentSession, originElapsedMs, sessionTail, sessionCoordinator, apiKeySlot)
     }
     Log.i(LOG_TAG, "ling speech start queued t=${elapsedSinceOriginMs(originElapsedMs)}ms")
     return true
   }
 
   fun stop() {
-    val activeRecorder: AudioRecord?
     synchronized(lock) {
-      if (!active) return
+      if (!active || cancelled) return
+      val sessionTail = captureTail ?: return
+      if (!sessionTail.requestStop()) return
       stopRequested = true
-      activeRecorder = recorder
     }
-    try {
-      activeRecorder?.stop()
-    } catch (_: IllegalStateException) {
-      // The recorder may already have failed and been released by the worker.
-    }
-    Log.i(LOG_TAG, "ling speech stop requested")
+    Log.i(LOG_TAG, "ling speech stop requested tailMs=$POST_RELEASE_TAIL_MS")
   }
 
   fun cancel() {
@@ -167,6 +173,7 @@ internal class LingSpeechRecognition(
       if (cancelled) return
       cancelled = true
       stopRequested = true
+      captureTail?.requestCancel()
       activeRecorder = recorder
       activeCoordinator = coordinator
     }
@@ -196,6 +203,7 @@ internal class LingSpeechRecognition(
     private const val PREWARM_TIMEOUT_MS = 5_000
     private const val READ_TIMEOUT_MS = 60_000
     private const val MAX_CONCURRENT_REQUESTS = 3
+    private const val POST_RELEASE_TAIL_MS = ReleaseTailController.DEFAULT_POST_RELEASE_TAIL_MS
 
     fun isAvailable(context: android.content.Context): Boolean = try {
       AudioRecord.getMinBufferSize(
@@ -242,12 +250,19 @@ internal class LingSpeechRecognition(
   private fun prepareAndRecord(
     currentSession: Long,
     originElapsedMs: Long,
+    sessionTail: ReleaseTailController,
     sessionCoordinator: LingSegmentCoordinator,
     apiKeySlot: DeferredKey,
   ) {
-    if (synchronized(lock) { currentSession != sessionId || cancelled || stopRequested || emittedError }) {
+    val shouldBailEarly = synchronized(lock) {
+      currentSession != sessionId || cancelled || emittedError || !sessionTail.shouldContinueReading()
+    }
+    if (shouldBailEarly) {
       synchronized(lock) {
-        if (currentSession == sessionId) active = false
+        if (currentSession == sessionId) {
+          captureTail = null
+          active = false
+        }
       }
       sessionCoordinator.markRecordingFinished()
       return
@@ -284,8 +299,11 @@ internal class LingSpeechRecognition(
       return
     }
     val shouldStart = synchronized(lock) {
-      if (currentSession != sessionId || cancelled || stopRequested || emittedError) {
-        if (currentSession == sessionId) active = false
+      if (currentSession != sessionId || cancelled || emittedError || !sessionTail.shouldContinueReading()) {
+        if (currentSession == sessionId) {
+          captureTail = null
+          active = false
+        }
         false
       } else {
         recorder = created
@@ -298,79 +316,135 @@ internal class LingSpeechRecognition(
       return
     }
     Log.i(LOG_TAG, "ling speech started rate=${Segmenter.RATE} buffer=$bufferSize")
-    record(currentSession, created, originElapsedMs, apiKeySlot, sessionCoordinator)
+    record(currentSession, created, originElapsedMs, sessionTail, apiKeySlot, sessionCoordinator)
+  }
+
+  private fun attachAgc(audio: AudioRecord): Pair<AutomaticGainControl?, Boolean> {
+    val available = try {
+      AutomaticGainControl.isAvailable()
+    } catch (_: Throwable) {
+      false
+    }
+    if (!available) return null to false
+    var effect: AutomaticGainControl? = null
+    return try {
+      effect = AutomaticGainControl.create(audio.audioSessionId)
+      if (effect == null) {
+        null to false
+      } else {
+        val status = effect.setEnabled(true)
+        val active = status == AudioEffect.SUCCESS && effect.enabled
+        if (!active) {
+          runCatching { effect.release() }
+          null to false
+        } else {
+          effect to true
+        }
+      }
+    } catch (error: Throwable) {
+      Log.w(LOG_TAG, "ling AGC setup failed", error)
+      runCatching { effect?.release() }
+      null to false
+    }
   }
 
   private fun record(
     currentSession: Long,
     audio: AudioRecord,
     originElapsedMs: Long,
+    sessionTail: ReleaseTailController,
     apiKeySlot: DeferredKey,
     sessionCoordinator: LingSegmentCoordinator,
   ) {
+    val gain = DigitalGainProcessor()
     val segmenter = Segmenter()
+    val fallback = FallbackAudioBuffer()
     val throttle = LevelThrottle()
-    // Read in 30 ms frames (Segmenter.FRAME) while keeping a 500 ms AudioRecord ring buffer so the
-    // first PCM frame and 66 ms UI meter arrive promptly instead of blocking for 250 ms.
-    val buffer = ShortArray(Segmenter.FRAME)
-    var loggedFirstFrame = false
+    var agc: AutomaticGainControl? = null
+    var agcEnabled = false
+    var usedFallback = false
     try {
+      val (createdAgc, enabled) = attachAgc(audio)
+      agc = createdAgc
+      agcEnabled = enabled
       audio.startRecording()
       Log.i(
         LOG_TAG,
-        "ling timing event=recorder-started t=${elapsedSinceOriginMs(originElapsedMs)}ms",
+        "ling timing event=recorder-started agc=$agcEnabled t=${elapsedSinceOriginMs(originElapsedMs)}ms",
       )
-      segmenter.onSegment = { segment ->
-        enqueue(currentSession, segment, originElapsedMs, apiKeySlot, sessionCoordinator)
-      }
       segmenter.onRms = { rms ->
-        if (!stopRequested && !cancelled) {
+        if (!sessionTail.isStopRequested && !sessionTail.isCancelled) {
           throttle.next(rms, System.nanoTime() / 1_000_000L)?.let { level ->
             postLevel(currentSession, level, Wav.rmsToDb(rms))
           }
         }
       }
-      while (!stopRequested && !cancelled) {
-        val count = audio.read(buffer, 0, buffer.size)
-        when {
-          count > 0 -> {
-            if (!loggedFirstFrame) {
-              loggedFirstFrame = true
-              Log.i(
-                LOG_TAG,
-                "ling timing event=first-frame t=${elapsedSinceOriginMs(originElapsedMs)}ms samples=$count",
-              )
-            }
-            segmenter.feed(buffer.copyOf(count))
+      val source = object : PcmSource {
+        override fun read(buffer: ShortArray): Int {
+          val count = audio.read(buffer, 0, buffer.size)
+          return if (count == 0 && audio.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+            PcmSource.EOF
+          } else {
+            count
           }
-          count == AudioRecord.ERROR_DEAD_OBJECT -> {
-            fail(currentSession, SpeechRecognitionSupport.AUDIO, "audio-dead-object")
-            break
-          }
-          count < 0 -> {
-            fail(currentSession, SpeechRecognitionSupport.AUDIO, "audio-read=$count")
-            break
+        }
+
+        override fun stopImmediate() {
+          try {
+            audio.stop()
+          } catch (_: IllegalStateException) {
+            // Already stopped by cancel/fail or platform teardown.
           }
         }
       }
-      segmenter.onRms = null
-      if (!cancelled && !emittedError) segmenter.flush()
+      val outcome = LingCaptureRunner.run(
+        source = source,
+        tail = sessionTail,
+        gain = gain,
+        segmenter = segmenter,
+        fallback = fallback,
+        onFirstFrame = { count ->
+          Log.i(
+            LOG_TAG,
+            "ling timing event=first-frame t=${elapsedSinceOriginMs(originElapsedMs)}ms samples=$count",
+          )
+        },
+        onReadError = { count ->
+          val detail = if (count == AudioRecord.ERROR_DEAD_OBJECT) "audio-dead-object" else "audio-read=$count"
+          fail(currentSession, SpeechRecognitionSupport.AUDIO, detail)
+        },
+        onSegment = { segment ->
+          enqueue(currentSession, segment, originElapsedMs, apiKeySlot, sessionCoordinator)
+        },
+      )
+      usedFallback = outcome.usedFallback
+      if (usedFallback) {
+        Log.i(
+          LOG_TAG,
+          "ling session fallback triggered discarded=${outcome.stats.discardedSegments} " +
+            "t=${elapsedSinceOriginMs(originElapsedMs)}ms",
+        )
+      }
     } catch (error: RuntimeException) {
       if (!cancelled) {
         Log.w(LOG_TAG, "ling speech recording failed", error)
         fail(currentSession, SpeechRecognitionSupport.AUDIO, "record-failed")
       }
     } finally {
-      logSessionStats(segmenter.stats(), cancelled)
+      logSessionStats(segmenter.stats(), gain.stats(), agcEnabled, usedFallback, cancelled)
       try {
         audio.stop()
       } catch (_: IllegalStateException) {
         // Already stopped by the caller or by the platform.
       }
+      runCatching { agc?.release() }
       audio.release()
       synchronized(lock) {
         if (recorder === audio) recorder = null
-        if (currentSession == sessionId) active = false
+        if (currentSession == sessionId) {
+          captureTail = null
+          active = false
+        }
       }
       sessionCoordinator.markRecordingFinished()
     }
@@ -556,10 +630,12 @@ internal class LingSpeechRecognition(
       if (currentSession != sessionId || emittedError || cancelled) return
       emittedError = true
       stopRequested = true
+      captureTail?.markFailed()
       activeRecorder = recorder
       activeCoordinator = coordinator
       finishNow = activeRecorder == null
       if (finishNow) {
+        captureTail = null
         active = false
       }
     }
@@ -587,14 +663,24 @@ internal class LingSpeechRecognition(
     }
   }
 
-  private fun logSessionStats(stats: SegmenterStats, wasCancelled: Boolean) {
+  private fun logSessionStats(
+    stats: SegmenterStats,
+    gainStats: DigitalGainStats,
+    agcEnabled: Boolean,
+    usedFallback: Boolean,
+    wasCancelled: Boolean,
+  ) {
     Log.i(
       LOG_TAG,
       "ling session stats noiseFloorDbfs=${formatDbfs(stats.noiseFloorDbfs)} " +
+        "thresholdDbfs=${formatDbfs(stats.thresholdDbfs)} " +
         "speechMedianDbfs=${formatDbfs(stats.speechMedianDbfs)} " +
         "speechP90Dbfs=${formatDbfs(stats.speechP90Dbfs)} " +
+        "digitalGainDb=${String.format(Locale.US, "%.1f", gainStats.effectiveGainDb)} " +
+        "maxAppliedGainDb=${String.format(Locale.US, "%.1f", gainStats.maxAppliedGainDb)} " +
+        "agc=$agcEnabled " +
         "discarded=${stats.discardedSegments} segments=${stats.emittedSegments} " +
-        "cancelled=$wasCancelled",
+        "tailRule4=${stats.tailRule4Used} fallback=$usedFallback cancelled=$wasCancelled",
     )
   }
 
@@ -618,6 +704,7 @@ internal class LingSpeechRecognition(
   private fun finishSession(
     currentSession: Long,
     segmentCount: Int,
+    hasResult: Boolean,
     wasCancelled: Boolean,
     wasFailed: Boolean,
   ) {
@@ -626,10 +713,11 @@ internal class LingSpeechRecognition(
         coordinator = null
       }
     }
-    if (!wasCancelled && !wasFailed && segmentCount == 0) {
+    if (!wasCancelled && !wasFailed && (segmentCount == 0 || !hasResult)) {
+      val detail = if (segmentCount == 0) "no-segment" else "ling-empty"
       postMain {
         val allowed = synchronized(lock) { currentSession == sessionId && !cancelled }
-        if (allowed) handlers.error(SpeechRecognitionSupport.NO_SPEECH, "no-segment")
+        if (allowed) handlers.error(SpeechRecognitionSupport.NO_SPEECH, detail)
       }
     }
     if (!wasCancelled) {
