@@ -1495,6 +1495,7 @@ export const ko: TranslationResources = {
     titlePlaceholder: "제목(선택 사항)",
     errors: {
       hostDisconnected: "호스트가 연결되어 있지 않습니다",
+      createWorkspaceFailed: "워크스페이스를 만들지 못했습니다. 다시 시도하세요.",
       createWorktreeFailed: "워크트리를 생성하지 못했습니다",
       composerStateRequired: "작성기 상태가 필요합니다",
       selectModel: "모델을 선택하세요",

@@ -958,6 +958,8 @@ interface ComposerProps {
   isBottomSurface?: boolean;
   surfaceHeight?: number;
   onSubmitMessage?: (payload: MessagePayload) => Promise<void>;
+  // THOR(bottom-new-workspace): the owning page displays submission errors once.
+  hideSubmitError?: boolean;
   onClientSlashCommand?: (command: ClientSlashCommand) => Promise<void>;
   /** When true, the submit button is enabled even without text or images (e.g. external attachment selected). */
   hasExternalContent?: boolean;
@@ -1316,6 +1318,7 @@ function ComposerContentImpl({
   isBottomSurface = false,
   surfaceHeight,
   onSubmitMessage,
+  hideSubmitError = false,
   onClientSlashCommand,
   hasExternalContent = false,
   allowEmptySubmit = false,
@@ -1846,6 +1849,8 @@ function ComposerContentImpl({
       forceSend?: boolean,
     ): Promise<void> => {
       let report: ReturnType<NonNullable<typeof onSendStart>> | undefined;
+      // THOR(bottom-new-workspace): clear stale inline errors while the page owns submission failures.
+      if (hideSubmitError) setSendError(null);
       const result = await submitAgentInput({
         message: outgoingMessage,
         attachments: outgoingAttachments,
@@ -1872,7 +1877,7 @@ function ComposerContentImpl({
         setAttachments: (nextAttachments) => {
           setSelectedAttachments(composerWorkspaceAttachment.userAttachmentsOnly(nextAttachments));
         },
-        setSendError,
+        setSendError: hideSubmitError ? noop : setSendError,
         setIsProcessing,
         onSubmitError: (error) => {
           console.error("[AgentInput] Failed to send message:", error);
@@ -1899,6 +1904,7 @@ function ComposerContentImpl({
       setSelectedAttachments,
       replaceUserInput,
       submitBehavior,
+      hideSubmitError,
       submitMessage,
       t,
     ],

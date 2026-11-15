@@ -1514,6 +1514,7 @@ export const ptBR: TranslationResources = {
     titlePlaceholder: "Título (opcional)",
     errors: {
       hostDisconnected: "Host não está conectado",
+      createWorkspaceFailed: "Não foi possível criar o workspace. Tente novamente.",
       createWorktreeFailed: "Falha ao criar worktree",
       composerStateRequired: "O estado do composer é obrigatório",
       selectModel: "Selecione um modelo",

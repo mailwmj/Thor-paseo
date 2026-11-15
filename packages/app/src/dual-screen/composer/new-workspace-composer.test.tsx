@@ -7,6 +7,7 @@ import type { MessagePayload } from "@/composer/types";
 const mocks = vi.hoisted(() => ({
   submit: null as null | ((payload: MessagePayload) => Promise<void>),
   placeholder: "",
+  hideSubmitError: false,
   bottomSurface: false,
   clear: vi.fn(),
   prepare: vi.fn(),
@@ -20,10 +21,12 @@ vi.mock("@/composer", () => ({
     onSubmitMessage: (payload: MessagePayload) => Promise<void>;
     placeholder: string;
     isBottomSurface: boolean;
+    hideSubmitError: boolean;
   }) => {
     mocks.submit = props.onSubmitMessage;
     mocks.placeholder = props.placeholder;
     mocks.bottomSurface = props.isBottomSurface;
+    mocks.hideSubmitError = props.hideSubmitError;
     return <div data-testid="new-workspace-composer" />;
   },
 }));
@@ -227,8 +230,9 @@ describe("new workspace composer", () => {
     });
     expect(useConsoleTabStore.getState().newWorkspace).toMatchObject({
       pending: false,
-      error: "offline",
+      error: "newWorkspace.errors.createWorkspaceFailed",
     });
+    expect(mocks.hideSubmitError).toBe(true);
     expect(mocks.clear).not.toHaveBeenCalled();
     expect(mocks.navigate).not.toHaveBeenCalled();
     expect(mocks.conversation).not.toHaveBeenCalled();

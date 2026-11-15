@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { WorkspaceInitialAgentSchema } from "@getpaseo/protocol/messages";
 import { QueryClient } from "@tanstack/react-query";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { hostProjectFromRoute } from "@/projects/host-project-model";
@@ -296,4 +297,56 @@ describe("prepareFirstWorkspaceAgent", () => {
       workspaceNamingAttachments: [file],
     });
   });
+});
+
+describe("first agent request schema", () => {
+  it.each([
+    {
+      name: "model without thinking options",
+      thinking: "",
+      model: "model",
+      mode: "plan",
+      expectedThinking: undefined,
+    },
+    {
+      name: "thinking options not yet loaded",
+      thinking: "",
+      model: "",
+      mode: "",
+      expectedThinking: undefined,
+    },
+    {
+      name: "selected thinking option",
+      thinking: "high",
+      model: "model",
+      mode: "plan",
+      expectedThinking: "high",
+    },
+  ])(
+    "omits empty optional choices for $name",
+    async ({ thinking, model, mode, expectedThinking }) => {
+      const composerState = {
+        effectiveModeId: mode,
+        effectiveModelId: model,
+        effectiveThinkingOptionId: thinking,
+        providerOptions: undefined,
+        metadata: {},
+      } as unknown as Parameters<typeof prepareFirstWorkspaceAgent>[0]["composerState"];
+      const { agent } = await prepareFirstWorkspaceAgent({
+        payload: { text: "hello", cwd: "/repo", attachments: [] },
+        composerState,
+        provider: "codex",
+        draftId: "draft",
+        supportsForgeSearch: true,
+      });
+      const parsed = WorkspaceInitialAgentSchema.parse(agent);
+      expect(parsed.config).toMatchObject({
+        provider: "codex",
+        cwd: "/repo",
+        model: model || undefined,
+        modeId: mode || undefined,
+        thinkingOptionId: expectedThinking,
+      });
+    },
+  );
 });

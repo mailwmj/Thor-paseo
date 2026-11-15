@@ -1506,6 +1506,7 @@ export const ru: TranslationResources = {
     titlePlaceholder: "Заголовок (необязательно)",
     errors: {
       hostDisconnected: "Хост не подключён",
+      createWorkspaceFailed: "Не удалось создать рабочее пространство. Повторите попытку.",
       createWorktreeFailed: "Не удалось создать worktree.",
       composerStateRequired: "Редактор сообщения ещё не готов.",
       selectModel: "Выберите модель",

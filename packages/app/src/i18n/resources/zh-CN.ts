@@ -1477,6 +1477,7 @@ export const zhCN: TranslationResources = {
     titlePlaceholder: "标题（可选）",
     errors: {
       hostDisconnected: "Host 未连接",
+      createWorkspaceFailed: "创建失败：请重试",
       createWorktreeFailed: "创建 worktree 失败",
       composerStateRequired: "Composer 状态必填",
       selectModel: "请选择模型",

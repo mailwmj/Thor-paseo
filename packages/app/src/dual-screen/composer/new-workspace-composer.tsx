@@ -15,7 +15,6 @@ import {
   createWorkspaceWithAgent,
   prepareFirstWorkspaceAgent,
 } from "@/screens/new-workspace/create-workspace-with-agent";
-import { toErrorMessage } from "@/utils/error-messages";
 import { normalizeAgentSnapshot } from "@/utils/agent-snapshots";
 import { applyLegacyDaemonWorkspaceOwnership } from "@/workspace/legacy-daemon-workspaces";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
@@ -137,7 +136,9 @@ export function NewWorkspaceComposer({
         });
       } catch (error) {
         if (useConsoleTabStore.getState().newWorkspace?.draftId === entry.draftId)
-          useConsoleTabStore.getState().setNewWorkspaceSubmission(false, toErrorMessage(error));
+          useConsoleTabStore
+            .getState()
+            .setNewWorkspaceSubmission(false, t("newWorkspace.errors.createWorkspaceFailed"));
         throw error;
       }
     },
@@ -164,6 +165,7 @@ export function NewWorkspaceComposer({
       surfaceHeight={surfaceHeight}
       placeholder={t("newWorkspace.title")}
       onSubmitMessage={submit}
+      hideSubmitError
       isSubmitLoading={entry.pending}
       submitBehavior="preserve-and-lock"
       blurOnSubmit

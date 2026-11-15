@@ -4,6 +4,7 @@ import { StyleSheet } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import { useFetchQuery } from "@/data/query";
 import { ArrowLeft } from "lucide-react-native";
+import { Alert } from "@/components/ui/alert";
 import { DensityIcon } from "@/components/ui/density-icon";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
@@ -277,9 +278,7 @@ export function BottomNewWorkspacePage({ entry }: { entry: BottomNewWorkspace })
 
 function WorkspaceError({ error }: { error: string | null }) {
   return error ? (
-    <Text accessibilityRole="alert" style={styles.error}>
-      {error}
-    </Text>
+    <Alert variant="error" size="sm" description={error} testID="bottom-new-workspace-error" />
   ) : null;
 }
 
@@ -305,7 +304,6 @@ const styles = StyleSheet.create((theme) => ({
     color: theme.colors.foreground,
     fontWeight: theme.fontWeight.semibold,
   },
-  error: { color: theme.colors.statusDanger, fontSize: theme.fontSize.sm },
   fields: {
     paddingHorizontal: theme.spacing[3],
     paddingBottom: theme.spacing[3],
