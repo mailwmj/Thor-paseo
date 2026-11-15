@@ -110,6 +110,26 @@ describe("openBottomConversation", () => {
     log.mockRestore();
   });
 
+  it("remembers the project row when a new workspace conversation is closed", () => {
+    openBottomConversation({
+      serverId: SERVER_ID,
+      agentId: AGENT_ID,
+      workspaceId: WORKSPACE_ID,
+      source: "projects",
+      sourceFocusId: "project-row",
+    });
+    expect(useConsoleTabStore.getState().conversation).toMatchObject({
+      source: "projects",
+      sourceFocusId: "project-row",
+    });
+    useConsoleTabStore.getState().closeConversation();
+    expect(useConsoleTabStore.getState()).toMatchObject({
+      activeTab: "projects",
+      conversation: null,
+      returnFocusId: "project-row",
+    });
+  });
+
   it("resolves the workspace an entry without one belongs to", () => {
     openBottomConversation({ serverId: SERVER_ID, agentId: AGENT_ID });
     expect(useConsoleTabStore.getState().conversation?.workspaceId).toBe(WORKSPACE_ID);

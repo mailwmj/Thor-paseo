@@ -12,6 +12,8 @@ export interface BottomConversationEntry {
   agentId: string;
   /** Known at every entry that starts from a row; reminders may omit it. */
   workspaceId?: string | null;
+  source?: "projects";
+  sourceFocusId?: string | null;
 }
 
 /**
@@ -68,5 +70,6 @@ export function openBottomConversation(entry: BottomConversationEntry): void {
     serverId: entry.serverId,
     workspaceId,
     agentId: entry.agentId,
+    ...(entry.source ? { source: entry.source, sourceFocusId: entry.sourceFocusId ?? null } : {}),
   });
 }
