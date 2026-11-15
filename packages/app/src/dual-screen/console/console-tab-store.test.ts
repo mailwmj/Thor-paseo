@@ -1,3 +1,4 @@
+import { hostProjectFromRoute } from "@/projects/host-project-model";
 import { describe, expect, it, beforeEach } from "vitest";
 import {
   migrateConsoleTabId,
@@ -172,5 +173,46 @@ describe("useConsoleTabStore", () => {
     useConsoleTabStore.getState().openNewAgentPicker();
     useConsoleTabStore.getState().reset();
     expect(useConsoleTabStore.getState().newAgentPicker).toBe(false);
+  });
+});
+
+it("keeps the tab, project and return focus while a new workspace page is open", () => {
+  useConsoleTabStore.getState().reset();
+  useConsoleTabStore.getState().setActiveTab("projects");
+  const project = hostProjectFromRoute({
+    serverId: "host",
+    projectId: "project",
+    sourceDirectory: "/repo",
+  })!;
+  useConsoleTabStore.getState().openBottomNewWorkspace({
+    serverId: "host",
+    project,
+    source: "projects",
+    sourceFocusId: "project-row",
+  });
+  const open = useConsoleTabStore.getState();
+  expect(open.activeTab).toBe("projects");
+  expect(open.newWorkspace).toMatchObject({
+    serverId: "host",
+    project,
+    source: "projects",
+    sourceFocusId: "project-row",
+  });
+  open.newWorkspace!.setup.chooseIsolation("worktree");
+  open.newWorkspace!.setup.chooseBase({
+    kind: "branch",
+    name: "dev",
+    refName: "refs/heads/dev",
+    accessibilityLabel: "dev",
+  });
+  expect(open.newWorkspace!.setup.getSnapshot()).toMatchObject({
+    manualIsolation: "worktree",
+    pickerSelection: { selectedItem: { refName: "refs/heads/dev" } },
+  });
+  open.closeBottomNewWorkspace();
+  expect(useConsoleTabStore.getState()).toMatchObject({
+    activeTab: "projects",
+    newWorkspace: null,
+    returnFocusId: "project-row",
   });
 });

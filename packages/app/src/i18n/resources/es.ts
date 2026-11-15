@@ -1524,6 +1524,7 @@ export const es: TranslationResources = {
     titlePlaceholder: "Título (opcional)",
     errors: {
       hostDisconnected: "Hostno está conectado",
+      createWorkspaceFailed: "No se pudo crear el espacio de trabajo. Inténtalo de nuevo.",
       createWorktreeFailed: "No se pudo crear el árbol de trabajo",
       composerStateRequired: "Se requiere el estado del compositor",
       selectModel: "Selecciona un modelo",

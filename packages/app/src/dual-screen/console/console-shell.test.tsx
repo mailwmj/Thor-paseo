@@ -23,6 +23,10 @@ vi.mock("@/stores/navigation-active-workspace-store", () => ({
 vi.mock("@/dual-screen/console/tabs/status-tab", () => ({ ConsoleStatusTab: () => "status-tab" }));
 vi.mock("@/dual-screen/console/tabs/usage-tab", () => ({ ConsoleUsageTab: () => "usage-tab" }));
 vi.mock("@/dual-screen/console/tabs/more-tab", () => ({ ConsoleMoreTab: () => "more-tab" }));
+vi.mock("@/dual-screen/console/new-workspace-page", () => ({
+  BottomNewWorkspacePage: () => <div data-testid="bottom-new-workspace-page" />,
+}));
+
 // The conversation page's timeline is its own suite; the shell only decides when it is shown.
 vi.mock("@/dual-screen/console/conversation/bottom-conversation", () => ({
   BottomConversationPage: ({ conversation }: { conversation: { agentId: string } }) => (
@@ -136,6 +140,9 @@ import { THOR_BOTTOM } from "../shared/thor-ui";
 import { ConsoleTabBar } from "./console-tabbar";
 import { HomeReminderRow } from "./home-reminder-row";
 import { ConsoleShell } from "./console-shell";
+import { thorFocus } from "../focus/focus-store";
+import { createThorKeyHandlers } from "../keys/thor-key-handlers";
+import { hostProjectFromRoute } from "@/projects/host-project-model";
 import { useConsoleTabStore } from "./console-tab-store";
 import type { ConsoleReminder } from "./reminders-model";
 import { visibleWorkspaceStore } from "../shared/visible-workspace";
@@ -300,6 +307,41 @@ describe("ConsoleTabBar", () => {
     container = null;
     releaseVisibleWorkspace?.();
     releaseVisibleWorkspace = null;
+  });
+
+  it("shows the new workspace page and restores the source row after closing it", () => {
+    thorFocus.reset();
+    const project = hostProjectFromRoute({
+      serverId: "host",
+      projectId: "project",
+      sourceDirectory: "/repo",
+    })!;
+    act(() => {
+      useConsoleTabStore.getState().setActiveTab("projects");
+      root?.render(<ConsoleShell />);
+      useConsoleTabStore.getState().openBottomNewWorkspace({
+        serverId: "host",
+        project,
+        source: "projects",
+        sourceFocusId: "project-row",
+      });
+    });
+    expect(container?.querySelector('[data-testid="bottom-new-workspace-page"]')).not.toBeNull();
+    expect(useConsoleTabStore.getState().activeTab).toBe("projects");
+    act(() => createThorKeyHandlers().closeConversation());
+    act(() => {
+      thorFocus.register("project-row", {
+        group: "content",
+        trapId: null,
+        radius: 6,
+        onActivate: undefined,
+        onFocus: undefined,
+        scrollIntoView: undefined,
+      });
+      thorFocus.setRect("project-row", { x: 0, y: 0, width: 100, height: 40 });
+    });
+    expect(thorFocus.getSnapshot()).toMatchObject({ focusedId: "project-row", visible: true });
+    thorFocus.unregister("project-row");
   });
 
   it("renders 5 tabs: 输入, 项目, 状态, 用量, 更多", () => {

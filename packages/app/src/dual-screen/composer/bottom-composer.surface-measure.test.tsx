@@ -106,6 +106,8 @@ vi.mock("@/stores/workspace-layout-store", () => {
   return { useWorkspaceLayoutStore: store, collectAllTabs, findPaneById };
 });
 
+vi.mock("./new-workspace-composer", () => ({ NewWorkspaceComposer: () => null }));
+
 import { BottomComposerScreen } from "./bottom-composer";
 
 const AGENT_LAYOUT = {

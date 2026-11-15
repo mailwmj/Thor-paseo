@@ -1496,6 +1496,7 @@ export const en = {
     titlePlaceholder: "Title (optional)",
     errors: {
       hostDisconnected: "Host is not connected",
+      createWorkspaceFailed: "Failed to create workspace. Try again.",
       createWorktreeFailed: "Failed to create worktree",
       composerStateRequired: "Composer state is required",
       selectModel: "Select a model",

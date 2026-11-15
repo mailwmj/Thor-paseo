@@ -29,6 +29,7 @@ export function readThorKeyContext(): ThorKeyContext {
     approvalVisible: useBottomApprovalStore.getState().current !== null,
     overlayVisible: hasActiveOverlay(),
     conversationOpen: tabs.conversation !== null,
+    newWorkspaceOpen: Boolean(tabs.newWorkspace),
     moreSubpageOpen: tabs.moreSubpage !== null,
     bottomTab: tabs.activeTab,
     terminal: readTerminalTarget(),
@@ -53,7 +54,11 @@ export function readThorKeyContext(): ThorKeyContext {
 export function readTerminalTarget(): TerminalSurfaceTarget | null {
   const visible = visibleWorkspaceStore.getSnapshot();
   if (!visible.ready || !visible.selection) return null;
-  if (useConsoleTabStore.getState().conversation !== null) return null;
+  if (
+    useConsoleTabStore.getState().conversation !== null ||
+    Boolean(useConsoleTabStore.getState().newWorkspace)
+  )
+    return null;
   const workspaceKey = buildWorkspaceTabPersistenceKey(visible.selection);
   if (!workspaceKey) return null;
   const layout = useWorkspaceLayoutStore.getState().layoutByWorkspace[workspaceKey];

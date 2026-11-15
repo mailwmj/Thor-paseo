@@ -1,4 +1,11 @@
 import { create } from "zustand";
+import { createNameId } from "mnemonic-id";
+import { generateDraftId } from "@/stores/draft-keys";
+import { getHostProjectId, type HostProjectListItem } from "@/projects/host-project-model";
+import {
+  createNewWorkspaceSetup,
+  type NewWorkspaceSetup,
+} from "@/screens/new-workspace/setup-model";
 
 /**
  * The lower-screen tabs, left to right (P2-UX §3b): pure input, projects, status, usage, more.
@@ -56,10 +63,34 @@ export interface ConsoleConversation {
   serverId: string;
   workspaceId: string;
   agentId: string;
+  source?: "projects";
+  sourceFocusId?: string | null;
+}
+
+export interface BottomNewWorkspaceEntry {
+  serverId: string;
+  project: HostProjectListItem;
+  source: "projects";
+  sourceFocusId: string | null;
+}
+
+export interface BottomNewWorkspace extends BottomNewWorkspaceEntry {
+  setup: NewWorkspaceSetup;
+  draftId: string;
+  worktreeSlug: string;
+  pending: boolean;
+  error: string | null;
 }
 
 export interface ConsoleTabState {
   activeTab: ConsoleTabId;
+  newWorkspace: BottomNewWorkspace | null;
+  returnFocusId: string | null;
+  openBottomNewWorkspace: (entry: BottomNewWorkspaceEntry) => void;
+  setNewWorkspaceServerId: (serverId: string) => void;
+  setNewWorkspaceSubmission: (pending: boolean, error: string | null) => void;
+  closeBottomNewWorkspace: () => void;
+  clearReturnFocus: () => void;
   moreSubpage: ConsoleMoreSubpage | null;
   /**
    * The conversation page that replaces the active tab's content. The tab itself never changes:
@@ -107,6 +138,49 @@ export function migrateConsoleTabId(tabId: ConsoleTabIdInput): ConsoleTabId {
  */
 export const useConsoleTabStore = create<ConsoleTabState>((set) => ({
   activeTab: DEFAULT_TAB,
+  newWorkspace: null,
+  returnFocusId: null,
+  openBottomNewWorkspace: (entry) => {
+    const projectId = getHostProjectId(entry.project, entry.serverId);
+    const setup = createNewWorkspaceSetup(
+      {
+        serverId: entry.serverId,
+        locked: false,
+        project: projectId ? { id: projectId, name: entry.project.projectName } : null,
+        canCreateWorktree: false,
+        supportsMetadata: false,
+      },
+      { persistIsolation: () => {}, syncBaseAttachment: () => {} },
+    );
+    set({
+      newWorkspace: {
+        ...entry,
+        setup,
+        draftId: generateDraftId(),
+        worktreeSlug: createNameId(),
+        pending: false,
+        error: null,
+      },
+      conversation: null,
+      newAgentPicker: false,
+      urlPrompt: false,
+      returnFocusId: null,
+    });
+  },
+  setNewWorkspaceServerId: (serverId) =>
+    set((state) =>
+      state.newWorkspace ? { newWorkspace: { ...state.newWorkspace, serverId } } : {},
+    ),
+  setNewWorkspaceSubmission: (pending, error) =>
+    set((state) =>
+      state.newWorkspace ? { newWorkspace: { ...state.newWorkspace, pending, error } } : {},
+    ),
+  closeBottomNewWorkspace: () =>
+    set((state) => ({
+      newWorkspace: null,
+      returnFocusId: state.newWorkspace?.sourceFocusId ?? null,
+    })),
+  clearReturnFocus: () => set({ returnFocusId: null }),
   moreSubpage: null,
   conversation: null,
   newAgentPicker: false,
@@ -117,6 +191,8 @@ export const useConsoleTabStore = create<ConsoleTabState>((set) => ({
   setActiveTab: (tab) =>
     set({
       activeTab: migrateConsoleTabId(tab),
+      newWorkspace: null,
+      returnFocusId: null,
       moreSubpage: null,
       conversation: null,
       newAgentPicker: false,
@@ -125,6 +201,8 @@ export const useConsoleTabStore = create<ConsoleTabState>((set) => ({
   openMoreSubpage: (subpage) =>
     set({
       activeTab: "more",
+      newWorkspace: null,
+      returnFocusId: null,
       moreSubpage: subpage,
       conversation: null,
       newAgentPicker: false,
@@ -132,18 +210,52 @@ export const useConsoleTabStore = create<ConsoleTabState>((set) => ({
     }),
   setMoreSubpage: (subpage) => set({ moreSubpage: subpage }),
   openConversation: (conversation) =>
-    set({ conversation, newAgentPicker: false, urlPrompt: false }),
-  closeConversation: () => set({ conversation: null }),
-  openNewAgentPicker: () => set({ newAgentPicker: true, conversation: null, urlPrompt: false }),
+    set({
+      conversation,
+      newAgentPicker: false,
+      urlPrompt: false,
+      newWorkspace: null,
+      returnFocusId: null,
+    }),
+  closeConversation: () =>
+    set((state) => ({
+      conversation: null,
+      returnFocusId: state.conversation?.sourceFocusId ?? null,
+    })),
+  openNewAgentPicker: () =>
+    set({
+      newAgentPicker: true,
+      conversation: null,
+      urlPrompt: false,
+      newWorkspace: null,
+      returnFocusId: null,
+    }),
   closeNewAgentPicker: () => set({ newAgentPicker: false }),
-  openUrlPrompt: () => set({ urlPrompt: true, conversation: null, newAgentPicker: false }),
+  openUrlPrompt: () =>
+    set({
+      urlPrompt: true,
+      conversation: null,
+      newAgentPicker: false,
+      newWorkspace: null,
+      returnFocusId: null,
+    }),
   closeUrlPrompt: () => set({ urlPrompt: false }),
   reset: () =>
     set({
       activeTab: DEFAULT_TAB,
+      newWorkspace: null,
+      returnFocusId: null,
       moreSubpage: null,
       conversation: null,
       newAgentPicker: false,
       urlPrompt: false,
     }),
 }));
+
+export function openBottomNewWorkspace(entry: BottomNewWorkspaceEntry): void {
+  useConsoleTabStore.getState().openBottomNewWorkspace(entry);
+}
+
+export function closeBottomNewWorkspace(): void {
+  useConsoleTabStore.getState().closeBottomNewWorkspace();
+}

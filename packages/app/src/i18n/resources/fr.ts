@@ -1518,6 +1518,7 @@ export const fr: TranslationResources = {
     titlePlaceholder: "Titre (facultatif)",
     errors: {
       hostDisconnected: "L’hôte n’est pas connecté",
+      createWorkspaceFailed: "Impossible de créer l’espace de travail. Réessayez.",
       createWorktreeFailed: "Impossible de créer le worktree",
       composerStateRequired: "L’état de la zone de saisie est requis",
       selectModel: "Sélectionnez un modèle",
