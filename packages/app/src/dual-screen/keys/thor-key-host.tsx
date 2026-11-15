@@ -15,7 +15,12 @@ import { readTerminalTarget, readThorKeyContext } from "./press-context";
 import { terminalPassThroughMode } from "./terminal-pass-through-mode";
 import { createYHold } from "./y-long-press";
 import { openThorRowMenu } from "../console/row-menu";
-import { startSpeechSession, stopSpeechSession } from "../speech/speech-session";
+import {
+  cancelSpeechSession,
+  confirmSpeechSession,
+  startSpeechSession,
+  stopSpeechSession,
+} from "../speech/speech-session";
 import { runWithSpeechSource } from "../speech/speech-source";
 import { topTabHistory, type TopTabEntry } from "./top-tab-history";
 import { createThorKeyHandlers } from "./thor-key-handlers";
@@ -54,7 +59,11 @@ export function ThorKeyHost() {
     const pressHold = createYHold({
       speech: {
         start: () =>
-          runWithSpeechSource("y", () => startSpeechSession({ allowCurrentApproval: true })),
+          runWithSpeechSource("y", () =>
+            startSpeechSession({ allowCurrentApproval: true, provisional: true }),
+          ),
+        confirm: confirmSpeechSession,
+        cancel: cancelSpeechSession,
         stop: stopSpeechSession,
       },
       readContext: readThorKeyContext,

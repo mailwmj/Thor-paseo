@@ -26,7 +26,12 @@ const FREE_SCREEN: ThorKeyContext = {
 function createRig(context: () => ThorKeyContext = () => FREE_SCREEN) {
   const pending: Array<() => void> = [];
   const scheduled: number[] = [];
-  const speech = { start: vi.fn(() => true), stop: vi.fn() };
+  const speech = {
+    start: vi.fn(() => true),
+    confirm: vi.fn(),
+    cancel: vi.fn(),
+    stop: vi.fn(),
+  };
   const hold = createYHold({
     speech,
     readContext: context,
@@ -60,22 +65,30 @@ function key(action: "down" | "up", keyName = "BUTTON_Y", repeatCount = 0): Game
 }
 
 describe("Y held is push-to-talk", () => {
-  it("a tap stays the key table's press", () => {
+  it("starts provisionally on down, cancels before 350ms, and keeps the tap action", () => {
     const rig = createRig();
     expect(rig.hold.handle(key("down")).kind).toBe("consume");
+    expect(rig.speech.start).toHaveBeenCalledTimes(1);
+    expect(rig.scheduled).toStrictEqual([Y_HOLD_MS]);
     expect(rig.hold.handle(key("up")).kind).toBe("tap");
-    expect(rig.speech.start).not.toHaveBeenCalled();
+    expect(rig.speech.cancel).toHaveBeenCalledTimes(1);
+    expect(rig.speech.confirm).not.toHaveBeenCalled();
+    expect(rig.speech.stop).not.toHaveBeenCalled();
+    expect(rig.pending).toHaveLength(0);
   });
 
-  it("starts recognizing once the hold is long enough and stops on release", () => {
+  it("confirms the provisional session after 350ms and stops cleanly on release", () => {
     const rig = createRig();
     rig.hold.handle(key("down"));
     expect(rig.scheduled).toStrictEqual([Y_HOLD_MS]);
-    expect(rig.speech.start).not.toHaveBeenCalled();
+    expect(rig.speech.start).toHaveBeenCalledTimes(1);
+    expect(rig.speech.confirm).not.toHaveBeenCalled();
     rig.fire();
     expect(rig.speech.start).toHaveBeenCalledTimes(1);
+    expect(rig.speech.confirm).toHaveBeenCalledTimes(1);
     expect(rig.hold.handle(key("up")).kind).toBe("consume");
     expect(rig.speech.stop).toHaveBeenCalledTimes(1);
+    expect(rig.speech.cancel).not.toHaveBeenCalled();
   });
 
   it("owns the repeat events of the same press", () => {
@@ -83,6 +96,7 @@ describe("Y held is push-to-talk", () => {
     rig.hold.handle(key("down"));
     expect(rig.hold.handle(key("down", "BUTTON_Y", 3)).kind).toBe("consume");
     expect(rig.scheduled).toHaveLength(1);
+    expect(rig.speech.start).toHaveBeenCalledTimes(1);
   });
 
   it("leaves every other key to the key table", () => {
@@ -94,8 +108,9 @@ describe("Y held is push-to-talk", () => {
   it("holds Y to talk while a question card is on the lower screen", () => {
     const rig = createRig(() => ({ ...FREE_SCREEN, approvalVisible: true }));
     expect(rig.hold.handle(key("down")).kind).toBe("consume");
-    rig.fire();
     expect(rig.speech.start).toHaveBeenCalledTimes(1);
+    rig.fire();
+    expect(rig.speech.confirm).toHaveBeenCalledTimes(1);
     expect(rig.hold.handle(key("up")).kind).toBe("consume");
     expect(rig.speech.stop).toHaveBeenCalledTimes(1);
   });
@@ -139,23 +154,37 @@ describe("Y held is push-to-talk", () => {
     expect(rig.scheduled).toStrictEqual([Y_HOLD_MS]);
   });
 
-  it("does not start when a card appears while the key is already held", () => {
+  it("cancels the provisional session and falls back to tap when a card appears while held", () => {
     let context = FREE_SCREEN;
     const rig = createRig(() => context);
     expect(rig.hold.handle(key("down")).kind).toBe("consume");
+    expect(rig.speech.start).toHaveBeenCalledTimes(1);
     context = { ...FREE_SCREEN, overlayVisible: true };
     rig.fire();
-    expect(rig.speech.start).not.toHaveBeenCalled();
+    expect(rig.speech.cancel).toHaveBeenCalledTimes(1);
+    expect(rig.speech.confirm).not.toHaveBeenCalled();
     // The press was already the hold's, so letting go runs the tap the card would have swallowed.
     expect(rig.hold.handle(key("up")).kind).toBe("tap");
+    expect(rig.speech.stop).not.toHaveBeenCalled();
   });
 
   it("becomes a tap when there is no box to talk into", () => {
     const rig = createRig();
     rig.speech.start.mockReturnValue(false);
-    rig.hold.handle(key("down"));
-    rig.fire();
+    expect(rig.hold.handle(key("down")).kind).toBe("consume");
+    expect(rig.scheduled).toStrictEqual([]);
     expect(rig.hold.handle(key("up")).kind).toBe("tap");
+    expect(rig.speech.confirm).not.toHaveBeenCalled();
+    expect(rig.speech.cancel).not.toHaveBeenCalled();
+    expect(rig.speech.stop).not.toHaveBeenCalled();
+  });
+
+  it("cancels a provisional hold when the host goes away before 350ms", () => {
+    const rig = createRig();
+    rig.hold.handle(key("down"));
+    rig.hold.dispose();
+    expect(rig.pending).toHaveLength(0);
+    expect(rig.speech.cancel).toHaveBeenCalledTimes(1);
     expect(rig.speech.stop).not.toHaveBeenCalled();
   });
 
@@ -165,5 +194,6 @@ describe("Y held is push-to-talk", () => {
     rig.fire();
     rig.hold.dispose();
     expect(rig.speech.stop).toHaveBeenCalledTimes(1);
+    expect(rig.speech.cancel).not.toHaveBeenCalled();
   });
 });

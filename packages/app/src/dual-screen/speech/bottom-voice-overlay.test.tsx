@@ -72,6 +72,7 @@ import { BottomVoiceOverlay } from "./bottom-voice-overlay";
 import {
   cancelSpeechSession,
   clearSpeechOverlayError,
+  confirmSpeechSession,
   getSpeechOverlayState,
   registerSpeechSink,
   startSpeechSession,
@@ -381,7 +382,10 @@ describe("BottomVoiceOverlay", () => {
     const stopSpy = vi.fn(stopSpeechSession);
     const hold = createYHold({
       speech: {
-        start: () => startSpeechSession({ allowCurrentApproval: true, source: "y" }),
+        start: () =>
+          startSpeechSession({ allowCurrentApproval: true, source: "y", provisional: true }),
+        confirm: confirmSpeechSession,
+        cancel: cancelSpeechSession,
         stop: stopSpy,
       },
       readContext: () => keyContext(),

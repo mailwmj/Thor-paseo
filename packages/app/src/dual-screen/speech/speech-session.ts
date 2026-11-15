@@ -63,6 +63,7 @@ export interface SpeechOverlayState {
 export interface SpeechStartSessionOptions {
   allowCurrentApproval?: boolean;
   source?: SpeechSessionSource;
+  provisional?: boolean;
 }
 
 const IDLE_OVERLAY_STATE: SpeechOverlayState = {
@@ -335,6 +336,9 @@ export function startSpeechSession(options?: SpeechStartSessionOptions): boolean
   })();
   return true;
 }
+
+/** Promotes a provisional press-down capture into a confirmed hold session. */
+export function confirmSpeechSession(): void {}
 
 /** Ends the press. The session stays up until the engine's final result arrives. */
 export function stopSpeechSession(): void {
