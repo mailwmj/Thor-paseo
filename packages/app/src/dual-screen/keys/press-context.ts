@@ -34,6 +34,8 @@ export function readThorKeyContext(): ThorKeyContext {
     bottomTab: tabs.activeTab,
     terminal: readTerminalTarget(),
     terminalPassThrough: terminalPassThroughMode.getEnabled(),
+    focusGroup: thorFocus.getFocusedGroup(),
+    focusedId: thorFocus.getSnapshot().focusedId,
     focusVisible: thorFocus.getSnapshot().visible,
     focusOpenOnTop: thorFocus.hasOpenOnTop(),
     focusTrapActive: thorFocus.hasTrap(),

@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from "react";
 import { View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
+import { useRetainedPanelActive } from "@/components/retained-panel";
 import { SidebarDisplayPreferencesMenu } from "@/components/sidebar/display-preferences/menu";
 import { SidebarModelProvider, useSidebarModel } from "@/components/sidebar/sidebar-model";
 import { SidebarWorkspaceList } from "@/components/sidebar-workspace-list";
@@ -92,9 +93,10 @@ function ConsoleWorkspacesTabBody() {
   const model = useSidebarModel();
   // Card 2: the list's own scroller, and the reveal its rows register with the cursor.
   const { viewport, scrollRegion, reveal, scrollBy, viewportBox } = useConsoleListScroll();
+  const active = useRetainedPanelActive();
   // THOR(p2-33b): the right stick scrolls the list, and the box the list shows is where the ring
   // lands on the next press.
-  useLowerScrollSink({ scrollBy, viewport: viewportBox }, true);
+  useLowerScrollSink({ scrollBy, viewport: viewportBox }, active);
   const rowFocus = useMemo(() => createConsoleRowFocus(reveal), [reveal]);
   // UX-11 B: a workspace row stands for its workspace's conversation, so the press opens the most
   // recently active top-level agent here. A workspace with no agent has no conversation to open, so

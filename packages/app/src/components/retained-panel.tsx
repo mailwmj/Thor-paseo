@@ -53,10 +53,18 @@ export const RetainedPanel = memo(function RetainedPanel({
         style={panelStyle}
         testID={testID}
       >
-        {children}
+        <RetainedPanelContent>{children}</RetainedPanelContent>
       </View>
     </RetainedPanelActivity>
   );
+});
+
+const RetainedPanelContent = memo(function RetainedPanelContent({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  return children;
 });
 
 const styles = StyleSheet.create({

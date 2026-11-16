@@ -434,6 +434,33 @@ describe("the lower screen's focus cursor", () => {
     expect(store.getSnapshot().focusedId).toBe("r1");
   });
 
+  it("lands on the next page's initial stop without remeasuring every stop", () => {
+    const store = setup();
+    store.setPage("input");
+    store.move("down");
+    for (const id of ["r1", "r2", "r3"]) store.unregister(id);
+
+    const nextPageInitial = "next-page-initial";
+    store.register(nextPageInitial, {
+      group: "content",
+      trapId: null,
+      initial: true,
+      radius: 6,
+      onActivate: undefined,
+      onFocus: undefined,
+      scrollIntoView: undefined,
+    });
+    store.setRect(nextPageInitial, rect(270, 120, 490));
+    const remeasure = vi.fn();
+    store.subscribeRemeasure(remeasure);
+
+    store.focusInitial("content");
+    store.setPage("projects");
+
+    expect(store.getSnapshot().focusedId).toBe(nextPageInitial);
+    expect(remeasure).not.toHaveBeenCalled();
+  });
+
   it("puts the cross inside a card that took the screen, with no cursor yet", () => {
     const store = setup();
     store.register("card-option", {

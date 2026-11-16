@@ -6,6 +6,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const navigateToAgentMock = vi.fn();
+const retainedTabRenders = vi.hoisted(() => ({ status: 0, usage: 0, more: 0 }));
+const retainedTabMounts = vi.hoisted(() => ({ status: 0, usage: 0, more: 0 }));
 vi.mock("@/utils/navigate-to-agent", () => ({
   navigateToAgent: (args: unknown) => navigateToAgentMock(args),
 }));
@@ -20,9 +22,33 @@ vi.mock("@/stores/navigation-active-workspace-store", () => ({
 // The tab content the shell mounts is each tab's own suite. The real tabs pull the upstream
 // screens (and the packages their comboboxes need) into the shell's module graph, which this
 // environment cannot parse; these mocks stand in for them by name.
-vi.mock("@/dual-screen/console/tabs/status-tab", () => ({ ConsoleStatusTab: () => "status-tab" }));
-vi.mock("@/dual-screen/console/tabs/usage-tab", () => ({ ConsoleUsageTab: () => "usage-tab" }));
-vi.mock("@/dual-screen/console/tabs/more-tab", () => ({ ConsoleMoreTab: () => "more-tab" }));
+vi.mock("@/dual-screen/console/tabs/status-tab", () => ({
+  ConsoleStatusTab: () => {
+    retainedTabRenders.status += 1;
+    React.useEffect(() => {
+      retainedTabMounts.status += 1;
+    }, []);
+    return "status-tab";
+  },
+}));
+vi.mock("@/dual-screen/console/tabs/usage-tab", () => ({
+  ConsoleUsageTab: () => {
+    retainedTabRenders.usage += 1;
+    React.useEffect(() => {
+      retainedTabMounts.usage += 1;
+    }, []);
+    return "usage-tab";
+  },
+}));
+vi.mock("@/dual-screen/console/tabs/more-tab", () => ({
+  ConsoleMoreTab: () => {
+    retainedTabRenders.more += 1;
+    React.useEffect(() => {
+      retainedTabMounts.more += 1;
+    }, []);
+    return "more-tab";
+  },
+}));
 vi.mock("@/dual-screen/console/new-workspace-page", () => ({
   BottomNewWorkspacePage: () => <div data-testid="bottom-new-workspace-page" />,
 }));
@@ -142,7 +168,6 @@ import { ThorFocusScope } from "../focus/thor-focus-scope";
 import { ConsoleTabBar } from "./console-tabbar";
 import { HomeReminderRow } from "./home-reminder-row";
 import { ConsoleShell } from "./console-shell";
-import { thorFocus } from "../focus/focus-store";
 import { createThorKeyHandlers } from "../keys/thor-key-handlers";
 import { hostProjectFromRoute } from "@/projects/host-project-model";
 import { useConsoleTabStore } from "./console-tab-store";
@@ -295,6 +320,12 @@ describe("ConsoleTabBar", () => {
     document.body.appendChild(container);
     root = createRoot(container);
     useConsoleTabStore.getState().reset();
+    retainedTabRenders.status = 0;
+    retainedTabRenders.usage = 0;
+    retainedTabRenders.more = 0;
+    retainedTabMounts.status = 0;
+    retainedTabMounts.usage = 0;
+    retainedTabMounts.more = 0;
     navigateToWorkspaceMock.mockClear();
   });
 
@@ -792,6 +823,12 @@ describe("ConsoleShell", () => {
     document.body.appendChild(container);
     root = createRoot(container);
     useConsoleTabStore.getState().reset();
+    retainedTabRenders.status = 0;
+    retainedTabRenders.usage = 0;
+    retainedTabRenders.more = 0;
+    retainedTabMounts.status = 0;
+    retainedTabMounts.usage = 0;
+    retainedTabMounts.more = 0;
     navigateToAgentMock.mockClear();
   });
 
@@ -972,12 +1009,40 @@ describe("ConsoleShell", () => {
         tabButton?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
       });
 
-      const tabContent = container?.querySelector('[data-testid="console-content-area"]');
-      expect(tabContent).not.toBeNull();
-      // The tab's own component is what fills the content area — and nothing else is in there.
-      expect(tabContent?.textContent).toBe(expectedMarkers[tab]);
-      expect(tabContent?.textContent).not.toContain("开发中");
+      const tabPanel = container?.querySelector(`[data-testid="console-retained-${tab}"]`);
+      expect(tabPanel).not.toBeNull();
+      // Retained panels keep previously visited tabs mounted; only the active panel is visible.
+      expect(tabPanel?.textContent).toBe(expectedMarkers[tab]);
+      expect((tabPanel as HTMLElement | null)?.style.display).not.toBe("none");
     }
+  });
+
+  it("retains visited tab trees without rerendering them on each switch", () => {
+    setSessionStoreState([], []);
+
+    act(() => {
+      root?.render(<ConsoleShell />);
+    });
+    const clickTab = (tab: string) => {
+      act(() => {
+        container
+          ?.querySelector(`[data-testid="console-tab-${tab}"]`)
+          ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+    };
+
+    clickTab("status");
+    clickTab("usage");
+    clickTab("status");
+    clickTab("more");
+    clickTab("usage");
+
+    expect(retainedTabMounts.status).toBe(1);
+    expect(retainedTabMounts.usage).toBe(1);
+    expect(retainedTabMounts.more).toBe(1);
+    expect(retainedTabRenders.status).toBe(1);
+    expect(retainedTabRenders.usage).toBe(1);
+    expect(retainedTabRenders.more).toBe(1);
   });
 
   it("persists active tab across ConsoleShell unmount and remount", () => {

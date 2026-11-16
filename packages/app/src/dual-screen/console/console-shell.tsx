@@ -1,7 +1,8 @@
-import { useCallback, useEffect } from "react";
+import { memo, useCallback, useEffect, useMemo } from "react";
 import { type LayoutChangeEvent, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StyleSheet } from "react-native-unistyles";
+import { RetainedPanel } from "@/components/retained-panel";
 import { useTranslation } from "react-i18next";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { dualLog } from "../dual-screen-connection";
@@ -14,7 +15,7 @@ import { ConsoleTabBar } from "./console-tabbar";
 import { useConsoleFocusPage } from "./console-focus-page";
 import { thorFocus } from "../focus/focus-store";
 import { BottomNewWorkspacePage } from "./new-workspace-page";
-import { useConsoleTabStore } from "./console-tab-store";
+import { useConsoleTabStore, type ConsoleTabId } from "./console-tab-store";
 import { ApprovalTakeoverHost } from "./approval/approval-takeover-host";
 import { BottomConversationPage } from "./conversation/bottom-conversation";
 import { openBottomConversation } from "./conversation/open-conversation";
@@ -27,6 +28,11 @@ import { ConsoleWorkspacesTab } from "./console-workspaces-tab";
 import { ConsoleStatusTab } from "./tabs/status-tab";
 import { ConsoleUsageTab } from "./tabs/usage-tab";
 import { ConsoleMoreTab } from "./tabs/more-tab";
+
+const RetainedConsoleWorkspacesTab = memo(ConsoleWorkspacesTab);
+const RetainedConsoleStatusTab = memo(ConsoleStatusTab);
+const RetainedConsoleUsageTab = memo(ConsoleUsageTab);
+const RetainedConsoleMoreTab = memo(ConsoleMoreTab);
 
 function handleUpperAreaLayout(event: LayoutChangeEvent) {
   setBottomUpperAreaHeight(event.nativeEvent.layout.height);
@@ -45,9 +51,16 @@ export function ConsoleShell() {
   const imeDp = useBottomImeInset();
   const dualActive = useDualActive();
 
-  useEffect(() => () => setBottomUpperAreaHeight(null), []);
+  useEffect(
+    () => () => {
+      setBottomUpperAreaHeight(null);
+      useConsoleTabStore.getState().resetVisitedTabs();
+    },
+    [],
+  );
 
   const activeTab = useConsoleTabStore((state) => state.activeTab);
+  const visitedTabs = useConsoleTabStore((state) => state.visitedTabs);
   const newWorkspace = useConsoleTabStore((state) => state.newWorkspace);
   const returnFocusId = useConsoleTabStore((state) => state.returnFocusId);
   const conversation = useConsoleTabStore((state) => state.conversation);
@@ -107,33 +120,9 @@ export function ConsoleShell() {
       ? reminderRowFocusId(remindersResult.displayReminders[0].id)
       : null;
 
-  const renderInputTab = () => {
-    if (remindersResult.totalCount === 0) {
-      return <View style={styles.emptyContainer} testID="console-input-empty" />;
-    }
-    return (
-      <LowerScrollView
-        contentContainerStyle={styles.reminderScrollContent}
-        style={styles.scrollView}
-        testID="console-input-content"
-      >
-        <View style={styles.remindersList} testID="input-reminders-list">
-          {remindersResult.displayReminders.map((reminder) => (
-            <HomeReminderRow key={reminder.id} reminder={reminder} onPress={handleReminderPress} />
-          ))}
-          {remindersResult.remainingCount > 0 ? (
-            <MoreRemindersRow count={remindersResult.remainingCount} onPress={openStatusTab} />
-          ) : null}
-        </View>
-      </LowerScrollView>
-    );
-  };
-
   const renderTabContent = () => {
     if (newWorkspace) return <BottomNewWorkspacePage entry={newWorkspace} />;
-    if (conversation) {
-      return <BottomConversationPage conversation={conversation} />;
-    }
+    if (conversation) return <BottomConversationPage conversation={conversation} />;
     if (newAgentPicker) {
       // P2-UX D5: the workspace picked here is where the draft goes, and `startNewAgentDraft` also
       // leaves the lower editor on the tab that first instruction is typed into.
@@ -143,19 +132,15 @@ export function ConsoleShell() {
       // THOR(browser): the address typed here opens a browser tab on the upper screen (P2-15).
       return <OpenUrlPrompt onClose={closeUrlPrompt} />;
     }
-    if (activeTab === "input") {
-      return renderInputTab();
-    }
-    if (activeTab === "projects") {
-      return <ConsoleWorkspacesTab />;
-    }
-    if (activeTab === "status") {
-      return <ConsoleStatusTab />;
-    }
-    if (activeTab === "usage") {
-      return <ConsoleUsageTab />;
-    }
-    return <ConsoleMoreTab />;
+    return (
+      <ConsoleTabPanels
+        activeTab={activeTab}
+        visitedTabs={visitedTabs}
+        remindersResult={remindersResult}
+        onReminderPress={handleReminderPress}
+        onOpenMoreReminders={openStatusTab}
+      />
+    );
   };
 
   return (
@@ -185,6 +170,108 @@ export function ConsoleShell() {
     </SafeAreaView>
   );
 }
+
+interface ConsoleTabPanelsProps {
+  activeTab: ConsoleTabId;
+  visitedTabs: ReadonlySet<ConsoleTabId>;
+  remindersResult: ReturnType<typeof useConsoleReminders>;
+  onReminderPress: (reminder: ConsoleReminder) => void;
+  onOpenMoreReminders: () => void;
+}
+
+/** Retains visited tab trees so switching tabs does not recreate their lists and subscriptions. */
+const ConsoleTabPanels = memo(function ConsoleTabPanels({
+  activeTab,
+  visitedTabs,
+  remindersResult,
+  onReminderPress,
+  onOpenMoreReminders,
+}: ConsoleTabPanelsProps) {
+  const inputTab = useMemo(
+    () => (
+      <ConsoleInputTab
+        remindersResult={remindersResult}
+        onReminderPress={onReminderPress}
+        onOpenMoreReminders={onOpenMoreReminders}
+      />
+    ),
+    [onOpenMoreReminders, onReminderPress, remindersResult],
+  );
+  const projectsTab = useMemo(() => <RetainedConsoleWorkspacesTab />, []);
+  const statusTab = useMemo(() => <RetainedConsoleStatusTab />, []);
+  const usageTab = useMemo(() => <RetainedConsoleUsageTab />, []);
+  const moreTab = useMemo(() => <RetainedConsoleMoreTab />, []);
+
+  return (
+    <View style={styles.tabPanels} testID="console-tab-panels">
+      {visitedTabs.has("input") ? (
+        <RetainedPanel key="input" active={activeTab === "input"} testID="console-retained-input">
+          {inputTab}
+        </RetainedPanel>
+      ) : null}
+      {visitedTabs.has("projects") ? (
+        <RetainedPanel
+          key="projects"
+          active={activeTab === "projects"}
+          testID="console-retained-projects"
+        >
+          {projectsTab}
+        </RetainedPanel>
+      ) : null}
+      {visitedTabs.has("status") ? (
+        <RetainedPanel
+          key="status"
+          active={activeTab === "status"}
+          testID="console-retained-status"
+        >
+          {statusTab}
+        </RetainedPanel>
+      ) : null}
+      {visitedTabs.has("usage") ? (
+        <RetainedPanel key="usage" active={activeTab === "usage"} testID="console-retained-usage">
+          {usageTab}
+        </RetainedPanel>
+      ) : null}
+      {visitedTabs.has("more") ? (
+        <RetainedPanel key="more" active={activeTab === "more"} testID="console-retained-more">
+          {moreTab}
+        </RetainedPanel>
+      ) : null}
+    </View>
+  );
+});
+
+interface ConsoleInputTabProps {
+  remindersResult: ReturnType<typeof useConsoleReminders>;
+  onReminderPress: (reminder: ConsoleReminder) => void;
+  onOpenMoreReminders: () => void;
+}
+
+const ConsoleInputTab = memo(function ConsoleInputTab({
+  remindersResult,
+  onReminderPress,
+  onOpenMoreReminders,
+}: ConsoleInputTabProps) {
+  if (remindersResult.totalCount === 0) {
+    return <View style={styles.emptyContainer} testID="console-input-empty" />;
+  }
+  return (
+    <LowerScrollView
+      contentContainerStyle={styles.reminderScrollContent}
+      style={styles.scrollView}
+      testID="console-input-content"
+    >
+      <View style={styles.remindersList} testID="input-reminders-list">
+        {remindersResult.displayReminders.map((reminder) => (
+          <HomeReminderRow key={reminder.id} reminder={reminder} onPress={onReminderPress} />
+        ))}
+        {remindersResult.remainingCount > 0 ? (
+          <MoreRemindersRow count={remindersResult.remainingCount} onPress={onOpenMoreReminders} />
+        ) : null}
+      </View>
+    </LowerScrollView>
+  );
+});
 
 /**
  * "There are N more" on the input page (UX-v2 card S-01).
@@ -236,6 +323,10 @@ const styles = StyleSheet.create((theme) => ({
     backgroundColor: theme.colors.surface0,
   },
   contentArea: {
+    flex: 1,
+    minHeight: 0,
+  },
+  tabPanels: {
     flex: 1,
     minHeight: 0,
   },
