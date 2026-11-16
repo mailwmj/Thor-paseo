@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
+import type { StateStorage } from "zustand/middleware";
+import { createPadBindingStore } from "./pad-binding-store";
 import type { GamepadKeyEvent } from "../native-contract";
 import { DEFAULT_PAD_BINDINGS, type PadBindings } from "./pad-bindings";
 import type { ThorKeyContext, ThorKeyIntent } from "./key-table";
@@ -29,14 +31,20 @@ function capture(onKey: Parameters<typeof beginPadCapture>[0], onCancel: () => v
   cleanups.add(stop);
   return stop;
 }
-function rig() {
+interface RigOptions {
+  store?: ReturnType<typeof createPadBindingStore>;
+  context?: ThorKeyContext;
+}
+
+function rig(options: RigOptions = {}) {
   let bindings: PadBindings = DEFAULT_PAD_BINDINGS;
   const intents: ThorKeyIntent[] = [];
   const speech: string[] = [];
   const pending = new Set<() => void>();
   const router = createPadKeyRouter({
-    readBindings: () => bindings,
-    readContext: () => FREE,
+    readBindings: () => (options.store ? options.store.getState().bindings : bindings),
+    readHydrated: () => (options.store ? options.store.getState().hydrated : true),
+    readContext: () => options.context ?? FREE,
     onIntent(intent) {
       intents.push(intent);
     },
@@ -207,5 +215,66 @@ describe("host pad routing and capture", () => {
     r.press("BUTTON_B");
     r.press("BUTTON_B", "up");
     expect(r.intents).toEqual([{ kind: "none" }, { kind: "focus-activate" }]);
+  });
+});
+
+describe("pad hydration gate", () => {
+  it("drops all presses during delayed hydration and uses saved swapped approval keys afterwards", async () => {
+    const pending = Promise.withResolvers<string | null>();
+    const storage: StateStorage = {
+      getItem: () => pending.promise,
+      setItem() {},
+      removeItem() {},
+    };
+    const store = createPadBindingStore(storage);
+    const hydrated = store.persist.rehydrate();
+    const r = rig({ store, context: { ...FREE, approvalVisible: true } });
+    r.press("BUTTON_A");
+    r.press("BUTTON_B");
+    r.press("BUTTON_Y");
+    r.fire();
+    expect(r.intents).toEqual([]);
+    expect(r.speech).toEqual([]);
+    pending.resolve(
+      JSON.stringify({
+        state: { bindings: { ...DEFAULT_PAD_BINDINGS, swapAB: true } },
+        version: 0,
+      }),
+    );
+    await hydrated;
+    expect(store.getState().hydrated).toBe(true);
+    r.press("BUTTON_A", "up");
+    r.press("BUTTON_B", "up");
+    r.press("BUTTON_Y", "up");
+    expect(r.intents).toEqual([]);
+    r.press("BUTTON_A");
+    r.press("BUTTON_B");
+    expect(r.intents).toEqual([{ kind: "approval-deny" }, { kind: "approval-allow" }]);
+    expect(r.speech).toEqual([]);
+  });
+  it("resumes default approval routing after hydration read failure without writing storage", async () => {
+    const pending = Promise.withResolvers<string | null>();
+    const writes: string[] = [];
+    const storage: StateStorage = {
+      getItem: () => pending.promise,
+      setItem(_name, value) {
+        writes.push(value);
+      },
+      removeItem() {},
+    };
+    const store = createPadBindingStore(storage);
+    const hydrated = store.persist.rehydrate();
+    const r = rig({ store, context: { ...FREE, approvalVisible: true } });
+    r.press("BUTTON_A");
+    expect(r.intents).toEqual([]);
+    pending.reject(new Error("storage unavailable"));
+    await hydrated;
+    expect(store.getState().hydrated).toBe(true);
+    expect(store.getState().bindings).toEqual(DEFAULT_PAD_BINDINGS);
+    r.press("BUTTON_A", "up");
+    r.press("BUTTON_A");
+    r.press("BUTTON_B");
+    expect(r.intents).toEqual([{ kind: "approval-allow" }, { kind: "approval-deny" }]);
+    expect(writes).toEqual([]);
   });
 });

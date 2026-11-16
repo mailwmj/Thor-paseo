@@ -38,7 +38,7 @@ interface PadBindings {
 4. **按住说话**：键上有 hold 绑定时，这个键的 press 动作改为松手时（350ms 内）触发，即现在 Y 的 tap 行为。没有 hold 绑定的键，按下就触发。浮层、陷阱、终端直通状态下不说话，规则和现在的 Y 相同。
 5. **审批卡在场时**，只有 reminder-previous/next 绑定的键可用，对应现在的"只有 L1/R1 可用"。
 6. **终端直通**：x/y 仍发 Tab 和 Ctrl+C，A/B 和十字键仍是终端键；其余键按绑定执行普通动作，对应现在的"保持原职"。
-7. **持久化**：用 zustand `persist` + `createValidatedPersistStorage` + zod，照 `dual-screen/console/browser-recent-store.ts` 写。存储名 `thor-pad-bindings`。校验失败就回到默认值。这是本机设置，不按主机区分。
+7. **持久化**：用 zustand `persist` + `createValidatedPersistStorage` + zod，照 `dual-screen/console/browser-recent-store.ts` 写。存储名 `thor-pad-bindings`。校验失败就回到默认值。这是本机设置，不按主机区分。hydrate 完成前不响应手柄。
 
 ## 2. P2-42a 逻辑层（Codex Sol high）
 

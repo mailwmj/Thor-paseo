@@ -49,6 +49,7 @@ function captureKey(event: GamepadKeyEvent, bindings: PadBindings, session: PadC
 
 interface PadKeyRouterOptions {
   readBindings(): PadBindings;
+  readHydrated(): boolean;
   readContext(): ThorKeyContext;
   speech: YHoldSpeech;
   openFocusedRowMenu(): boolean;
@@ -79,6 +80,11 @@ export function createPadKeyRouter(options: PadKeyRouterOptions): PadKeyRouter {
     handle(event) {
       if (event.action === "down") pressed.add(event.keyName);
       else pressed.delete(event.keyName);
+      if (!options.readHydrated()) {
+        suspendHolds();
+        if (event.action === "up") suppressed.delete(event.keyName);
+        return;
+      }
       if (capture) {
         if (event.action === "down") suppressed.add(event.keyName);
         else suppressed.delete(event.keyName);

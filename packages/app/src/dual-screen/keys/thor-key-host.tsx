@@ -59,6 +59,7 @@ export function ThorKeyHost() {
     // subscription's lifetime so opening settings cannot leave a pending action behind.
     const router = createPadKeyRouter({
       readBindings: () => usePadBindingStore.getState().bindings,
+      readHydrated: () => usePadBindingStore.getState().hydrated,
       onIntent: (intent) => applyThorKeyIntent(intent, handlers),
       openFocusedRowMenu: () => openThorRowMenu(thorFocus.getSnapshot().focusedId),
       speech: {
