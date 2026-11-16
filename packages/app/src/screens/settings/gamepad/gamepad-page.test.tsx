@@ -4,9 +4,9 @@
 import React, { act } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { __setThorDualActiveForTest } from "@/dual-top-clean";
 import { PAD_ACTION_IDS, type AssignableKey } from "@/dual-screen/keys/pad-bindings";
 import { usePadBindingStore } from "@/dual-screen/keys/pad-binding-store";
-import { ThorFocusScope } from "@/dual-screen/focus/thor-focus-scope";
 import { thorFocus } from "@/dual-screen/focus/focus-store";
 
 const captureTracker = vi.hoisted(() => ({
@@ -15,6 +15,24 @@ const captureTracker = vi.hoisted(() => ({
     onCancel: () => void;
     stop: ReturnType<typeof vi.fn>;
   }>,
+}));
+
+const scrollTracker = vi.hoisted(() => ({
+  scrollProps: null as {
+    onLayout?: (event: unknown) => void;
+    onScroll?: (event: unknown) => void;
+    onContentSizeChange?: (width: number, height: number) => void;
+  } | null,
+  scrollTo: vi.fn(),
+}));
+
+const routerMock = vi.hoisted(() => ({
+  push: vi.fn(),
+  replace: vi.fn(),
+  back: vi.fn(),
+  canGoBack: vi.fn(() => false),
+  navigate: vi.fn(),
+  setParams: vi.fn(),
 }));
 
 vi.mock("@/dual-screen/keys/thor-key-host", async (importOriginal) => {
@@ -32,13 +50,62 @@ vi.mock("@/dual-screen/keys/thor-key-host", async (importOriginal) => {
   };
 });
 
-vi.mock("react-native-reanimated", () => ({
-  default: { View: "div" },
-  Keyframe: class {
-    duration() {
-      return this;
-    }
-  },
+vi.mock("react-native", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("react-native")>();
+  const RealScrollView = actual.ScrollView;
+  const WrappedScrollView = React.forwardRef(function WrappedScrollView(
+    props: Record<string, unknown>,
+    ref: React.Ref<unknown>,
+  ) {
+    scrollTracker.scrollProps = {
+      onLayout: props.onLayout as ((event: unknown) => void) | undefined,
+      onScroll: props.onScroll as ((event: unknown) => void) | undefined,
+      onContentSizeChange: props.onContentSizeChange as
+        | ((w: number, h: number) => void)
+        | undefined,
+    };
+    const innerRef = React.useRef<{ scrollTo?: (options: { y?: number }) => void } | null>(null);
+    React.useImperativeHandle(ref, () => ({
+      scrollTo: (options: { y?: number; animated?: boolean }) => {
+        scrollTracker.scrollTo(options);
+        innerRef.current?.scrollTo?.(options);
+      },
+    }));
+    return React.createElement(
+      RealScrollView as unknown as React.ComponentType<Record<string, unknown>>,
+      {
+        ...props,
+        ref: innerRef,
+      },
+    );
+  });
+  return {
+    ...actual,
+    ScrollView: WrappedScrollView,
+  };
+});
+
+vi.mock("lucide-react-native", async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  const StubIcon = () => null;
+  return {
+    ...actual,
+    Bell: StubIcon,
+    Boxes: StubIcon,
+    Code2: StubIcon,
+    Files: StubIcon,
+    FolderGit2: StubIcon,
+    Gauge: StubIcon,
+    Keyboard: StubIcon,
+    Network: StubIcon,
+    Palette: StubIcon,
+    Puzzle: StubIcon,
+    Stethoscope: StubIcon,
+  };
+});
+
+vi.mock("react-native-reanimated", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   useReducedMotion: () => false,
   useAnimatedStyle: (factory: () => unknown) => factory(),
   useDerivedValue: (factory: () => unknown) => ({ value: factory() }),
@@ -46,14 +113,156 @@ vi.mock("react-native-reanimated", () => ({
   withTiming: (value: unknown) => value,
   interpolateColor: (value: number, _input: number[], output: string[]) =>
     value >= 1 ? output[1] : output[0],
-  Easing: { ease: "ease", inOut: (value: unknown) => value },
 }));
+
+vi.mock("expo-router", () => ({
+  useRouter: () => routerMock,
+}));
+
+vi.mock("expo-router/react-navigation", () => ({
+  useFocusEffect: () => {},
+  useIsFocused: () => true,
+}));
+
+vi.mock("@/keyboard", () => ({
+  useHardwareKeyboardPresent: () => false,
+  usesDesktopBindings: false,
+  useOverlayRegistration: () => {},
+  supportsConfigurableComposerSendKeys: false,
+}));
+
+vi.mock("@/hosts/add-host", () => ({
+  useAddHost: () => vi.fn(),
+}));
+
+vi.mock("@/hooks/use-settings", () => ({
+  useAppSettings: () => ({
+    settings: {
+      language: "en",
+      sendBehavior: "queue",
+      sendShortcut: "enter",
+      chatDisplay: "full",
+      autoExpandReasoning: false,
+      chatOutlineEnabled: false,
+    },
+    isLoading: false,
+    updateSettings: vi.fn(),
+  }),
+  useSettings: () => ({
+    settings: { releaseChannel: "stable" },
+    updateSettings: vi.fn(),
+  }),
+}));
+
+vi.mock("@/runtime/host-runtime", () => ({
+  useHosts: () => [],
+  useHostRuntimeIsConnected: () => false,
+  getHostRuntimeStore: vi.fn(),
+}));
+
+vi.mock("@/hooks/use-is-local-daemon", () => ({
+  useLocalDaemonServerId: () => null,
+}));
+
+vi.mock("@/desktop/host", () => ({
+  isElectronRuntime: () => false,
+  getDesktopHost: () => null,
+}));
+
+vi.mock("@/desktop/updates/use-desktop-app-updater", () => ({
+  useDesktopAppUpdater: () => ({
+    isDesktopApp: false,
+    statusText: "",
+    availableUpdate: null,
+    errorMessage: null,
+    isChecking: false,
+    isInstalling: false,
+    checkForUpdates: vi.fn(),
+    installUpdate: vi.fn(),
+  }),
+}));
+
+vi.mock("@/desktop/hooks/use-enable-built-in-daemon-option", () => ({
+  useEnableBuiltInDaemonOption: () => ({ visible: false, onPress: vi.fn() }),
+}));
+
+vi.mock("@/contexts/voice-context", () => ({
+  useVoiceAudioEngineOptional: () => null,
+}));
+
+vi.mock("@/navigation/settings-presentation", () => ({
+  selectSettingsHost: vi.fn(),
+  useSettingsHostSelection: () => null,
+  useSettingsSidebarScroll: () => ({}),
+}));
+
+vi.mock("@/navigation/settings-navigation", () => ({
+  returnFromSettings: vi.fn(),
+}));
+
+vi.mock("@/constants/layout", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/constants/layout")>()),
+  useIsCompactFormFactor: () => true,
+}));
+
+vi.mock("@/screens/projects-screen", () => ({ default: () => null }));
+vi.mock("@/screens/project-settings-screen", () => ({ default: () => null }));
+vi.mock("@/screens/settings/host-page", () => ({
+  HostConnectionsPage: () => null,
+  HostPairDevicePage: () => null,
+  HostAgentsPage: () => null,
+  HostSettingsPage: () => null,
+  HostProvidersPage: () => null,
+  HostUsagePage: () => null,
+  HostWorkspacesPage: () => null,
+  HostTerminalsPage: () => null,
+}));
+vi.mock("@/plugins/settings", () => ({ PluginSettingsContent: () => null }));
+vi.mock("@/plugins/plugin-list", () => ({ usePluginDisplayName: () => undefined }));
+vi.mock("@/screens/settings/plugins-page", () => ({ HostPluginsPage: () => null }));
+vi.mock("@/screens/settings/metadata-generation-page", () => ({
+  MetadataGenerationPage: () => null,
+}));
+vi.mock("@/screens/settings/voice/voice-page", () => ({ HostVoicePage: () => null }));
+vi.mock("@/screens/settings/appearance/appearance-section", () => ({
+  AppearanceSection: () => null,
+}));
+vi.mock("@/screens/settings/open-location/open-location-section", () => ({
+  OpenLocationSection: () => null,
+}));
+vi.mock("@/screens/settings/terminal/terminal-section", () => ({
+  TerminalSection: () => null,
+}));
+vi.mock("@/screens/settings/chat/chat-section", () => ({ ChatSection: () => null }));
+vi.mock("@/screens/settings/sidebar/sidebar-nav-section", () => ({
+  SidebarNavSection: () => null,
+}));
+vi.mock("@/screens/settings/general/sending-section", () => ({ SendingSection: () => null }));
+vi.mock("@/screens/settings/keyboard-shortcuts-section", () => ({
+  KeyboardShortcutsSection: () => null,
+}));
+vi.mock("@/screens/settings/editor-section", () => ({ EditorSection: () => null }));
+vi.mock("@/screens/settings/files-section", () => ({ FilesSection: () => null }));
+vi.mock("@/desktop/components/desktop-permissions-section", () => ({
+  DesktopPermissionsSection: () => null,
+}));
+vi.mock("@/desktop/components/desktop-notifications-section", () => ({
+  DesktopNotificationsSection: () => null,
+}));
+vi.mock("@/desktop/browser/settings/browser-data-section", () => ({
+  BrowserDataSection: () => null,
+}));
+vi.mock("@/desktop/components/integrations-section", () => ({
+  IntegrationsSection: () => null,
+}));
+vi.mock("@/onboarding", () => ({ useOpenOnboarding: () => null }));
 
 vi.mock("react-i18next", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   useTranslation: () => ({
     t: (key: string, values?: Record<string, unknown>) => {
       const map: Record<string, string> = {
+        "settings.sections.gamepad": "Gamepad",
         "settings.gamepad.title": "Gamepad",
         "settings.gamepad.swapAB": "Swap A/B",
         "settings.gamepad.capturing": "Press key...",
@@ -79,20 +288,23 @@ vi.mock("react-i18next", async (importOriginal) => ({
   }),
 }));
 
-import { GamepadPage } from "./gamepad-page";
+import SettingsScreen from "@/screens/settings-screen";
+
+const GAMEPAD_VIEW = { kind: "section", section: "gamepad" } as const;
+const GENERAL_VIEW = { kind: "section", section: "general" } as const;
 
 function renderGamepadPage() {
-  return render(
-    <ThorFocusScope root>
-      <GamepadPage />
-    </ThorFocusScope>,
-  );
+  return render(<SettingsScreen view={GAMEPAD_VIEW} />);
 }
 
 describe("GamepadPage (P2-42b)", () => {
   beforeEach(() => {
     vi.stubGlobal("React", React);
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    __setThorDualActiveForTest(true);
     captureTracker.calls = [];
+    scrollTracker.scrollProps = null;
+    scrollTracker.scrollTo.mockClear();
     usePadBindingStore.getState().resetAll();
   });
 
@@ -101,6 +313,7 @@ describe("GamepadPage (P2-42b)", () => {
     cleanup();
     thorFocus.reset();
     usePadBindingStore.getState().resetAll();
+    __setThorDualActiveForTest(null);
   });
 
   it("calls setSwapAB when toggling the A/B swap switch or activating it via lower-screen focus", () => {
@@ -320,5 +533,82 @@ describe("GamepadPage (P2-42b)", () => {
     expect(usePadBindingStore.getState().bindings.actions["push-to-talk"]).toBe("y");
     expect(screen.getByTestId("gamepad-action-key-push-to-talk").textContent).toBe("Y");
     expect(resetAllButton.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("wires focus scope, ring layer, full D-pad traversal, and scroll reveal through real SettingsScreen", () => {
+    usePadBindingStore.getState().assignAction("send-to-top", "l1");
+    renderGamepadPage();
+
+    // Real SettingsScreen → GamepadPage mounts its own focus ring layer without test wrappers.
+    expect(screen.getByTestId("thor-focus-ring-layer")).toBeTruthy();
+
+    const contentBox = screen.getByTestId("page-layout-scroll-content") as unknown as {
+      measureInWindow: (cb: (x: number, y: number, width: number, height: number) => void) => void;
+    };
+    contentBox.measureInWindow = (cb) => cb(0, 80, 320, 600);
+
+    act(() => {
+      scrollTracker.scrollProps?.onLayout?.({
+        nativeEvent: { layout: { width: 320, height: 300 } },
+      });
+      scrollTracker.scrollProps?.onContentSizeChange?.(320, 700);
+      thorFocus.setRect("gamepad-focus-swap-ab", { x: 0, y: 100, width: 260, height: 48 });
+      thorFocus.setRect("gamepad-focus-action-send-to-top", {
+        x: 0,
+        y: 160,
+        width: 240,
+        height: 48,
+      });
+      thorFocus.setRect("gamepad-focus-reset-send-to-top", {
+        x: 256,
+        y: 168,
+        width: 32,
+        height: 32,
+      });
+      thorFocus.setRect("gamepad-focus-reset-all", { x: 0, y: 520, width: 180, height: 40 });
+    });
+
+    // D-pad moves Swap A/B -> Action Row -> Per-row Reset -> Bottom Reset All, scrolling off-screen stops into view.
+    act(() => thorFocus.move("down"));
+    expect(thorFocus.getSnapshot().focusedId).toBe("gamepad-focus-swap-ab");
+    expect(thorFocus.getSnapshot().visible).toBe(true);
+    expect(screen.getByTestId("thor-focus-ring")).toBeTruthy();
+    expect(scrollTracker.scrollTo).not.toHaveBeenCalled();
+
+    act(() => thorFocus.move("down"));
+    expect(thorFocus.getSnapshot().focusedId).toBe("gamepad-focus-action-send-to-top");
+
+    act(() => thorFocus.move("right"));
+    expect(thorFocus.getSnapshot().focusedId).toBe("gamepad-focus-reset-send-to-top");
+
+    act(() => thorFocus.move("left"));
+    expect(thorFocus.getSnapshot().focusedId).toBe("gamepad-focus-action-send-to-top");
+
+    act(() => thorFocus.move("down"));
+    expect(thorFocus.getSnapshot().focusedId).toBe("gamepad-focus-reset-all");
+    // 560 bottom exceeds 80 + 300 - 16 = 364 => scrollTo({ y: 196, animated: false })
+    expect(scrollTracker.scrollTo).toHaveBeenCalledWith({ y: 196, animated: false });
+
+    // Moving back to action row and activating A starts capture cleanly.
+    act(() => thorFocus.move("up"));
+    expect(thorFocus.getSnapshot().focusedId).toBe("gamepad-focus-action-send-to-top");
+    act(() => thorFocus.activate());
+    expect(captureTracker.calls).toHaveLength(1);
+    expect(screen.getByTestId("gamepad-action-key-send-to-top").textContent).toBe("Press key...");
+  });
+
+  it("does not mount Thor focus scope or scroll region outside dual mode or on other sections", () => {
+    render(<SettingsScreen view={GENERAL_VIEW} />);
+    expect(screen.queryByTestId("thor-focus-ring-layer")).toBeNull();
+    expect(scrollTracker.scrollProps?.onLayout).toBeUndefined();
+    expect(thorFocus.hasTrap()).toBe(false);
+    cleanup();
+
+    __setThorDualActiveForTest(false);
+    render(<SettingsScreen view={GAMEPAD_VIEW} />);
+    expect(screen.queryByTestId("gamepad-settings")).toBeNull();
+    expect(screen.queryByTestId("thor-focus-ring-layer")).toBeNull();
+    expect(scrollTracker.scrollProps?.onLayout).toBeUndefined();
+    expect(thorFocus.hasTrap()).toBe(false);
   });
 });

@@ -119,8 +119,8 @@ import { usePluginDisplayName } from "@/plugins/plugin-list";
 import { HostPluginsPage } from "@/screens/settings/plugins-page";
 import { MetadataGenerationPage } from "@/screens/settings/metadata-generation-page";
 import { HostVoicePage } from "@/screens/settings/voice/voice-page";
-// THOR(pad-bindings): Thor dual-screen gamepad keybinding settings page.
-import { GamepadPage } from "@/screens/settings/gamepad/gamepad-page";
+// THOR(pad-bindings): Thor dual-screen gamepad keybinding settings page and focus boundary.
+import { GamepadPage, ThorSettingsGamepadFocus } from "@/screens/settings/gamepad/gamepad-page";
 import { useIsThorDualActive } from "@/dual-top-clean";
 import ProjectsScreen from "@/screens/projects-screen";
 import ProjectSettingsScreen from "@/screens/project-settings-screen";
@@ -1364,6 +1364,9 @@ export default function SettingsScreen({ view }: SettingsScreenProps) {
     return null;
   })();
 
+  // THOR(pad-bindings): attach focus scope, ring layer, and scroll reveal only on the dual-mode gamepad page.
+  const isGamepadSection = isDualActive && view.kind === "section" && view.section === "gamepad";
+
   if (settingsLoading) {
     return (
       <View style={styles.loadingContainer}>
@@ -1396,9 +1399,11 @@ export default function SettingsScreen({ view }: SettingsScreenProps) {
   if (isCompactLayout) {
     return (
       <View style={styles.container}>
-        <PageLayout title={detailTitle} onBack={handleBackFromDetail}>
-          {content}
-        </PageLayout>
+        <ThorSettingsGamepadFocus active={isGamepadSection}>
+          <PageLayout title={detailTitle} onBack={handleBackFromDetail}>
+            {content}
+          </PageLayout>
+        </ThorSettingsGamepadFocus>
       </View>
     );
   }
@@ -1423,13 +1428,15 @@ export default function SettingsScreen({ view }: SettingsScreenProps) {
         </WindowChromeRegion>
         <WindowChromeRegion corners="top-right">
           <View style={desktopStyles.contentPane} testID="settings-detail-pane">
-            <PageLayout
-              title={detailTitle}
-              titleTestID="settings-detail-header-title"
-              testID="settings-detail-scroll-body"
-            >
-              {content}
-            </PageLayout>
+            <ThorSettingsGamepadFocus active={isGamepadSection}>
+              <PageLayout
+                title={detailTitle}
+                titleTestID="settings-detail-header-title"
+                testID="settings-detail-scroll-body"
+              >
+                {content}
+              </PageLayout>
+            </ThorSettingsGamepadFocus>
           </View>
         </WindowChromeRegion>
       </View>

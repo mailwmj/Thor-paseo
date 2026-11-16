@@ -1,14 +1,33 @@
-import { useMemo, type ReactNode } from "react";
-import { Platform, ScrollView, Text, View } from "react-native";
+import { useCallback, useMemo, useRef, type ReactNode } from "react";
+import {
+  Platform,
+  ScrollView,
+  Text,
+  View,
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StyleSheet } from "react-native-unistyles";
 import { BackHeader } from "@/components/headers/back-header";
 import { MenuHeader } from "@/components/headers/menu-header";
+import {
+  clampScrollOffset,
+  revealOffset,
+  type FocusScrollRow,
+  type FocusScrollViewport,
+} from "@/components/ui/focus-scroll";
+import { usePublishFocusScrollRegion } from "@/components/ui/focus-scroll-region";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { SPACING } from "@/styles/theme";
 
 const PageScrollView = Platform.OS === "android" ? KeyboardAwareScrollView : ScrollView;
+
+interface ScrollTarget {
+  scrollTo: (options: { y?: number; animated?: boolean }) => void;
+}
 
 interface PageLayoutProps {
   title?: string;
@@ -39,6 +58,89 @@ export function PageLayout({
   const scrollContentStyle = useMemo(() => ({ paddingBottom: insets.bottom }), [insets.bottom]);
   const showTitle = !isCompact && title !== undefined;
 
+  // THOR(pad-bindings): publish scroll reveal/step region when hosted inside Thor gamepad settings focus scope.
+  const scrollRef = useRef<ScrollTarget | null>(null);
+  const contentRef = useRef<View | null>(null);
+  const scrollMetrics = useRef<{
+    viewportHeight: number;
+    contentHeight: number;
+    offset: number;
+    top: number | null;
+  }>({
+    viewportHeight: 0,
+    contentHeight: 0,
+    offset: 0,
+    top: null,
+  });
+
+  const handleScrollLayout = useCallback((event: LayoutChangeEvent) => {
+    scrollMetrics.current.viewportHeight = event.nativeEvent.layout.height;
+    contentRef.current?.measureInWindow((_x, y) => {
+      scrollMetrics.current.top = y + scrollMetrics.current.offset;
+    });
+  }, []);
+
+  const handleScrollOffset = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    scrollMetrics.current.offset = event.nativeEvent.contentOffset.y;
+  }, []);
+
+  const handleContentSizeChange = useCallback((_width: number, height: number) => {
+    scrollMetrics.current.contentHeight = height;
+  }, []);
+
+  const reveal = useCallback((row: FocusScrollRow) => {
+    contentRef.current?.measureInWindow((_x, y) => {
+      const offset = scrollMetrics.current.offset;
+      const next = revealOffset(row, {
+        top: y + offset,
+        height: scrollMetrics.current.viewportHeight,
+        offset,
+      });
+      if (next === null) return;
+      scrollMetrics.current.offset = next;
+      scrollRef.current?.scrollTo({ y: next, animated: false });
+    });
+  }, []);
+
+  const scrollBy = useCallback((deltaDp: number) => {
+    const next = clampScrollOffset(
+      scrollMetrics.current.offset + deltaDp,
+      scrollMetrics.current.contentHeight,
+      scrollMetrics.current.viewportHeight,
+    );
+    scrollMetrics.current.offset = next;
+    scrollRef.current?.scrollTo({ y: next, animated: false });
+  }, []);
+
+  const viewport = useCallback((): FocusScrollViewport | null => {
+    if (scrollMetrics.current.top === null) return null;
+    return {
+      top: scrollMetrics.current.top,
+      height: scrollMetrics.current.viewportHeight,
+      offset: scrollMetrics.current.offset,
+    };
+  }, []);
+
+  const focusScrollRegion = useMemo(
+    () => ({ reveal, scrollBy, viewport }),
+    [reveal, scrollBy, viewport],
+  );
+  const revealActive = usePublishFocusScrollRegion(focusScrollRegion);
+
+  const pageBody = (
+    <View style={styles.content}>
+      {showTitle ? (
+        <View style={styles.titleRow} testID={titleTestID}>
+          <Text style={styles.title} testID="page-title">
+            {title}
+          </Text>
+          {actions}
+        </View>
+      ) : null}
+      {children}
+    </View>
+  );
+
   return (
     <View style={styles.container}>
       {isCompact ? (
@@ -47,23 +149,23 @@ export function PageLayout({
         <MenuHeader borderless />
       )}
       <PageScrollView
+        ref={revealActive ? (scrollRef as never) : undefined}
         // Leave room for field borders and padding around the focused native input.
         {...(Platform.OS === "android" ? { bottomOffset: SPACING[4] } : {})}
         style={styles.scroll}
         contentContainerStyle={scrollContentStyle}
+        onLayout={revealActive ? handleScrollLayout : undefined}
+        onScroll={revealActive ? handleScrollOffset : undefined}
+        onContentSizeChange={revealActive ? handleContentSizeChange : undefined}
         testID={testID}
       >
-        <View style={styles.content}>
-          {showTitle ? (
-            <View style={styles.titleRow} testID={titleTestID}>
-              <Text style={styles.title} testID="page-title">
-                {title}
-              </Text>
-              {actions}
-            </View>
-          ) : null}
-          {children}
-        </View>
+        {revealActive ? (
+          <View ref={contentRef} collapsable={false} testID="page-layout-scroll-content">
+            {pageBody}
+          </View>
+        ) : (
+          pageBody
+        )}
       </PageScrollView>
     </View>
   );

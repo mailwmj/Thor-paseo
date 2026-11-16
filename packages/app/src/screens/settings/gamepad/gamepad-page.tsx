@@ -6,9 +6,16 @@ import { useTranslation } from "react-i18next";
 import { Undo2 } from "lucide-react-native";
 import { SettingsCard, SettingsRow, SettingsSection, SettingsSwitch } from "@/components/settings";
 import { Button } from "@/components/ui/button";
+import {
+  useFocusScrollRegionRegistered,
+  useFocusScrollRegionReveal,
+} from "@/components/ui/focus-scroll-region";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { ThorFocusTarget } from "@/dual-screen/focus/thor-focus-target";
 import { useLowerScrollReveal } from "@/dual-screen/keys/lower-scroll-sink";
+import { GAMEPAD_RING_LAYER, ThorSettingsGamepadFocus } from "@/dual-screen/settings/gamepad-focus";
+
+export { ThorSettingsGamepadFocus };
 import {
   DEFAULT_PAD_BINDINGS,
   PAD_ACTION_IDS,
@@ -80,6 +87,7 @@ interface GamepadActionRowProps {
   reduceMotion: boolean;
   onStartCapture: (action: PadActionId) => void;
   onReset: (action: PadActionId) => void;
+  ringLayer?: string | null;
   scrollIntoView?: (rect: { y: number; height: number }) => void;
 }
 
@@ -92,6 +100,7 @@ function GamepadActionRow({
   reduceMotion,
   onStartCapture,
   onReset,
+  ringLayer,
   scrollIntoView,
 }: GamepadActionRowProps) {
   const { t } = useTranslation();
@@ -147,6 +156,7 @@ function GamepadActionRow({
         <ThorFocusTarget
           focusId={actionFocusId(action)}
           onActivate={handlePress}
+          ringLayer={ringLayer}
           scrollIntoView={scrollIntoView}
           style={styles.actionTriggerTarget}
         >
@@ -171,6 +181,7 @@ function GamepadActionRow({
             focusId={resetFocusId(action)}
             onActivate={handleReset}
             disabled={!isModified}
+            ringLayer={ringLayer}
             scrollIntoView={scrollIntoView}
           >
             <Button
@@ -197,7 +208,11 @@ interface ShakeState {
 export function GamepadPage() {
   const { t } = useTranslation();
   const bindings = usePadBindings();
-  const scrollIntoView = useLowerScrollReveal();
+  const regionReveal = useFocusScrollRegionReveal();
+  const lowerReveal = useLowerScrollReveal();
+  const scrollIntoView = regionReveal ?? lowerReveal;
+  const hasFocusRegion = useFocusScrollRegionRegistered();
+  const ringLayer = hasFocusRegion ? GAMEPAD_RING_LAYER : null;
   const reduceMotion = useReducedMotion();
 
   const [capturingAction, setCapturingAction] = useState<PadActionId | null>(null);
@@ -317,6 +332,7 @@ export function GamepadPage() {
             focusId={SWAP_AB_FOCUS_ID}
             onActivate={handleToggleSwapAB}
             initial
+            ringLayer={ringLayer}
             scrollIntoView={scrollIntoView}
           >
             <SettingsSwitch
@@ -337,6 +353,7 @@ export function GamepadPage() {
               reduceMotion={reduceMotion}
               onStartCapture={handleStartCapture}
               onReset={handleResetAction}
+              ringLayer={ringLayer}
               scrollIntoView={scrollIntoView}
             />
           ))}
@@ -346,6 +363,7 @@ export function GamepadPage() {
             focusId={RESET_ALL_FOCUS_ID}
             onActivate={handleResetAll}
             disabled={!hasCustomBindings}
+            ringLayer={ringLayer}
             scrollIntoView={scrollIntoView}
           >
             <Button
