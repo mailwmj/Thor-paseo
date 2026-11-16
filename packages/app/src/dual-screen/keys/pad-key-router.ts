@@ -49,6 +49,7 @@ function captureKey(event: GamepadKeyEvent, bindings: PadBindings, session: PadC
 
 interface PadKeyRouterOptions {
   readBindings(): PadBindings;
+  readHydrated(): boolean;
   readContext(): ThorKeyContext;
   speech: YHoldSpeech;
   openFocusedRowMenu(): boolean;
@@ -79,6 +80,11 @@ export function createPadKeyRouter(options: PadKeyRouterOptions): PadKeyRouter {
     handle(event) {
       if (event.action === "down") pressed.add(event.keyName);
       else pressed.delete(event.keyName);
+      if (!options.readHydrated()) {
+        suspendHolds();
+        if (event.action === "up") suppressed.delete(event.keyName);
+        return;
+      }
       if (capture) {
         if (event.action === "down") suppressed.add(event.keyName);
         else suppressed.delete(event.keyName);
@@ -95,11 +101,11 @@ export function createPadKeyRouter(options: PadKeyRouterOptions): PadKeyRouter {
       const rowDecision = rowHold.handle(event);
       if (rowDecision.kind === "consume") return;
       const isTap = decision.kind === "tap" || rowDecision.kind === "tap";
+      let bindings = options.readBindings();
+      if (decision.kind === "tap") bindings = decision.bindings;
+      if (rowDecision.kind === "tap") bindings = rowDecision.bindings;
       const keyEvent = isTap ? { ...event, action: "down" as const, repeatCount: 0 } : event;
-      const intent = resolveThorKeyIntent(
-        { ...keyEvent, ...options.readContext() },
-        options.readBindings(),
-      );
+      const intent = resolveThorKeyIntent({ ...keyEvent, ...options.readContext() }, bindings);
       if (intent) options.onIntent(intent);
     },
     dispose() {

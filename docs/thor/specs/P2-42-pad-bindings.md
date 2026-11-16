@@ -36,9 +36,9 @@ interface PadBindings {
 2. **`toggle-terminal-pass-through` 必须有绑定**，只能放在终端直通里没有终端含义的键上：l1 r1 l2 r2 l3 r3 select start。任何会让它变成未绑定、或者把它挪到 x/y 的操作（包括交换）都要拒绝。
 3. **A、B、十字键不可分配。** `swapAB=true` 时，物理 A 和物理 B 的逻辑身份整体互换：确认/返回链、审批允许/拒绝、A 长按行菜单、终端 Enter/Esc 都跟着换。
 4. **按住说话**：键上有 hold 绑定时，这个键的 press 动作改为松手时（350ms 内）触发，即现在 Y 的 tap 行为。没有 hold 绑定的键，按下就触发。浮层、陷阱、终端直通状态下不说话，规则和现在的 Y 相同。
-5. **审批卡在场时**，只有 reminder-previous/next 绑定的键可用，对应现在的"只有 L1/R1 可用"。
+5. **审批卡在场时**，只有 reminder-previous/next 绑定的键可用，对应现在的"只有 L1/R1 可用"。如果该键同时绑定按住说话，按提醒处理，按下立即触发且不启动说话；其他键保持现状，默认 Y 在审批时仍可按住说话。
 6. **终端直通**：x/y 仍发 Tab 和 Ctrl+C，A/B 和十字键仍是终端键；其余键按绑定执行普通动作，对应现在的"保持原职"。
-7. **持久化**：用 zustand `persist` + `createValidatedPersistStorage` + zod，照 `dual-screen/console/browser-recent-store.ts` 写。存储名 `thor-pad-bindings`。校验失败就回到默认值。这是本机设置，不按主机区分。
+7. **持久化**：用 zustand `persist` + `createValidatedPersistStorage` + zod，照 `dual-screen/console/browser-recent-store.ts` 写。存储名 `thor-pad-bindings`。校验失败就回到默认值。这是本机设置，不按主机区分。hydrate 完成前不响应手柄。
 
 ## 2. P2-42a 逻辑层（Codex Sol high）
 

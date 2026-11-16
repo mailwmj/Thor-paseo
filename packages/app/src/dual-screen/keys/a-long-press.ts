@@ -13,7 +13,7 @@
  */
 import type { GamepadKeyEvent } from "../native-contract";
 import { ROW_MENU_HOLD_MS } from "../console/row-menu";
-import { findThorKeyId, type ThorKeyContext } from "./key-table";
+import { findThorKeyId, type ThorKeyId, type ThorKeyContext } from "./key-table";
 import { DEFAULT_PAD_BINDINGS, logicalKeyFor, type PadBindings } from "./pad-bindings";
 
 /** What the key host does with one event. */
@@ -22,8 +22,8 @@ export type AHoldDecision =
   | { kind: "pass" }
   /** The press is the hold's; nothing else may act on it. */
   | { kind: "consume" }
-  /** A tap: run the key table's action for a fresh A press. */
-  | { kind: "tap" };
+  /** A tap: resolve using the binding snapshot captured on DOWN. */
+  | { kind: "tap"; bindings: PadBindings };
 
 export interface AHold {
   handle(event: GamepadKeyEvent): AHoldDecision;
@@ -43,7 +43,11 @@ interface Options {
   holdMs?: number;
 }
 
-type Phase = "idle" | "held" | "opened" | "tap";
+interface HeldRowPress {
+  physicalKey: ThorKeyId;
+  bindings: PadBindings;
+  phase: "held" | "opened" | "tap";
+}
 
 function defaultSchedule(run: () => void, delayMs: number): () => void {
   const timer = setTimeout(run, delayMs);
@@ -78,7 +82,7 @@ export function createAHold({
   schedule = defaultSchedule,
   holdMs = ROW_MENU_HOLD_MS,
 }: Options): AHold {
-  let phase: Phase = "idle";
+  let held: HeldRowPress | null = null;
   let cancelTimer: (() => void) | null = null;
 
   function clearHold(): void {
@@ -88,52 +92,42 @@ export function createAHold({
 
   function fire(): void {
     cancelTimer = null;
-    if (phase !== "held") return;
+    if (held === null || held.phase !== "held") return;
     // The screen can change under a held key: a card that appeared during the press still owns it.
     if (blocksRowMenuHold(readContext())) {
-      phase = "tap";
+      held.phase = "tap";
       return;
     }
     // No menu on the row, or nothing answered: the press stays the tap it would have been.
-    phase = openFocusedRowMenu() ? "opened" : "tap";
+    held.phase = openFocusedRowMenu() ? "opened" : "tap";
   }
 
   return {
     handle(event) {
       const physicalKey = findThorKeyId(event.keyName);
-      if (physicalKey === null || logicalKeyFor(readBindings(), physicalKey) !== "a") {
+      if (held !== null) {
+        // This press keeps its logical A identity even if settings change before release.
+        if (physicalKey !== held.physicalKey) return { kind: "pass" };
+        if (event.action === "down") return { kind: "consume" };
+        const owned = held;
+        clearHold();
+        held = null;
+        if (owned.phase === "opened") return { kind: "consume" };
+        return { kind: "tap", bindings: owned.bindings };
+      }
+      if (physicalKey === null || event.action !== "down" || event.repeatCount > 0) {
         return { kind: "pass" };
       }
-      if (event.repeatCount > 0) {
-        // A repeat is the same press going on: the table already acted on its DOWN, so it is only
-        // ours once the hold has taken the press.
-        return phase === "held" || phase === "opened" ? { kind: "consume" } : { kind: "pass" };
-      }
-      if (event.action === "down") {
-        // Something else owns A here: no clock is armed, and the table gets the press on the way
-        // down exactly as it did before this card.
-        if (blocksRowMenuHold(readContext())) {
-          clearHold();
-          phase = "idle";
-          return { kind: "pass" };
-        }
-        // A second down without an up is the same press still going: start the clock once.
-        if (phase === "idle") {
-          phase = "held";
-          cancelTimer = schedule(fire, holdMs);
-        }
-        return { kind: "consume" };
-      }
-      const owned = phase;
-      clearHold();
-      phase = "idle";
-      if (owned === "opened") return { kind: "consume" };
-      if (owned === "held" || owned === "tap") return { kind: "tap" };
-      return { kind: "pass" };
+      const bindings = readBindings();
+      if (logicalKeyFor(bindings, physicalKey) !== "a") return { kind: "pass" };
+      if (blocksRowMenuHold(readContext())) return { kind: "pass" };
+      held = { physicalKey, bindings, phase: "held" };
+      cancelTimer = schedule(fire, holdMs);
+      return { kind: "consume" };
     },
     dispose() {
       clearHold();
-      phase = "idle";
+      held = null;
     },
   };
 }
