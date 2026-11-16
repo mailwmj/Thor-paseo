@@ -3,11 +3,14 @@ import { Animated, Easing, Platform, Text, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { StyleSheet } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
+import { Undo2 } from "lucide-react-native";
 import { SettingsCard, SettingsRow, SettingsSection, SettingsSwitch } from "@/components/settings";
+import { Button } from "@/components/ui/button";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { ThorFocusTarget } from "@/dual-screen/focus/thor-focus-target";
 import { useLowerScrollReveal } from "@/dual-screen/keys/lower-scroll-sink";
 import {
+  DEFAULT_PAD_BINDINGS,
   PAD_ACTION_IDS,
   physicalKeyForAction,
   type PadActionId,
@@ -17,6 +20,7 @@ import { beginPadCapture } from "@/dual-screen/keys/thor-key-host";
 import { formatPadKeyLabel } from "@/dual-screen/shared/pad-key-label";
 
 const SWAP_AB_FOCUS_ID = "gamepad-focus-swap-ab";
+const RESET_ALL_FOCUS_ID = "gamepad-focus-reset-all";
 const CAPTURE_TIMEOUT_MS = 5000;
 const SHAKE_DURATION_MS = 320;
 const SHAKE_DATASET = { shaking: "true" } as const;
@@ -24,6 +28,10 @@ const IDLE_DATASET = { shaking: "false" } as const;
 
 function actionFocusId(action: PadActionId): string {
   return `gamepad-focus-action-${action}`;
+}
+
+function resetFocusId(action: PadActionId): string {
+  return `gamepad-focus-reset-${action}`;
 }
 
 function playRowShake(translateX: Animated.Value): Animated.CompositeAnimation {
@@ -66,20 +74,24 @@ function playRowShake(translateX: Animated.Value): Animated.CompositeAnimation {
 interface GamepadActionRowProps {
   action: PadActionId;
   keyLabel: string;
+  isModified: boolean;
   isCapturing: boolean;
   shakeNonce: number;
   reduceMotion: boolean;
   onStartCapture: (action: PadActionId) => void;
+  onReset: (action: PadActionId) => void;
   scrollIntoView?: (rect: { y: number; height: number }) => void;
 }
 
 function GamepadActionRow({
   action,
   keyLabel,
+  isModified,
   isCapturing,
   shakeNonce,
   reduceMotion,
   onStartCapture,
+  onReset,
   scrollIntoView,
 }: GamepadActionRowProps) {
   const { t } = useTranslation();
@@ -100,6 +112,10 @@ function GamepadActionRow({
   const handlePress = useCallback(() => {
     onStartCapture(action);
   }, [action, onStartCapture]);
+
+  const handleReset = useCallback(() => {
+    onReset(action);
+  }, [action, onReset]);
 
   const animatedStyle = useMemo(() => ({ transform: [{ translateX }] }), [translateX]);
   const containerStyle = useMemo(
@@ -150,6 +166,24 @@ function GamepadActionRow({
             </SettingsRow>
           </PressHighlight>
         </ThorFocusTarget>
+        <View style={styles.resetButtonSlot}>
+          <ThorFocusTarget
+            focusId={resetFocusId(action)}
+            onActivate={handleReset}
+            disabled={!isModified}
+            scrollIntoView={scrollIntoView}
+          >
+            <Button
+              variant="ghost"
+              size="sm"
+              leftIcon={Undo2}
+              onPress={handleReset}
+              disabled={!isModified}
+              accessibilityLabel={t("settings.gamepad.resetAction", { action: label })}
+              testID={`gamepad-reset-${action}`}
+            />
+          </ThorFocusTarget>
+        </View>
       </View>
     </Animated.View>
   );
@@ -252,6 +286,28 @@ export function GamepadPage() {
     [capturingAction, stopCapture, triggerRowShake],
   );
 
+  const handleResetAction = useCallback(
+    (action: PadActionId) => {
+      stopCapture();
+      const result = usePadBindingStore.getState().resetAction(action);
+      if (!result.ok) {
+        triggerRowShake(action);
+      }
+    },
+    [stopCapture, triggerRowShake],
+  );
+
+  const handleResetAll = useCallback(() => {
+    stopCapture();
+    usePadBindingStore.getState().resetAll();
+  }, [stopCapture]);
+
+  const hasCustomBindings =
+    bindings.swapAB !== DEFAULT_PAD_BINDINGS.swapAB ||
+    PAD_ACTION_IDS.some(
+      (action) => bindings.actions[action] !== DEFAULT_PAD_BINDINGS.actions[action],
+    );
+
   return (
     <View testID="gamepad-settings">
       <SettingsSection title={t("settings.gamepad.title")}>
@@ -275,14 +331,33 @@ export function GamepadPage() {
               key={action}
               action={action}
               keyLabel={formatPadKeyLabel(physicalKeyForAction(bindings, action))}
+              isModified={bindings.actions[action] !== DEFAULT_PAD_BINDINGS.actions[action]}
               isCapturing={capturingAction === action}
               shakeNonce={shake?.action === action ? shake.nonce : 0}
               reduceMotion={reduceMotion}
               onStartCapture={handleStartCapture}
+              onReset={handleResetAction}
               scrollIntoView={scrollIntoView}
             />
           ))}
         </SettingsCard>
+        <View style={styles.footer}>
+          <ThorFocusTarget
+            focusId={RESET_ALL_FOCUS_ID}
+            onActivate={handleResetAll}
+            disabled={!hasCustomBindings}
+            scrollIntoView={scrollIntoView}
+          >
+            <Button
+              variant="outline"
+              onPress={handleResetAll}
+              disabled={!hasCustomBindings}
+              testID="gamepad-reset-all"
+            >
+              {t("settings.gamepad.resetAll")}
+            </Button>
+          </ThorFocusTarget>
+        </View>
       </SettingsSection>
     </View>
   );
@@ -299,6 +374,12 @@ const styles = StyleSheet.create((theme) => ({
   actionTriggerTarget: {
     flex: 1,
     minWidth: 0,
+  },
+  resetButtonSlot: {
+    paddingRight: theme.spacing[2],
+  },
+  footer: {
+    alignItems: "flex-start",
   },
   keyBadge: {
     paddingHorizontal: theme.spacing[2],

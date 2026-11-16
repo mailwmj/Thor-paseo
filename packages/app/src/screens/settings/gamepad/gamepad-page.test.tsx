@@ -265,4 +265,60 @@ describe("GamepadPage (P2-42b)", () => {
     unmount();
     expect(captureTracker.calls[2].stop).toHaveBeenCalledTimes(1);
   });
+
+  it("resets an individual action row to default without resetting other changes", () => {
+    usePadBindingStore.getState().setSwapAB(true);
+    usePadBindingStore.getState().assignAction("push-to-talk", "r1");
+    usePadBindingStore.getState().assignAction("new-agent", "l1");
+    renderGamepadPage();
+
+    const resetUnmodified = screen.getByTestId("gamepad-reset-send-to-top");
+    expect(resetUnmodified.getAttribute("aria-disabled")).toBe("true");
+
+    const resetPushToTalk = screen.getByTestId("gamepad-reset-push-to-talk");
+    expect(resetPushToTalk.getAttribute("aria-disabled")).not.toBe("true");
+
+    fireEvent.click(resetPushToTalk);
+    expect(captureTracker.calls).toHaveLength(0);
+    expect(usePadBindingStore.getState().bindings.actions["push-to-talk"]).toBe("y");
+    expect(screen.getByTestId("gamepad-action-key-push-to-talk").textContent).toBe("Y");
+    expect(usePadBindingStore.getState().bindings.actions["new-agent"]).toBe("l1");
+    expect(usePadBindingStore.getState().bindings.swapAB).toBe(true);
+
+    // Lower-screen focus can also reach and activate a modified row's reset button.
+    act(() => {
+      thorFocus.setRect("gamepad-focus-swap-ab", { x: 0, y: 0, width: 300, height: 48 });
+      thorFocus.setRect("gamepad-focus-reset-new-agent", { x: 260, y: 400, width: 32, height: 32 });
+      thorFocus.move("down");
+      thorFocus.move("down");
+    });
+    expect(thorFocus.getSnapshot().focusedId).toBe("gamepad-focus-reset-new-agent");
+    act(() => {
+      thorFocus.activate();
+    });
+    expect(usePadBindingStore.getState().bindings.actions["new-agent"]).toBe("start");
+  });
+
+  it("resets all bindings and swapAB via the bottom reset-all button and stops active capture", () => {
+    renderGamepadPage();
+
+    const resetAllButton = screen.getByTestId("gamepad-reset-all");
+    expect(resetAllButton.getAttribute("aria-disabled")).toBe("true");
+
+    act(() => {
+      usePadBindingStore.getState().setSwapAB(true);
+      usePadBindingStore.getState().assignAction("push-to-talk", "r1");
+    });
+    expect(resetAllButton.getAttribute("aria-disabled")).not.toBe("true");
+
+    fireEvent.click(screen.getByTestId("gamepad-action-send-to-top"));
+    expect(captureTracker.calls).toHaveLength(1);
+
+    fireEvent.click(resetAllButton);
+    expect(captureTracker.calls[0].stop).toHaveBeenCalledTimes(1);
+    expect(usePadBindingStore.getState().bindings.swapAB).toBe(false);
+    expect(usePadBindingStore.getState().bindings.actions["push-to-talk"]).toBe("y");
+    expect(screen.getByTestId("gamepad-action-key-push-to-talk").textContent).toBe("Y");
+    expect(resetAllButton.getAttribute("aria-disabled")).toBe("true");
+  });
 });
