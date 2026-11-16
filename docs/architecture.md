@@ -5,7 +5,7 @@ Paseo is a client-server system for monitoring and controlling local AI coding a
 Your code never leaves your machine. Paseo is local-first.
 
 Daemon-owned outbound connections and routed API scope ownership are described in
-[Connected hosts](connected-hosts.md).
+Connected hosts.
 
 ## System overview
 
@@ -67,7 +67,7 @@ retaining the daemon's runtime and wire-schema allocations. The server export te
 these dependency trees with tree-shaking disabled to match unbundled production imports.
 
 Terminals do not live in the daemon process: their PTYs run in a detached terminal worker that
-survives daemon restarts, crashes and upgrades. See [terminal-worker.md](terminal-worker.md).
+survives daemon restarts, crashes and upgrades. See terminal-worker.md.
 
 Project identity is daemon-global rather than session-owned. After registry bootstrap, the daemon's
 project Git observer keeps one non-recursive watch on each lexically equivalent active project root
@@ -148,7 +148,7 @@ declared surface demand and re-establishes network reconciliation after reconnec
 track connection generations. Late cache reads cannot replace state already advanced by live or
 authoritative network data. Owners explicitly persist accepted commits; directory rows and their
 checkpoint share one storage transaction. See
-[data-model.md](data-model.md#replica-row-store)
+data-model.md
 for the storage shape and [timeline-sync.md](timeline-sync.md#client-replica-lifetime) for timeline
 resume behavior.
 
@@ -185,7 +185,7 @@ Communicates with the daemon via the same WebSocket protocol as the app.
 
 Enables remote access when the daemon is behind a firewall.
 
-- Updated peers negotiate a Noise `NK` session with per-record counters; peers on either side that predate it fall back to the legacy NaCl `box` construction. [docs/relay-endpoint-security.md](relay-endpoint-security.md) owns the mapping, negotiation, and the `daemon.relay.requireProtectedSecurity` flag
+- Updated peers negotiate a Noise `NK` session with per-record counters; peers on either side that predate it fall back to the legacy NaCl `box` construction. docs/relay-endpoint-security.md owns the mapping, negotiation, and the `daemon.relay.requireProtectedSecurity` flag
 - The relay is zero-knowledge — it routes encrypted bytes and cannot read content
 - Client and daemon channels with identical API (`openClientSecureChannel`, `openDaemonSecureChannel`)
 - Pairing via QR code transfers the daemon's public key to the client
@@ -200,7 +200,7 @@ See [SECURITY.md](../SECURITY.md) for the full threat model.
 ### Paseo Hub
 
 The optional Hub relationship is daemon-outbound and does not use the relay. Its connection,
-authorization, ownership, persistence, and lifecycle contract is documented in [hub.md](hub.md).
+authorization, ownership, persistence, and lifecycle contract is documented in hub.md.
 
 ### `packages/desktop` — Desktop app (Electron)
 
@@ -282,7 +282,7 @@ Every physical send path enforces an 8 MiB outbound high-water mark, including J
 
 Client session RPC waits default to 60s so slow relay or mobile networks do not turn a live but delayed daemon response into a false operation failure. Keep connect timeouts, app-level grace windows, explicit diagnostic latency probes, liveness ping timers, and genuinely long-running RPCs separate from this default.
 
-New session RPCs use dotted names with `.request` and `.response` suffixes, such as `checkout.forge.set_auto_merge.request` and `checkout.forge.set_auto_merge.response`. See [rpc-namespacing.md](rpc-namespacing.md) for the convention and migration rules for older flat RPC names.
+New session RPCs use dotted names with `.request` and `.response` suffixes, such as `checkout.forge.set_auto_merge.request` and `checkout.forge.set_auto_merge.response`. See rpc-namespacing.md for the convention and migration rules for older flat RPC names.
 
 **Notable session message types:**
 

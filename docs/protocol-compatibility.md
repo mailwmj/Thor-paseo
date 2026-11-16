@@ -26,7 +26,7 @@ Two questions to ask before you commit a schema change:
 
 If you can't answer both with yes, the change isn't done.
 
-Schemas live in `packages/protocol/src/messages.ts`. New RPC names follow [rpc-namespacing.md](rpc-namespacing.md).
+Schemas live in `packages/protocol/src/messages.ts`. New RPC names follow rpc-namespacing.md.
 
 ## The feature contract: per feature, gated once
 
@@ -141,4 +141,4 @@ When a tag's condition is met, delete the shim and the tag in the same change.
 
 ## QA
 
-Tests don't fully cover compatibility. If you touched `packages/protocol`, say in the pull request why an older app still parses your message and why an older daemon still satisfies your app. See [qa.md](qa.md).
+Tests don't fully cover compatibility. If you touched `packages/protocol`, say in the pull request why an older app still parses your message and why an older daemon still satisfies your app. See qa.md.

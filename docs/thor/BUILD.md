@@ -1,4 +1,4 @@
-﻿# Thor 双屏 APK 构建与真机验证
+# Thor 双屏 APK 构建与真机验证
 
 本文件是 AYN Thor 双屏 APK 的构建、安装和设备验证说明。仓库只构建双屏版本，构建脚本固定使用 `EXPO_PUBLIC_THOR_DUAL=1`、`APP_VARIANT=development` 和包名 `sh.paseo.debug`。
 
@@ -114,7 +114,7 @@ Ling 是 APK 唯一的应用内语音识别路径。检查：
 ## 日志和证据
 
 ```powershell
-.\scripts\thor\adb.ps1 shell "logcat -d -v time -s PaseoDual:*"
+.\scripts\thor\adb.ps1 shell "logcat -d -v time -s PaseoDual:* PaseoDualDisplay:*"
 .\scripts\thor\smoke.ps1 crash -Clear
 ```
 

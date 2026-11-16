@@ -240,7 +240,7 @@ The app chooses one delivery policy from `server_info.features.selectiveAgentTim
   user has ever opened on the host, and a catch-up fetch resumes its agent on the daemon, so
   subscribing from layout spawns a provider session per historical tab at every launch and stamps
   every one of those workspaces as just used (see
-  [agent lifecycle](agent-lifecycle.md#workspace-activity)). Visible chats get the first catch-up
+  agent lifecycle). Visible chats get the first catch-up
   attempt; the rest follow when those attempts settle, including failures, so a failed visible chat
   does not starve background recovery. Split panes catch up together. Hidden chats update the
   replica; on web their retained presentation stays suspended until revealed, on native it keeps

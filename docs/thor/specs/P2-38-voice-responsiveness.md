@@ -1,10 +1,10 @@
-﻿# Thor 语音灵敏度与启动速度规格
+# Thor 语音灵敏度与启动速度规格
 
 ## 目标
 
 用户按下 Y 就开口，用平常的音量说话。从按下那一刻起的话都要录进去，卡片要马上出现，音量条在正常音量下就有明显起伏。
 
-录音卡片本身见 [P2-36-voice-overlay.md](P2-36-voice-overlay.md)。
+录音卡片的现行行为见 [SPEC.md](../SPEC.md) §6，实现在 `speech/bottom-voice-overlay.tsx`。
 
 ## 用户反馈（11-15）
 
