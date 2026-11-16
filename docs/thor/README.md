@@ -14,6 +14,7 @@
 | [agents/lesson.md](agents/lesson.md)                 | 派活经验（按日期追加）                                        |
 | [agents/pi-user-AGENTS.md](agents/pi-user-AGENTS.md) | pi agent 的用户级准则（安装到家里的 `~/.pi/agent/AGENTS.md`） |
 | [voice-ux-research.md](voice-ux-research.md)         | Ling 接口能力与语音交互调研                                   |
+| [WEBSITE.md](WEBSITE.md)                             | 产品网站规划：定位、叙事、页面结构、逐屏文案、素材、表述边界  |
 | `specs/`                                             | 只放**进行中**的任务卡；合并后删除，结论并入 SPEC 或 PLAN     |
 
 代码注释里的卡号（`P2-xx`、`UX-v2 R1-05`、`P2-UX §n`）指已删除的历史任务卡和设计稿，原文用 `git log --all --oneline -- 'docs/thor/specs/P2-34*'` 之类找到提交后 `git show <提交>:<路径>` 查看。
