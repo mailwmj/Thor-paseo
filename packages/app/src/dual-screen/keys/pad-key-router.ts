@@ -101,11 +101,11 @@ export function createPadKeyRouter(options: PadKeyRouterOptions): PadKeyRouter {
       const rowDecision = rowHold.handle(event);
       if (rowDecision.kind === "consume") return;
       const isTap = decision.kind === "tap" || rowDecision.kind === "tap";
+      let bindings = options.readBindings();
+      if (decision.kind === "tap") bindings = decision.bindings;
+      if (rowDecision.kind === "tap") bindings = rowDecision.bindings;
       const keyEvent = isTap ? { ...event, action: "down" as const, repeatCount: 0 } : event;
-      const intent = resolveThorKeyIntent(
-        { ...keyEvent, ...options.readContext() },
-        options.readBindings(),
-      );
+      const intent = resolveThorKeyIntent({ ...keyEvent, ...options.readContext() }, bindings);
       if (intent) options.onIntent(intent);
     },
     dispose() {

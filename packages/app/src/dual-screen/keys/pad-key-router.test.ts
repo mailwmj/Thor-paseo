@@ -41,6 +41,7 @@ function rig(options: RigOptions = {}) {
   const intents: ThorKeyIntent[] = [];
   const speech: string[] = [];
   const pending = new Set<() => void>();
+  let rowMenus = 0;
   const router = createPadKeyRouter({
     readBindings: () => (options.store ? options.store.getState().bindings : bindings),
     readHydrated: () => (options.store ? options.store.getState().hydrated : true),
@@ -49,6 +50,7 @@ function rig(options: RigOptions = {}) {
       intents.push(intent);
     },
     openFocusedRowMenu() {
+      rowMenus++;
       return true;
     },
     speech: {
@@ -77,6 +79,12 @@ function rig(options: RigOptions = {}) {
   return {
     intents,
     speech,
+    get rowMenus() {
+      return rowMenus;
+    },
+    get pendingCount() {
+      return pending.size;
+    },
     setBindings(next: PadBindings) {
       bindings = next;
     },
@@ -305,5 +313,114 @@ describe("approval reminder priority", () => {
     r.press("BUTTON_Y", "up");
     expect(r.speech).toEqual(["start", "confirm", "stop"]);
     expect(r.intents).toEqual([]);
+  });
+});
+
+describe("press snapshots across binding changes", () => {
+  it("releases the original physical A after swapAB changes and cancels its row-menu timer", () => {
+    const r = rig();
+    r.press("BUTTON_A");
+    r.setBindings({ ...DEFAULT_PAD_BINDINGS, swapAB: true });
+    r.press("BUTTON_A", "up");
+    expect(r.intents).toEqual([{ kind: "focus-activate" }]);
+    expect(r.pendingCount).toBe(0);
+    r.fire();
+    expect(r.rowMenus).toBe(0);
+    r.press("BUTTON_B");
+    r.press("BUTTON_B", "up");
+    expect(r.intents).toEqual([{ kind: "focus-activate" }, { kind: "focus-activate" }]);
+    expect(r.pendingCount).toBe(0);
+  });
+
+  it("only releases a swapped logical A when that same physical B goes up", () => {
+    const r = rig();
+    r.setBindings({ ...DEFAULT_PAD_BINDINGS, swapAB: true });
+    r.press("BUTTON_B");
+    r.setBindings(DEFAULT_PAD_BINDINGS);
+    r.press("BUTTON_A", "up");
+    expect(r.intents.filter((intent) => intent.kind !== "none")).toEqual([]);
+    expect(r.pendingCount).toBe(1);
+    r.press("BUTTON_B", "up");
+    expect(r.intents.filter((intent) => intent.kind !== "none")).toEqual([
+      { kind: "focus-activate" },
+    ]);
+    expect(r.pendingCount).toBe(0);
+    r.fire();
+    expect(r.rowMenus).toBe(0);
+  });
+
+  it("resolves a speech-key tap using its DOWN binding after that press action is rebound", () => {
+    const r = rig();
+    r.press("BUTTON_Y");
+    r.setBindings({
+      ...DEFAULT_PAD_BINDINGS,
+      actions: { ...DEFAULT_PAD_BINDINGS.actions, "focus-input": "r2", "workspace-next": "y" },
+    });
+    r.press("BUTTON_Y", "up");
+    expect(r.intents).toEqual([{ kind: "focus-input" }]);
+    expect(r.speech).toEqual(["start", "cancel"]);
+    expect(r.pendingCount).toBe(0);
+    r.fire();
+    expect(r.speech).toEqual(["start", "cancel"]);
+    r.press("BUTTON_Y");
+    r.press("BUTTON_Y", "up");
+    expect(r.intents).toEqual([{ kind: "focus-input" }, { kind: "workspace", delta: 1 }]);
+  });
+
+  it("keeps the held speech key until its own UP after push-to-talk moves to R1", () => {
+    const r = rig();
+    r.press("BUTTON_Y");
+    r.setBindings({
+      ...DEFAULT_PAD_BINDINGS,
+      actions: { ...DEFAULT_PAD_BINDINGS.actions, "push-to-talk": "r1" },
+    });
+    r.press("BUTTON_R1", "up");
+    expect(r.speech).toEqual(["start"]);
+    expect(r.pendingCount).toBe(1);
+    r.fire();
+    expect(r.speech).toEqual(["start", "confirm"]);
+    r.press("BUTTON_Y", "up");
+    expect(r.speech).toEqual(["start", "confirm", "stop"]);
+    expect(r.pendingCount).toBe(0);
+    r.press("BUTTON_R1");
+    r.press("BUTTON_R1", "up");
+    expect(r.intents.filter((intent) => intent.kind !== "none")).toEqual([
+      { kind: "reminder", delta: 1 },
+    ]);
+    expect(r.speech).toEqual(["start", "confirm", "stop", "start", "cancel"]);
+  });
+
+  it("keeps separate DOWN snapshots for overlapping row-menu and speech presses", () => {
+    const r = rig();
+    r.press("BUTTON_A");
+    r.setBindings({ ...DEFAULT_PAD_BINDINGS, swapAB: true });
+    r.press("BUTTON_Y");
+    r.setBindings({
+      ...DEFAULT_PAD_BINDINGS,
+      swapAB: true,
+      actions: { ...DEFAULT_PAD_BINDINGS.actions, "focus-input": "r2", "workspace-next": "y" },
+    });
+    r.press("BUTTON_A", "up");
+    r.press("BUTTON_Y", "up");
+    expect(r.intents).toEqual([{ kind: "focus-activate" }, { kind: "focus-input" }]);
+    expect(r.pendingCount).toBe(0);
+    r.fire();
+    expect(r.rowMenus).toBe(0);
+    expect(r.speech).toEqual(["start", "cancel"]);
+  });
+});
+
+describe("hold release ownership", () => {
+  it("cleans both holds on their matching UP even when the release carries a repeat count", () => {
+    const r = rig();
+    r.press("BUTTON_A");
+    r.press("BUTTON_Y");
+    r.press("BUTTON_A", "up", 1);
+    r.press("BUTTON_Y", "up", 1);
+    expect(r.intents).toEqual([{ kind: "focus-activate" }, { kind: "focus-input" }]);
+    expect(r.pendingCount).toBe(0);
+    r.fire();
+    expect(r.rowMenus).toBe(0);
+    expect(r.speech).toEqual(["start", "cancel"]);
   });
 });

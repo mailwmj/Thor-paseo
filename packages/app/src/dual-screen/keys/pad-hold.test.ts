@@ -95,7 +95,7 @@ describe("configured holds", () => {
     });
     expect(r.calls).toEqual([]);
     expect(r.hold.handle(key("BUTTON_R1"))).toEqual({ kind: "consume" });
-    expect(r.hold.handle(key("BUTTON_R1", "up"))).toEqual({ kind: "tap" });
+    expect(r.hold.handle(key("BUTTON_R1", "up"))).toEqual({ kind: "tap", bindings: r.bindings });
     expect(resolveThorKeyIntent({ ...FREE, ...key("BUTTON_R1") }, r.bindings)).toEqual({
       kind: "reminder",
       delta: 1,
