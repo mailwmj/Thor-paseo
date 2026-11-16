@@ -469,7 +469,8 @@ export const es: TranslationResources = {
       permissionDenied: "Se necesita permiso de micrófono para el reconocimiento de voz",
       noSpeech: "No se oyó nada",
       network: "El reconocimiento de voz necesita conexión de red",
-      releaseToFinish: "Suelta Y para terminar",
+      // THOR(pad-bindings): interpolate configured push-to-talk physical key in voice overlay hint.
+      releaseToFinish: "Suelta {{key}} para terminar",
       releaseHoldToFinish: "Suelta para terminar",
       recognizing: "Reconociendo",
     },

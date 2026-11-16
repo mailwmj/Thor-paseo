@@ -469,7 +469,8 @@ export const ja: TranslationResources = {
       permissionDenied: "音声認識にはマイクの権限が必要です",
       noSpeech: "音声が聞き取れませんでした",
       network: "音声認識にはネットワーク接続が必要です",
-      releaseToFinish: "Yを離して終了",
+      // THOR(pad-bindings): interpolate configured push-to-talk physical key in voice overlay hint.
+      releaseToFinish: "{{key}}を離して終了",
       releaseHoldToFinish: "離して終了",
       recognizing: "認識中",
     },

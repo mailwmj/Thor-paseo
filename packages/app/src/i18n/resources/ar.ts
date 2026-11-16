@@ -464,7 +464,8 @@ export const ar: TranslationResources = {
       permissionDenied: "يلزم إذن الميكروفون للتعرف على الكلام",
       noSpeech: "لم يتم سماع أي صوت",
       network: "يحتاج التعرف على الكلام إلى اتصال بالشبكة",
-      releaseToFinish: "اترك Y للإنهاء",
+      // THOR(pad-bindings): interpolate configured push-to-talk physical key in voice overlay hint.
+      releaseToFinish: "اترك {{key}} للإنهاء",
       releaseHoldToFinish: "ارفع إصبعك للإنهاء",
       recognizing: "جارٍ التعرف",
     },

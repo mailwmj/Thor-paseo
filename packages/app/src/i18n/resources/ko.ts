@@ -465,7 +465,8 @@ export const ko: TranslationResources = {
       permissionDenied: "음성 인식에는 마이크 권한이 필요합니다",
       noSpeech: "아무 소리도 들리지 않았습니다",
       network: "음성 인식에는 네트워크 연결이 필요합니다",
-      releaseToFinish: "Y에서 손을 떼어 종료",
+      // THOR(pad-bindings): interpolate configured push-to-talk physical key in voice overlay hint.
+      releaseToFinish: "{{key}}에서 손을 떼어 종료",
       releaseHoldToFinish: "손을 떼어 종료",
       recognizing: "인식 중",
     },

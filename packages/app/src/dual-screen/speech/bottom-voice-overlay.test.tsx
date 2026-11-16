@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { hasActiveOverlay } from "@/keyboard";
 import { thorFocus } from "../focus/focus-store";
 import { resolveThorKeyIntent, type ThorKeyContext } from "../keys/key-table";
+import { usePadBindingStore } from "../keys/pad-binding-store";
 import { createYHold, Y_HOLD_MS } from "../keys/y-long-press";
 import type { GamepadKeyEvent, SpeechHandlers } from "../native-contract";
 
@@ -16,7 +17,7 @@ const mocks = vi.hoisted(() => ({
   deferStart: false,
   resolveStart: null as ((started: boolean) => void) | null,
   toastError: vi.fn(),
-  translate: (key: string) => key,
+  translate: ((key: string) => key) as (key: string, params?: Record<string, unknown>) => string,
 }));
 
 vi.mock("react-native-reanimated", async (importOriginal) => ({
@@ -510,5 +511,33 @@ describe("BottomVoiceOverlay", () => {
     expect(thorFocus.hasTrap()).toBe(false);
 
     hold.dispose();
+  });
+
+  it("formats the rebound push-to-talk key into the release hint", async () => {
+    vi.useFakeTimers();
+    const previousTranslate = mocks.translate;
+    mocks.translate = (key: string, params?: Record<string, unknown>) =>
+      key === "message.speech.releaseToFinish"
+        ? `Release ${String(params?.key ?? "MISSING")} to finish`
+        : key;
+    usePadBindingStore.getState().assignAction("push-to-talk", "r1");
+
+    try {
+      registerBox();
+      renderOverlay();
+
+      await act(async () => {
+        startSpeechSession({ source: "y" });
+        await settlePromises();
+        vi.advanceTimersByTime(OVERLAY_SHOW_DELAY_MS);
+      });
+
+      expect(screen.getByTestId("bottom-voice-overlay-hint").textContent).toBe(
+        "Release R1 to finish",
+      );
+    } finally {
+      mocks.translate = previousTranslate;
+      usePadBindingStore.getState().resetAll();
+    }
   });
 });

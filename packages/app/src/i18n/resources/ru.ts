@@ -468,7 +468,8 @@ export const ru: TranslationResources = {
       permissionDenied: "Для распознавания речи нужно разрешение на микрофон",
       noSpeech: "Ничего не услышано",
       network: "Для распознавания речи нужно сетевое подключение",
-      releaseToFinish: "Отпустите Y для завершения",
+      // THOR(pad-bindings): interpolate configured push-to-talk physical key in voice overlay hint.
+      releaseToFinish: "Отпустите {{key}} для завершения",
       releaseHoldToFinish: "Отпустите для завершения",
       recognizing: "Распознавание",
     },

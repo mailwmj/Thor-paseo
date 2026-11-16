@@ -3,6 +3,7 @@ import React from "react";
 import { Dimensions } from "react-native";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { usePadBindingStore } from "../keys/pad-binding-store";
 
 interface FakeSheetInstance {
   id: number;
@@ -460,5 +461,20 @@ describe("BottomConfirmDialogHost", () => {
 
     await expect(pending).resolves.toBe(false);
     expect(getBottomConfirmSnapshot()).toEqual({ active: null, queued: [] });
+  });
+
+  it("displays swapped physical A/B letters on dialog buttons when swapAB is enabled", () => {
+    usePadBindingStore.getState().setSwapAB(true);
+    try {
+      render(<BottomConfirmDialogHost />);
+      act(() => {
+        confirmBottomDialog(STRUCTURED);
+      });
+
+      expect(screen.getByTestId("key-hint-B").textContent).toBe("A");
+      expect(screen.getByTestId("key-hint-A").textContent).toBe("B");
+    } finally {
+      usePadBindingStore.getState().resetAll();
+    }
   });
 });

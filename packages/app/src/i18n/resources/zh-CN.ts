@@ -464,7 +464,8 @@ export const zhCN: TranslationResources = {
       permissionDenied: "语音识别需要麦克风权限",
       noSpeech: "没有听到声音",
       network: "语音识别需要网络",
-      releaseToFinish: "松开 Y 结束",
+      // THOR(pad-bindings): interpolate configured push-to-talk physical key in voice overlay hint.
+      releaseToFinish: "松开 {{key}} 结束",
       releaseHoldToFinish: "松手结束",
       recognizing: "识别中",
     },

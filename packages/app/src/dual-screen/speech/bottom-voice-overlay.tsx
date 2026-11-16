@@ -30,6 +30,9 @@ import { useTranslation } from "react-i18next";
 import { CircleAlert, Mic } from "lucide-react-native";
 import { ICON_SIZE, ICON_STROKE_WIDTH, type Theme } from "@/styles/theme";
 import { BOTTOM_SURFACE_PORTAL_HOST } from "@/components/ui/floating-panel-portal";
+import { physicalKeyForAction } from "../keys/pad-bindings";
+import { usePadBindings } from "../keys/pad-binding-store";
+import { formatPadKeyLabel } from "../shared/pad-key-label";
 import { getBottomUpperAreaHeight, subscribeBottomUpperAreaHeight } from "./bottom-speech-layout";
 import {
   CARD_OUTER_GUTTER,
@@ -124,6 +127,12 @@ const IDLE_DISPLAY_STATE: SpeechOverlayState = {
 export function BottomVoiceOverlay() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const bindings = usePadBindings();
+  const pushToTalkKey = useMemo(
+    () => formatPadKeyLabel(physicalKeyForAction(bindings, "push-to-talk")),
+    [bindings],
+  );
+  const hintParams = useMemo(() => ({ key: pushToTalkKey }), [pushToTalkKey]);
   const { width: windowWidth } = useWindowDimensions();
   const upperAreaHeight = useBottomVoiceUpperAreaHeight();
   const rawState = useSpeechVisualState();
@@ -308,7 +317,7 @@ export function BottomVoiceOverlay() {
                     numberOfLines={1}
                     testID="bottom-voice-overlay-hint"
                   >
-                    {t(content.hintKey)}
+                    {t(content.hintKey, hintParams)}
                   </Text>
                 ) : null}
               </>
