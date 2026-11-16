@@ -122,9 +122,9 @@
   2. **`toggle-terminal-pass-through` 约束**：必须始终有绑定，且只能绑在终端直通中没有终端含义的键（`l1`、`r1`、`l2`、`r2`、`l3`、`r3`、`select`、`start`）。任何使其未绑定或移至 `x`、`y`（包括通过互换间接触发）的操作均拒绝，行内抖动提示（不弹框）。
   3. **A / B / 十字键与 `swapAB`**：A、B、十字键不可分配。`swapAB=true` 时，物理 A 与物理 B 的逻辑身份整体互换：确认/返回链、审批允许/拒绝、A 长按行 ⋮ 菜单及终端 Enter/Esc 同步互换。
   4. **按住说话（`push-to-talk`）**：若某个物理键绑有 `hold` 动作，则该键的 `press` 动作改为松手时（350ms 内）触发；没有 `hold` 绑定的物理键按下即触发 `press`。浮层、焦点陷阱或终端直通状态下不触发说话。
-  5. **审批卡在场**：只有 `reminder-previous` 与 `reminder-next` 当前绑定的物理键可用于切换待处理对话（默认对应 L1 / R1），A 允许、B 拒绝（随 `swapAB`）。
+  5. **审批卡在场**：只有 `reminder-previous` 与 `reminder-next` 当前绑定的物理键可用于切换待处理对话（默认对应 L1 / R1），A 允许、B 拒绝（随 `swapAB`）。如果该键同时绑定了按住说话（`push-to-talk`），按提醒处理：按下立即触发提醒且不启动说话；其他键保持现状，默认 Y 在审批卡在场时仍可按住说话（规则 4 的审批例外）。
   6. **终端直通**：X/Y 仍发 `Tab` 与 `Ctrl+C`，A/B 与十字键仍是终端控制键；其余可配置键按绑定执行普通动作。
-  7. **本机持久化**：通过 zustand `persist` + `createValidatedPersistStorage` + zod 存于本机 `thor-pad-bindings`（不按主机区分）；持久化校验失败时回退为默认键位。
+  7. **本机持久化**：通过 zustand `persist` + `createValidatedPersistStorage` + zod 存于本机 `thor-pad-bindings`（不按主机区分）；持久化校验失败时回退为默认键位；hydrate 完成前不响应手柄。
 
 ## 6. 语音（Ling）
 
