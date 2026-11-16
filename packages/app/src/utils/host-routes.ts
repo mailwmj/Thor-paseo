@@ -499,6 +499,8 @@ export const SETTINGS_SECTION_SLUGS = [
   "editor",
   "files",
   "shortcuts",
+  // THOR(pad-bindings): Thor dual-screen gamepad binding settings route slug.
+  "gamepad",
   "integrations",
   "notifications",
   "permissions",

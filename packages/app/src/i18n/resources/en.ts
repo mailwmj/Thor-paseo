@@ -2422,6 +2422,7 @@ export const en = {
       terminal: "Terminal",
       browser: "Browser",
       shortcuts: "Shortcuts",
+      gamepad: "Gamepad",
       integrations: "Integrations",
       notifications: "Notifications",
       permissions: "Permissions",

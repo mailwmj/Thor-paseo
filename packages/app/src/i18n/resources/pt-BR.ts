@@ -2430,6 +2430,7 @@ export const ptBR: TranslationResources = {
       editor: "Editor",
       files: "Arquivos",
       shortcuts: "Atalhos",
+      gamepad: "Controle",
       integrations: "Integrações",
       notifications: "Notificações",
       permissions: "Permissões",

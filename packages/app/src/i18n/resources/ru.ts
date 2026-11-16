@@ -2431,6 +2431,7 @@ export const ru: TranslationResources = {
       editor: "Редактор",
       files: "Файлы",
       shortcuts: "Сочетания клавиш",
+      gamepad: "Геймпад",
       integrations: "Интеграции",
       notifications: "Уведомления",
       permissions: "Разрешения",

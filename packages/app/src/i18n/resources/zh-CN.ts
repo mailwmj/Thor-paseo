@@ -2373,6 +2373,7 @@ export const zhCN: TranslationResources = {
       editor: "编辑器",
       files: "文件",
       shortcuts: "快捷键",
+      gamepad: "手柄",
       integrations: "集成",
       notifications: "通知",
       permissions: "权限",

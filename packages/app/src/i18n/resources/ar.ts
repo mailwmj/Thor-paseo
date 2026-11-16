@@ -2432,6 +2432,7 @@ export const ar: TranslationResources = {
       editor: "المحرر",
       files: "الملفات",
       shortcuts: "الاختصارات",
+      gamepad: "ذراع التحكم",
       integrations: "التكامل",
       notifications: "الإشعارات",
       permissions: "الأذونات",

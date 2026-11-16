@@ -2419,6 +2419,7 @@ export const ja: TranslationResources = {
       editor: "エディター",
       files: "ファイル",
       shortcuts: "ショートカット",
+      gamepad: "ゲームパッド",
       integrations: "連携",
       notifications: "通知",
       permissions: "権限",

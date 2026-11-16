@@ -2445,6 +2445,7 @@ export const es: TranslationResources = {
       editor: "Editor",
       files: "Archivos",
       shortcuts: "Atajos",
+      gamepad: "Mando",
       integrations: "Integraciones",
       notifications: "Notificaciones",
       permissions: "Permisos",

@@ -2407,6 +2407,7 @@ export const ko: TranslationResources = {
       editor: "편집기",
       files: "파일",
       shortcuts: "단축키",
+      gamepad: "게임패드",
       integrations: "통합",
       notifications: "알림",
       permissions: "권한",
