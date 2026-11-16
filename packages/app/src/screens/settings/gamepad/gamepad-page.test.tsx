@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { __setThorDualActiveForTest } from "@/dual-top-clean";
 import { PAD_ACTION_IDS, type AssignableKey } from "@/dual-screen/keys/pad-bindings";
+import { createPadKeyRouter } from "@/dual-screen/keys/pad-key-router";
 import { usePadBindingStore } from "@/dual-screen/keys/pad-binding-store";
 import { thorFocus } from "@/dual-screen/focus/focus-store";
 
@@ -16,6 +17,29 @@ const captureTracker = vi.hoisted(() => ({
     stop: ReturnType<typeof vi.fn>;
   }>,
 }));
+
+const focusTracker = vi.hoisted(() => {
+  let focused = true;
+  const listeners = new Set<() => void>();
+  return {
+    getFocused: () => focused,
+    setFocused: (next: boolean) => {
+      if (focused === next) return;
+      focused = next;
+      for (const listener of listeners) listener();
+    },
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    reset: () => {
+      focused = true;
+      listeners.clear();
+    },
+  };
+});
 
 const scrollTracker = vi.hoisted(() => ({
   scrollProps: null as {
@@ -119,10 +143,24 @@ vi.mock("expo-router", () => ({
   useRouter: () => routerMock,
 }));
 
-vi.mock("expo-router/react-navigation", () => ({
-  useFocusEffect: () => {},
-  useIsFocused: () => true,
-}));
+vi.mock("expo-router/react-navigation", () => {
+  const useMockIsFocused = () =>
+    React.useSyncExternalStore(
+      focusTracker.subscribe,
+      focusTracker.getFocused,
+      focusTracker.getFocused,
+    );
+  return {
+    useFocusEffect: (effect: () => void | (() => void)) => {
+      const focused = useMockIsFocused();
+      React.useEffect(() => {
+        if (!focused) return;
+        return effect();
+      }, [focused, effect]);
+    },
+    useIsFocused: useMockIsFocused,
+  };
+});
 
 vi.mock("@/keyboard", () => ({
   useHardwareKeyboardPresent: () => false,
@@ -302,6 +340,7 @@ describe("GamepadPage (P2-42b)", () => {
     vi.stubGlobal("React", React);
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     __setThorDualActiveForTest(true);
+    focusTracker.reset();
     captureTracker.calls = [];
     scrollTracker.scrollProps = null;
     scrollTracker.scrollTo.mockClear();
@@ -312,6 +351,7 @@ describe("GamepadPage (P2-42b)", () => {
     vi.useRealTimers();
     cleanup();
     thorFocus.reset();
+    focusTracker.reset();
     usePadBindingStore.getState().resetAll();
     __setThorDualActiveForTest(null);
   });
@@ -610,5 +650,79 @@ describe("GamepadPage (P2-42b)", () => {
     expect(screen.queryByTestId("thor-focus-ring-layer")).toBeNull();
     expect(scrollTracker.scrollProps?.onLayout).toBeUndefined();
     expect(thorFocus.hasTrap()).toBe(false);
+  });
+
+  it("stops capture when the page loses focus without unmounting so subsequent R1 does not rebind", () => {
+    const router = createPadKeyRouter({
+      readBindings: () => usePadBindingStore.getState().bindings,
+      readHydrated: () => true,
+      readContext: () => ({
+        keyboardVisible: false,
+        approvalVisible: false,
+        overlayVisible: false,
+        conversationOpen: false,
+        moreSubpageOpen: false,
+        terminal: null,
+        terminalPassThrough: false,
+        bottomTab: "input",
+        focusVisible: false,
+        focusOpenOnTop: false,
+        readReminderCount: () => 0,
+        focusTrapActive: false,
+        browserCanGoBack: false,
+      }),
+      speech: {
+        start: vi.fn(() => true),
+        confirm: vi.fn(),
+        cancel: vi.fn(),
+        stop: vi.fn(),
+      },
+      openFocusedRowMenu: () => false,
+      onIntent: vi.fn(),
+    });
+
+    try {
+      renderGamepadPage();
+
+      fireEvent.click(screen.getByTestId("gamepad-action-push-to-talk"));
+      expect(captureTracker.calls).toHaveLength(1);
+      expect(screen.getByTestId("gamepad-action-key-push-to-talk").textContent).toBe(
+        "Press key...",
+      );
+
+      act(() => {
+        focusTracker.setFocused(false);
+      });
+
+      // Page stays mounted, yet capture has been stopped immediately on blur.
+      expect(screen.getByTestId("gamepad-settings")).toBeTruthy();
+      expect(captureTracker.calls[0].stop).toHaveBeenCalledTimes(1);
+
+      act(() => {
+        router.handle({
+          keyCode: 0,
+          keyName: "BUTTON_R1",
+          action: "down",
+          repeatCount: 0,
+          window: "bottom",
+          deviceName: "pad",
+          synthetic: false,
+        });
+        router.handle({
+          keyCode: 0,
+          keyName: "BUTTON_R1",
+          action: "up",
+          repeatCount: 0,
+          window: "bottom",
+          deviceName: "pad",
+          synthetic: false,
+        });
+      });
+
+      expect(usePadBindingStore.getState().bindings.actions["push-to-talk"]).toBe("y");
+      expect(screen.getByTestId("gamepad-action-key-push-to-talk").textContent).toBe("Y");
+    } finally {
+      router.dispose();
+    }
   });
 });

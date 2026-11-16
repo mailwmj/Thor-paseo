@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, Platform, Text, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { StyleSheet } from "react-native-unistyles";
+import { useFocusEffect, useIsFocused } from "expo-router/react-navigation";
 import { useTranslation } from "react-i18next";
 import { Undo2 } from "lucide-react-native";
 import { SettingsCard, SettingsRow, SettingsSection, SettingsSwitch } from "@/components/settings";
@@ -207,6 +208,7 @@ interface ShakeState {
 
 export function GamepadPage() {
   const { t } = useTranslation();
+  const isFocused = useIsFocused();
   const bindings = usePadBindings();
   const regionReveal = useFocusScrollRegionReveal();
   const lowerReveal = useLowerScrollReveal();
@@ -249,6 +251,20 @@ export function GamepadPage() {
     }, SHAKE_DURATION_MS);
   }, []);
 
+  useFocusEffect(
+    useCallback(() => {
+      return () => {
+        stopCapture();
+      };
+    }, [stopCapture]),
+  );
+
+  useEffect(() => {
+    if (!isFocused) {
+      stopCapture();
+    }
+  }, [isFocused, stopCapture]);
+
   useEffect(() => {
     return () => {
       stopCapture();
@@ -275,6 +291,7 @@ export function GamepadPage() {
 
   const handleStartCapture = useCallback(
     (action: PadActionId) => {
+      if (!isFocused) return;
       if (capturingAction === action) {
         stopCapture();
         return;
@@ -298,7 +315,7 @@ export function GamepadPage() {
         },
       );
     },
-    [capturingAction, stopCapture, triggerRowShake],
+    [capturingAction, isFocused, stopCapture, triggerRowShake],
   );
 
   const handleResetAction = useCallback(
