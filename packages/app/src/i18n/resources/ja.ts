@@ -33,8 +33,9 @@ export const ja: TranslationResources = {
   },
   // THOR(i18n): Thor's cards added keys throughout this file — the lower screen's console tabs and
   // approval labels (ux-v2 console), relative-time and usage wording (T-06), approval card titles
-  // (R1-10), the workspace menu's read/unread pair (R2-09). Upstream owns the file: regenerate
-  // rather than hand-merging, then re-check these keys.
+  // (R1-10), the workspace menu's read/unread pair (R2-09), and gamepad settings / release-key
+  // speech prompt (P2-42b). Upstream owns the file: regenerate rather than hand-merging, then
+  // re-check these keys.
   console: {
     approval: {
       tool: {
@@ -469,7 +470,8 @@ export const ja: TranslationResources = {
       permissionDenied: "音声認識にはマイクの権限が必要です",
       noSpeech: "音声が聞き取れませんでした",
       network: "音声認識にはネットワーク接続が必要です",
-      releaseToFinish: "Yを離して終了",
+      // THOR(pad-bindings): interpolate configured push-to-talk physical key in voice overlay hint.
+      releaseToFinish: "{{key}}を離して終了",
       releaseHoldToFinish: "離して終了",
       recognizing: "認識中",
     },
@@ -2419,6 +2421,7 @@ export const ja: TranslationResources = {
       editor: "エディター",
       files: "ファイル",
       shortcuts: "ショートカット",
+      gamepad: "ゲームパッド",
       integrations: "連携",
       notifications: "通知",
       permissions: "権限",
@@ -2838,6 +2841,26 @@ export const ja: TranslationResources = {
       helpNotes: {
         showKeyboardShortcuts:
           "テキストフィールドまたはターミナルにフォーカスがない場合に利用できます。",
+      },
+    },
+    gamepad: {
+      title: "ゲームパッド",
+      swapAB: "A/B を入れ替え",
+      capturing: "ボタンを押してください...",
+      resetAction: "{{action}}をデフォルトに戻す",
+      resetAll: "すべてデフォルトに戻す",
+      actions: {
+        "send-to-top": "上画面に送る",
+        "focus-input": "入力欄にフォーカス",
+        "push-to-talk": "長押しで音声入力",
+        "reminder-previous": "前の保留中の会話",
+        "reminder-next": "次の保留中の会話",
+        "workspace-previous": "前のワークスペース",
+        "workspace-next": "次のワークスペース",
+        "previous-top-tab": "上画面の前のタブ",
+        "new-agent": "新規 agent",
+        "bottom-tab-input": "入力タブに戻る",
+        "toggle-terminal-pass-through": "ターミナルパススルーを切り替え",
       },
     },
     integrations: {

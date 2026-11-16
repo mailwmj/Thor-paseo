@@ -32,8 +32,9 @@ export const zhCN: TranslationResources = {
   },
   // THOR(i18n): Thor's cards added keys throughout this file — the lower screen's console tabs and
   // approval labels (ux-v2 console), relative-time and usage wording (T-06), approval card titles
-  // (R1-10), the workspace menu's read/unread pair (R2-09). Upstream owns the file: regenerate
-  // rather than hand-merging, then re-check these keys.
+  // (R1-10), the workspace menu's read/unread pair (R2-09), and gamepad settings / release-key
+  // speech prompt (P2-42b). Upstream owns the file: regenerate rather than hand-merging, then
+  // re-check these keys.
   console: {
     approval: {
       tool: {
@@ -464,7 +465,8 @@ export const zhCN: TranslationResources = {
       permissionDenied: "语音识别需要麦克风权限",
       noSpeech: "没有听到声音",
       network: "语音识别需要网络",
-      releaseToFinish: "松开 Y 结束",
+      // THOR(pad-bindings): interpolate configured push-to-talk physical key in voice overlay hint.
+      releaseToFinish: "松开 {{key}} 结束",
       releaseHoldToFinish: "松手结束",
       recognizing: "识别中",
     },
@@ -2373,6 +2375,7 @@ export const zhCN: TranslationResources = {
       editor: "编辑器",
       files: "文件",
       shortcuts: "快捷键",
+      gamepad: "手柄",
       integrations: "集成",
       notifications: "通知",
       permissions: "权限",
@@ -2782,6 +2785,26 @@ export const zhCN: TranslationResources = {
       },
       helpNotes: {
         showKeyboardShortcuts: "焦点不在文本输入框或终端内时可用。",
+      },
+    },
+    gamepad: {
+      title: "手柄",
+      swapAB: "交换 A/B",
+      capturing: "请按键...",
+      resetAction: "将{{action}}恢复默认",
+      resetAll: "全部恢复默认",
+      actions: {
+        "send-to-top": "送到上屏",
+        "focus-input": "聚焦输入框",
+        "push-to-talk": "按住说话",
+        "reminder-previous": "上一个待处理对话",
+        "reminder-next": "下一个待处理对话",
+        "workspace-previous": "上一个 workspace",
+        "workspace-next": "下一个 workspace",
+        "previous-top-tab": "上屏切回上一个标签",
+        "new-agent": "新建 agent",
+        "bottom-tab-input": "下屏回到输入页",
+        "toggle-terminal-pass-through": "切换终端直通",
       },
     },
     integrations: {

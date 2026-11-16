@@ -33,8 +33,9 @@ export const ru: TranslationResources = {
   },
   // THOR(i18n): Thor's cards added keys throughout this file — the lower screen's console tabs and
   // approval labels (ux-v2 console), relative-time and usage wording (T-06), approval card titles
-  // (R1-10), the workspace menu's read/unread pair (R2-09). Upstream owns the file: regenerate
-  // rather than hand-merging, then re-check these keys.
+  // (R1-10), the workspace menu's read/unread pair (R2-09), and gamepad settings / release-key
+  // speech prompt (P2-42b). Upstream owns the file: regenerate rather than hand-merging, then
+  // re-check these keys.
   console: {
     approval: {
       tool: {
@@ -468,7 +469,8 @@ export const ru: TranslationResources = {
       permissionDenied: "Для распознавания речи нужно разрешение на микрофон",
       noSpeech: "Ничего не услышано",
       network: "Для распознавания речи нужно сетевое подключение",
-      releaseToFinish: "Отпустите Y для завершения",
+      // THOR(pad-bindings): interpolate configured push-to-talk physical key in voice overlay hint.
+      releaseToFinish: "Отпустите {{key}} для завершения",
       releaseHoldToFinish: "Отпустите для завершения",
       recognizing: "Распознавание",
     },
@@ -2431,6 +2433,7 @@ export const ru: TranslationResources = {
       editor: "Редактор",
       files: "Файлы",
       shortcuts: "Сочетания клавиш",
+      gamepad: "Геймпад",
       integrations: "Интеграции",
       notifications: "Уведомления",
       permissions: "Разрешения",
@@ -2858,6 +2861,26 @@ export const ru: TranslationResources = {
       },
       helpNotes: {
         showKeyboardShortcuts: "Доступно, когда фокус находится не в текстовом поле или терминале.",
+      },
+    },
+    gamepad: {
+      title: "Геймпад",
+      swapAB: "Поменять A и B",
+      capturing: "Нажмите кнопку...",
+      resetAction: "Сбросить «{{action}}»",
+      resetAll: "Сбросить всё",
+      actions: {
+        "send-to-top": "Отправить на верхний экран",
+        "focus-input": "Фокус на поле ввода",
+        "push-to-talk": "Говорить при удержании",
+        "reminder-previous": "Предыдущий ожидающий чат",
+        "reminder-next": "Следующий ожидающий чат",
+        "workspace-previous": "Предыдущее рабочее пространство",
+        "workspace-next": "Следующее рабочее пространство",
+        "previous-top-tab": "Предыдущая верхняя вкладка",
+        "new-agent": "Новый агент",
+        "bottom-tab-input": "На вкладку ввода",
+        "toggle-terminal-pass-through": "Переключить сквозной ввод в терминал",
       },
     },
     integrations: {

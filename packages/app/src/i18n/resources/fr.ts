@@ -33,8 +33,9 @@ export const fr: TranslationResources = {
   },
   // THOR(i18n): Thor's cards added keys throughout this file — the lower screen's console tabs and
   // approval labels (ux-v2 console), relative-time and usage wording (T-06), approval card titles
-  // (R1-10), the workspace menu's read/unread pair (R2-09). Upstream owns the file: regenerate
-  // rather than hand-merging, then re-check these keys.
+  // (R1-10), the workspace menu's read/unread pair (R2-09), and gamepad settings / release-key
+  // speech prompt (P2-42b). Upstream owns the file: regenerate rather than hand-merging, then
+  // re-check these keys.
   console: {
     approval: {
       tool: {
@@ -469,7 +470,8 @@ export const fr: TranslationResources = {
       permissionDenied: "L’autorisation du microphone est nécessaire pour la reconnaissance vocale",
       noSpeech: "Rien n’a été entendu",
       network: "La reconnaissance vocale nécessite une connexion réseau",
-      releaseToFinish: "Relâchez Y pour terminer",
+      // THOR(pad-bindings): interpolate configured push-to-talk physical key in voice overlay hint.
+      releaseToFinish: "Relâchez {{key}} pour terminer",
       releaseHoldToFinish: "Relâchez pour terminer",
       recognizing: "Reconnaissance",
     },
@@ -2446,6 +2448,7 @@ export const fr: TranslationResources = {
       editor: "Éditeur",
       files: "Fichiers",
       shortcuts: "Raccourcis",
+      gamepad: "Manette",
       integrations: "Intégrations",
       notifications: "Notifications",
       permissions: "Autorisations",
@@ -2874,6 +2877,26 @@ export const fr: TranslationResources = {
       helpNotes: {
         showKeyboardShortcuts:
           "Disponible quand le focus n’est ni dans un champ de texte ni dans un terminal.",
+      },
+    },
+    gamepad: {
+      title: "Manette",
+      swapAB: "Inverser A/B",
+      capturing: "Appuyez sur une touche...",
+      resetAction: "Réinitialiser {{action}}",
+      resetAll: "Tout réinitialiser",
+      actions: {
+        "send-to-top": "Envoyer vers l'écran supérieur",
+        "focus-input": "Activer le champ de saisie",
+        "push-to-talk": "Appuyer pour parler",
+        "reminder-previous": "Conversation en attente précédente",
+        "reminder-next": "Conversation en attente suivante",
+        "workspace-previous": "Espace de travail précédent",
+        "workspace-next": "Espace de travail suivant",
+        "previous-top-tab": "Onglet supérieur précédent",
+        "new-agent": "Nouvel agent",
+        "bottom-tab-input": "Retour à l'onglet Saisie",
+        "toggle-terminal-pass-through": "Basculer la transmission au terminal",
       },
     },
     integrations: {

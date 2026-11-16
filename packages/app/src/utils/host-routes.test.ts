@@ -258,6 +258,11 @@ describe("settings section slugs", () => {
     expect(isSettingsSectionSlug("notifications")).toBe(true);
   });
 
+  // THOR(pad-bindings): Thor dual-screen gamepad binding settings route slug.
+  it("includes dual-screen gamepad settings", () => {
+    expect(isSettingsSectionSlug("gamepad")).toBe(true);
+  });
+
   it("no longer treats daemon as a valid app-level settings section", () => {
     expect(isSettingsSectionSlug("daemon")).toBe(false);
   });

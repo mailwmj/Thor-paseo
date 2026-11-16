@@ -32,8 +32,9 @@ export const ko: TranslationResources = {
   },
   // THOR(i18n): Thor's cards added keys throughout this file — the lower screen's console tabs and
   // approval labels (ux-v2 console), relative-time and usage wording (T-06), approval card titles
-  // (R1-10), the workspace menu's read/unread pair (R2-09). Upstream owns the file: regenerate
-  // rather than hand-merging, then re-check these keys.
+  // (R1-10), the workspace menu's read/unread pair (R2-09), and gamepad settings / release-key
+  // speech prompt (P2-42b). Upstream owns the file: regenerate rather than hand-merging, then
+  // re-check these keys.
   console: {
     approval: {
       tool: {
@@ -465,7 +466,8 @@ export const ko: TranslationResources = {
       permissionDenied: "음성 인식에는 마이크 권한이 필요합니다",
       noSpeech: "아무 소리도 들리지 않았습니다",
       network: "음성 인식에는 네트워크 연결이 필요합니다",
-      releaseToFinish: "Y에서 손을 떼어 종료",
+      // THOR(pad-bindings): interpolate configured push-to-talk physical key in voice overlay hint.
+      releaseToFinish: "{{key}}에서 손을 떼어 종료",
       releaseHoldToFinish: "손을 떼어 종료",
       recognizing: "인식 중",
     },
@@ -2407,6 +2409,7 @@ export const ko: TranslationResources = {
       editor: "편집기",
       files: "파일",
       shortcuts: "단축키",
+      gamepad: "게임패드",
       integrations: "통합",
       notifications: "알림",
       permissions: "권한",
@@ -2826,6 +2829,26 @@ export const ko: TranslationResources = {
       },
       helpNotes: {
         showKeyboardShortcuts: "포커스가 텍스트 필드나 터미널에 있지 않을 때 사용할 수 있습니다.",
+      },
+    },
+    gamepad: {
+      title: "게임패드",
+      swapAB: "A/B 바꾸기",
+      capturing: "버튼을 누르세요...",
+      resetAction: "{{action}} 기본값으로 복원",
+      resetAll: "모두 기본값으로 복원",
+      actions: {
+        "send-to-top": "상단 화면으로 보내기",
+        "focus-input": "입력창 포커스",
+        "push-to-talk": "눌러서 말하기",
+        "reminder-previous": "이전 대기 중인 대화",
+        "reminder-next": "다음 대기 중인 대화",
+        "workspace-previous": "이전 워크스페이스",
+        "workspace-next": "다음 워크스페이스",
+        "previous-top-tab": "상단 이전 탭",
+        "new-agent": "새 에이전트",
+        "bottom-tab-input": "입력 탭으로 이동",
+        "toggle-terminal-pass-through": "터미널 패스스루 전환",
       },
     },
     integrations: {

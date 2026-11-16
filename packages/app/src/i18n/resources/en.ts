@@ -28,8 +28,9 @@ export const en = {
   },
   // THOR(i18n): Thor's cards added keys throughout this file — the lower screen's console tabs and
   // approval labels (ux-v2 console), relative-time and usage wording (T-06), approval card titles
-  // (R1-10), the workspace menu's read/unread pair (R2-09). Upstream owns the file: regenerate
-  // rather than hand-merging, then re-check these keys.
+  // (R1-10), the workspace menu's read/unread pair (R2-09), and gamepad settings / release-key
+  // speech prompt (P2-42b). Upstream owns the file: regenerate rather than hand-merging, then
+  // re-check these keys.
   console: {
     approval: {
       tool: {
@@ -461,7 +462,8 @@ export const en = {
       permissionDenied: "Microphone permission is needed for speech",
       noSpeech: "Nothing was heard",
       network: "Speech recognition needs a network connection",
-      releaseToFinish: "Release Y to finish",
+      // THOR(pad-bindings): interpolate configured push-to-talk physical key in voice overlay hint.
+      releaseToFinish: "Release {{key}} to finish",
       releaseHoldToFinish: "Release to finish",
       recognizing: "Recognizing",
     },
@@ -2422,6 +2424,7 @@ export const en = {
       terminal: "Terminal",
       browser: "Browser",
       shortcuts: "Shortcuts",
+      gamepad: "Gamepad",
       integrations: "Integrations",
       notifications: "Notifications",
       permissions: "Permissions",
@@ -2938,6 +2941,26 @@ export const en = {
       },
       helpNotes: {
         showKeyboardShortcuts: "Available when focus is not in a text field or terminal.",
+      },
+    },
+    gamepad: {
+      title: "Gamepad",
+      swapAB: "Swap A/B",
+      capturing: "Press key...",
+      resetAction: "Reset {{action}} to default",
+      resetAll: "Reset all to default",
+      actions: {
+        "send-to-top": "Send to top screen",
+        "focus-input": "Focus input",
+        "push-to-talk": "Push to talk",
+        "reminder-previous": "Previous pending conversation",
+        "reminder-next": "Next pending conversation",
+        "workspace-previous": "Previous workspace",
+        "workspace-next": "Next workspace",
+        "previous-top-tab": "Previous top tab",
+        "new-agent": "New agent",
+        "bottom-tab-input": "Back to Input tab",
+        "toggle-terminal-pass-through": "Toggle terminal pass-through",
       },
     },
     integrations: {

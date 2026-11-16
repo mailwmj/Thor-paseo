@@ -6,6 +6,8 @@ import { StyleSheet } from "react-native-unistyles";
 import { BackHeader } from "@/components/headers/back-header";
 import { MenuHeader } from "@/components/headers/menu-header";
 import { useIsCompactFormFactor } from "@/constants/layout";
+// THOR(pad-bindings): attach focus-scroll ref and handlers only during dual-screen gamepad settings.
+import { useThorPageScroll } from "@/dual-screen/settings/use-thor-page-scroll";
 import { SPACING } from "@/styles/theme";
 
 const PageScrollView = Platform.OS === "android" ? KeyboardAwareScrollView : ScrollView;
@@ -38,6 +40,8 @@ export function PageLayout({
   const insets = useSafeAreaInsets();
   const scrollContentStyle = useMemo(() => ({ paddingBottom: insets.bottom }), [insets.bottom]);
   const showTitle = !isCompact && title !== undefined;
+  // THOR(pad-bindings): returns null outside dual-screen gamepad settings so PageScrollView stays untouched.
+  const thorScroll = useThorPageScroll();
 
   return (
     <View style={styles.container}>
@@ -47,6 +51,8 @@ export function PageLayout({
         <MenuHeader borderless />
       )}
       <PageScrollView
+        // THOR(pad-bindings): forward ref and scrollProps only when thorScroll is active.
+        {...(thorScroll ? { ref: thorScroll.ref, ...thorScroll.scrollProps } : undefined)}
         // Leave room for field borders and padding around the focused native input.
         {...(Platform.OS === "android" ? { bottomOffset: SPACING[4] } : {})}
         style={styles.scroll}

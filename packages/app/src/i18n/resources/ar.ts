@@ -32,8 +32,9 @@ export const ar: TranslationResources = {
   },
   // THOR(i18n): Thor's cards added keys throughout this file — the lower screen's console tabs and
   // approval labels (ux-v2 console), relative-time and usage wording (T-06), approval card titles
-  // (R1-10), the workspace menu's read/unread pair (R2-09). Upstream owns the file: regenerate
-  // rather than hand-merging, then re-check these keys.
+  // (R1-10), the workspace menu's read/unread pair (R2-09), and gamepad settings / release-key
+  // speech prompt (P2-42b). Upstream owns the file: regenerate rather than hand-merging, then
+  // re-check these keys.
   console: {
     approval: {
       tool: {
@@ -464,7 +465,8 @@ export const ar: TranslationResources = {
       permissionDenied: "يلزم إذن الميكروفون للتعرف على الكلام",
       noSpeech: "لم يتم سماع أي صوت",
       network: "يحتاج التعرف على الكلام إلى اتصال بالشبكة",
-      releaseToFinish: "اترك Y للإنهاء",
+      // THOR(pad-bindings): interpolate configured push-to-talk physical key in voice overlay hint.
+      releaseToFinish: "اترك {{key}} للإنهاء",
       releaseHoldToFinish: "ارفع إصبعك للإنهاء",
       recognizing: "جارٍ التعرف",
     },
@@ -2432,6 +2434,7 @@ export const ar: TranslationResources = {
       editor: "المحرر",
       files: "الملفات",
       shortcuts: "الاختصارات",
+      gamepad: "ذراع التحكم",
       integrations: "التكامل",
       notifications: "الإشعارات",
       permissions: "الأذونات",
@@ -2848,6 +2851,26 @@ export const ar: TranslationResources = {
       },
       helpNotes: {
         showKeyboardShortcuts: "متاح عندما لا يكون التركيز في حقل نص أو محطة طرفية.",
+      },
+    },
+    gamepad: {
+      title: "ذراع التحكم",
+      swapAB: "تبديل A/B",
+      capturing: "اضغط زرًا...",
+      resetAction: "إعادة تعيين {{action}} إلى الافتراضي",
+      resetAll: "استعادة الإعدادات الافتراضية",
+      actions: {
+        "send-to-top": "إرسال إلى الشاشة العلوية",
+        "focus-input": "التركيز على حقل الإدخال",
+        "push-to-talk": "اضغط للتحدث",
+        "reminder-previous": "المحادثة المعلقة السابقة",
+        "reminder-next": "المحادثة المعلقة التالية",
+        "workspace-previous": "مساحة العمل السابقة",
+        "workspace-next": "مساحة العمل التالية",
+        "previous-top-tab": "علامة التبويب العلوية السابقة",
+        "new-agent": "وكيل جديد",
+        "bottom-tab-input": "العودة إلى تبويب الإدخال",
+        "toggle-terminal-pass-through": "تبديل تمرير الطرفية",
       },
     },
     integrations: {

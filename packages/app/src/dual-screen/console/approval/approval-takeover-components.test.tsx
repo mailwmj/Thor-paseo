@@ -21,6 +21,7 @@ import {
 } from "@/components/question-form-card";
 import { ApprovalTakeoverCard } from "./approval-takeover-card";
 import type { ApprovalQueueItem } from "./approval-takeover-model";
+import { usePadBindingStore } from "../../keys/pad-binding-store";
 
 vi.stubGlobal("React", React);
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -743,6 +744,39 @@ describe("approval takeover cards", () => {
     const bar = container.querySelector('[data-testid="approval-takeover-actions"]') as HTMLElement;
     expect(bar.querySelector('[data-testid="key-hint-B"]')).not.toBeNull();
     expect(bar.querySelector('[data-testid="key-hint-A"]')).not.toBeNull();
+  });
+
+  it("displays swapped physical A/B letters on action buttons when swapAB is enabled", () => {
+    usePadBindingStore.getState().setSwapAB(true);
+    try {
+      const plan: PendingPermission = {
+        key: "perm-plan-swap",
+        agentId: "agent-1",
+        request: {
+          id: "req-plan-swap",
+          provider: "claude",
+          kind: "plan",
+          name: "ExitPlanMode",
+          input: { plan: "Check swapped hints" },
+        },
+      };
+      render(
+        <ApprovalTakeoverCard
+          item={createItem(plan)}
+          controller={createController()}
+          position={1}
+          total={1}
+        />,
+      );
+
+      const bar = container.querySelector(
+        '[data-testid="approval-takeover-actions"]',
+      ) as HTMLElement;
+      expect(bar.querySelector('[data-testid="key-hint-B"]')?.textContent).toBe("A");
+      expect(bar.querySelector('[data-testid="key-hint-A"]')?.textContent).toBe("B");
+    } finally {
+      usePadBindingStore.getState().resetAll();
+    }
   });
 
   it("passes both provider actions to the single controller", () => {

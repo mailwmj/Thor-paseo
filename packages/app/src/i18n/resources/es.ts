@@ -33,8 +33,9 @@ export const es: TranslationResources = {
   },
   // THOR(i18n): Thor's cards added keys throughout this file — the lower screen's console tabs and
   // approval labels (ux-v2 console), relative-time and usage wording (T-06), approval card titles
-  // (R1-10), the workspace menu's read/unread pair (R2-09). Upstream owns the file: regenerate
-  // rather than hand-merging, then re-check these keys.
+  // (R1-10), the workspace menu's read/unread pair (R2-09), and gamepad settings / release-key
+  // speech prompt (P2-42b). Upstream owns the file: regenerate rather than hand-merging, then
+  // re-check these keys.
   console: {
     approval: {
       tool: {
@@ -469,7 +470,8 @@ export const es: TranslationResources = {
       permissionDenied: "Se necesita permiso de micrófono para el reconocimiento de voz",
       noSpeech: "No se oyó nada",
       network: "El reconocimiento de voz necesita conexión de red",
-      releaseToFinish: "Suelta Y para terminar",
+      // THOR(pad-bindings): interpolate configured push-to-talk physical key in voice overlay hint.
+      releaseToFinish: "Suelta {{key}} para terminar",
       releaseHoldToFinish: "Suelta para terminar",
       recognizing: "Reconociendo",
     },
@@ -2445,6 +2447,7 @@ export const es: TranslationResources = {
       editor: "Editor",
       files: "Archivos",
       shortcuts: "Atajos",
+      gamepad: "Mando",
       integrations: "Integraciones",
       notifications: "Notificaciones",
       permissions: "Permisos",
@@ -2871,6 +2874,26 @@ export const es: TranslationResources = {
       },
       helpNotes: {
         showKeyboardShortcuts: "Disponible cuando el foco no está en un campo de texto o terminal.",
+      },
+    },
+    gamepad: {
+      title: "Mando",
+      swapAB: "Intercambiar A/B",
+      capturing: "Pulsa un botón...",
+      resetAction: "Restablecer {{action}}",
+      resetAll: "Restablecer todo",
+      actions: {
+        "send-to-top": "Enviar a la pantalla superior",
+        "focus-input": "Enfocar entrada",
+        "push-to-talk": "Pulsar para hablar",
+        "reminder-previous": "Conversación pendiente anterior",
+        "reminder-next": "Siguiente conversación pendiente",
+        "workspace-previous": "Espacio de trabajo anterior",
+        "workspace-next": "Siguiente espacio de trabajo",
+        "previous-top-tab": "Pestaña superior anterior",
+        "new-agent": "Nuevo agente",
+        "bottom-tab-input": "Volver a la pestaña Entrada",
+        "toggle-terminal-pass-through": "Alternar paso directo de terminal",
       },
     },
     integrations: {

@@ -12,7 +12,15 @@
  * still acts on the way down instead of waiting for the hand to come up.
  */
 import type { GamepadKeyEvent } from "../native-contract";
-import { findThorKeyId, type ThorKeyContext } from "./key-table";
+import { clearActiveTalkKey, setActiveTalkKey } from "./active-talk-key";
+import { findThorKeyId, type ThorKeyContext, type ThorKeyId } from "./key-table";
+import {
+  DEFAULT_PAD_BINDINGS,
+  physicalKeyForAction,
+  padActionAt,
+  type PadBindings,
+  type PadActionId,
+} from "./pad-bindings";
 
 /** How long Y has to be held before the press is a hold and not a tap. */
 export const Y_HOLD_MS = 350;
@@ -34,8 +42,8 @@ export type YHoldDecision =
   | { kind: "pass" }
   /** The press is the hold's; nothing else may act on it. */
   | { kind: "consume" }
-  /** A tap: run the key table's action for a fresh Y press. */
-  | { kind: "tap" };
+  /** A tap: resolve using the binding snapshot captured on DOWN. */
+  | { kind: "tap"; bindings: PadBindings };
 
 export interface YHold {
   handle(event: GamepadKeyEvent): YHoldDecision;
@@ -45,13 +53,18 @@ export interface YHold {
 
 interface Options {
   speech: YHoldSpeech;
+  readBindings?: () => PadBindings;
   /** Read when the hold fires, never at press time: the screen can change under a held key. */
   readContext: () => ThorKeyContext;
   /** Timer seam for tests; a plain `setTimeout` by default. */
   schedule?: (run: () => void, delayMs: number) => () => void;
 }
 
-type Phase = "idle" | "provisional" | "talking" | "tap-pending";
+interface HeldSpeechPress {
+  physicalKey: ThorKeyId;
+  bindings: PadBindings;
+  phase: "provisional" | "talking" | "tap-pending";
+}
 
 function defaultSchedule(run: () => void, delayMs: number): () => void {
   const timer = setTimeout(run, delayMs);
@@ -66,18 +79,31 @@ function defaultSchedule(run: () => void, delayMs: number): () => void {
  * editor's target. P2-33: held, Y is the terminal's Ctrl+C there, and a hold that armed speech would
  * take the interruption away from the command that is running.
  */
-function blocksSpeechHold(context: ThorKeyContext): boolean {
+function blocksSpeechHold(context: ThorKeyContext, pressAction: PadActionId | null): boolean {
+  const reminderPress = pressAction === "reminder-previous" || pressAction === "reminder-next";
+  const approvalOwnsPress = context.approvalVisible && reminderPress;
   const terminalOwnsKeys = context.terminal !== null && context.terminalPassThrough;
   return (
+    approvalOwnsPress ||
     context.overlayVisible ||
     (context.focusTrapActive && !context.approvalVisible) ||
     terminalOwnsKeys
   );
 }
 
-export function createYHold({ speech, readContext, schedule = defaultSchedule }: Options): YHold {
-  let phase: Phase = "idle";
+function defaultBindings(): PadBindings {
+  return DEFAULT_PAD_BINDINGS;
+}
+
+export function createYHold({
+  speech,
+  readContext,
+  readBindings = defaultBindings,
+  schedule = defaultSchedule,
+}: Options): YHold {
+  let held: HeldSpeechPress | null = null;
   let cancelTimer: (() => void) | null = null;
+  const talkKeyOwner = {};
 
   function clearHold(): void {
     cancelTimer?.();
@@ -86,60 +112,56 @@ export function createYHold({ speech, readContext, schedule = defaultSchedule }:
 
   function fire(): void {
     cancelTimer = null;
-    if (phase !== "provisional") return;
+    if (held === null || held.phase !== "provisional") return;
+    const pressAction = padActionAt(held.bindings, held.physicalKey, "press");
     // The screen can change under a held key: a blocking surface that appeared still owns the press,
     // so drop the provisional capture and fall back to the tap outcome on release.
-    if (blocksSpeechHold(readContext())) {
-      phase = "tap-pending";
+    if (blocksSpeechHold(readContext(), pressAction)) {
+      held.phase = "tap-pending";
       speech.cancel();
       return;
     }
-    phase = "talking";
+    held.phase = "talking";
+    setActiveTalkKey(held.physicalKey, talkKeyOwner);
     speech.confirm();
   }
 
   return {
     handle(event) {
-      if (findThorKeyId(event.keyName) !== "y") return { kind: "pass" };
-      if (event.repeatCount > 0) return { kind: "consume" };
-      if (event.action === "down") {
-        // A conflicting card or popup owns Y: no capture starts, and the key table gets the press on
-        // the way down exactly as it did before this card.
-        if (blocksSpeechHold(readContext())) return { kind: "pass" };
-        // A second down without an up is the same press still going: arm once.
-        if (phase === "idle") {
-          if (speech.start()) {
-            phase = "provisional";
-            cancelTimer = schedule(fire, Y_HOLD_MS);
-          } else {
-            // Nothing to talk into: retain ownership of this press so release still runs the tap action.
-            phase = "tap-pending";
-          }
-        }
-        return { kind: "consume" };
-      }
-      if (phase === "talking") {
-        phase = "idle";
-        speech.stop();
-        return { kind: "consume" };
-      }
-      if (phase === "provisional") {
+      const physicalKey = findThorKeyId(event.keyName);
+      if (held !== null) {
+        if (physicalKey !== held.physicalKey) return { kind: "pass" };
+        if (event.action === "down") return { kind: "consume" };
+        const owned = held;
         clearHold();
-        phase = "idle";
-        speech.cancel();
-        return { kind: "tap" };
+        held = null;
+        if (owned.phase === "talking") {
+          clearActiveTalkKey(talkKeyOwner);
+          speech.stop();
+          return { kind: "consume" };
+        }
+        if (owned.phase === "provisional") speech.cancel();
+        return { kind: "tap", bindings: owned.bindings };
       }
-      if (phase === "tap-pending") {
-        phase = "idle";
-        return { kind: "tap" };
+      if (physicalKey === null || event.action !== "down" || event.repeatCount > 0) {
+        return { kind: "pass" };
       }
-      return { kind: "pass" };
+      const bindings = readBindings();
+      if (physicalKey !== physicalKeyForAction(bindings, "push-to-talk")) return { kind: "pass" };
+      const pressAction = padActionAt(bindings, physicalKey, "press");
+      if (blocksSpeechHold(readContext(), pressAction)) return { kind: "pass" };
+      const started = speech.start();
+      const phase = started ? "provisional" : "tap-pending";
+      held = { physicalKey, bindings, phase };
+      if (started) cancelTimer = schedule(fire, Y_HOLD_MS);
+      return { kind: "consume" };
     },
     dispose() {
       clearHold();
-      if (phase === "provisional") speech.cancel();
-      if (phase === "talking") speech.stop();
-      phase = "idle";
+      clearActiveTalkKey(talkKeyOwner);
+      if (held?.phase === "provisional") speech.cancel();
+      if (held?.phase === "talking") speech.stop();
+      held = null;
     },
   };
 }

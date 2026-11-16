@@ -33,8 +33,9 @@ export const ptBR: TranslationResources = {
   },
   // THOR(i18n): Thor's cards added keys throughout this file — the lower screen's console tabs and
   // approval labels (ux-v2 console), relative-time and usage wording (T-06), approval card titles
-  // (R1-10), the workspace menu's read/unread pair (R2-09). Upstream owns the file: regenerate
-  // rather than hand-merging, then re-check these keys.
+  // (R1-10), the workspace menu's read/unread pair (R2-09), and gamepad settings / release-key
+  // speech prompt (P2-42b). Upstream owns the file: regenerate rather than hand-merging, then
+  // re-check these keys.
   console: {
     approval: {
       tool: {
@@ -468,7 +469,8 @@ export const ptBR: TranslationResources = {
       permissionDenied: "É preciso permissão do microfone para o reconhecimento de voz",
       noSpeech: "Nada foi ouvido",
       network: "O reconhecimento de voz precisa de conexão de rede",
-      releaseToFinish: "Solte Y para concluir",
+      // THOR(pad-bindings): interpolate configured push-to-talk physical key in voice overlay hint.
+      releaseToFinish: "Solte {{key}} para concluir",
       releaseHoldToFinish: "Solte para concluir",
       recognizing: "Reconhecendo",
     },
@@ -2430,6 +2432,7 @@ export const ptBR: TranslationResources = {
       editor: "Editor",
       files: "Arquivos",
       shortcuts: "Atalhos",
+      gamepad: "Controle",
       integrations: "Integrações",
       notifications: "Notificações",
       permissions: "Permissões",
@@ -2852,6 +2855,26 @@ export const ptBR: TranslationResources = {
       helpNotes: {
         showKeyboardShortcuts:
           "Disponível quando o foco não está em um campo de texto ou terminal.",
+      },
+    },
+    gamepad: {
+      title: "Controle",
+      swapAB: "Inverter A/B",
+      capturing: "Pressione um botão...",
+      resetAction: "Restaurar {{action}} para o padrão",
+      resetAll: "Restaurar tudo para o padrão",
+      actions: {
+        "send-to-top": "Enviar para a tela superior",
+        "focus-input": "Focar entrada",
+        "push-to-talk": "Segurar para falar",
+        "reminder-previous": "Conversa pendente anterior",
+        "reminder-next": "Próxima conversa pendente",
+        "workspace-previous": "Workspace anterior",
+        "workspace-next": "Próximo workspace",
+        "previous-top-tab": "Aba superior anterior",
+        "new-agent": "Novo agent",
+        "bottom-tab-input": "Voltar para a aba Entrada",
+        "toggle-terminal-pass-through": "Alternar passagem do terminal",
       },
     },
     integrations: {

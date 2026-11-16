@@ -6,7 +6,9 @@ import { PortalProvider } from "@gorhom/portal";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { hasActiveOverlay } from "@/keyboard";
 import { thorFocus } from "../focus/focus-store";
+import { getActiveTalkKey } from "../keys/active-talk-key";
 import { resolveThorKeyIntent, type ThorKeyContext } from "../keys/key-table";
+import { usePadBindingStore } from "../keys/pad-binding-store";
 import { createYHold, Y_HOLD_MS } from "../keys/y-long-press";
 import type { GamepadKeyEvent, SpeechHandlers } from "../native-contract";
 
@@ -16,7 +18,7 @@ const mocks = vi.hoisted(() => ({
   deferStart: false,
   resolveStart: null as ((started: boolean) => void) | null,
   toastError: vi.fn(),
-  translate: (key: string) => key,
+  translate: ((key: string) => key) as (key: string, params?: Record<string, unknown>) => string,
 }));
 
 vi.mock("react-native-reanimated", async (importOriginal) => ({
@@ -510,5 +512,97 @@ describe("BottomVoiceOverlay", () => {
     expect(thorFocus.hasTrap()).toBe(false);
 
     hold.dispose();
+  });
+
+  it("formats the rebound push-to-talk key into the release hint", async () => {
+    vi.useFakeTimers();
+    const previousTranslate = mocks.translate;
+    mocks.translate = (key: string, params?: Record<string, unknown>) =>
+      key === "message.speech.releaseToFinish"
+        ? `Release ${String(params?.key ?? "MISSING")} to finish`
+        : key;
+    usePadBindingStore.getState().assignAction("push-to-talk", "r1");
+
+    try {
+      registerBox();
+      renderOverlay();
+
+      await act(async () => {
+        startSpeechSession({ source: "y" });
+        await settlePromises();
+        vi.advanceTimersByTime(OVERLAY_SHOW_DELAY_MS);
+      });
+
+      expect(screen.getByTestId("bottom-voice-overlay-hint").textContent).toBe(
+        "Release R1 to finish",
+      );
+    } finally {
+      mocks.translate = previousTranslate;
+      usePadBindingStore.getState().resetAll();
+    }
+  });
+
+  it("keeps showing the locked physical key R1 in the release hint if bindings reset while talking, then ends recording when R1 releases", async () => {
+    vi.useFakeTimers();
+    const previousTranslate = mocks.translate;
+    mocks.translate = (key: string, params?: Record<string, unknown>) =>
+      key === "message.speech.releaseToFinish"
+        ? `Release ${String(params?.key ?? "MISSING")} to finish`
+        : key;
+    usePadBindingStore.getState().assignAction("push-to-talk", "r1");
+
+    const stopSpy = vi.fn(stopSpeechSession);
+    const hold = createYHold({
+      speech: {
+        start: () =>
+          startSpeechSession({ allowCurrentApproval: true, source: "y", provisional: true }),
+        confirm: confirmSpeechSession,
+        cancel: cancelSpeechSession,
+        stop: stopSpy,
+      },
+      readBindings: () => usePadBindingStore.getState().bindings,
+      readContext: () => keyContext(),
+    });
+
+    try {
+      registerBox();
+      renderOverlay();
+
+      await act(async () => {
+        expect(hold.handle(gamepadKey("BUTTON_R1", "down")).kind).toBe("consume");
+        vi.advanceTimersByTime(Y_HOLD_MS);
+        await settlePromises();
+      });
+
+      expect(getActiveTalkKey()).toBe("r1");
+      expect(screen.getByTestId("bottom-voice-overlay-hint").textContent).toBe(
+        "Release R1 to finish",
+      );
+
+      act(() => {
+        usePadBindingStore.getState().resetAll();
+      });
+
+      expect(usePadBindingStore.getState().bindings.actions["push-to-talk"]).toBe("y");
+      expect(screen.getByTestId("bottom-voice-overlay-hint").textContent).toBe(
+        "Release R1 to finish",
+      );
+
+      await act(async () => {
+        expect(hold.handle(gamepadKey("BUTTON_R1", "up")).kind).toBe("consume");
+      });
+
+      expect(getActiveTalkKey()).toBeNull();
+      expect(stopSpy).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId("bottom-voice-overlay-hint").textContent).toBe(
+        "message.speech.recognizing",
+      );
+    } finally {
+      act(() => {
+        hold.dispose();
+        mocks.translate = previousTranslate;
+        usePadBindingStore.getState().resetAll();
+      });
+    }
   });
 });

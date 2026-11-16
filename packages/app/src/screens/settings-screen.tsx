@@ -45,6 +45,8 @@ import {
   PanelLeft,
   MessageSquare,
   ChevronRight,
+  // THOR(pad-bindings): icon for the dual-mode gamepad settings entry.
+  Gamepad2,
 } from "lucide-react-native";
 import { DropdownTrigger } from "@/components/ui/dropdown-trigger";
 import { ComboboxTrigger } from "@/components/ui/combobox-trigger";
@@ -118,6 +120,9 @@ import { usePluginDisplayName } from "@/plugins/plugin-list";
 import { HostPluginsPage } from "@/screens/settings/plugins-page";
 import { MetadataGenerationPage } from "@/screens/settings/metadata-generation-page";
 import { HostVoicePage } from "@/screens/settings/voice/voice-page";
+// THOR(pad-bindings): Thor dual-screen gamepad keybinding settings page and focus boundary.
+import { GamepadPage, ThorSettingsGamepadFocus } from "@/screens/settings/gamepad/gamepad-page";
+import { useIsThorDualActive } from "@/dual-top-clean";
 import ProjectsScreen from "@/screens/projects-screen";
 import ProjectSettingsScreen from "@/screens/project-settings-screen";
 import {
@@ -157,6 +162,8 @@ interface SidebarSectionItem {
   desktopOnly?: boolean;
   webOnly?: boolean;
   hardwareKeyboardOnly?: boolean;
+  // THOR(pad-bindings): show the gamepad section only when Thor dual-screen mode is active.
+  dualActiveOnly?: boolean;
   /** The page body, for pages that need nothing from the settings screen. */
   Content?: ComponentType;
 }
@@ -204,6 +211,14 @@ const SIDEBAR_SECTION_ITEMS: SidebarSectionItem[] = [
     hardwareKeyboardOnly: true,
     Content: KeyboardShortcutsSection,
   },
+  // THOR(pad-bindings): Thor dual-screen gamepad keybinding settings entry.
+  {
+    id: "gamepad",
+    labelKey: "settings.sections.gamepad",
+    icon: Gamepad2,
+    dualActiveOnly: true,
+    Content: GamepadPage,
+  },
   {
     id: "integrations",
     labelKey: "settings.sections.integrations",
@@ -233,7 +248,10 @@ function isSectionAvailable(
   item: SidebarSectionItem,
   isDesktopApp: boolean,
   hardwareKeyboardPresent: boolean,
+  // THOR(pad-bindings): gate dual-mode-only sections in single-screen mode.
+  isDualActive: boolean,
 ): boolean {
+  if (item.dualActiveOnly && !isDualActive) return false;
   if (item.hardwareKeyboardOnly && !hardwareKeyboardPresent) return false;
   return (!item.desktopOnly || isDesktopApp) && (!item.webOnly || isWeb);
 }
@@ -974,8 +992,10 @@ function SettingsSidebar({
   const enableBuiltInDaemonOption = useEnableBuiltInDaemonOption();
   const isDesktopApp = isElectronRuntime();
   const hardwareKeyboardPresent = useHardwareKeyboardPresent();
+  // THOR(pad-bindings): pass Thor dual-mode state so gamepad entry stays hidden in single-screen mode.
+  const isDualActive = useIsThorDualActive();
   const items = SIDEBAR_SECTION_ITEMS.filter((item) =>
-    isSectionAvailable(item, isDesktopApp, hardwareKeyboardPresent),
+    isSectionAvailable(item, isDesktopApp, hardwareKeyboardPresent, isDualActive),
   );
   const insets = useSafeAreaInsets();
   const isDesktop = layout === "desktop";
@@ -1121,6 +1141,8 @@ export default function SettingsScreen({ view }: SettingsScreenProps) {
   const [playbackTestResult, setPlaybackTestResult] = useState<string | null>(null);
   const isDesktopApp = isElectronRuntime();
   const hardwareKeyboardPresent = useHardwareKeyboardPresent();
+  // THOR(pad-bindings): read Thor dual-mode state to gate and focus-scope the gamepad page.
+  const isDualActive = useIsThorDualActive();
   const appVersion = resolveAppVersion();
   const appVersionText = formatVersionWithPrefix(appVersion);
   const isCompactLayout = useIsCompactFormFactor();
@@ -1311,7 +1333,9 @@ export default function SettingsScreen({ view }: SettingsScreenProps) {
     }
     if (view.kind === "section") {
       const item = SIDEBAR_SECTION_ITEMS.find((candidate) => candidate.id === view.section);
-      if (!item || !isSectionAvailable(item, isDesktopApp, hardwareKeyboardPresent)) return null;
+      // THOR(pad-bindings): disallow dual-mode sections when Thor dual-screen mode is inactive.
+      if (!item || !isSectionAvailable(item, isDesktopApp, hardwareKeyboardPresent, isDualActive))
+        return null;
       switch (view.section) {
         case "general":
           return (
@@ -1345,6 +1369,9 @@ export default function SettingsScreen({ view }: SettingsScreenProps) {
     return null;
   })();
 
+  // THOR(pad-bindings): attach focus scope, ring layer, and scroll reveal only on the dual-mode gamepad page.
+  const isGamepadSection = isDualActive && view.kind === "section" && view.section === "gamepad";
+
   if (settingsLoading) {
     return (
       <View style={styles.loadingContainer}>
@@ -1377,9 +1404,12 @@ export default function SettingsScreen({ view }: SettingsScreenProps) {
   if (isCompactLayout) {
     return (
       <View style={styles.container}>
-        <PageLayout title={detailTitle} onBack={handleBackFromDetail}>
-          {content}
-        </PageLayout>
+        {/* THOR(pad-bindings): scope D-pad focus and ring layer when compact Settings shows the gamepad page. */}
+        <ThorSettingsGamepadFocus active={isGamepadSection}>
+          <PageLayout title={detailTitle} onBack={handleBackFromDetail}>
+            {content}
+          </PageLayout>
+        </ThorSettingsGamepadFocus>
       </View>
     );
   }
@@ -1404,13 +1434,16 @@ export default function SettingsScreen({ view }: SettingsScreenProps) {
         </WindowChromeRegion>
         <WindowChromeRegion corners="top-right">
           <View style={desktopStyles.contentPane} testID="settings-detail-pane">
-            <PageLayout
-              title={detailTitle}
-              titleTestID="settings-detail-header-title"
-              testID="settings-detail-scroll-body"
-            >
-              {content}
-            </PageLayout>
+            {/* THOR(pad-bindings): scope D-pad focus and ring layer when desktop Settings shows the gamepad page. */}
+            <ThorSettingsGamepadFocus active={isGamepadSection}>
+              <PageLayout
+                title={detailTitle}
+                titleTestID="settings-detail-header-title"
+                testID="settings-detail-scroll-body"
+              >
+                {content}
+              </PageLayout>
+            </ThorSettingsGamepadFocus>
           </View>
         </WindowChromeRegion>
       </View>

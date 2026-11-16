@@ -9,11 +9,11 @@ import { thorFocus } from "../focus/focus-store";
 import { subscribeGamepadKey } from "../native";
 import { visibleWorkspaceStore } from "../shared/visible-workspace";
 import { applyThorKeyIntent } from "./apply-intent";
-import { createAHold } from "./a-long-press";
-import { resolveThorKeyIntent } from "./key-table";
+import { createPadKeyRouter } from "./pad-key-router";
+import { usePadBindingStore } from "./pad-binding-store";
+
 import { readTerminalTarget, readThorKeyContext } from "./press-context";
 import { terminalPassThroughMode } from "./terminal-pass-through-mode";
-import { createYHold } from "./y-long-press";
 import { openThorRowMenu } from "../console/row-menu";
 import {
   cancelSpeechSession,
@@ -24,6 +24,8 @@ import {
 import { runWithSpeechSource } from "../speech/speech-source";
 import { topTabHistory, type TopTabEntry } from "./top-tab-history";
 import { createThorKeyHandlers } from "./thor-key-handlers";
+
+export { beginPadCapture } from "./pad-key-router";
 
 /**
  * THOR(gamepad-keys): the one subscriber for gamepad presses (P2-13).
@@ -53,10 +55,13 @@ export function ThorKeyHost() {
     // one — a flick and a key that steps a bar reach the same handler.
     const handlers = createThorKeyHandlers(() => workspaceTargetsRef.current);
 
-    // THOR(speech) P2-16: the hold is push-to-talk. P2-33 moved it from X to Y, with the rest of
-    // what X meant. It is created with the subscriber, so a pressed Y cannot outlive the host that
-    // tracks it.
-    const pressHold = createYHold({
+    // THOR(pad-bindings): read settings at event time; capture and both holds share the native
+    // subscription's lifetime so opening settings cannot leave a pending action behind.
+    const router = createPadKeyRouter({
+      readBindings: () => usePadBindingStore.getState().bindings,
+      readHydrated: () => usePadBindingStore.getState().hydrated,
+      onIntent: (intent) => applyThorKeyIntent(intent, handlers),
+      openFocusedRowMenu: () => openThorRowMenu(thorFocus.getSnapshot().focusedId),
       speech: {
         start: () =>
           runWithSpeechSource("y", () =>
@@ -68,13 +73,6 @@ export function ThorKeyHost() {
       },
       readContext: readThorKeyContext,
     });
-    // THOR(ux-11 C): A's hold is the focused row's menu. Same lifetime, same reader: the row that
-    // answers is whichever one the cursor is on when the hold fires, not when the press went down.
-    const rowHold = createAHold({
-      openFocusedRowMenu: () => openThorRowMenu(thorFocus.getSnapshot().focusedId),
-      readContext: readThorKeyContext,
-    });
-
     // THOR(p2-30): a held hat direction repeats as a fresh DOWN with `repeatCount` 0 — native
     // makes the repeat itself, so the platform's count says nothing about it. The line that says
     // something new is the one that differs from the one before it; a press after a release is a
@@ -89,24 +87,10 @@ export function ThorKeyHost() {
         lastKeyLog = line;
         dualLog(line);
       }
-      // THOR(speech) P2-16: a held Y talks into the lower screen's input, a tap stays the table's
-      // focus-input. The hold owns the press from its first repeat onwards, so the editor never gets
-      // focused by a press that ends up talking.
-      const decision = pressHold.handle(event);
-      if (decision.kind === "consume") return;
-      // THOR(ux-11 C): a held A opens the menu of the row the cursor is on; a tap is still the
-      // table's `focus-activate`. Both detectors pass every key that is not theirs.
-      const rowDecision = rowHold.handle(event);
-      if (rowDecision.kind === "consume") return;
-      const isTap = decision.kind === "tap" || rowDecision.kind === "tap";
-      const keyEvent = isTap ? { ...event, action: "down" as const, repeatCount: 0 } : event;
-      const intent = resolveThorKeyIntent({ ...keyEvent, ...readThorKeyContext() });
-      if (!intent) return;
-      applyThorKeyIntent(intent, handlers);
+      router.handle(event);
     });
     return () => {
-      pressHold.dispose();
-      rowHold.dispose();
+      router.dispose();
       unsubscribe();
     };
   }, []);

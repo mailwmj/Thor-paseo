@@ -14,6 +14,13 @@ import type {
 } from "@/terminal/runtime/terminal-surface-input";
 import { nextConsoleTabId, type ConsoleTabId } from "../console/console-tab-store";
 import type { ThorFocusGroup } from "../focus/focus-store";
+import {
+  DEFAULT_PAD_BINDINGS,
+  logicalKeyFor,
+  padActionAt,
+  type PadBindings,
+  type PadActionId,
+} from "./pad-bindings";
 
 /**
  * The keys this table has an opinion on: P2-13's navigation keys, the cross and L3 the terminal
@@ -205,11 +212,12 @@ function reminderIntent(delta: 1 | -1, press: ThorKeyPress): ThorKeyIntent {
  * easier to reach and browsing who else is waiting is navigation, not consent — it neither allows
  * nor denies anything.
  */
-function approvalIntent(key: ThorKeyId, press: ThorKeyPress): ThorKeyIntent {
+function approvalIntent(key: ThorKeyId, press: ThorKeyPress, bindings: PadBindings): ThorKeyIntent {
   if (key === "a") return { kind: "approval-allow" };
   if (key === "b") return { kind: "approval-deny" };
-  if (key === "l1") return reminderIntent(-1, press);
-  if (key === "r1") return reminderIntent(1, press);
+  const action = padActionAt(bindings, key, "press");
+  if (action === "reminder-previous") return reminderIntent(-1, press);
+  if (action === "reminder-next") return reminderIntent(1, press);
   return NONE;
 }
 
@@ -237,16 +245,11 @@ function backIntent(press: ThorKeyPress): ThorKeyIntent {
 }
 
 /** Every key's job on a free lower screen. A only acts when the cursor is on something. */
-const FREE_SCREEN_INTENTS: Record<
-  Exclude<ThorKeyId, ThorDpadKeyId>,
-  (press: ThorKeyPress) => ThorKeyIntent
-> = {
-  a: (press) => (press.focusVisible ? { kind: "focus-activate" } : NONE),
-  b: backIntent,
+const FREE_SCREEN_INTENTS: Record<PadActionId, (press: ThorKeyPress) => ThorKeyIntent> = {
   // P2-33: X is "send this to the upper screen". A row with the action of its own goes first — it
   // is what the cursor is on — and the conversation page's agent second. Anything else has nothing
   // to send, and the press is consumed doing nothing rather than falling through to the system.
-  x: (press) => {
+  "send-to-top": (press) => {
     if (press.focusVisible && press.focusOpenOnTop) {
       return { kind: "send-to-top", source: "focused-row" };
     }
@@ -254,20 +257,21 @@ const FREE_SCREEN_INTENTS: Record<
     return NONE;
   },
   // P2-33: Y focuses the lower composer, and a held Y talks (`y-long-press.ts`).
-  y: () => ({ kind: "focus-input" }),
+  "focus-input": () => ({ kind: "focus-input" }),
+  "push-to-talk": () => NONE,
   // THOR(p2-34b): shoulder buttons are easier to reach than triggers, so pending-conversation
   // navigation moved from L2/R2 to L1/R1 and workspace switching moved to L2/R2. Nothing to handle
   // still means nothing to step to.
-  l1: (press) => reminderIntent(-1, press),
-  r1: (press) => reminderIntent(1, press),
-  l2: () => ({ kind: "workspace", delta: -1 }),
-  r2: () => ({ kind: "workspace", delta: 1 }),
+  "reminder-previous": (press) => reminderIntent(-1, press),
+  "reminder-next": (press) => reminderIntent(1, press),
+  "workspace-previous": () => ({ kind: "workspace", delta: -1 }),
+  "workspace-next": () => ({ kind: "workspace", delta: 1 }),
   // L3 has one job, and it needs a terminal: everywhere else the press is consumed doing nothing.
-  l3: () => NONE,
+  "toggle-terminal-pass-through": () => NONE,
   // P2-33: R3 is the way back to the input page from wherever the lower screen is.
-  r3: () => ({ kind: "bottom-tab", tab: "input" }),
-  select: () => ({ kind: "previous-top-tab" }),
-  start: () => ({ kind: "new-agent" }),
+  "bottom-tab-input": () => ({ kind: "bottom-tab", tab: "input" }),
+  "previous-top-tab": () => ({ kind: "previous-top-tab" }),
+  "new-agent": () => ({ kind: "new-agent" }),
 };
 
 const DPAD_KEY_IDS = new Set<ThorKeyId>(["dpad-up", "dpad-down", "dpad-left", "dpad-right"]);
@@ -288,7 +292,7 @@ const DPAD_DIRECTION: Record<ThorDpadKeyId, ThorFocusDirection> = {
  * the cursor inside the card, A presses whatever it is on, and B keeps the layer's own meaning —
  * deny on an approval card, close on a sheet. This is the branch T-04 left as `none`.
  */
-function trappedIntent(key: ThorKeyId, press: ThorKeyPress): ThorKeyIntent {
+function trappedIntent(key: ThorKeyId, press: ThorKeyPress, bindings: PadBindings): ThorKeyIntent {
   if (isDpadKeyId(key)) {
     if (press.keyboardVisible) return NONE;
     return { kind: "focus-move", direction: DPAD_DIRECTION[key] };
@@ -299,7 +303,7 @@ function trappedIntent(key: ThorKeyId, press: ThorKeyPress): ThorKeyIntent {
     if (press.focusVisible) return { kind: "focus-activate" };
     return press.approvalVisible ? { kind: "approval-allow" } : NONE;
   }
-  if (press.approvalVisible) return approvalIntent(key, press);
+  if (press.approvalVisible) return approvalIntent(key, press, bindings);
   return overlayIntent(key, press);
 }
 
@@ -309,7 +313,11 @@ function trappedIntent(key: ThorKeyId, press: ThorKeyPress): ThorKeyIntent {
  * a future row-specific horizontal action can own those keys. Conversations, cards, sheets and the
  * terminal pass-through are handled above this function.
  */
-function freeScreenIntent(key: ThorKeyId, press: ThorKeyPress): ThorKeyIntent | null {
+function freeScreenIntent(
+  key: ThorKeyId,
+  press: ThorKeyPress,
+  bindings: PadBindings,
+): ThorKeyIntent | null {
   if (isDpadKeyId(key)) {
     if (press.keyboardVisible) return null;
     const horizontal = key === "dpad-left" || key === "dpad-right";
@@ -331,7 +339,10 @@ function freeScreenIntent(key: ThorKeyId, press: ThorKeyPress): ThorKeyIntent | 
     }
     return { kind: "focus-move", direction: DPAD_DIRECTION[key] };
   }
-  return FREE_SCREEN_INTENTS[key](press);
+  if (key === "a") return press.focusVisible ? { kind: "focus-activate" } : NONE;
+  if (key === "b") return backIntent(press);
+  const action = padActionAt(bindings, key, "press");
+  return action === null ? NONE : FREE_SCREEN_INTENTS[action](press);
 }
 
 /**
@@ -379,13 +390,16 @@ function terminalIntent(
   key: ThorKeyId,
   press: ThorKeyPress,
   target: TerminalSurfaceTarget,
+  bindings: PadBindings,
 ): ThorKeyIntent | null {
-  if (key === "l3") return { kind: "toggle-terminal-pass-through" };
+  if (padActionAt(bindings, key, "press") === "toggle-terminal-pass-through") {
+    return { kind: "toggle-terminal-pass-through" };
+  }
   if (press.terminalPassThrough) {
     const input = terminalInputFor(key);
     if (input) return { kind: "terminal-key", target, input };
   }
-  return freeScreenIntent(key, press);
+  return freeScreenIntent(key, press, bindings);
 }
 
 /**
@@ -448,15 +462,19 @@ export function canStepLowerTab(context: ThorKeyContext): boolean {
  * pass-through, then the free screen. A key this table does not hold returns `null` and is left
  * alone.
  */
-export function resolveThorKeyIntent(press: ThorKeyPress): ThorKeyIntent | null {
-  const key = findThorKeyId(press.keyName);
-  if (!key) return null;
+export function resolveThorKeyIntent(
+  press: ThorKeyPress,
+  bindings: PadBindings = DEFAULT_PAD_BINDINGS,
+): ThorKeyIntent | null {
+  const physicalKey = findThorKeyId(press.keyName);
+  if (!physicalKey) return null;
+  const key = logicalKeyFor(bindings, physicalKey);
   // One press is one action: UP is the tail of a DOWN already acted on, and a repeat is the same
   // press held down.
   if (press.action !== "down" || press.repeatCount > 0) return NONE;
-  if (press.focusTrapActive) return trappedIntent(key, press);
-  if (press.approvalVisible) return approvalIntent(key, press);
+  if (press.focusTrapActive) return trappedIntent(key, press, bindings);
+  if (press.approvalVisible) return approvalIntent(key, press, bindings);
   if (press.overlayVisible) return overlayIntent(key, press);
-  if (press.terminal) return terminalIntent(key, press, press.terminal);
-  return freeScreenIntent(key, press);
+  if (press.terminal) return terminalIntent(key, press, press.terminal, bindings);
+  return freeScreenIntent(key, press, bindings);
 }

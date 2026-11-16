@@ -81,6 +81,8 @@
 
 路由：原生 `GamepadKeyRouter.kt` / `GamepadKeys.kt` / `GamepadStick.kt` / `GamepadHat.kt` → JS `keys/key-table.ts`（`THOR_KEY_TABLE`、各 `*Intent`）→ `keys/apply-intent.ts`。两个窗口的键都进同一路由。
 
+### 默认键位
+
 | 键         | 作用                                                                               |
 | ---------- | ---------------------------------------------------------------------------------- |
 | L1 / R1    | 上 / 下一个需要处理的 agent 对话（与 `selectConsoleReminders()` 同序，空则无动作） |
@@ -103,6 +105,26 @@
 - **右摇杆与焦点**：焦点永远不离开屏幕。滚动时焦点环不隐藏；当前停止点要离开视口时，焦点移到离开那一侧第一个完整可见的停止点；视口内没有停止点时隐藏焦点环，A 不做任何事。摇杆停下后 ↑/↓ 从高亮行继续。
 - **摇杆规则**：两根摇杆分开发布（原生带 `stick: "left" | "right"`，左 `AXIS_X/Y`，右 `AXIS_Z/RZ`）。拨动阈值集中在一处常量，横向 ≥ 2 倍纵向才算拨动，回到死区才能再拨，滚动中不认拨动。扳机只认 `repeatCount === 0`。HAT 与真 DPAD 键按 `deviceId` 去重。
 - **列表内 ←/→**（P2-41）：焦点在下屏列表内容里时，十字键 ←/→ 也切换下屏标签。已访问的标签页保持挂载，隐藏页不注册焦点、不挂滚动接管。
+
+### 键位设置与规则
+
+键位模型与持久化位于 `keys/pad-bindings.ts`、`keys/pad-binding-store.ts`，设置界面位于双屏模式 `设置 → 手柄`（仅双屏模式显示）。按键提示组件（`shared/key-hint.tsx`）与按住说话浮层的松开提示读取当前物理键位实时渲染。
+
+- **支持修改**：
+  - **A/B 交换（`swapAB`）**：整体互换物理 A 与物理 B 的逻辑身份。
+  - **普通动作键位重绑**：`send-to-top`、`focus-input`、`push-to-talk`、`reminder-previous`、`reminder-next`、`workspace-previous`、`workspace-next`、`previous-top-tab`、`new-agent`、`bottom-tab-input`、`toggle-terminal-pass-through` 共 11 个动作，可绑到可分配键（`x`、`y`、`l1`、`r1`、`l2`、`r2`、`l3`、`r3`、`select`、`start`）；设置页按 A 进入捕获（5 秒超时或按 B 取消），支持单行恢复默认与底部“全部恢复默认”。
+- **固定不可改**：
+  - **A / B / 十字键**：不可分配为动作目标；A/B 仅受 `swapAB` 开关互换逻辑身份，十字键固定负责焦点与列表内切标签。
+  - **触发手势与动作集合**：仅 `push-to-talk` 固定为 `hold`（按住）手势，其余 10 个动作固定为 `press`（短按）手势；不新增动作，不开放长按时长与摇杆数值参数。
+  - **左右摇杆与特殊场景固定键**：左右摇杆轴与拨动行为固定；弹层在场时固定仅 B 生效（先收键盘再关弹层）；终端直通中 X=`Tab`、Y=`Ctrl+C`、A=`Enter`、B=`Esc`、十字键=方向键保持固定（A/B 随 `swapAB` 互换）。
+- **规则 1–7**：
+  1. **冲突处理**：同一（物理键，手势）组合只能绑定一个动作。新绑定占用其他动作的键位时，两者互换；若发起重绑的动作原为未绑定，则被占用者变为未绑定。
+  2. **`toggle-terminal-pass-through` 约束**：必须始终有绑定，且只能绑在终端直通中没有终端含义的键（`l1`、`r1`、`l2`、`r2`、`l3`、`r3`、`select`、`start`）。任何使其未绑定或移至 `x`、`y`（包括通过互换间接触发）的操作均拒绝，行内抖动提示（不弹框）。
+  3. **A / B / 十字键与 `swapAB`**：A、B、十字键不可分配。`swapAB=true` 时，物理 A 与物理 B 的逻辑身份整体互换：确认/返回链、审批允许/拒绝、A 长按行 ⋮ 菜单及终端 Enter/Esc 同步互换。
+  4. **按住说话（`push-to-talk`）**：若某个物理键绑有 `hold` 动作，则该键的 `press` 动作改为松手时（350ms 内）触发；没有 `hold` 绑定的物理键按下即触发 `press`。浮层、焦点陷阱或终端直通状态下不触发说话。
+  5. **审批卡在场**：只有 `reminder-previous` 与 `reminder-next` 当前绑定的物理键可用于切换待处理对话（默认对应 L1 / R1），A 允许、B 拒绝（随 `swapAB`）。如果该键同时绑定了按住说话（`push-to-talk`），按提醒处理：按下立即触发提醒且不启动说话；其他键保持现状，默认 Y 在审批卡在场时仍可按住说话（规则 4 的审批例外）。
+  6. **终端直通**：X/Y 仍发 `Tab` 与 `Ctrl+C`，A/B 与十字键仍是终端控制键；其余可配置键按绑定执行普通动作。
+  7. **本机持久化**：通过 zustand `persist` + `createValidatedPersistStorage` + zod 存于本机 `thor-pad-bindings`（不按主机区分）；持久化校验失败时回退为默认键位；hydrate 完成前不响应手柄。
 
 ## 6. 语音（Ling）
 
