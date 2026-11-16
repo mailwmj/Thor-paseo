@@ -12,6 +12,7 @@
  * still acts on the way down instead of waiting for the hand to come up.
  */
 import type { GamepadKeyEvent } from "../native-contract";
+import { clearActiveTalkKey, setActiveTalkKey } from "./active-talk-key";
 import { findThorKeyId, type ThorKeyContext, type ThorKeyId } from "./key-table";
 import {
   DEFAULT_PAD_BINDINGS,
@@ -102,6 +103,7 @@ export function createYHold({
 }: Options): YHold {
   let held: HeldSpeechPress | null = null;
   let cancelTimer: (() => void) | null = null;
+  const talkKeyOwner = {};
 
   function clearHold(): void {
     cancelTimer?.();
@@ -120,6 +122,7 @@ export function createYHold({
       return;
     }
     held.phase = "talking";
+    setActiveTalkKey(held.physicalKey, talkKeyOwner);
     speech.confirm();
   }
 
@@ -133,6 +136,7 @@ export function createYHold({
         clearHold();
         held = null;
         if (owned.phase === "talking") {
+          clearActiveTalkKey(talkKeyOwner);
           speech.stop();
           return { kind: "consume" };
         }
@@ -154,6 +158,7 @@ export function createYHold({
     },
     dispose() {
       clearHold();
+      clearActiveTalkKey(talkKeyOwner);
       if (held?.phase === "provisional") speech.cancel();
       if (held?.phase === "talking") speech.stop();
       held = null;

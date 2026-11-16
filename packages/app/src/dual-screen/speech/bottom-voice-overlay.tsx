@@ -30,6 +30,8 @@ import { useTranslation } from "react-i18next";
 import { CircleAlert, Mic } from "lucide-react-native";
 import { ICON_SIZE, ICON_STROKE_WIDTH, type Theme } from "@/styles/theme";
 import { BOTTOM_SURFACE_PORTAL_HOST } from "@/components/ui/floating-panel-portal";
+import { getActiveTalkKey, subscribeActiveTalkKey } from "../keys/active-talk-key";
+import type { ThorKeyId } from "../keys/key-table";
 import { physicalKeyForAction } from "../keys/pad-bindings";
 import { usePadBindings } from "../keys/pad-binding-store";
 import { formatPadKeyLabel } from "../shared/pad-key-label";
@@ -115,6 +117,19 @@ function useBottomVoiceUpperAreaHeight(): number | null {
   );
 }
 
+function useActiveTalkKeyValue(): ThorKeyId | null {
+  return useSyncExternalStore(subscribeActiveTalkKey, getActiveTalkKey, getActiveTalkKey);
+}
+
+function usePushToTalkKeyLabel(phase: SpeechOverlayState["phase"]): string {
+  const bindings = usePadBindings();
+  const activeTalkKey = useActiveTalkKeyValue();
+  const isRecordingPhase = phase === "provisional" || phase === "listening";
+  const resolvedKey =
+    (isRecordingPhase ? activeTalkKey : null) ?? physicalKeyForAction(bindings, "push-to-talk");
+  return useMemo(() => formatPadKeyLabel(resolvedKey), [resolvedKey]);
+}
+
 const IDLE_DISPLAY_STATE: SpeechOverlayState = {
   phase: "idle",
   cardVisible: false,
@@ -127,15 +142,11 @@ const IDLE_DISPLAY_STATE: SpeechOverlayState = {
 export function BottomVoiceOverlay() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const bindings = usePadBindings();
-  const pushToTalkKey = useMemo(
-    () => formatPadKeyLabel(physicalKeyForAction(bindings, "push-to-talk")),
-    [bindings],
-  );
+  const rawState = useSpeechVisualState();
+  const pushToTalkKey = usePushToTalkKeyLabel(rawState.phase);
   const hintParams = useMemo(() => ({ key: pushToTalkKey }), [pushToTalkKey]);
   const { width: windowWidth } = useWindowDimensions();
   const upperAreaHeight = useBottomVoiceUpperAreaHeight();
-  const rawState = useSpeechVisualState();
   const liveLevelSV = useSharedValue(getSpeechOverlayState().level);
 
   const initialShowing = rawState.cardVisible && rawState.phase !== "idle";
