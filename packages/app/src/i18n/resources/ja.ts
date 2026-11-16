@@ -2841,6 +2841,26 @@ export const ja: TranslationResources = {
           "テキストフィールドまたはターミナルにフォーカスがない場合に利用できます。",
       },
     },
+    gamepad: {
+      title: "ゲームパッド",
+      swapAB: "A/B を入れ替え",
+      capturing: "ボタンを押してください...",
+      resetAction: "{{action}}をデフォルトに戻す",
+      resetAll: "すべてデフォルトに戻す",
+      actions: {
+        "send-to-top": "上画面に送る",
+        "focus-input": "入力欄にフォーカス",
+        "push-to-talk": "長押しで音声入力",
+        "reminder-previous": "前の保留中の会話",
+        "reminder-next": "次の保留中の会話",
+        "workspace-previous": "前のワークスペース",
+        "workspace-next": "次のワークスペース",
+        "previous-top-tab": "上画面の前のタブ",
+        "new-agent": "新規 agent",
+        "bottom-tab-input": "入力タブに戻る",
+        "toggle-terminal-pass-through": "ターミナルパススルーを切り替え",
+      },
+    },
     integrations: {
       title: "連携",
       docs: {

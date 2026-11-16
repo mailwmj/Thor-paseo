@@ -2941,6 +2941,26 @@ export const en = {
         showKeyboardShortcuts: "Available when focus is not in a text field or terminal.",
       },
     },
+    gamepad: {
+      title: "Gamepad",
+      swapAB: "Swap A/B",
+      capturing: "Press key...",
+      resetAction: "Reset {{action}} to default",
+      resetAll: "Reset all to default",
+      actions: {
+        "send-to-top": "Send to top screen",
+        "focus-input": "Focus input",
+        "push-to-talk": "Push to talk",
+        "reminder-previous": "Previous pending conversation",
+        "reminder-next": "Next pending conversation",
+        "workspace-previous": "Previous workspace",
+        "workspace-next": "Next workspace",
+        "previous-top-tab": "Previous top tab",
+        "new-agent": "New agent",
+        "bottom-tab-input": "Back to Input tab",
+        "toggle-terminal-pass-through": "Toggle terminal pass-through",
+      },
+    },
     integrations: {
       title: "Integrations",
       docs: {

@@ -2861,6 +2861,26 @@ export const ru: TranslationResources = {
         showKeyboardShortcuts: "Доступно, когда фокус находится не в текстовом поле или терминале.",
       },
     },
+    gamepad: {
+      title: "Геймпад",
+      swapAB: "Поменять A и B",
+      capturing: "Нажмите кнопку...",
+      resetAction: "Сбросить «{{action}}»",
+      resetAll: "Сбросить всё",
+      actions: {
+        "send-to-top": "Отправить на верхний экран",
+        "focus-input": "Фокус на поле ввода",
+        "push-to-talk": "Говорить при удержании",
+        "reminder-previous": "Предыдущий ожидающий чат",
+        "reminder-next": "Следующий ожидающий чат",
+        "workspace-previous": "Предыдущее рабочее пространство",
+        "workspace-next": "Следующее рабочее пространство",
+        "previous-top-tab": "Предыдущая верхняя вкладка",
+        "new-agent": "Новый агент",
+        "bottom-tab-input": "На вкладку ввода",
+        "toggle-terminal-pass-through": "Переключить сквозной ввод в терминал",
+      },
+    },
     integrations: {
       title: "Интеграции",
       docs: {

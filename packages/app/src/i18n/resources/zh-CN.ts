@@ -2785,6 +2785,26 @@ export const zhCN: TranslationResources = {
         showKeyboardShortcuts: "焦点不在文本输入框或终端内时可用。",
       },
     },
+    gamepad: {
+      title: "手柄",
+      swapAB: "交换 A/B",
+      capturing: "请按键...",
+      resetAction: "将{{action}}恢复默认",
+      resetAll: "全部恢复默认",
+      actions: {
+        "send-to-top": "送到上屏",
+        "focus-input": "聚焦输入框",
+        "push-to-talk": "按住说话",
+        "reminder-previous": "上一个待处理对话",
+        "reminder-next": "下一个待处理对话",
+        "workspace-previous": "上一个 workspace",
+        "workspace-next": "下一个 workspace",
+        "previous-top-tab": "上屏切回上一个标签",
+        "new-agent": "新建 agent",
+        "bottom-tab-input": "下屏回到输入页",
+        "toggle-terminal-pass-through": "切换终端直通",
+      },
+    },
     integrations: {
       title: "集成",
       docs: {

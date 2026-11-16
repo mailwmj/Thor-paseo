@@ -2877,6 +2877,26 @@ export const fr: TranslationResources = {
           "Disponible quand le focus n’est ni dans un champ de texte ni dans un terminal.",
       },
     },
+    gamepad: {
+      title: "Manette",
+      swapAB: "Inverser A/B",
+      capturing: "Appuyez sur une touche...",
+      resetAction: "Réinitialiser {{action}}",
+      resetAll: "Tout réinitialiser",
+      actions: {
+        "send-to-top": "Envoyer vers l'écran supérieur",
+        "focus-input": "Activer le champ de saisie",
+        "push-to-talk": "Appuyer pour parler",
+        "reminder-previous": "Conversation en attente précédente",
+        "reminder-next": "Conversation en attente suivante",
+        "workspace-previous": "Espace de travail précédent",
+        "workspace-next": "Espace de travail suivant",
+        "previous-top-tab": "Onglet supérieur précédent",
+        "new-agent": "Nouvel agent",
+        "bottom-tab-input": "Retour à l'onglet Saisie",
+        "toggle-terminal-pass-through": "Basculer la transmission au terminal",
+      },
+    },
     integrations: {
       title: "Intégrations",
       docs: {

@@ -2829,6 +2829,26 @@ export const ko: TranslationResources = {
         showKeyboardShortcuts: "포커스가 텍스트 필드나 터미널에 있지 않을 때 사용할 수 있습니다.",
       },
     },
+    gamepad: {
+      title: "게임패드",
+      swapAB: "A/B 바꾸기",
+      capturing: "버튼을 누르세요...",
+      resetAction: "{{action}} 기본값으로 복원",
+      resetAll: "모두 기본값으로 복원",
+      actions: {
+        "send-to-top": "상단 화면으로 보내기",
+        "focus-input": "입력창 포커스",
+        "push-to-talk": "눌러서 말하기",
+        "reminder-previous": "이전 대기 중인 대화",
+        "reminder-next": "다음 대기 중인 대화",
+        "workspace-previous": "이전 워크스페이스",
+        "workspace-next": "다음 워크스페이스",
+        "previous-top-tab": "상단 이전 탭",
+        "new-agent": "새 에이전트",
+        "bottom-tab-input": "입력 탭으로 이동",
+        "toggle-terminal-pass-through": "터미널 패스스루 전환",
+      },
+    },
     integrations: {
       title: "통합",
       docs: {

@@ -2855,6 +2855,26 @@ export const ptBR: TranslationResources = {
           "Disponível quando o foco não está em um campo de texto ou terminal.",
       },
     },
+    gamepad: {
+      title: "Controle",
+      swapAB: "Inverter A/B",
+      capturing: "Pressione um botão...",
+      resetAction: "Restaurar {{action}} para o padrão",
+      resetAll: "Restaurar tudo para o padrão",
+      actions: {
+        "send-to-top": "Enviar para a tela superior",
+        "focus-input": "Focar entrada",
+        "push-to-talk": "Segurar para falar",
+        "reminder-previous": "Conversa pendente anterior",
+        "reminder-next": "Próxima conversa pendente",
+        "workspace-previous": "Workspace anterior",
+        "workspace-next": "Próximo workspace",
+        "previous-top-tab": "Aba superior anterior",
+        "new-agent": "Novo agent",
+        "bottom-tab-input": "Voltar para a aba Entrada",
+        "toggle-terminal-pass-through": "Alternar passagem do terminal",
+      },
+    },
     integrations: {
       title: "Integrações",
       docs: {

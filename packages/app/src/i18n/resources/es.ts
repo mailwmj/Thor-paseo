@@ -2874,6 +2874,26 @@ export const es: TranslationResources = {
         showKeyboardShortcuts: "Disponible cuando el foco no está en un campo de texto o terminal.",
       },
     },
+    gamepad: {
+      title: "Mando",
+      swapAB: "Intercambiar A/B",
+      capturing: "Pulsa un botón...",
+      resetAction: "Restablecer {{action}}",
+      resetAll: "Restablecer todo",
+      actions: {
+        "send-to-top": "Enviar a la pantalla superior",
+        "focus-input": "Enfocar entrada",
+        "push-to-talk": "Pulsar para hablar",
+        "reminder-previous": "Conversación pendiente anterior",
+        "reminder-next": "Siguiente conversación pendiente",
+        "workspace-previous": "Espacio de trabajo anterior",
+        "workspace-next": "Siguiente espacio de trabajo",
+        "previous-top-tab": "Pestaña superior anterior",
+        "new-agent": "Nuevo agente",
+        "bottom-tab-input": "Volver a la pestaña Entrada",
+        "toggle-terminal-pass-through": "Alternar paso directo de terminal",
+      },
+    },
     integrations: {
       title: "Integraciones",
       docs: {

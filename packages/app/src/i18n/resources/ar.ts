@@ -2851,6 +2851,26 @@ export const ar: TranslationResources = {
         showKeyboardShortcuts: "متاح عندما لا يكون التركيز في حقل نص أو محطة طرفية.",
       },
     },
+    gamepad: {
+      title: "ذراع التحكم",
+      swapAB: "تبديل A/B",
+      capturing: "اضغط زرًا...",
+      resetAction: "إعادة تعيين {{action}} إلى الافتراضي",
+      resetAll: "استعادة الإعدادات الافتراضية",
+      actions: {
+        "send-to-top": "إرسال إلى الشاشة العلوية",
+        "focus-input": "التركيز على حقل الإدخال",
+        "push-to-talk": "اضغط للتحدث",
+        "reminder-previous": "المحادثة المعلقة السابقة",
+        "reminder-next": "المحادثة المعلقة التالية",
+        "workspace-previous": "مساحة العمل السابقة",
+        "workspace-next": "مساحة العمل التالية",
+        "previous-top-tab": "علامة التبويب العلوية السابقة",
+        "new-agent": "وكيل جديد",
+        "bottom-tab-input": "العودة إلى تبويب الإدخال",
+        "toggle-terminal-pass-through": "تبديل تمرير الطرفية",
+      },
+    },
     integrations: {
       title: "التكامل",
       docs: {
