@@ -14,6 +14,7 @@
 import type { GamepadKeyEvent } from "../native-contract";
 import { ROW_MENU_HOLD_MS } from "../console/row-menu";
 import { findThorKeyId, type ThorKeyContext } from "./key-table";
+import { DEFAULT_PAD_BINDINGS, logicalKeyFor, type PadBindings } from "./pad-bindings";
 
 /** What the key host does with one event. */
 export type AHoldDecision =
@@ -31,6 +32,7 @@ export interface AHold {
 }
 
 interface Options {
+  readBindings?: () => PadBindings;
   /** Opens the focused row's menu; `false` leaves the press a tap. */
   openFocusedRowMenu: () => boolean;
   /** Read when the hold fires, never at press time: the screen can change under a held key. */
@@ -65,7 +67,12 @@ function blocksRowMenuHold(context: ThorKeyContext): boolean {
   );
 }
 
+function defaultBindings(): PadBindings {
+  return DEFAULT_PAD_BINDINGS;
+}
+
 export function createAHold({
+  readBindings = defaultBindings,
   openFocusedRowMenu,
   readContext,
   schedule = defaultSchedule,
@@ -93,7 +100,10 @@ export function createAHold({
 
   return {
     handle(event) {
-      if (findThorKeyId(event.keyName) !== "a") return { kind: "pass" };
+      const physicalKey = findThorKeyId(event.keyName);
+      if (physicalKey === null || logicalKeyFor(readBindings(), physicalKey) !== "a") {
+        return { kind: "pass" };
+      }
       if (event.repeatCount > 0) {
         // A repeat is the same press going on: the table already acted on its DOWN, so it is only
         // ours once the hold has taken the press.

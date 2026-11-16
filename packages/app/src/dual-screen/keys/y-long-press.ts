@@ -12,7 +12,8 @@
  * still acts on the way down instead of waiting for the hand to come up.
  */
 import type { GamepadKeyEvent } from "../native-contract";
-import { findThorKeyId, type ThorKeyContext } from "./key-table";
+import { findThorKeyId, type ThorKeyContext, type ThorKeyId } from "./key-table";
+import { DEFAULT_PAD_BINDINGS, physicalKeyForAction, type PadBindings } from "./pad-bindings";
 
 /** How long Y has to be held before the press is a hold and not a tap. */
 export const Y_HOLD_MS = 350;
@@ -45,6 +46,7 @@ export interface YHold {
 
 interface Options {
   speech: YHoldSpeech;
+  readBindings?: () => PadBindings;
   /** Read when the hold fires, never at press time: the screen can change under a held key. */
   readContext: () => ThorKeyContext;
   /** Timer seam for tests; a plain `setTimeout` by default. */
@@ -75,8 +77,18 @@ function blocksSpeechHold(context: ThorKeyContext): boolean {
   );
 }
 
-export function createYHold({ speech, readContext, schedule = defaultSchedule }: Options): YHold {
+function defaultBindings(): PadBindings {
+  return DEFAULT_PAD_BINDINGS;
+}
+
+export function createYHold({
+  speech,
+  readContext,
+  readBindings = defaultBindings,
+  schedule = defaultSchedule,
+}: Options): YHold {
   let phase: Phase = "idle";
+  let ownedKey: ThorKeyId | null = null;
   let cancelTimer: (() => void) | null = null;
 
   function clearHold(): void {
@@ -100,7 +112,15 @@ export function createYHold({ speech, readContext, schedule = defaultSchedule }:
 
   return {
     handle(event) {
-      if (findThorKeyId(event.keyName) !== "y") return { kind: "pass" };
+      const key = findThorKeyId(event.keyName);
+      // Bindings may change during a press; its release still belongs to the key that started it.
+      if (phase !== "idle") {
+        if (key !== ownedKey) return { kind: "pass" };
+      } else {
+        if (key === null || key !== physicalKeyForAction(readBindings(), "push-to-talk")) {
+          return { kind: "pass" };
+        }
+      }
       if (event.repeatCount > 0) return { kind: "consume" };
       if (event.action === "down") {
         // A conflicting card or popup owns Y: no capture starts, and the key table gets the press on
@@ -108,6 +128,7 @@ export function createYHold({ speech, readContext, schedule = defaultSchedule }:
         if (blocksSpeechHold(readContext())) return { kind: "pass" };
         // A second down without an up is the same press still going: arm once.
         if (phase === "idle") {
+          ownedKey = key;
           if (speech.start()) {
             phase = "provisional";
             cancelTimer = schedule(fire, Y_HOLD_MS);
@@ -140,6 +161,7 @@ export function createYHold({ speech, readContext, schedule = defaultSchedule }:
       if (phase === "provisional") speech.cancel();
       if (phase === "talking") speech.stop();
       phase = "idle";
+      ownedKey = null;
     },
   };
 }
