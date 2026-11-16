@@ -42,6 +42,15 @@ const focusTracker = vi.hoisted(() => {
 });
 
 const scrollTracker = vi.hoisted(() => ({
+  hasRef: false,
+  hasScrollProps: false,
+  getNativeScrollRef: null as
+    | (() => {
+        measureInWindow?: (
+          cb: (x: number, y: number, width: number, height: number) => void,
+        ) => void;
+      } | null)
+    | null,
   scrollProps: null as {
     onLayout?: (event: unknown) => void;
     onScroll?: (event: unknown) => void;
@@ -81,6 +90,9 @@ vi.mock("react-native", async (importOriginal) => {
     props: Record<string, unknown>,
     ref: React.Ref<unknown>,
   ) {
+    scrollTracker.hasRef = ref !== null && ref !== undefined;
+    scrollTracker.hasScrollProps =
+      "onLayout" in props || "onScroll" in props || "onContentSizeChange" in props;
     scrollTracker.scrollProps = {
       onLayout: props.onLayout as ((event: unknown) => void) | undefined,
       onScroll: props.onScroll as ((event: unknown) => void) | undefined,
@@ -88,12 +100,21 @@ vi.mock("react-native", async (importOriginal) => {
         | ((w: number, h: number) => void)
         | undefined,
     };
-    const innerRef = React.useRef<{ scrollTo?: (options: { y?: number }) => void } | null>(null);
+    const innerRef = React.useRef<{
+      scrollTo?: (options: { y?: number }) => void;
+      getNativeScrollRef?: () => {
+        measureInWindow?: (
+          cb: (x: number, y: number, width: number, height: number) => void,
+        ) => void;
+      } | null;
+    } | null>(null);
+    scrollTracker.getNativeScrollRef = () => innerRef.current?.getNativeScrollRef?.() ?? null;
     React.useImperativeHandle(ref, () => ({
       scrollTo: (options: { y?: number; animated?: boolean }) => {
         scrollTracker.scrollTo(options);
         innerRef.current?.scrollTo?.(options);
       },
+      getNativeScrollRef: () => innerRef.current?.getNativeScrollRef?.() ?? null,
     }));
     return React.createElement(
       RealScrollView as unknown as React.ComponentType<Record<string, unknown>>,
@@ -326,6 +347,8 @@ vi.mock("react-i18next", async (importOriginal) => ({
   }),
 }));
 
+import { Text } from "react-native";
+import { PageLayout } from "@/components/page-layout";
 import SettingsScreen from "@/screens/settings-screen";
 
 const GAMEPAD_VIEW = { kind: "section", section: "gamepad" } as const;
@@ -342,6 +365,9 @@ describe("GamepadPage (P2-42b)", () => {
     __setThorDualActiveForTest(true);
     focusTracker.reset();
     captureTracker.calls = [];
+    scrollTracker.hasRef = false;
+    scrollTracker.hasScrollProps = false;
+    scrollTracker.getNativeScrollRef = null;
     scrollTracker.scrollProps = null;
     scrollTracker.scrollTo.mockClear();
     usePadBindingStore.getState().resetAll();
@@ -581,11 +607,13 @@ describe("GamepadPage (P2-42b)", () => {
 
     // Real SettingsScreen → GamepadPage mounts its own focus ring layer without test wrappers.
     expect(screen.getByTestId("thor-focus-ring-layer")).toBeTruthy();
+    expect(screen.queryByTestId("page-layout-scroll-content")).toBeNull();
+    expect(scrollTracker.hasRef).toBe(true);
+    expect(scrollTracker.hasScrollProps).toBe(true);
 
-    const contentBox = screen.getByTestId("page-layout-scroll-content") as unknown as {
-      measureInWindow: (cb: (x: number, y: number, width: number, height: number) => void) => void;
-    };
-    contentBox.measureInWindow = (cb) => cb(0, 80, 320, 600);
+    const nativeScroll = scrollTracker.getNativeScrollRef?.();
+    expect(nativeScroll).toBeTruthy();
+    nativeScroll!.measureInWindow = (cb) => cb(0, 80, 320, 300);
 
     act(() => {
       scrollTracker.scrollProps?.onLayout?.({
@@ -640,6 +668,9 @@ describe("GamepadPage (P2-42b)", () => {
   it("does not mount Thor focus scope or scroll region outside dual mode or on other sections", () => {
     render(<SettingsScreen view={GENERAL_VIEW} />);
     expect(screen.queryByTestId("thor-focus-ring-layer")).toBeNull();
+    expect(scrollTracker.hasRef).toBe(false);
+    expect(scrollTracker.hasScrollProps).toBe(false);
+    expect(screen.queryByTestId("page-layout-scroll-content")).toBeNull();
     expect(scrollTracker.scrollProps?.onLayout).toBeUndefined();
     expect(thorFocus.hasTrap()).toBe(false);
     cleanup();
@@ -648,8 +679,27 @@ describe("GamepadPage (P2-42b)", () => {
     render(<SettingsScreen view={GAMEPAD_VIEW} />);
     expect(screen.queryByTestId("gamepad-settings")).toBeNull();
     expect(screen.queryByTestId("thor-focus-ring-layer")).toBeNull();
+    expect(scrollTracker.hasRef).toBe(false);
+    expect(scrollTracker.hasScrollProps).toBe(false);
+    expect(screen.queryByTestId("page-layout-scroll-content")).toBeNull();
     expect(scrollTracker.scrollProps?.onLayout).toBeUndefined();
     expect(thorFocus.hasTrap()).toBe(false);
+  });
+
+  it("leaves PageLayout without ref, scrollProps, or page-layout-scroll-content in non-dual mode", () => {
+    __setThorDualActiveForTest(false);
+    render(
+      <PageLayout title="General">
+        <Text>Body</Text>
+      </PageLayout>,
+    );
+
+    expect(scrollTracker.hasRef).toBe(false);
+    expect(scrollTracker.hasScrollProps).toBe(false);
+    expect(scrollTracker.scrollProps?.onLayout).toBeUndefined();
+    expect(scrollTracker.scrollProps?.onScroll).toBeUndefined();
+    expect(scrollTracker.scrollProps?.onContentSizeChange).toBeUndefined();
+    expect(screen.queryByTestId("page-layout-scroll-content")).toBeNull();
   });
 
   it("stops capture when the page loses focus without unmounting so subsequent R1 does not rebind", () => {
