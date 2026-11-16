@@ -45,6 +45,7 @@ import {
   PanelLeft,
   MessageSquare,
   ChevronRight,
+  // THOR(pad-bindings): icon for the dual-mode gamepad settings entry.
   Gamepad2,
 } from "lucide-react-native";
 import { DropdownTrigger } from "@/components/ui/dropdown-trigger";
@@ -247,6 +248,7 @@ function isSectionAvailable(
   item: SidebarSectionItem,
   isDesktopApp: boolean,
   hardwareKeyboardPresent: boolean,
+  // THOR(pad-bindings): gate dual-mode-only sections in single-screen mode.
   isDualActive: boolean,
 ): boolean {
   if (item.dualActiveOnly && !isDualActive) return false;
@@ -990,6 +992,7 @@ function SettingsSidebar({
   const enableBuiltInDaemonOption = useEnableBuiltInDaemonOption();
   const isDesktopApp = isElectronRuntime();
   const hardwareKeyboardPresent = useHardwareKeyboardPresent();
+  // THOR(pad-bindings): pass Thor dual-mode state so gamepad entry stays hidden in single-screen mode.
   const isDualActive = useIsThorDualActive();
   const items = SIDEBAR_SECTION_ITEMS.filter((item) =>
     isSectionAvailable(item, isDesktopApp, hardwareKeyboardPresent, isDualActive),
@@ -1138,6 +1141,7 @@ export default function SettingsScreen({ view }: SettingsScreenProps) {
   const [playbackTestResult, setPlaybackTestResult] = useState<string | null>(null);
   const isDesktopApp = isElectronRuntime();
   const hardwareKeyboardPresent = useHardwareKeyboardPresent();
+  // THOR(pad-bindings): read Thor dual-mode state to gate and focus-scope the gamepad page.
   const isDualActive = useIsThorDualActive();
   const appVersion = resolveAppVersion();
   const appVersionText = formatVersionWithPrefix(appVersion);
@@ -1329,6 +1333,7 @@ export default function SettingsScreen({ view }: SettingsScreenProps) {
     }
     if (view.kind === "section") {
       const item = SIDEBAR_SECTION_ITEMS.find((candidate) => candidate.id === view.section);
+      // THOR(pad-bindings): disallow dual-mode sections when Thor dual-screen mode is inactive.
       if (!item || !isSectionAvailable(item, isDesktopApp, hardwareKeyboardPresent, isDualActive))
         return null;
       switch (view.section) {
@@ -1399,6 +1404,7 @@ export default function SettingsScreen({ view }: SettingsScreenProps) {
   if (isCompactLayout) {
     return (
       <View style={styles.container}>
+        {/* THOR(pad-bindings): scope D-pad focus and ring layer when compact Settings shows the gamepad page. */}
         <ThorSettingsGamepadFocus active={isGamepadSection}>
           <PageLayout title={detailTitle} onBack={handleBackFromDetail}>
             {content}
@@ -1428,6 +1434,7 @@ export default function SettingsScreen({ view }: SettingsScreenProps) {
         </WindowChromeRegion>
         <WindowChromeRegion corners="top-right">
           <View style={desktopStyles.contentPane} testID="settings-detail-pane">
+            {/* THOR(pad-bindings): scope D-pad focus and ring layer when desktop Settings shows the gamepad page. */}
             <ThorSettingsGamepadFocus active={isGamepadSection}>
               <PageLayout
                 title={detailTitle}

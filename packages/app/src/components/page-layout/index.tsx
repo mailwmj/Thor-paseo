@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StyleSheet } from "react-native-unistyles";
 import { BackHeader } from "@/components/headers/back-header";
 import { MenuHeader } from "@/components/headers/menu-header";
+// THOR(pad-bindings): focus-scroll helpers allow dual-mode GamepadSettings to scroll focused rows into view.
 import {
   clampScrollOffset,
   revealOffset,
@@ -25,6 +26,7 @@ import { SPACING } from "@/styles/theme";
 
 const PageScrollView = Platform.OS === "android" ? KeyboardAwareScrollView : ScrollView;
 
+// THOR(pad-bindings): handle for driving PageScrollView scroll offsets when a focus-scroll region is published.
 interface ScrollTarget {
   scrollTo: (options: { y?: number; animated?: boolean }) => void;
 }
@@ -148,6 +150,7 @@ export function PageLayout({
       ) : (
         <MenuHeader borderless />
       )}
+      {/* THOR(pad-bindings): attach scroll tracking and measurement container only when a focus-scroll consumer is active. */}
       <PageScrollView
         ref={revealActive ? (scrollRef as never) : undefined}
         // Leave room for field borders and padding around the focused native input.
