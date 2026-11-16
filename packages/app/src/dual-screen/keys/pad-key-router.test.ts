@@ -278,3 +278,32 @@ describe("pad hydration gate", () => {
     expect(writes).toEqual([]);
   });
 });
+
+describe("approval reminder priority", () => {
+  it("dispatches approval reminder-next immediately on R1 even when R1 also holds push-to-talk", () => {
+    const r = rig({ context: { ...FREE, approvalVisible: true, focusTrapActive: true } });
+    r.setBindings({
+      ...DEFAULT_PAD_BINDINGS,
+      actions: { ...DEFAULT_PAD_BINDINGS.actions, "push-to-talk": "r1" },
+    });
+    r.press("BUTTON_R1");
+    expect(r.intents).toEqual([{ kind: "reminder", delta: 1 }]);
+    expect(r.speech).toEqual([]);
+    r.fire();
+    r.press("BUTTON_R1", "up");
+    expect(r.intents.filter((intent) => intent.kind !== "none")).toEqual([
+      { kind: "reminder", delta: 1 },
+    ]);
+    expect(r.speech).toEqual([]);
+  });
+
+  it("still holds default Y to talk while an approval card owns the screen", () => {
+    const r = rig({ context: { ...FREE, approvalVisible: true, focusTrapActive: true } });
+    r.press("BUTTON_Y");
+    expect(r.speech).toEqual(["start"]);
+    r.fire();
+    r.press("BUTTON_Y", "up");
+    expect(r.speech).toEqual(["start", "confirm", "stop"]);
+    expect(r.intents).toEqual([]);
+  });
+});

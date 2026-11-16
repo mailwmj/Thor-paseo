@@ -13,7 +13,13 @@
  */
 import type { GamepadKeyEvent } from "../native-contract";
 import { findThorKeyId, type ThorKeyContext, type ThorKeyId } from "./key-table";
-import { DEFAULT_PAD_BINDINGS, physicalKeyForAction, type PadBindings } from "./pad-bindings";
+import {
+  DEFAULT_PAD_BINDINGS,
+  physicalKeyForAction,
+  padActionAt,
+  type PadBindings,
+  type PadActionId,
+} from "./pad-bindings";
 
 /** How long Y has to be held before the press is a hold and not a tap. */
 export const Y_HOLD_MS = 350;
@@ -68,9 +74,12 @@ function defaultSchedule(run: () => void, delayMs: number): () => void {
  * editor's target. P2-33: held, Y is the terminal's Ctrl+C there, and a hold that armed speech would
  * take the interruption away from the command that is running.
  */
-function blocksSpeechHold(context: ThorKeyContext): boolean {
+function blocksSpeechHold(context: ThorKeyContext, pressAction: PadActionId | null): boolean {
+  const reminderPress = pressAction === "reminder-previous" || pressAction === "reminder-next";
+  const approvalOwnsPress = context.approvalVisible && reminderPress;
   const terminalOwnsKeys = context.terminal !== null && context.terminalPassThrough;
   return (
+    approvalOwnsPress ||
     context.overlayVisible ||
     (context.focusTrapActive && !context.approvalVisible) ||
     terminalOwnsKeys
@@ -89,6 +98,7 @@ export function createYHold({
 }: Options): YHold {
   let phase: Phase = "idle";
   let ownedKey: ThorKeyId | null = null;
+  let ownedPressAction: PadActionId | null = null;
   let cancelTimer: (() => void) | null = null;
 
   function clearHold(): void {
@@ -101,7 +111,7 @@ export function createYHold({
     if (phase !== "provisional") return;
     // The screen can change under a held key: a blocking surface that appeared still owns the press,
     // so drop the provisional capture and fall back to the tap outcome on release.
-    if (blocksSpeechHold(readContext())) {
+    if (blocksSpeechHold(readContext(), ownedPressAction)) {
       phase = "tap-pending";
       speech.cancel();
       return;
@@ -125,10 +135,12 @@ export function createYHold({
       if (event.action === "down") {
         // A conflicting card or popup owns Y: no capture starts, and the key table gets the press on
         // the way down exactly as it did before this card.
-        if (blocksSpeechHold(readContext())) return { kind: "pass" };
+        const pressAction = key === null ? null : padActionAt(readBindings(), key, "press");
+        if (blocksSpeechHold(readContext(), pressAction)) return { kind: "pass" };
         // A second down without an up is the same press still going: arm once.
         if (phase === "idle") {
           ownedKey = key;
+          ownedPressAction = pressAction;
           if (speech.start()) {
             phase = "provisional";
             cancelTimer = schedule(fire, Y_HOLD_MS);
@@ -162,6 +174,7 @@ export function createYHold({
       if (phase === "talking") speech.stop();
       phase = "idle";
       ownedKey = null;
+      ownedPressAction = null;
     },
   };
 }
