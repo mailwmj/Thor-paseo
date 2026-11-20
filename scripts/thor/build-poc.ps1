@@ -32,7 +32,11 @@ $env:GRADLE_OPTS =
 # 上游脚本的 prebuild 不会重写已有的原生工程，variant 不一致时必须先删掉。
 [void](Assert-ThorPrebuildVariant -RepoRoot $ThorRepoRoot -ExpectedApplicationId "sh.paseo.debug")
 
-if (-not $KeepMetroCache) {
+if ($script:ThorVariantChanged) {
+  Invoke-ThorStep -Name "clean Android variant" -Command "npx.cmd" -Arguments @("expo", "prebuild", "--platform", "android", "--no-install", "--clean") -WorkingDirectory (Join-Path $ThorRepoRoot "packages\app")
+}
+
+if (-not $KeepMetroCache -or $script:ThorVariantChanged) {
   Clear-ThorMetroCache
 }
 

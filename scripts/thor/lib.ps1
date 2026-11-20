@@ -173,13 +173,9 @@ function Assert-ThorPrebuildVariant {
   }
   $actual = $match.Matches[0].Groups[1].Value
   if ($actual -ne $ExpectedApplicationId) {
-    throw @"
-packages\app\android 是给 '$actual' 预生成的，这次需要 '$ExpectedApplicationId'。
-先删掉生成的原生工程再重跑（它完全由 expo prebuild 生成）：
-
-  npm run android:clear --workspace=`@getpaseo/app
-
-"@
+    # Android is generated; a variant switch requires a clean prebuild.
+    $script:ThorVariantChanged = $true
+    return $false
   }
   return $true
 }

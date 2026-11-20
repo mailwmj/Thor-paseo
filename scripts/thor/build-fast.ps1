@@ -63,8 +63,10 @@ if ($depsFresh) {
   Clear-ThorMetroCache
   $metroCacheCleared = $true
   Invoke-ThorStep -Name "build:app-deps" -Command "npm.cmd" -Arguments @("run", "build:app-deps")
+  $prebuildArgs = @("expo", "prebuild", "--platform", "android", "--no-install")
+  if ($script:ThorVariantChanged) { $prebuildArgs += "--clean" }
   Invoke-ThorStep -Name "expo prebuild (APP_VARIANT=$appVariant)" -Command "npx.cmd" `
-    -Arguments @("expo", "prebuild", "--platform", "android", "--no-install") `
+    -Arguments $prebuildArgs `
     -WorkingDirectory (Join-Path $ThorRepoRoot "packages\app")
 }
 
