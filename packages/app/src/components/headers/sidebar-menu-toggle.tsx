@@ -6,6 +6,8 @@ import { PanelLeft } from "lucide-react-native";
 import { HeaderToggleButton, headerIconSlotStyle } from "./header-toggle-button";
 import { selectIsAgentListOpen, usePanelStore } from "@/stores/panel-store";
 import { useIsCompactFormFactor } from "@/constants/layout";
+// THOR(sidebar-toggle): the top-screen sidebar is unavailable while dual mode is active.
+import { shouldPreventSidebarToggle, useIsThorDualActive } from "@/dual-top-clean";
 import { getShortcutOs } from "@/utils/shortcut-platform";
 import { useHasWindowChromeObstruction, useOwnsWindowChromeCorner } from "@/utils/desktop-window";
 import {
@@ -97,6 +99,7 @@ function SidebarMenuToggleButton({
 }
 
 export function SidebarMenuToggle({ style, ...props }: SidebarMenuToggleProps = {}) {
+  const isDualActive = useIsThorDualActive();
   const isMobile = useIsCompactFormFactor();
   const ownsTopLeft = useOwnsWindowChromeCorner("top-left");
   const hasTopLeftWindowControls = useHasWindowChromeObstruction("top-left");
@@ -106,7 +109,8 @@ export function SidebarMenuToggle({ style, ...props }: SidebarMenuToggleProps = 
     [resolvedStyle],
   );
 
-  if (!isMobile && !ownsTopLeft) {
+  // THOR(sidebar-toggle): hide the control and its placeholder in dual mode.
+  if (shouldPreventSidebarToggle(isDualActive) || (!isMobile && !ownsTopLeft)) {
     return null;
   }
 
@@ -122,7 +126,10 @@ export function SidebarMenuToggle({ style, ...props }: SidebarMenuToggleProps = 
 }
 
 export function WindowSidebarMenuToggle({ style, ...props }: SidebarMenuToggleProps = {}) {
+  const isDualActive = useIsThorDualActive();
   const resolvedStyle = useMemo(() => [styles.leadingToggle, style], [style]);
+  // THOR(sidebar-toggle): window chrome has the same dual-screen restriction.
+  if (shouldPreventSidebarToggle(isDualActive)) return null;
   return (
     <SidebarMenuToggleButton
       {...props}
