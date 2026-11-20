@@ -20,6 +20,11 @@ import type { KeyboardActionDefinition } from "@/keyboard/keyboard-action-dispat
 import { usePaneContext, usePaneFocus } from "@/panels/pane-context";
 import { definePanel, type PanelIconProps } from "@/panels/panel-registry";
 import { ICON_SIZE, SPACING, type Theme } from "@/styles/theme";
+// THOR(top-home): fit and scroll the launcher on the upper display.
+import { useIsThorDualActive } from "@/dual-top-clean";
+import { useUpperScrollSink } from "@/dual-overlays";
+import { useFocusScroll } from "@/components/ui/focus-scroll";
+import { useRetainedPanelActive } from "@/components/retained-panel";
 import {
   useWorkspaceTabLaunchCatalog,
   type WorkspaceTabLaunchItem,
@@ -131,6 +136,11 @@ function useNewTabDescriptor() {
 
 const NewTabPanel = memo(function NewTabPanel(): ReactElement {
   const { host, serverId, tabId } = usePaneContext();
+  // THOR(top-home): retained background panels must not claim the upper stick.
+  const isDualActive = useIsThorDualActive();
+  const isActive = useRetainedPanelActive();
+  const { scrollRef, scrollProps, scrollBy } = useFocusScroll();
+  useUpperScrollSink({ scrollBy }, isDualActive && isActive);
   const { isInteractive, focusPane } = usePaneFocus();
   const containerRef = useRef<View | null>(null);
   const groups = useWorkspaceTabLaunchCatalog({
@@ -244,8 +254,14 @@ const NewTabPanel = memo(function NewTabPanel(): ReactElement {
 
   return (
     <View ref={containerRef} style={styles.container} testID="workspace-new-tab-panel">
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        <View style={styles.rail}>
+      {/* THOR(top-home): keep overflow reachable by the upper screen's left stick. */}
+      <ScrollView
+        ref={isDualActive ? scrollRef : undefined}
+        {...(isDualActive ? scrollProps : {})}
+        scrollEventThrottle={isDualActive ? 16 : undefined}
+        contentContainerStyle={[styles.scrollContent, isDualActive && styles.thorScrollContent]}
+      >
+        <View style={[styles.rail, isDualActive && styles.thorRail]}>
           {groups.map((group) => (
             <View key={group.id} style={styles.group}>
               {group.label ? (
@@ -285,10 +301,18 @@ const styles = StyleSheet.create((theme) => ({
     justifyContent: "center",
     padding: theme.spacing[6],
   },
+  // THOR(top-home): leave room for the 44 dp tab rail on Thor's short upper screen.
+  thorScrollContent: {
+    justifyContent: "flex-start",
+    padding: SPACING[2],
+  },
   rail: {
     width: "100%",
     maxWidth: LAUNCHER_MAX_WIDTH,
     gap: theme.spacing[12],
+  },
+  thorRail: {
+    gap: SPACING[3],
   },
   group: {
     gap: theme.spacing[1],
