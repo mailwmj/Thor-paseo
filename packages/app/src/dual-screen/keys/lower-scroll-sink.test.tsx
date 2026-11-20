@@ -52,6 +52,7 @@ function Surface({ active, withViewport = true }: { active: boolean; withViewpor
         viewport = { ...viewport, offset: viewport.offset + deltaDp };
       },
       viewport: withViewport ? () => viewport : undefined,
+      canScroll: () => true,
     },
     active,
   );
@@ -127,6 +128,8 @@ describe("lower screen scroll sink", () => {
             viewport = { ...viewport, offset: Math.max(0, Math.min(100, viewport.offset + delta)) };
           },
           viewport: () => viewport,
+          canScroll: (direction) =>
+            direction === "up" ? viewport.offset > 0 : viewport.offset < 100,
         },
         true,
       );
@@ -164,10 +167,156 @@ describe("lower screen scroll sink", () => {
     expect(thorFocus.getSnapshot().focusedId).toBe("row-3");
   });
 
+  it("does not move after scrolling to an edge until the whole stick returns to rest", () => {
+    function Bounded() {
+      useLowerScrollSink(
+        {
+          canScroll: () => viewport.offset > 0,
+          scrollBy: (delta) => {
+            viewport = { ...viewport, offset: Math.max(0, viewport.offset + delta) };
+          },
+          viewport: () => viewport,
+        },
+        true,
+      );
+      return null;
+    }
+    render(
+      <FloatingPanelPortalHostNameProvider hostName="thor-bottom" lowerSurface>
+        <Bounded />
+      </FloatingPanelPortalHostNameProvider>,
+    );
+    registerRow("one", 100);
+    registerRow("two", 180);
+    registerRow("three", 260);
+    act(() => {
+      thorFocus.move("down");
+      thorFocus.move("down");
+      thorFocus.move("down");
+    });
+    viewport.offset = 5;
+    scrollOneFrame(-1);
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    expect(viewport.offset).toBe(0);
+    expect(thorFocus.getSnapshot().focusedId).toBe("three");
+    act(() => {
+      lowerScroll.publish(0, 1);
+      lowerScroll.publish(-1, 1);
+      vi.advanceTimersByTime(16);
+    });
+    expect(thorFocus.getSnapshot().focusedId).toBe("three");
+    act(() => lowerScroll.publish(0, 0));
+    scrollOneFrame(-1);
+    expect(thorFocus.getSnapshot().focusedId).toBe("two");
+    act(() => {
+      vi.advanceTimersByTime(320);
+      lowerScroll.publish(-1);
+      vi.advanceTimersByTime(16);
+    });
+    expect(thorFocus.getSnapshot().focusedId).toBe("two");
+  });
+
+  it("captures the edge at the start of a gradual push and does not repeat when sinks change", () => {
+    function Edge({ active }: { active: boolean }) {
+      useLowerScrollSink(
+        { canScroll: () => false, scrollBy: () => {}, viewport: () => viewport },
+        active,
+      );
+      return null;
+    }
+    function screen(second: boolean) {
+      return (
+        <FloatingPanelPortalHostNameProvider hostName="thor-bottom" lowerSurface>
+          <Edge active />
+          <Edge active={second} />
+        </FloatingPanelPortalHostNameProvider>
+      );
+    }
+    render(screen(false));
+    registerRow("one", 100);
+    registerRow("two", 180);
+    registerRow("three", 260);
+    act(() => {
+      thorFocus.move("down");
+      thorFocus.move("down");
+      thorFocus.move("down");
+    });
+    scrollOneFrame(-0.5);
+    expect(thorFocus.getSnapshot().focusedId).toBe("three");
+    scrollOneFrame(-1);
+    expect(thorFocus.getSnapshot().focusedId).toBe("two");
+    render(screen(true));
+    scrollOneFrame(-1);
+    expect(thorFocus.getSnapshot().focusedId).toBe("two");
+  });
+
+  it("preserves a real unrelated trap while the lower page scrolls", () => {
+    render(
+      <FloatingPanelPortalHostNameProvider hostName="thor-bottom" lowerSurface>
+        <Surface active />
+      </FloatingPanelPortalHostNameProvider>,
+    );
+    act(() => {
+      thorFocus.openTrap("settings");
+      thorFocus.register("settings-a", {
+        group: "content",
+        trapId: "settings",
+        radius: 8,
+        onActivate: () => {},
+        onFocus: undefined,
+        scrollIntoView: undefined,
+      });
+      thorFocus.setRect("settings-a", { x: 40, y: 1000, width: 100, height: 48 });
+      thorFocus.move("down");
+    });
+    expect(thorFocus.getSnapshot().focusedId).toBe("settings-a");
+    mocks.context = { ...FREE_SCREEN, focusTrapActive: true };
+    scrollOneFrame(-1);
+    expect(steps).toHaveLength(1);
+    expect(thorFocus.getSnapshot().focusedId).toBe("settings-a");
+  });
+
+  it("keeps focus and offset when bounds are unknown, and when the keyboard is open", () => {
+    let bounds: boolean | "unknown" = "unknown";
+    function SurfaceWithBounds() {
+      useLowerScrollSink(
+        {
+          canScroll: () => bounds,
+          scrollBy: () => {
+            throw new Error("must not scroll");
+          },
+          viewport: () => viewport,
+        },
+        true,
+      );
+      return null;
+    }
+    render(
+      <FloatingPanelPortalHostNameProvider hostName="thor-bottom" lowerSurface>
+        <SurfaceWithBounds />
+      </FloatingPanelPortalHostNameProvider>,
+    );
+    registerRow("one", 100);
+    registerRow("two", 180);
+    act(() => {
+      thorFocus.move("down");
+      thorFocus.move("down");
+    });
+    scrollOneFrame(-1);
+    expect(thorFocus.getSnapshot().focusedId).toBe("two");
+    act(() => lowerScroll.publish(0));
+    bounds = false;
+    mocks.context = { ...FREE_SCREEN, keyboardVisible: true };
+    scrollOneFrame(-1);
+    expect(thorFocus.getSnapshot().focusedId).toBe("two");
+  });
+
   it("moves within the menu trap at its edge", () => {
     function Menu() {
       useLowerScrollSink(
-        { scrollBy: () => {}, viewport: () => viewport, ownsFocusTrap: true },
+        { scrollBy: () => {}, viewport: () => viewport, canScroll: () => false, trapId: "menu" },
         true,
       );
       return null;
@@ -193,8 +342,10 @@ describe("lower screen scroll sink", () => {
         });
         thorFocus.setRect(id, { x: 40, y, width: 400, height: 48 });
       }
+      thorFocus.move("down");
       thorFocus.enterTrap("menu", "two");
     });
+    expect(thorFocus.getSnapshot().focusedId).toBe("two");
     mocks.context = { ...FREE_SCREEN, focusTrapActive: true };
     scrollOneFrame(-1);
     expect(thorFocus.getSnapshot().focusedId).toBe("one");
@@ -202,7 +353,10 @@ describe("lower screen scroll sink", () => {
 
   it("does not move lower focus while an unrelated focus trap is active", () => {
     function EdgeSurface() {
-      useLowerScrollSink({ scrollBy: () => {}, viewport: () => viewport }, true);
+      useLowerScrollSink(
+        { scrollBy: () => {}, viewport: () => viewport, canScroll: () => false },
+        true,
+      );
       return null;
     }
     render(
@@ -216,6 +370,7 @@ describe("lower screen scroll sink", () => {
       thorFocus.move("down");
       thorFocus.move("down");
     });
+    act(() => thorFocus.openTrap("settings"));
     mocks.context = { ...FREE_SCREEN, focusTrapActive: true };
     scrollOneFrame(-1);
     expect(thorFocus.getSnapshot().focusedId).toBe("row-2");
@@ -305,6 +460,7 @@ describe("lower screen scroll sink", () => {
               scrollEvents.push(`scrollBy:${viewport.offset}`);
             },
             viewport: () => viewport,
+            canScroll: () => true,
           },
           true,
         );

@@ -627,6 +627,7 @@ export function createThorFocusStore() {
     /** Whether a card or a sheet holds the cross right now. Read at press time, never from a render. */
     hasTrap: () => traps.size > 0,
     trapCount: () => traps.size,
+    activeTrapId: () => [...traps].at(-1) ?? null,
 
     /** A. Runs the focused element's own action; a segment's action selects its tab. */
     activate() {

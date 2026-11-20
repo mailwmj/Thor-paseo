@@ -40,6 +40,7 @@ import { getMenuSheetBottomPadding } from "./menu-sheet-layout";
 // provider in `focus-scroll-region.tsx`, so without one this file behaves as it did before the card.
 import {
   clampScrollOffset,
+  canScrollOffset,
   revealOffset,
   type FocusScrollRow,
   type FocusScrollViewport,
@@ -543,12 +544,12 @@ function MenuSheetScrollView({
   // reveal above only ever needed the height and the offset.
   const region = useRef<{
     viewportHeight: number;
-    contentHeight: number;
+    contentHeight: number | null;
     offset: number;
     top: number | null;
   }>({
     viewportHeight: 0,
-    contentHeight: 0,
+    contentHeight: null,
     offset: 0,
     top: null,
   });
@@ -594,6 +595,7 @@ function MenuSheetScrollView({
   // sheet never made. The box is the content's top plus the offset, which is the same arithmetic
   // the reveal above does, measured when the layout lands.
   const scrollBy = useCallback((deltaDp: number) => {
+    if (region.current.contentHeight === null || region.current.viewportHeight <= 0) return;
     const next = clampScrollOffset(
       region.current.offset + deltaDp,
       region.current.contentHeight,
@@ -612,7 +614,18 @@ function MenuSheetScrollView({
     };
   }, []);
 
-  const revealActive = usePublishFocusScrollRegion({ reveal, scrollBy, viewport });
+  // THOR(stick-edge-focus): the sheet owns its measured scroll bounds.
+  const canScroll = useCallback(
+    (direction: "up" | "down") =>
+      canScrollOffset(
+        direction,
+        region.current.offset,
+        region.current.contentHeight,
+        region.current.viewportHeight,
+      ),
+    [],
+  );
+  const revealActive = usePublishFocusScrollRegion({ reveal, scrollBy, viewport, canScroll });
 
   return (
     <BottomSheetScrollView

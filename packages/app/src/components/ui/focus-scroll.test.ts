@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   FOCUS_SCROLL_MARGIN,
   clampScrollOffset,
+  canScrollOffset,
   revealOffset,
   type FocusScrollViewport,
 } from "./focus-scroll";
@@ -117,5 +118,15 @@ describe("a stick step at the end of the content (card P2-33b)", () => {
     expect(clampScrollOffset(120, 0, 400)).toBe(120);
     expect(clampScrollOffset(120, 1000, 0)).toBe(120);
     expect(clampScrollOffset(-20, 0, 400)).toBe(0);
+  });
+});
+
+describe("measured stick edges", () => {
+  it("distinguishes unknown and short content from scrollable content", () => {
+    expect(canScrollOffset("up", 0, null, 400)).toBe("unknown");
+    expect(canScrollOffset("down", 0, 100, 0)).toBe("unknown");
+    expect(canScrollOffset("down", 0, 0, 400)).toBe(false);
+    expect(canScrollOffset("up", 0, 100, 400)).toBe(false);
+    expect(canScrollOffset("down", 0, 1000, 400)).toBe(true);
   });
 });

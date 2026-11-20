@@ -92,11 +92,12 @@ export function ConsoleWorkspacesTab() {
 function ConsoleWorkspacesTabBody() {
   const model = useSidebarModel();
   // Card 2: the list's own scroller, and the reveal its rows register with the cursor.
-  const { viewport, scrollRegion, reveal, scrollBy, viewportBox } = useConsoleListScroll();
+  const { viewport, scrollRegion, reveal, scrollBy, viewportBox, canScroll } =
+    useConsoleListScroll();
   const active = useRetainedPanelActive();
   // THOR(p2-33b): the right stick scrolls the list, and the box the list shows is where the ring
   // lands on the next press.
-  useLowerScrollSink({ scrollBy, viewport: viewportBox }, active);
+  useLowerScrollSink({ scrollBy, viewport: viewportBox, canScroll }, active);
   const rowFocus = useMemo(() => createConsoleRowFocus(reveal), [reveal]);
   // UX-11 B: a workspace row stands for its workspace's conversation, so the press opens the most
   // recently active top-level agent here. A workspace with no agent has no conversation to open, so

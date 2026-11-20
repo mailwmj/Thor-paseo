@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
+import { PixelRatio } from "react-native";
 import type { RefObject } from "react";
 import type { ScrollView } from "react-native";
 import type {
@@ -73,6 +74,20 @@ export function clampScrollOffset(
   return Math.min(Math.max(offset, 0), Math.max(0, contentHeight - viewportHeight));
 }
 
+// THOR(stick-edge-focus): distinguish an unmeasured region from a measured short one.
+export function canScrollOffset(
+  direction: "up" | "down",
+  offset: number,
+  contentHeight: number | null,
+  viewportHeight: number,
+): boolean | "unknown" {
+  if (contentHeight === null || viewportHeight <= 0) return "unknown";
+  const tolerance = 1 / PixelRatio.get();
+  return direction === "up"
+    ? offset > tolerance
+    : offset < Math.max(0, contentHeight - viewportHeight) - tolerance;
+}
+
 export function revealOffset(row: FocusScrollRow, viewport: FocusScrollViewport): number | null {
   // Before the region has been laid out there is no fold to fit a row into.
   if (viewport.height <= 0) return null;
@@ -114,11 +129,12 @@ export function useFocusScroll(options: { bottomInset?: number } = {}): {
   scrollBy: (deltaDp: number) => void;
   /** THOR(p2-33b): the box this region scrolls in, in window coordinates — what a press reads. */
   viewport: () => FocusScrollViewport;
+  canScroll: (direction: "up" | "down") => boolean | "unknown";
 } {
   const scrollRef = useRef<ScrollView | null>(null);
   // What the region's content is tall, for a step's clamp: a scroll view knows it from its own
   // content-size event, and nothing else in the app does.
-  const contentHeight = useRef(0);
+  const contentHeight = useRef<number | null>(null);
   const bottomInset = options.bottomInset ?? 0;
   const viewport = useRef<FocusScrollViewport>({
     top: 0,
@@ -172,6 +188,7 @@ export function useFocusScroll(options: { bottomInset?: number } = {}): {
 
   // THOR(p2-33b): one step of the right stick, on the offset the region already holds.
   const scrollBy = useCallback((deltaDp: number) => {
+    if (contentHeight.current === null || viewport.current.height <= 0) return;
     const next = clampScrollOffset(
       viewport.current.offset + deltaDp,
       contentHeight.current,
@@ -183,6 +200,17 @@ export function useFocusScroll(options: { bottomInset?: number } = {}): {
     scrollRef.current?.scrollTo({ y: next, animated: false });
   }, []);
 
+  const canScroll = useCallback(
+    (direction: "up" | "down") =>
+      canScrollOffset(
+        direction,
+        viewport.current.offset,
+        contentHeight.current,
+        viewport.current.height,
+      ),
+    [],
+  );
+
   const viewportBox = useCallback((): FocusScrollViewport => ({ ...viewport.current }), []);
 
   // THOR(p2-33b): `scrollBy` and `viewport` are the stick's two halves of this hook — one step, and
@@ -193,6 +221,7 @@ export function useFocusScroll(options: { bottomInset?: number } = {}): {
     reveal,
     scrollToTop,
     scrollBy,
+    canScroll,
     viewport: viewportBox,
   };
 }

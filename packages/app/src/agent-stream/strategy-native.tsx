@@ -26,6 +26,7 @@ import {
 import { withUnistyles } from "react-native-unistyles";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { Button } from "@/components/ui/button";
+import { canScrollOffset } from "@/components/ui/focus-scroll"; // THOR(stick-edge-focus): shared measured bounds.
 import { useRetainedPanelActive } from "@/components/retained-panel";
 import { useTranslation } from "react-i18next";
 import type { StreamItem } from "@/types/stream";
@@ -499,6 +500,21 @@ function NativeStreamViewport(props: StreamRenderInput & { strategy: StreamStrat
       },
       holdRow,
       scrollBy: (deltaDp) => stickScrollBy(deltaDp),
+      // THOR(stick-edge-focus): only report an edge after both timeline dimensions were measured.
+      canScroll: (direction) => {
+        const metrics = streamViewportMetricsRef.current;
+        if (
+          metrics.viewportMeasuredForKey !== metrics.containerKey ||
+          metrics.contentMeasuredForKey !== metrics.containerKey
+        )
+          return "unknown";
+        return canScrollOffset(
+          direction,
+          metrics.offsetY,
+          metrics.contentHeight,
+          metrics.viewportHeight,
+        );
+      },
       stickScrollBegin: () => beginStickScroll(),
       stickScrollEnd: () => endStickScroll(),
     };

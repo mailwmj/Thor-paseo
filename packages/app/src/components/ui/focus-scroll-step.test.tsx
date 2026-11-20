@@ -102,12 +102,14 @@ describe("one stick step through the cursor's region (card P2-33b)", () => {
       scroll.scrollProps.onLayout?.({} as unknown as LayoutChangeEvent);
     });
 
-    // No content-size event yet: there is no end to clamp against, so the step lands where asked.
+    // No content-size event yet: scrolling waits until the bounds are known.
     act(() => {
       scroll.scrollBy(40);
       scroll.scrollBy(40);
     });
 
-    expect(box.targets).toEqual([40, 80]);
+    expect(box.targets).toEqual([]);
+    expect(scroll.canScroll("down")).toBe("unknown");
+    expect(scroll.viewport().offset).toBe(0);
   });
 });

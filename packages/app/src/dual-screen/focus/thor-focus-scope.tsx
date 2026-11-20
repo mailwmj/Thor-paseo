@@ -300,14 +300,20 @@ export function ThorFocusTrap({
  * hook for the whole screen, and a trap that stayed open would own every press (B would stop
  * walking back a page, A would stop reaching the page's own buttons).
  */
-export function useThorFocusTrapBridge(active: boolean): (node: ReactNode) => ReactNode {
+export function useThorFocusTrapBridge(
+  active: boolean,
+): ((node: ReactNode) => ReactNode) & { trapId: string | null } {
   const { trapId, value } = useTrapScope(true, null);
   useTrapLifecycle(active ? trapId : null, null);
-  return useCallback(
-    (node: ReactNode) => (
-      <ThorFocusScopeContext.Provider value={value}>{node}</ThorFocusScopeContext.Provider>
-    ),
-    [value],
+  return useMemo(
+    () =>
+      Object.assign(
+        (node: ReactNode) => (
+          <ThorFocusScopeContext.Provider value={value}>{node}</ThorFocusScopeContext.Provider>
+        ),
+        { trapId },
+      ),
+    [value, trapId],
   );
 }
 

@@ -83,7 +83,7 @@ export function ThorMenuSheetFocus({
 function ThorMenuSheetRows({ active, children }: { active: boolean; children: ReactNode }) {
   const trapBridge = useThorFocusTrapBridge(active);
   const slot = useMenuRowFocusSlot();
-  useMenuSheetScrollSink(active);
+  useMenuSheetScrollSink(active, trapBridge.trapId);
   return <FocusSlotProvider slot={slot}>{trapBridge(children)}</FocusSlotProvider>;
 }
 
@@ -96,15 +96,16 @@ function ThorMenuSheetRows({ active, children }: { active: boolean; children: Re
  * whole priority rule. A menu too short to scroll simply does not move, and the page behind it stays
  * where it is instead of scrolling for a thumb nobody can see.
  */
-function useMenuSheetScrollSink(active: boolean) {
+function useMenuSheetScrollSink(active: boolean, trapId: string | null) {
   const region = useFocusScrollRegion();
   const sink = useMemo(
     () => ({
       scrollBy: (deltaDp: number) => region?.current?.scrollBy?.(deltaDp),
       viewport: () => region?.current?.viewport?.() ?? null,
-      ownsFocusTrap: true,
+      canScroll: (direction: "up" | "down") => region?.current?.canScroll?.(direction) ?? "unknown",
+      trapId,
     }),
-    [region],
+    [region, trapId],
   );
   useLowerScrollSink(sink, active);
 }

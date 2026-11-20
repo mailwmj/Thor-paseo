@@ -6,7 +6,6 @@ import { useFloatingPanelLowerSurface } from "@/components/ui/floating-panel-por
 import { thorFocus } from "../focus/focus-store";
 import { lowerScroll, type ThorLowerScrollSink } from "./lower-scroll";
 import { readThorKeyContext } from "./press-context";
-import { THOR_STICK_FLICK_THRESHOLD } from "./stick-deflection";
 
 /**
  * THOR(p2-34a): one lower-screen surface asks to be scrolled by the right stick.
@@ -32,38 +31,47 @@ export function useLowerScrollSink(sink: ThorLowerScrollSink, active: boolean): 
   const attached = active && lowerSurface;
   useEffect(() => {
     if (!attached) return undefined;
-    let edgeFired = false;
-    return lowerScroll.attach({
-      scrollBy: (deltaDp, axisY) => {
-        // Scroll before evaluating focus so `viewport()` reflects the post-scroll offset, and
-        // remeasure each tick so the visible ring stays on screen as rows move (THOR(p2-34a)).
-        const before = latestSink.current.viewport?.();
-        latestSink.current.scrollBy(deltaDp, axisY);
-        const after = latestSink.current.viewport?.();
-        if (before && after && before.height > 0 && before.offset === after.offset) {
-          const context = readThorKeyContext();
-          if (
-            !edgeFired &&
-            Math.abs(axisY ?? 0) > THOR_STICK_FLICK_THRESHOLD &&
-            (!context.focusTrapActive || latestSink.current.ownsFocusTrap)
-          ) {
-            edgeFired = true;
-            thorFocus.move(deltaDp < 0 ? "up" : "down");
+    let movedFocusScope = false;
+    const mayUpdateFocus = () => {
+      const trapId = thorFocus.activeTrapId();
+      return trapId === null || trapId === latestSink.current.trapId;
+    };
+    const attachment = {
+      edgeState: (direction: "up" | "down") => {
+        if (!mayUpdateFocus() || readThorKeyContext().keyboardVisible) return "unknown" as const;
+        return latestSink.current.canScroll?.(direction) ?? "unknown";
+      },
+      scrollBy: (deltaDp: number, axisY?: number) => {
+        const direction = deltaDp < 0 ? "up" : "down";
+        const canScroll = latestSink.current.canScroll?.(direction) ?? "unknown";
+        const mayMove = mayUpdateFocus() && !readThorKeyContext().keyboardVisible;
+        const edgeOpportunity = lowerScroll.takeEdgeOpportunity(
+          deltaDp,
+          axisY ?? 0,
+          mayMove ? canScroll : "unknown",
+          attachment,
+        );
+        if (canScroll === "unknown") return;
+        if (!canScroll) {
+          if (edgeOpportunity) {
+            thorFocus.move(direction);
           }
           return;
         }
+        latestSink.current.scrollBy(deltaDp);
+        if (!mayUpdateFocus()) return;
+        movedFocusScope = true;
         thorFocus.remeasure();
         thorFocus.stickScrolled(latestSink.current.viewport?.() ?? null, deltaDp);
       },
       begin: () => latestSink.current.begin?.(),
       end: () => {
-        edgeFired = false;
         latestSink.current.end?.();
-        // The rows moved without a press, so the rects the cursor holds point at where they used to
-        // be. Re-measure once released so any trailing frame catches its settled bounds.
-        thorFocus.remeasure();
+        if (movedFocusScope && mayUpdateFocus()) thorFocus.remeasure();
+        movedFocusScope = false;
       },
-    });
+    };
+    return lowerScroll.attach(attachment);
   }, [attached]);
 }
 
@@ -90,8 +98,11 @@ export function useLowerScrollReveal(): ((row: FocusScrollRow) => void) | undefi
  * controller (`status-tab`, `console-workspaces-tab`): gives both stick scrolling and D-pad row reveal.
  */
 export function LowerScrollView({ children, ...props }: ScrollViewProps) {
-  const { scrollRef, scrollProps, reveal, scrollBy, viewport } = useFocusScroll();
-  const sink = useMemo<ThorLowerScrollSink>(() => ({ scrollBy, viewport }), [scrollBy, viewport]);
+  const { scrollRef, scrollProps, reveal, scrollBy, viewport, canScroll } = useFocusScroll();
+  const sink = useMemo<ThorLowerScrollSink>(
+    () => ({ scrollBy, viewport, canScroll }),
+    [scrollBy, viewport, canScroll],
+  );
   const active = useRetainedPanelActive();
   useLowerScrollSink(sink, active);
   return (

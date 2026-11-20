@@ -38,6 +38,8 @@ export interface FocusScrollRegion {
   reveal: FocusScrollReveal;
   scrollBy?: (deltaDp: number) => void;
   viewport?: () => FocusScrollViewport | null;
+  // THOR(stick-edge-focus): measured scroll limits for the lower-screen stick.
+  canScroll?: (direction: "up" | "down") => boolean | "unknown";
 }
 
 const FocusScrollRegionContext = createContext<RefObject<FocusScrollRegion | null> | null>(null);
@@ -61,14 +63,14 @@ export function usePublishFocusScrollRegion(region: FocusScrollRegion): boolean 
   const regionRef = useContext(FocusScrollRegionContext);
   // THOR(p2-33b): the caller rebuilds this object on every render; the ref is written once per
   // change of the callbacks instead of on every render of the sheet.
-  const { reveal, scrollBy, viewport } = region;
+  const { reveal, scrollBy, viewport, canScroll } = region;
   useEffect(() => {
     if (!regionRef) return;
-    regionRef.current = { reveal, scrollBy, viewport };
+    regionRef.current = { reveal, scrollBy, viewport, canScroll };
     return () => {
       if (regionRef.current?.reveal === reveal) regionRef.current = null;
     };
-  }, [reveal, regionRef, scrollBy, viewport]);
+  }, [reveal, regionRef, scrollBy, viewport, canScroll]);
   return regionRef !== null;
 }
 

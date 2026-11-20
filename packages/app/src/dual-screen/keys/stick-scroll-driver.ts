@@ -50,6 +50,7 @@ export interface ThorStickScrollDeps {
   now(): number;
   /** The key table's permission, read at publish time and again on every frame. */
   canScroll(): boolean;
+  onStop?(): void;
 }
 
 export function createStickScrollDriver(deps: ThorStickScrollDeps) {
@@ -70,6 +71,7 @@ export function createStickScrollDriver(deps: ThorStickScrollDeps) {
   }
 
   function stop() {
+    deps.onStop?.();
     axisY = 0;
     endGesture();
     if (timer === null) return;
