@@ -125,6 +125,7 @@
   5. **审批卡在场**：只有 `reminder-previous` 与 `reminder-next` 当前绑定的物理键可用于切换待处理对话（默认对应 L1 / R1），A 允许、B 拒绝（随 `swapAB`）。如果该键同时绑定了按住说话（`push-to-talk`），按提醒处理：按下立即触发提醒且不启动说话；其他键保持现状，默认 Y 在审批卡在场时仍可按住说话（规则 4 的审批例外）。
   6. **终端直通**：X/Y 仍发 `Tab` 与 `Ctrl+C`，A/B 与十字键仍是终端控制键；其余可配置键按绑定执行普通动作。
   7. **本机持久化**：通过 zustand `persist` + `createValidatedPersistStorage` + zod 存于本机 `thor-pad-bindings`（不按主机区分）；持久化校验失败时回退为默认键位；hydrate 完成前不响应手柄。
+- **手柄页独占手柄**：`设置 → 手柄` 页处于焦点时打开全局焦点陷阱（`dual-screen/settings/gamepad-focus.tsx`），十字键、A、B 只在该页内移动和操作，下屏导航（包括列表内 ←/→ 切标签）暂停；离开该页立即恢复。这是有意的行为（用户 11-20 定）。
 
 ## 6. 语音（Ling）
 
