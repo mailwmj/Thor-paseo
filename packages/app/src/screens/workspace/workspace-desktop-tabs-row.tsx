@@ -1218,7 +1218,10 @@ function ResolvedWorkspaceDesktopTabsRow({
       tabIconWidth: TAB_ICON_WIDTH,
       tabContentGap: TAB_CONTENT_GAP,
       tabHorizontalPadding: TAB_CHIP_HORIZONTAL_PADDING,
-      closeButtonWidth: TAB_CLOSE_BUTTON_RESERVED_WIDTH,
+      // THOR(top-home): natural chip widths must include the extra dual-screen trailing padding.
+      closeButtonWidth: isThorDualActive
+        ? TAB_DUAL_LABEL_TRAILING_RESERVE - TAB_CHIP_HORIZONTAL_PADDING
+        : TAB_CLOSE_BUTTON_RESERVED_WIDTH,
     }),
     [
       WorkspaceIdentity,
