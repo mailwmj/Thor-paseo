@@ -56,6 +56,8 @@ artifacts\paseo-dogfood-arm64.apk
 keytool -genkeypair -v -keystore C:\secure\paseo-thor.jks -alias paseo-thor -keyalg RSA -keysize 4096 -validity 10000
 ```
 
+keytool 默认生成 PKCS12，它只有一个口令：`-keypass` 会被忽略，`THOR_RELEASE_KEY_PASSWORD` 必须和 `THOR_RELEASE_KEYSTORE_PASSWORD` 相同。keytool 往 stderr 打的警告在 Windows PowerShell 5.1 的 `$ErrorActionPreference = "Stop"` 下会被当成终止错误，生成密钥时临时放宽并检查 `$LASTEXITCODE`。家里的正式密钥在 `E:\thor-keys\`（2026-11-20 生成，证书 `CN=Paseo Thor`，SHA-256 `f5502cec…4015fe`），四个变量已设为用户级环境变量。
+
 在家里电脑主工作区的 PowerShell 中设置以下变量（密码从安全存储读取，不要写入仓库）：
 
 ```powershell
