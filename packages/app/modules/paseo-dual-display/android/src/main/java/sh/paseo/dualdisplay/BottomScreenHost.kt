@@ -9,7 +9,6 @@ import android.util.Log
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.ViewTreeObserver
 import android.view.Window
 import android.view.WindowInsets
 import android.view.inputmethod.InputMethodManager
@@ -42,6 +41,7 @@ internal class BottomScreenHost(
   private var nextInstanceId = 1
   private var liveInstances = 0
   private var clearKeyboardInline: (() -> Unit)? = null
+  private val inlineIme = InlineImeWindow()
   private var clearImeInsets: (() -> Unit)? = null
   /** The surface exists but its window is hidden because the activity stopped (L6). */
   private var suspended = false
@@ -113,6 +113,7 @@ internal class BottomScreenHost(
       }
     }
     host.show()
+    inlineIme.update(host.window)
     host.window?.let(onWindowShown)
     created.start()
     Log.i(
@@ -145,6 +146,7 @@ internal class BottomScreenHost(
     val host = presentation ?: return
     if (suspended) return
     suspended = true
+    inlineIme.release()
     // A hidden window must not keep routing keys either.
     host.window?.let(onWindowHidden)
     host.hide()
@@ -156,6 +158,7 @@ internal class BottomScreenHost(
     if (!suspended) return
     suspended = false
     host.show()
+    inlineIme.update(host.window)
     host.window?.let(onWindowShown)
     Log.i(LOG_TAG, "surface resumed reason=$reason generation=$generation")
   }
@@ -171,6 +174,7 @@ internal class BottomScreenHost(
     // a deferred re-attempt that fires after the view tree is gone would touch a dead window.
     clearKeyboardInline?.invoke()
     clearKeyboardInline = null
+    inlineIme.release()
     clearImeInsets?.invoke()
     clearImeInsets = null
     // Stop before detach: the surface must unmount its shadow tree while the view still exists.
@@ -220,24 +224,8 @@ internal class BottomScreenHost(
   private fun keepKeyboardInline(presentation: BottomPresentation): () -> Unit {
     val window = presentation.window ?: return {}
     val decorView = window.decorView
-    val observer = decorView.viewTreeObserver
     // One deferred re-attempt per tap at most, and it dies with the window (L4).
     var pendingRepost: Runnable? = null
-
-    val globalFocusListener = ViewTreeObserver.OnGlobalFocusChangeListener { _, focused ->
-      (focused as? EditText)?.takeIf { it.rootView === decorView.rootView }?.let(::markNoExtractUi)
-    }
-    val preDrawListener = object : ViewTreeObserver.OnPreDrawListener {
-      override fun onPreDraw(): Boolean {
-        // Only the flag: the tree is laid out before any user intent, and the IME reads EditorInfo on
-        // the first tap, so this has to run before that.
-        (decorView.findFocus() as? EditText)?.let(::markNoExtractUi)
-        if (observer.isAlive) observer.removeOnPreDrawListener(this)
-        return true
-      }
-    }
-    observer.addOnGlobalFocusChangeListener(globalFocusListener)
-    observer.addOnPreDrawListener(preDrawListener)
 
     val previousCallback = window.callback
     val touchCallback = object : Window.Callback by previousCallback {
@@ -254,10 +242,6 @@ internal class BottomScreenHost(
     return {
       pendingRepost?.let(decorView::removeCallbacks)
       pendingRepost = null
-      if (observer.isAlive) {
-        observer.removeOnGlobalFocusChangeListener(globalFocusListener)
-        observer.removeOnPreDrawListener(preDrawListener)
-      }
       if (window.callback === touchCallback) window.callback = previousCallback
     }
   }
@@ -271,10 +255,11 @@ internal class BottomScreenHost(
   private fun requestKeyboard(decorView: View, x: Float, y: Float): Runnable? {
     val root = decorView as? ViewGroup ?: return null
     val field = findFieldAt(root, x, y) ?: return null
-    markNoExtractUi(field)
+    inlineIme.mark(field)
     var restarted = false
     fun attempt() {
-      if (!field.isAttachedToWindow || !decorView.hasWindowFocus() || isKeyboardVisible(decorView)) {
+      if (!field.isAttachedToWindow || !decorView.hasWindowFocus() || isKeyboardVisible(decorView) ||
+        isComposing(field)) {
         return
       }
       val manager = field.context.getSystemService(InputMethodManager::class.java) ?: return
@@ -343,13 +328,6 @@ internal class BottomScreenHost(
   private fun isKeyboardVisible(decorView: View): Boolean =
     Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
       decorView.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true
-
-  private fun markNoExtractUi(field: EditText) {
-    val options = inlineImeOptions(field.imeOptions)
-    if (field.imeOptions == options) return
-    field.imeOptions = options
-    Log.i(LOG_TAG, "ime no-extract applied field=${field.javaClass.simpleName}")
-  }
 
   /**
    * Publishes this window's IME inset.

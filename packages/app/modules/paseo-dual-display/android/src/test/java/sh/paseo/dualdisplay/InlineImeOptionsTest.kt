@@ -43,6 +43,7 @@ class InlineImeOptionsTest {
     val added = inlineImeAddedFlags(initial, 0)
     assertEquals(noFull or noExtract, added)
     val rnUpdate = EditorInfo.IME_ACTION_SEND or noFull
+    assertEquals(rnUpdate, restoreInlineImeOptions(rnUpdate, inlineImeAddedFlags(rnUpdate, added)))
     val updatedAdded = inlineImeAddedFlags(rnUpdate, added)
     assertEquals(noExtract, updatedAdded)
     assertEquals(rnUpdate, restoreInlineImeOptions(inlineImeOptions(rnUpdate), updatedAdded))
