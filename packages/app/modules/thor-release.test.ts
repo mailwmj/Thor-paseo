@@ -31,14 +31,26 @@ describe("Thor release", () => {
     const app = config("thor");
     expect([app.name, app.version, app.android.package, app.android.versionCode]).toEqual([
       "Paseo Thor",
-      "0.4.0",
+      "0.4.1",
       "sh.paseo.thor",
-      400,
+      401,
     ]);
   });
+  it("allows overriding the release version code", () => {
+    process.env.THOR_VERSION_CODE = "902";
+    const app = config("thor");
+    expect([app.version, app.android.versionCode]).toEqual(["0.4.1", 902]);
+  });
   it("preserves development identity", () => {
+    const development = config("development");
+    process.env.THOR_VERSION_CODE = "902";
     const app = config("development");
-    expect([app.name, app.android.package]).toEqual(["Paseo Debug", "sh.paseo.debug"]);
+    expect([app.name, app.android.package, app.version, app.android.versionCode]).toEqual([
+      "Paseo Debug",
+      "sh.paseo.debug",
+      development.version,
+      development.android.versionCode,
+    ]);
   });
   it("injects signing references and rejects missing variables", () => {
     const { configureThorSigning } = require("../plugins/with-thor-release-signing");
