@@ -54,6 +54,8 @@ test-results/
 
 # Misc
 *.pem
+*.jks
+*.keystore
 .vercel
 
 # Local Claude configuration

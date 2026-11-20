@@ -1,4 +1,4 @@
-# Build the independently signed Thor release. Requires PowerShell 5.1 or later.
+﻿# Build the independently signed Thor release. Requires PowerShell 5.1 or later.
 [CmdletBinding()]
 param()
 $ErrorActionPreference = "Stop"
