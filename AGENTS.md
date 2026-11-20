@@ -6,12 +6,13 @@ This repository ships one product: the AYN Thor dual-screen Android APK, a fork 
 
 - top-screen workspace and conversation UI;
 - bottom-screen input, projects, status, usage, more, conversation, approval, focus, overlays and window lifecycle;
-- Thor hardware key and dual-stick routing;
+- Thor hardware key and dual-stick routing, and the pad key bindings under `设置 → 手柄` (dual mode only);
 - Ling-only voice input with local recording, WAV/AAC conversion, segmented upload and SSE results;
 - Ling API-key save and clear under `设置 → 主机 → <主机> → 语音`;
+- background keep-alive service and local notifications;
 - WeChat IME and its system voice recognition.
 
-Build scripts set `EXPO_PUBLIC_THOR_DUAL=1`. Development builds use `APP_VARIANT=development` and `sh.paseo.debug`; the signed Thor release uses `APP_VARIANT=thor` and `sh.paseo.thor`.
+Build scripts set `EXPO_PUBLIC_THOR_DUAL=1`. Development builds use `APP_VARIANT=development` and `sh.paseo.debug`; the signed Thor release uses `APP_VARIANT=thor` and `sh.paseo.thor`, built by `scripts/thor/build-release.ps1` with its version in `packages/app/thor-release.json`.
 
 ## Where things are
 
@@ -43,7 +44,7 @@ In a PowerShell 7 session, run the scripts directly and do not start a nested sh
 .\scripts\thor\adb.ps1 shell am start -n sh.paseo.debug/.MainActivity
 ```
 
-Use `scripts/thor/adb.ps1`, `scripts/thor/gradle.ps1` and the build scripts so the repository toolchain selects Java, Android SDK, Gradle, Node and adb. Build APKs in the main checkout: worktree paths exceed the Windows MAX_PATH limit.
+Use `scripts/thor/adb.ps1`, `scripts/thor/gradle.ps1` and the build scripts so the repository toolchain selects Java, Android SDK, Node and adb (Gradle comes from the project wrapper). Build APKs in the main checkout: worktree paths exceed the Windows MAX_PATH limit.
 
 ## Validation
 
@@ -54,7 +55,7 @@ A change is complete only after the checks that match its impact pass:
 - Device changes: successful install, app launch, both display surfaces and the user-visible behavior.
 - Ling changes: Ling key save/clear, missing-key handling, recording, WAV/AAC fallback, partial results, final results, cancellation and the bottom-screen microphone interaction.
 
-For the device package, use `sh.paseo.debug`. Do not treat a successful `install -r` as proof that the new source is installed.
+Day-to-day device work uses `sh.paseo.debug`; release checks use `sh.paseo.thor`. Do not treat a successful `install -r` as proof that the new source is installed.
 
 ## Git
 
