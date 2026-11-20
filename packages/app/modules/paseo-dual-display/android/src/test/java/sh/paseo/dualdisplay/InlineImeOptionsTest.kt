@@ -49,5 +49,9 @@ class InlineImeOptionsTest {
     assertEquals(rnUpdate, restoreInlineImeOptions(inlineImeOptions(rnUpdate), updatedAdded))
     val changedAction = EditorInfo.IME_ACTION_DONE or noFull or noExtract
     assertEquals(EditorInfo.IME_ACTION_DONE or noFull, restoreInlineImeOptions(changedAction, updatedAdded))
+    // The original editor already had NO_EXTRACT_UI; RN then rewrites the options with NO_FULLSCREEN.
+    val addedToExtract = inlineImeAddedFlags(initial or noExtract, 0)
+    assertEquals(noFull, addedToExtract)
+    assertEquals(rnUpdate, restoreInlineImeOptions(rnUpdate, inlineImeAddedFlags(rnUpdate, addedToExtract)))
   }
 }

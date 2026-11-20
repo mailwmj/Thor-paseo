@@ -16,10 +16,10 @@ internal fun inlineImeOptions(options: Int): Int = options or INLINE_FLAGS
 internal fun shouldRestartInlineIme(changed: Boolean, active: Boolean, composing: Boolean): Boolean =
   changed && active && !composing
 
-// RN replaces the whole imeOptions value when its props change. A missing owned bit shows that
+// RN replaces the whole imeOptions value when its props change. A missing inline bit shows that
 // replacement occurred; treat bits now present as RN's before adding our flags again.
 internal fun inlineImeAddedFlags(options: Int, previouslyAdded: Int): Int {
-  val stillOwned = if ((options and previouslyAdded) == previouslyAdded) previouslyAdded else 0
+  val stillOwned = if ((options and INLINE_FLAGS) == INLINE_FLAGS) previouslyAdded else 0
   return stillOwned or (INLINE_FLAGS and options.inv())
 }
 
