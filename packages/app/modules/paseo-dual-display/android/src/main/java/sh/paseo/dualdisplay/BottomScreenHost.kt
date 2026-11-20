@@ -12,7 +12,6 @@ import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.Window
 import android.view.WindowInsets
-import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import androidx.core.view.ViewCompat
@@ -346,7 +345,7 @@ internal class BottomScreenHost(
       decorView.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true
 
   private fun markNoExtractUi(field: EditText) {
-    val options = field.imeOptions or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+    val options = inlineImeOptions(field.imeOptions)
     if (field.imeOptions == options) return
     field.imeOptions = options
     Log.i(LOG_TAG, "ime no-extract applied field=${field.javaClass.simpleName}")
