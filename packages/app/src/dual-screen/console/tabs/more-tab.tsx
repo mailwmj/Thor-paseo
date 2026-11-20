@@ -24,7 +24,7 @@ import { useKeyboardShortcutsStore } from "@/stores/keyboard-shortcuts-store";
 import { density } from "@/styles/density";
 import { THOR_BOTTOM, thorBottomType } from "../../shared/thor-ui";
 import { useThorFocusable } from "../../focus/thor-focus-scope";
-import { LowerScrollView } from "../../keys/lower-scroll-sink";
+import { LowerScrollView, useLowerScrollReveal } from "../../keys/lower-scroll-sink";
 import { useConsoleTabStore, type ConsoleMoreSubpage } from "../console-tab-store";
 import { ConsoleGitTab } from "../console-git-tab";
 import { ConsolePageHeader } from "../console-page-header";
@@ -163,12 +163,14 @@ function MoreEntryTile({
 }) {
   const { t } = useTranslation();
   const handlePress = useCallback(() => onSelect(entry), [entry, onSelect]);
+  const reveal = useLowerScrollReveal();
   // UX-v2 card S-12: the seven tiles are the page's stops, read row-first like the grid; ← → walk
   // the two columns because the movement rule counts the row offset twice.
   const focusable = useThorFocusable({
     id: moreEntryFocusId(entry.id),
     onActivate: handlePress,
     radius: TILE_RADIUS,
+    scrollIntoView: reveal,
     initial: entry.id === "git",
   });
   return (

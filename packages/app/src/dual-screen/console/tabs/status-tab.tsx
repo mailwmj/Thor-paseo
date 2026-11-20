@@ -79,11 +79,11 @@ function ConsoleStatusTabBody() {
   const model = useConsoleStatusModel();
   const visible = useVisibleWorkspace();
   const hostLabels = useStatusHostLabels();
-  const { scrollRef, scrollProps, reveal, scrollBy, viewport } = useFocusScroll();
+  const { scrollRef, scrollProps, reveal, scrollBy, viewport, canScroll } = useFocusScroll();
   const active = useRetainedPanelActive();
   // THOR(p2-33b): the right stick scrolls this list, and the box it scrolls in is what decides
   // where the ring lands on the next press.
-  useLowerScrollSink({ scrollBy, viewport }, active);
+  useLowerScrollSink({ scrollBy, viewport, canScroll }, active);
 
   // P2-UX §3c: a status row opens its agent's conversation on this screen. The workspace's agent
   // is the one the sidebar already derives for that workspace's status.

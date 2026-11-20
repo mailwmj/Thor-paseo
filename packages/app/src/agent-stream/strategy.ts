@@ -70,6 +70,8 @@ export interface StreamViewportHandle {
   // follows its end takes `stickScrollBegin` as a drag start and `stickScrollEnd` as a release, so
   // the stick leaves the list exactly where a finger would.
   scrollBy?: (deltaDp: number) => void;
+  // THOR(stick-edge-focus): the lower screen needs measured timeline bounds.
+  canScroll?: (direction: "up" | "down") => boolean | "unknown";
   stickScrollBegin?: () => void;
   stickScrollEnd?: () => void;
 }

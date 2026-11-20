@@ -5,6 +5,7 @@ import { useFocusScroll, type FocusScrollRow } from "@/components/ui/focus-scrol
 import { useFloatingPanelLowerSurface } from "@/components/ui/floating-panel-portal";
 import { thorFocus } from "../focus/focus-store";
 import { lowerScroll, type ThorLowerScrollSink } from "./lower-scroll";
+import { readThorKeyContext } from "./press-context";
 
 /**
  * THOR(p2-34a): one lower-screen surface asks to be scrolled by the right stick.
@@ -30,22 +31,47 @@ export function useLowerScrollSink(sink: ThorLowerScrollSink, active: boolean): 
   const attached = active && lowerSurface;
   useEffect(() => {
     if (!attached) return undefined;
-    return lowerScroll.attach({
-      scrollBy: (deltaDp) => {
-        // Scroll before evaluating focus so `viewport()` reflects the post-scroll offset, and
-        // remeasure each tick so the visible ring stays on screen as rows move (THOR(p2-34a)).
+    let movedFocusScope = false;
+    const mayUpdateFocus = () => {
+      const trapId = thorFocus.activeTrapId();
+      return trapId === null || trapId === latestSink.current.trapId;
+    };
+    const attachment = {
+      edgeState: (direction: "up" | "down") => {
+        if (!mayUpdateFocus() || readThorKeyContext().keyboardVisible) return "unknown" as const;
+        return latestSink.current.canScroll?.(direction) ?? "unknown";
+      },
+      scrollBy: (deltaDp: number, axisY?: number) => {
+        const direction = deltaDp < 0 ? "up" : "down";
+        const canScroll = latestSink.current.canScroll?.(direction) ?? "unknown";
+        const mayMove = mayUpdateFocus() && !readThorKeyContext().keyboardVisible;
+        const edgeOpportunity = lowerScroll.takeEdgeOpportunity(
+          deltaDp,
+          axisY ?? 0,
+          mayMove ? canScroll : "unknown",
+          attachment,
+        );
+        if (canScroll === "unknown") return;
+        if (!canScroll) {
+          if (edgeOpportunity) {
+            thorFocus.move(direction);
+          }
+          return;
+        }
         latestSink.current.scrollBy(deltaDp);
+        if (!mayUpdateFocus()) return;
+        movedFocusScope = true;
         thorFocus.remeasure();
         thorFocus.stickScrolled(latestSink.current.viewport?.() ?? null, deltaDp);
       },
       begin: () => latestSink.current.begin?.(),
       end: () => {
         latestSink.current.end?.();
-        // The rows moved without a press, so the rects the cursor holds point at where they used to
-        // be. Re-measure once released so any trailing frame catches its settled bounds.
-        thorFocus.remeasure();
+        if (movedFocusScope && mayUpdateFocus()) thorFocus.remeasure();
+        movedFocusScope = false;
       },
-    });
+    };
+    return lowerScroll.attach(attachment);
   }, [attached]);
 }
 
@@ -72,8 +98,11 @@ export function useLowerScrollReveal(): ((row: FocusScrollRow) => void) | undefi
  * controller (`status-tab`, `console-workspaces-tab`): gives both stick scrolling and D-pad row reveal.
  */
 export function LowerScrollView({ children, ...props }: ScrollViewProps) {
-  const { scrollRef, scrollProps, reveal, scrollBy, viewport } = useFocusScroll();
-  const sink = useMemo<ThorLowerScrollSink>(() => ({ scrollBy, viewport }), [scrollBy, viewport]);
+  const { scrollRef, scrollProps, reveal, scrollBy, viewport, canScroll } = useFocusScroll();
+  const sink = useMemo<ThorLowerScrollSink>(
+    () => ({ scrollBy, viewport, canScroll }),
+    [scrollBy, viewport, canScroll],
+  );
   const active = useRetainedPanelActive();
   useLowerScrollSink(sink, active);
   return (

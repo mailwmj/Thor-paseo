@@ -47,7 +47,7 @@ export function ThorStickHost() {
         applyThorKeyIntent(stickFlickIntent(flick.direction), handlers);
         return;
       }
-      lowerScroll.publish(event.axisY);
+      lowerScroll.publish(event.axisY, event.axisX ?? 0);
       const flick = readStickFlick(rightArmed, { x: event.axisX ?? 0, y: event.axisY });
       rightArmed = flick.armed;
       if (flick.direction === null) return;

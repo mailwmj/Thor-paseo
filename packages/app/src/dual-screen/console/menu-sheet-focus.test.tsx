@@ -214,7 +214,10 @@ describe("ThorMenuSheetFocus", () => {
     const sheetSteps: number[] = [];
     /** A page row list, attached to the lower screen's stick. */
     function Page() {
-      useLowerScrollSink({ scrollBy: (deltaDp) => pageSteps.push(deltaDp) }, true);
+      useLowerScrollSink(
+        { scrollBy: (deltaDp) => pageSteps.push(deltaDp), canScroll: () => true },
+        true,
+      );
       return null;
     }
     /** The sheet's own scroll view: the only thing that can move the menu. */
@@ -222,6 +225,7 @@ describe("ThorMenuSheetFocus", () => {
       usePublishFocusScrollRegion({
         reveal: () => {},
         scrollBy: (deltaDp) => sheetSteps.push(deltaDp),
+        canScroll: () => true,
         viewport: () => ({ top: 0, height: 400, offset: 0 }),
       });
       return null;

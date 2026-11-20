@@ -1,6 +1,7 @@
 import { useCallback, useRef } from "react";
 import {
   clampScrollOffset,
+  canScrollOffset,
   revealOffset,
   type FocusScrollRow,
   type FocusScrollViewport,
@@ -36,12 +37,13 @@ export function useConsoleListScroll(): {
   scrollBy: (deltaDp: number) => void;
   /** THOR(p2-33b): the box the list shows, in window coordinates. */
   viewportBox: () => FocusScrollViewport;
+  canScroll: (direction: "up" | "down") => boolean | "unknown";
 } {
   const node = useRef<SidebarScrollNode | null>(null);
   const frame = useRef<SidebarScrollViewport | null>(null);
   const viewport = useRef({ top: 0, height: 0, offset: 0 });
   // What the list's content is tall, for a step's clamp: the content-size event is the only source.
-  const contentHeight = useRef(0);
+  const contentHeight = useRef<number | null>(null);
 
   const measure = useCallback(() => {
     frame.current?.measureInWindow((_x, y, _width, height) => {
@@ -95,6 +97,7 @@ export function useConsoleListScroll(): {
    * made and the first step back moves.
    */
   const scrollBy = useCallback((deltaDp: number) => {
+    if (contentHeight.current === null || viewport.current.height <= 0) return;
     const next = clampScrollOffset(
       viewport.current.offset + deltaDp,
       contentHeight.current,
@@ -104,6 +107,17 @@ export function useConsoleListScroll(): {
     node.current?.scrollTo({ y: next, animated: false });
   }, []);
 
+  const canScroll = useCallback(
+    (direction: "up" | "down") =>
+      canScrollOffset(
+        direction,
+        viewport.current.offset,
+        contentHeight.current,
+        viewport.current.height,
+      ),
+    [],
+  );
+
   /** The box the list shows, in window coordinates — what the next press reads. */
   const viewportBox = useCallback((): FocusScrollViewport => ({ ...viewport.current }), []);
 
@@ -112,6 +126,7 @@ export function useConsoleListScroll(): {
     scrollRegion: { setNode, onLayout: measure, onScroll, onContentSizeChange },
     reveal,
     scrollBy,
+    canScroll,
     viewportBox,
   };
 }

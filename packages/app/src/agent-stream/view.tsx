@@ -413,6 +413,9 @@ const AgentStreamViewComponent = forwardRef<AgentStreamViewHandle, AgentStreamVi
     const stickScrollSink = useMemo(
       () => ({
         scrollBy: (deltaDp: number) => viewportRef.current?.scrollBy?.(deltaDp),
+        // THOR(stick-edge-focus): let the lower screen navigate at timeline edges.
+        canScroll: (direction: "up" | "down") =>
+          viewportRef.current?.canScroll?.(direction) ?? "unknown",
         begin: () => viewportRef.current?.stickScrollBegin?.(),
         end: () => viewportRef.current?.stickScrollEnd?.(),
       }),

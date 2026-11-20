@@ -5,6 +5,12 @@ import React, { act } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const revealSpy = vi.hoisted(() => vi.fn());
+vi.mock("../../keys/lower-scroll-sink", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../keys/lower-scroll-sink")>()),
+  useLowerScrollReveal: () => revealSpy,
+}));
+
 const LABELS: Record<string, string> = {
   "console.tabs.files": "文件",
   "console.tabs.git": "Git",
@@ -190,6 +196,20 @@ describe("ConsoleMoreTab entry list", () => {
     expect(thorFocus.getSnapshot().focusedId).toBe("console-more-entry-focus-git");
     act(() => thorFocus.activate());
     expect(screen.getByTestId("console-more-page-git")).toBeTruthy();
+  });
+
+  it("reveals a focused entry", () => {
+    render(
+      <ThorFocusScope root>
+        <ConsoleMoreTab />
+      </ThorFocusScope>,
+    );
+    act(() =>
+      thorFocus.setRect("console-more-entry-focus-git", { x: 0, y: 900, width: 200, height: 64 }),
+    );
+    revealSpy.mockClear();
+    act(() => thorFocus.move("down"));
+    expect(revealSpy).toHaveBeenCalledWith(expect.objectContaining({ y: 900 }));
   });
 
   it("marks only the entries that leave this screen with the corner arrow", () => {

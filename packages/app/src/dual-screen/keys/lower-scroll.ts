@@ -1,4 +1,5 @@
 import type { FocusScrollViewport } from "@/components/ui/focus-scroll";
+import { isStickAtRest, THOR_STICK_DEADZONE, THOR_STICK_FLICK_THRESHOLD } from "./stick-deflection";
 import { canScrollLowerScreen } from "./key-table";
 import { readThorKeyContext } from "./press-context";
 import { createStickScrollDriver, type ThorStickScrollSink } from "./stick-scroll-driver";
@@ -16,10 +17,65 @@ import { createStickScrollDriver, type ThorStickScrollSink } from "./stick-scrol
  * A menu or a sheet attaches its scroller when it opens and detaches it when it closes, so the page
  * under it stops being the target without either of them knowing about the other.
  */
-export const lowerScroll = createStickScrollDriver({
+type EdgeSink = ThorStickScrollSink & {
+  edgeState?: (direction: "up" | "down") => boolean | "unknown";
+};
+const sinks: EdgeSink[] = [];
+let active = false;
+let initialDirection = 0;
+let edgeCandidate = false;
+let candidateSink: EdgeSink | undefined;
+
+const driver = createStickScrollDriver({
   now: () => Date.now(),
   canScroll: () => canScrollLowerScreen(readThorKeyContext()),
+  onStop: () => {
+    edgeCandidate = false;
+  },
 });
+
+export const lowerScroll = {
+  attach(sink: EdgeSink) {
+    sinks.push(sink);
+    const detach = driver.attach(sink);
+    return () => {
+      detach();
+      const index = sinks.lastIndexOf(sink);
+      if (index >= 0) sinks.splice(index, 1);
+      if (candidateSink === sink) edgeCandidate = false;
+    };
+  },
+  publish(axisY: number, axisX = 0) {
+    if (isStickAtRest({ x: axisX, y: axisY })) {
+      active = false;
+      edgeCandidate = false;
+      candidateSink = undefined;
+    } else if (!active) {
+      active = true;
+      initialDirection = Math.sign(axisY);
+      candidateSink = sinks.at(-1);
+      edgeCandidate =
+        Math.abs(axisY) > THOR_STICK_DEADZONE &&
+        canScrollLowerScreen(readThorKeyContext()) &&
+        candidateSink?.edgeState?.(axisY < 0 ? "up" : "down") === false;
+    } else if (Math.sign(axisY) !== initialDirection) {
+      edgeCandidate = false;
+    }
+    driver.publish(axisY);
+  },
+  takeEdgeOpportunity(
+    direction: number,
+    axisY: number,
+    canScroll: boolean | "unknown",
+    sink: EdgeSink,
+  ) {
+    if (candidateSink !== sink || canScroll !== false || Math.sign(direction) !== initialDirection)
+      edgeCandidate = false;
+    if (!edgeCandidate || Math.abs(axisY) <= THOR_STICK_FLICK_THRESHOLD) return false;
+    edgeCandidate = false;
+    return true;
+  },
+};
 
 export type ThorLowerScrollDriver = typeof lowerScroll;
 
@@ -32,4 +88,6 @@ export type ThorLowerScrollDriver = typeof lowerScroll;
  */
 export interface ThorLowerScrollSink extends ThorStickScrollSink {
   viewport?(): FocusScrollViewport | null;
+  canScroll?(direction: "up" | "down"): boolean | "unknown";
+  trapId?: string | null;
 }
