@@ -33,7 +33,7 @@ Start at `docs/thor/README.md`. It has the document index and the code map.
 
 ## Windows commands
 
-Use the current PowerShell 7 session. Do not start Windows PowerShell 5.1 or a nested shell. The scripts stay 5.1-compatible.
+In a PowerShell 7 session, run the scripts directly and do not start a nested shell. Sessions without pwsh 7 (the home agent sessions have only git-bash and Windows PowerShell 5.1) run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/thor/<script>.ps1`. The scripts stay 5.1-compatible.
 
 ```powershell
 . .\scripts\thor\env.ps1

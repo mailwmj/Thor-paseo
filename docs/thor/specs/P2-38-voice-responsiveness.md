@@ -1,5 +1,7 @@
 # Thor 语音灵敏度与启动速度规格
 
+> 状态（11-21）："按下就录"到"测量"各节是第一版，已合进 `main`（`keys/y-long-press.ts`、`speech/adaptive-level.ts`、`LingSegmenter.kt` 的预录、`LingSpeechRecognition.kt` 的预热）。"漏识别修复"一节在分支 `p2-38-voice-responsiveness`（`bd9a05aaa`），上真机不出字；分支另加了诊断开关 `debug.paseo.ling.dump` / `.gain` / `.legacyseg`，等用户做 A/B。
+
 ## 目标
 
 用户按下 Y 就开口，用平常的音量说话。从按下那一刻起的话都要录进去，卡片要马上出现，音量条在正常音量下就有明显起伏。

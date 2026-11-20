@@ -5,10 +5,10 @@
 
 ## 1. 机器和边界
 
-| 机器                            | Paseo host                                                  | 能做                                                      | 不能做                                          |
-| ------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------- | ----------------------------------------------- |
-| 公司电脑（20GB，Linux）         | 本机 `srv__-KdZo8yWrcE`                                     | 读写代码和文档、typecheck、lint、单个测试文件、审查、调研 | **任何 Gradle 或 APK 编译**（编译时整机挂掉过） |
-| 家里电脑（48GB / 2TB，Windows） | `Home-PC` `srv_6ldXy4lma29O`，工作区 `wks_06bae676ab306932` | 编译 APK、adb 操作 Thor、真机验收；资源不设限             | 违反隐私准则的任何事                            |
+| 机器                            | Paseo host                                                                                                              | 能做                                                      | 不能做                                          |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ----------------------------------------------- |
+| 公司电脑（20GB，Linux）         | 本机 `srv__-KdZo8yWrcE`                                                                                                 | 读写代码和文档、typecheck、lint、单个测试文件、审查、调研 | **任何 Gradle 或 APK 编译**（编译时整机挂掉过） |
+| 家里电脑（48GB / 2TB，Windows） | `Home-PC` `srv_6ldXy4lma29O`，工作区 `wks_06bae676ab306932`（11-20 报过 not found，找不到时发给已有的家里会话或问用户） | 编译 APK、adb 操作 Thor、真机验收；资源不设限             | 违反隐私准则的任何事                            |
 
 **Home-PC 隐私准则（最高优先级）**：协调者只和那边的 agent 通讯（`create_agent` / `send_agent_prompt` / `get_agent_status` / `get_agent_activity`），不查看那台电脑的 IP、网络、文件、系统信息或其他工作区。发给家里的每张卡都带第 4 节的隐私条款。
 
@@ -25,7 +25,7 @@
 
 ## 3. 选模型
 
-- **实现**：首选 agy Hydrogen（`antigravity/gemini-4-hydrogen-xhigh`，创建时 `settings.modeId: "full-access"`；用户 11-16 定）。没额度或连续失败时换 Codex Terra（`codex/gpt-6.1-terra`，xhigh，`full-access`），再换 pi Sol（`pi/tk-gpt/gpt-6.1-sol`，xhigh，只传 `thinkingOptionId`）。换模型接手时，先让新会话审阅未提交的改动再继续。
+- **实现**：首选 agy Hydrogen（`antigravity/gemini-4-hydrogen-xhigh`，派前先 `list_models antigravity` 确认模型还在，创建时 `settings.modeId: "full-access"`；用户 11-16 定）。没额度或连续失败时换 Codex Terra（`codex/gpt-6.1-terra`，xhigh，`full-access`），再换 pi Sol（`pi/tk-gpt/gpt-6.1-sol`，xhigh，只传 `thinkingOptionId`）。换模型接手时，先让新会话审阅未提交的改动再继续。
 - agy 有过把"复用"做成"重写"、报告引用编造的记录：卡要写到函数级（点名必须调用的函数和组件），产出必须由其他模型核对。
 - **编译、真机验收、长时间执行**：家里 DeepSeek（`pi/tk-DEEPSEEK/deepseek-flash`，thinking high）。
 - **核对和审查**：与实现者不同的模型、新会话、只读，不给它看实现者的自评。pi 的 Terra 和 Codex 的 Terra 算同一个模型。
@@ -55,6 +55,7 @@
 
 - 一张卡对应一个能独立验收的小结果。估计超过约 2 小时，或会改 5 个以上互不相关的文件，就拆开。
 - 每张卡开新会话；同一块代码的后续修改发给原会话。
+- 家里的卡写明脚本调用方式：`powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/thor/<脚本>.ps1`（家里会话没有 pwsh 7，用户 11-20 同意用 5.1）；长命令只重定向到文件，不用 `| tee`。
 - 真机卡原样写进："调试和中间回归用 `scripts/thor/dev-loop.ps1`（debug 包 + Metro 热更新）；改了 Kotlin 用 `build-fast.ps1`；`build-poc.ps1` 只在最终证据时编一次，并在结束前装回 release 包。" 改布局的纯 JS 卡交付前在真机热更新下截一张图。
 - 物理操作做成一次性清单：agent 先持续抓日志，用户按清单一次做完，最后回一句"做完了"。能用命令代替的（如开关下屏）先自动化。真机步骤写成脚本一次跑完，等待用轮询条件，不用固定 sleep。
 - 装诊断包前先告诉用户，测完装回用户在用的包。

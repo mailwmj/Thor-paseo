@@ -24,7 +24,7 @@ Thor-paseo 是 Paseo 的 fork，改动已经很大，**不再定期同步上游*
 
 ## 3. 依赖
 
-worktree 里先 `npm ci`，再 `npm run build:server-deps` 重建 `@getpaseo/protocol`、`@getpaseo/client` 等 workspace 包的 dist。junction 借主工作区的 `node_modules` 会让这些包解析到旧 dist，typecheck 会报一批与移植无关的假错。
+worktree 里先 `npm ci`，再 `npm run build:server-deps` 和 `npm run build:app-deps` 重建 `@getpaseo/protocol`、`@getpaseo/client` 等 workspace 包的 dist。junction 借主工作区的 `node_modules` 会让这些包解析到旧 dist，typecheck 会报一批与移植无关的假错。
 
 ## 4. 检查清单（移植完立刻跑）
 
@@ -60,15 +60,15 @@ worktree 里先 `npm ci`，再 `npm run build:server-deps` 重建 `@getpaseo/pro
 
 ## 7. 常见冲突点（2026-11-10 同步演练）
 
-| 文件/模块                         | 上游在做什么                                             | Thor 的那一层                                      | 处理                                                              |
-| --------------------------------- | -------------------------------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------- |
-| `components/ui/tooltip.tsx`       | 新的 `anchor.ts` 锚定 + `surfaceFrameStyles` 分帧        | 下屏改用自己的 portal host（F-04），不用系统 Modal | 取上游的定位与分帧；下屏位置换算成 `{left, top}` 再交给同一套样式 |
-| `components/ui/menu`、`combobox`  | 浮层框架统一（presentation/placement）                   | `overlayCompactLayout` 把下屏固定成 sheet          | 上游结构 + Thor 的 prop 透传                                      |
-| `composer/agent-controls/*`       | features → `ComposerControls` / option controls 重构     | `overlayCompactLayout`、下屏 sheet 形态            | 整文件按上游重写，再把 Thor 的 prop 逐处重新挂上                  |
-| `composer/index.tsx`、`input.tsx` | composer 内部拆分（text source、trailing disc、toolbar） | 单行 dock、下屏尺寸、下屏路由守卫                  | 上游主体 + Thor 的单个条件/变量，靠 `hasText` 之类重新接          |
-| `git/diff-pane.tsx`               | `treeFiles` 成为必需 props                               | 下屏 Git 标签只读树                                | 上游 contract，改 Thor 的测试 mock                                |
-| `stores/session-store.ts`         | 新增 `agentTimelineUnsettledTurn` 等 state 字段          | 下屏测试自造 `SessionState`                        | 补字段（这是反复出现的：上游加 state 就要补 mock）                |
-| `screens/workspace/*`             | 头部 chrome 重排（`WindowChromeSafeArea`）               | 上屏紧凑头部自己处理 inset                         | 上游传值 + Thor 的 `style`（紧凑时不加 padding）                  |
+| 文件/模块                                        | 上游在做什么                                             | Thor 的那一层                                      | 处理                                                              |
+| ------------------------------------------------ | -------------------------------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------- |
+| `components/ui/tooltip.tsx`                      | 新的 `anchor.ts` 锚定 + `surfaceFrameStyles` 分帧        | 下屏改用自己的 portal host（F-04），不用系统 Modal | 取上游的定位与分帧；下屏位置换算成 `{left, top}` 再交给同一套样式 |
+| `components/ui/menu`、`combobox`                 | 浮层框架统一（presentation/placement）                   | `overlayCompactLayout` 把下屏固定成 sheet          | 上游结构 + Thor 的 prop 透传                                      |
+| `composer/agent-controls/*`                      | features → `ComposerControls` / option controls 重构     | `overlayCompactLayout`、下屏 sheet 形态            | 整文件按上游重写，再把 Thor 的 prop 逐处重新挂上                  |
+| `composer/index.tsx`、`composer/input/input.tsx` | composer 内部拆分（text source、trailing disc、toolbar） | 单行 dock、下屏尺寸、下屏路由守卫                  | 上游主体 + Thor 的单个条件/变量，靠 `hasText` 之类重新接          |
+| `git/diff-pane.tsx`                              | `treeFiles` 成为必需 props                               | 下屏 Git 标签只读树                                | 上游 contract，改 Thor 的测试 mock                                |
+| `stores/session-store.ts`                        | 新增 `agentTimelineUnsettledTurn` 等 state 字段          | 下屏测试自造 `SessionState`                        | 补字段（这是反复出现的：上游加 state 就要补 mock）                |
+| `screens/workspace/*`                            | 头部 chrome 重排（`WindowChromeSafeArea`）               | 上屏紧凑头部自己处理 inset                         | 上游传值 + Thor 的 `style`（紧凑时不加 padding）                  |
 
 规律：**冲突几乎都发生在"上游重构了一个我们薄薄包了一层的组件"，而不是 Thor 自己的目录**。所以 Thor 的接入点越薄越好；`packages/app/src/dual-screen/` 里的东西从不冲突。
 
