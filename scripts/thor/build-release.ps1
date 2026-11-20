@@ -18,6 +18,15 @@ $env:APP_VARIANT = "thor"
 $env:EXPO_PUBLIC_THOR_DUAL = "1"
 $env:CI = "1"
 $env:NODE_OPTIONS = "--max-old-space-size=8192"
+$releaseConfigPath = Join-Path $ThorRepoRoot "packages\app\thor-release.json"
+$releaseConfig = Get-Content -LiteralPath $releaseConfigPath -Raw | ConvertFrom-Json
+$expectedVersion = $releaseConfig.version
+$major, $minor, $patch = [int[]]($expectedVersion.Split("."))
+$expectedCode = if ([string]::IsNullOrEmpty($env:THOR_VERSION_CODE)) {
+  [string]($major * 10000 + $minor * 100 + $patch)
+} else {
+  [string][long]$env:THOR_VERSION_CODE
+}
 Set-Location $ThorRepoRoot
 Clear-ThorMetroCache
 Write-ThorStamp -Path (Join-Path $PSScriptRoot ".state\metro-stamp.json") -Stamp ([pscustomobject]@{
@@ -43,11 +52,10 @@ if (-not $metadata.Success) { throw "Cannot parse APK package information from a
 $actualPackage = $metadata.Groups[1].Value
 $actualCode = $metadata.Groups[2].Value
 $actualVersion = $metadata.Groups[3].Value
-$expectedCode = if ([string]::IsNullOrEmpty($env:THOR_VERSION_CODE)) { "400" } else { [string][long]$env:THOR_VERSION_CODE }
-if ($actualPackage -ne "sh.paseo.thor" -or $actualVersion -ne "0.4.0" -or $actualCode -ne $expectedCode) {
-  throw "Unexpected APK identity: package=$actualPackage version=$actualVersion versionCode=$actualCode (expected sh.paseo.thor 0.4.0 $expectedCode)"
+if ($actualPackage -ne "sh.paseo.thor" -or $actualVersion -ne $expectedVersion -or $actualCode -ne $expectedCode) {
+  throw "Unexpected APK identity: package=$actualPackage version=$actualVersion versionCode=$actualCode (expected sh.paseo.thor $expectedVersion $expectedCode)"
 }
-$apkPath = Join-Path $ThorRepoRoot "artifacts\paseo-thor-0.4.0.apk"
+$apkPath = Join-Path $ThorRepoRoot "artifacts\paseo-thor-${expectedVersion}.apk"
 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $apkPath) | Out-Null
 Copy-Item -LiteralPath $sourceApk -Destination $apkPath -Force
 Get-ThorApkReport -ApkPath $apkPath -RepoRoot $ThorRepoRoot

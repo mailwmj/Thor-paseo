@@ -100,7 +100,10 @@ const variants = {
 const variant = variants[appVariant] ?? variants.production;
 const nativeReleaseVersion = getNativeReleaseVersion(pkg.version);
 // THOR(release): Thor has its own version sequence.
-const thorVersionCode = Number(process.env.THOR_VERSION_CODE ?? 400);
+const { version: thorVersion } = require("./thor-release.json");
+const [major, minor, patch] = thorVersion.split(".").map(Number);
+const defaultThorVersionCode = major * 10_000 + minor * 100 + patch;
+const thorVersionCode = Number(process.env.THOR_VERSION_CODE ?? defaultThorVersionCode);
 if (
   isThorRelease &&
   (!Number.isInteger(thorVersionCode) || thorVersionCode < 1 || thorVersionCode > 2100000000)
@@ -112,7 +115,7 @@ export default {
   expo: {
     name: variant.name,
     slug: "voice-mobile",
-    version: isThorRelease ? "0.4.0" : nativeReleaseVersion.appVersion,
+    version: isThorRelease ? thorVersion : nativeReleaseVersion.appVersion,
     orientation: "default",
     icon: "./assets/images/icon.png",
     scheme: isThorRelease ? "paseo-thor" : "paseo",
