@@ -65,6 +65,11 @@ function resolveShowHostColumn(layout: AgentListLayout, hostCount: number): bool
   return layout === "stacked" ? hostCount > 1 : true;
 }
 
+// THOR(ux-v2) R1-16: the lower screen's history page puts the field on the 12dp gutter.
+function filterContainerStyle(layout: AgentListLayout) {
+  return [styles.filterContainer, layout === "stacked" && styles.filterContainerStacked];
+}
+
 export function SessionsScreen() {
   const isFocused = useIsFocused();
   const { t } = useTranslation();
@@ -169,13 +174,7 @@ export function SessionsScreenContent({ listLayout }: { listLayout: AgentListLay
   return (
     <View style={styles.container}>
       {showFilterRow ? (
-        <View
-          style={[
-            styles.filterContainer,
-            // THOR(ux-v2) R1-16: the lower screen's history page puts the field on the 12dp gutter.
-            listLayout === "stacked" && styles.filterContainerStacked,
-          ]}
-        >
+        <View style={filterContainerStyle(listLayout)}>
           {isSearchSupported ? (
             <SearchField
               value={searchInput}
