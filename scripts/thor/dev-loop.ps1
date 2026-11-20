@@ -73,6 +73,8 @@ if (-not $SkipBuild) {
   Invoke-ThorStep -Name "adb install -r（$applicationId debug）" -Command "adb" -Arguments @("install", "-r", $debugApk)
 }
 
+if ($SkipBuild) { Clear-ThorMetroCache }
+
 Invoke-ThorStep -Name "adb reverse tcp:${Port}" -Command "adb" -Arguments @("reverse", "tcp:${Port}", "tcp:${Port}")
 
 # Metro 起来之前先别启动应用，否则 dev client 连不上会停在错误页。所以后台任务先等端口，

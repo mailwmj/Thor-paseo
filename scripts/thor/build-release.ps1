@@ -8,10 +8,12 @@ foreach ($name in @("THOR_RELEASE_KEYSTORE", "THOR_RELEASE_KEYSTORE_PASSWORD", "
   if ([string]::IsNullOrWhiteSpace($value)) { throw "Missing $name" }
   $signing[$name] = $value
 }
+$versionCodeOverride = $env:THOR_VERSION_CODE
 . (Join-Path $PSScriptRoot "env.ps1")
 . (Join-Path $PSScriptRoot "lib.ps1")
 # env.ps1 loads user environment; preserve values provided to this process.
 foreach ($name in $signing.Keys) { Set-Item -Path ("Env:" + $name) -Value $signing[$name] }
+if ($null -ne $versionCodeOverride) { $env:THOR_VERSION_CODE = $versionCodeOverride }
 $env:APP_VARIANT = "thor"
 $env:EXPO_PUBLIC_THOR_DUAL = "1"
 $env:CI = "1"
