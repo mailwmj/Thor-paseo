@@ -119,6 +119,50 @@ describe("lower screen scroll sink", () => {
     vi.useRealTimers();
   });
 
+  it("moves one stop per push at either edge, but only scrolls between edges", () => {
+    function BoundedSurface() {
+      useLowerScrollSink({
+        scrollBy: (delta) => {
+          viewport = { ...viewport, offset: Math.max(0, Math.min(100, viewport.offset + delta)) };
+        },
+        viewport: () => viewport,
+      }, true);
+      return null;
+    }
+    render(<FloatingPanelPortalHostNameProvider hostName="thor-bottom" lowerSurface><BoundedSurface /></FloatingPanelPortalHostNameProvider>);
+    registerRow("row-1", 100);
+    registerRow("row-2", 180);
+    registerRow("row-3", 260);
+    act(() => { thorFocus.move("down"); thorFocus.move("down"); });
+    scrollOneFrame(-1);
+    expect(thorFocus.getSnapshot().focusedId).toBe("row-1");
+    act(() => { vi.advanceTimersByTime(100); });
+    expect(thorFocus.getSnapshot().focusedId).toBe("row-1");
+    act(() => lowerScroll.publish(0));
+    viewport.offset = 50;
+    scrollOneFrame(-1);
+    expect(viewport.offset).toBeLessThan(50);
+    expect(thorFocus.getSnapshot().focusedId).toBe("row-1");
+    act(() => lowerScroll.publish(0));
+    viewport.offset = 100;
+    scrollOneFrame(1);
+    expect(thorFocus.getSnapshot().focusedId).toBe("row-2");
+  });
+
+  it("does not move lower focus while an unrelated focus trap is active", () => {
+    function EdgeSurface() {
+      useLowerScrollSink({ scrollBy: () => {}, viewport: () => viewport }, true);
+      return null;
+    }
+    render(<FloatingPanelPortalHostNameProvider hostName="thor-bottom" lowerSurface><EdgeSurface /></FloatingPanelPortalHostNameProvider>);
+    registerRow("row-1", 100);
+    registerRow("row-2", 180);
+    act(() => { thorFocus.move("down"); thorFocus.move("down"); });
+    mocks.context = { ...FREE_SCREEN, focusTrapActive: true };
+    scrollOneFrame(-1);
+    expect(thorFocus.getSnapshot().focusedId).toBe("row-2");
+  });
+
   it("scrolls the surface attached to the lower screen", () => {
     render(
       <FloatingPanelPortalHostNameProvider hostName="thor-bottom" lowerSurface>
