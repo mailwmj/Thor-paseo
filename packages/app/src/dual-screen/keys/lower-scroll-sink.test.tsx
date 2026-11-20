@@ -252,6 +252,72 @@ describe("lower screen scroll sink", () => {
     expect(thorFocus.getSnapshot().focusedId).toBe("two");
   });
 
+  it("does not rearm an unfinished push after approval pauses the driver", () => {
+    function Edge() {
+      useLowerScrollSink(
+        { canScroll: () => false, scrollBy: () => {}, viewport: () => viewport },
+        true,
+      );
+      return null;
+    }
+    render(
+      <FloatingPanelPortalHostNameProvider hostName="thor-bottom" lowerSurface>
+        <Edge />
+      </FloatingPanelPortalHostNameProvider>,
+    );
+    registerRow("one", 100);
+    registerRow("two", 180);
+    act(() => {
+      thorFocus.move("down");
+      thorFocus.move("down");
+    });
+    scrollOneFrame(-0.5);
+    mocks.context = { ...FREE_SCREEN, approvalVisible: true };
+    act(() => {
+      vi.advanceTimersByTime(16);
+    });
+    mocks.context = FREE_SCREEN;
+    scrollOneFrame(-1);
+    expect(thorFocus.getSnapshot().focusedId).toBe("two");
+  });
+
+  it("moves to a pinned stop in another list group and reveals it", () => {
+    const reveal = vi.fn();
+    function Edge() {
+      useLowerScrollSink(
+        { canScroll: () => false, scrollBy: () => {}, viewport: () => viewport },
+        true,
+      );
+      return null;
+    }
+    render(
+      <FloatingPanelPortalHostNameProvider hostName="thor-bottom" lowerSurface>
+        <Edge />
+      </FloatingPanelPortalHostNameProvider>,
+    );
+    act(() => {
+      thorFocus.register("pinned", {
+        group: "content",
+        trapId: null,
+        radius: 8,
+        onActivate: () => {},
+        onFocus: undefined,
+        scrollIntoView: reveal,
+      });
+      thorFocus.setRect("pinned", { x: 40, y: 100, width: 400, height: 48 });
+    });
+    registerRow("other-group", 260);
+    act(() => {
+      thorFocus.move("down");
+      thorFocus.move("down");
+    });
+    expect(thorFocus.getSnapshot().focusedId).toBe("other-group");
+    reveal.mockClear();
+    scrollOneFrame(-1);
+    expect(thorFocus.getSnapshot().focusedId).toBe("pinned");
+    expect(reveal).toHaveBeenCalledWith(expect.objectContaining({ y: 100 }));
+  });
+
   it("preserves a real unrelated trap while the lower page scrolls", () => {
     render(
       <FloatingPanelPortalHostNameProvider hostName="thor-bottom" lowerSurface>

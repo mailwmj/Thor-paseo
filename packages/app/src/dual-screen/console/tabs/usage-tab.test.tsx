@@ -1,9 +1,15 @@
 /** @vitest-environment jsdom */
-import React from "react";
+import React, { act } from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { UsageHost } from "@/usage/model";
 import type { UsageReportEntry } from "@/usage/types";
+
+const revealSpy = vi.hoisted(() => vi.fn());
+vi.mock("../../keys/lower-scroll-sink", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../keys/lower-scroll-sink")>()),
+  useLowerScrollReveal: () => revealSpy,
+}));
 
 const state = vi.hoisted(() => ({
   hosts: [] as UsageHost[],
@@ -92,6 +98,8 @@ vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
 import { visibleWorkspaceStore } from "../../shared/visible-workspace";
 import { ConsoleUsageTab } from "./usage-tab";
+import { ThorFocusScope } from "../../focus/thor-focus-scope";
+import { thorFocus } from "../../focus/focus-store";
 
 function host(serverId: string, supportsUsage = true): UsageHost {
   return { serverId, label: serverId, isConnected: true, supportsUsage };
@@ -132,6 +140,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  thorFocus.reset();
   unpublish?.();
   unpublish = null;
 });
@@ -146,6 +155,21 @@ describe("ConsoleUsageTab", () => {
     expect(screen.getByTestId("usage-report-report-b")).toBeTruthy();
     expect(screen.queryByTestId("usage-report-report-a")).toBeNull();
     expect(state.requestedHost).toBe("host-b");
+  });
+
+  it("reveals a focused refresh button", () => {
+    showWorkspace("host-a");
+    render(
+      <ThorFocusScope root>
+        <ConsoleUsageTab />
+      </ThorFocusScope>,
+    );
+    act(() =>
+      thorFocus.setRect("usage-refresh-focus-report-a", { x: 0, y: 900, width: 48, height: 48 }),
+    );
+    revealSpy.mockClear();
+    act(() => thorFocus.move("down"));
+    expect(revealSpy).toHaveBeenCalledWith(expect.objectContaining({ y: 900 }));
   });
 
   it("drops the title row: no refresh-all and no settings cog on the lower screen", () => {

@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from "react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
@@ -11,7 +11,7 @@ import type { UsageHost } from "@/usage/model";
 import { UsageBody, UsageMessage } from "@/usage/usage-section";
 import { usageRefreshFocusId, type FocusSlot } from "@/usage/card";
 import { ThorFocusTarget } from "../../focus/thor-focus-target";
-import { LowerScrollView } from "../../keys/lower-scroll-sink";
+import { LowerScrollView, useLowerScrollReveal } from "../../keys/lower-scroll-sink";
 import { useVisibleWorkspace } from "../../shared/visible-workspace";
 import { THOR_BOTTOM } from "../../shared/thor-ui";
 
@@ -62,25 +62,6 @@ function HostUsageConsole({
   );
   const { view, refresh } = useHostUsageWithControls(hostSelection);
   const { display } = useUsageDisplay(view.kind === "ready" ? view.reports : []);
-  // UX-v2 card S-12: each card's refresh button is a stop, and the first card's is the page's
-  // first stop. The cards belong to the usage surface, so they are wrapped from here.
-  const firstRefreshId =
-    view.kind === "ready" && view.reports.length > 0
-      ? usageRefreshFocusId(view.reports[0].id)
-      : null;
-  const focusSlot = useCallback<FocusSlot>(
-    (spec, node: ReactNode) => (
-      <ThorFocusTarget
-        focusId={spec.id}
-        onActivate={spec.onActivate}
-        radius={REFRESH_FOCUS_RADIUS}
-        initial={spec.id === firstRefreshId}
-      >
-        {node}
-      </ThorFocusTarget>
-    ),
-    [firstRefreshId],
-  );
   return (
     <View style={styles.host} testID={`console-usage-host-${serverId}`}>
       {/* THOR(ux-v2) S-09: no title row of its own. Every card carries its own refresh, and the
@@ -103,17 +84,38 @@ function HostUsageConsole({
         contentContainerStyle={styles.scrollContent}
         testID="console-usage-scroll"
       >
-        <UsageBody
-          serverId={serverId}
-          view={view}
-          display={display}
-          onRefresh={refresh}
-          variant="console"
-          focusSlot={focusSlot}
-        />
+        <UsageBodyWithFocus serverId={serverId} view={view} display={display} onRefresh={refresh} />
       </LowerScrollView>
     </View>
   );
+}
+
+function UsageBodyWithFocus(
+  props: Omit<ComponentProps<typeof UsageBody>, "focusSlot" | "variant">,
+) {
+  const { view } = props;
+  const reveal = useLowerScrollReveal();
+  // UX-v2 card S-12: each card's refresh button is a stop, and the first card's is the page's
+  // first stop. The cards belong to the usage surface, so they are wrapped from here.
+  const firstRefreshId =
+    view.kind === "ready" && view.reports.length > 0
+      ? usageRefreshFocusId(view.reports[0].id)
+      : null;
+  const focusSlot = useCallback<FocusSlot>(
+    (spec, node: ReactNode) => (
+      <ThorFocusTarget
+        focusId={spec.id}
+        onActivate={spec.onActivate}
+        radius={REFRESH_FOCUS_RADIUS}
+        initial={spec.id === firstRefreshId}
+        scrollIntoView={reveal}
+      >
+        {node}
+      </ThorFocusTarget>
+    ),
+    [firstRefreshId, reveal],
+  );
+  return <UsageBody {...props} variant="console" focusSlot={focusSlot} />;
 }
 
 function usageHostOptionTestID(serverId: string): string {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
-import { PixelRatio } from "react-native";
+import { PixelRatio } from "react-native"; // THOR(stick-edge-focus): one physical pixel in dp.
 import type { RefObject } from "react";
 import type { ScrollView } from "react-native";
 import type {
@@ -63,14 +63,14 @@ export interface FocusScrollViewport {
  * many steps back before the first one moved. Clamping the recorded offset to what the content can
  * actually show keeps the next step honest.
  *
- * An unmeasured region (content or box at 0) is left alone, apart from never going above the top.
+ * A measured empty region clamps to zero. Callers wait for measurements before stepping.
  */
 export function clampScrollOffset(
   offset: number,
   contentHeight: number,
   viewportHeight: number,
 ): number {
-  if (contentHeight <= 0 || viewportHeight <= 0) return Math.max(0, offset);
+  if (viewportHeight <= 0) return Math.max(0, offset);
   return Math.min(Math.max(offset, 0), Math.max(0, contentHeight - viewportHeight));
 }
 
@@ -188,6 +188,7 @@ export function useFocusScroll(options: { bottomInset?: number } = {}): {
 
   // THOR(p2-33b): one step of the right stick, on the offset the region already holds.
   const scrollBy = useCallback((deltaDp: number) => {
+    // THOR(stick-edge-focus): do not accumulate offsets before dimensions are known.
     if (contentHeight.current === null || viewport.current.height <= 0) return;
     const next = clampScrollOffset(
       viewport.current.offset + deltaDp,

@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { PixelRatio } from "react-native";
 
 import {
   FOCUS_SCROLL_MARGIN,
@@ -113,15 +114,23 @@ describe("a stick step at the end of the content (card P2-33b)", () => {
     expect(clampScrollOffset(40, 100, 400)).toBe(0);
   });
 
-  it("leaves an unmeasured region alone", () => {
-    // Nothing has laid out yet: there is no content end to clamp against, only the start.
-    expect(clampScrollOffset(120, 0, 400)).toBe(120);
+  it("clamps measured empty content and leaves an unmeasured viewport alone", () => {
+    expect(clampScrollOffset(120, 0, 400)).toBe(0);
     expect(clampScrollOffset(120, 1000, 0)).toBe(120);
     expect(clampScrollOffset(-20, 0, 400)).toBe(0);
   });
 });
 
 describe("measured stick edges", () => {
+  it("uses one physical pixel of edge tolerance", () => {
+    const scale = vi.spyOn(PixelRatio, "get").mockReturnValue(2);
+    expect(canScrollOffset("up", 0.5, 1000, 400)).toBe(false);
+    expect(canScrollOffset("up", 0.51, 1000, 400)).toBe(true);
+    expect(canScrollOffset("down", 599.5, 1000, 400)).toBe(false);
+    expect(canScrollOffset("down", 599.49, 1000, 400)).toBe(true);
+    scale.mockRestore();
+  });
+
   it("distinguishes unknown and short content from scrollable content", () => {
     expect(canScrollOffset("up", 0, null, 400)).toBe("unknown");
     expect(canScrollOffset("down", 0, 100, 0)).toBe("unknown");
