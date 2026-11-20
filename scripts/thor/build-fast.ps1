@@ -79,6 +79,11 @@ if ($metroCacheCleared) {
   }
 }
 
+Write-ThorStamp -Path (Join-Path $PSScriptRoot ".state\metro-stamp.json") -Stamp ([pscustomobject]@{
+    variant = $appVariant
+    thorDual = $env:EXPO_PUBLIC_THOR_DUAL
+  })
+
 Invoke-ThorStep -Name "gradle assembleRelease（daemon + parallel + build cache）" `
   -Command ".\gradlew.bat" `
   -Arguments @("assembleRelease", "--parallel", "--build-cache", "-PreactNativeArchitectures=arm64-v8a") `

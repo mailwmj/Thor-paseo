@@ -73,7 +73,17 @@ if (-not $SkipBuild) {
   Invoke-ThorStep -Name "adb install -r（$applicationId debug）" -Command "adb" -Arguments @("install", "-r", $debugApk)
 }
 
-if ($SkipBuild) { Clear-ThorMetroCache }
+# Metro state is separate from the native build stamp: -SkipBuild must not mark
+# the generated Android project as development.
+$metroStampPath = Join-Path $PSScriptRoot ".state\metro-stamp.json"
+$metroStamp = Read-ThorStamp -Path $metroStampPath
+if ($SkipBuild -and ($null -eq $metroStamp -or $metroStamp.variant -ne $appVariant -or $metroStamp.thorDual -ne $env:EXPO_PUBLIC_THOR_DUAL)) {
+  Clear-ThorMetroCache
+}
+Write-ThorStamp -Path $metroStampPath -Stamp ([pscustomobject]@{
+    variant = $appVariant
+    thorDual = $env:EXPO_PUBLIC_THOR_DUAL
+  })
 
 Invoke-ThorStep -Name "adb reverse tcp:${Port}" -Command "adb" -Arguments @("reverse", "tcp:${Port}", "tcp:${Port}")
 

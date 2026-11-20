@@ -40,6 +40,11 @@ if (-not $KeepMetroCache -or $script:ThorVariantChanged) {
   Clear-ThorMetroCache
 }
 
+Write-ThorStamp -Path (Join-Path $PSScriptRoot ".state\metro-stamp.json") -Stamp ([pscustomobject]@{
+    variant = $env:APP_VARIANT
+    thorDual = $env:EXPO_PUBLIC_THOR_DUAL
+  })
+
 Invoke-ThorStep -Name "build:app-deps + expo prebuild + gradle assembleRelease（上游 scripts/build-apk.mjs）" `
   -Command "npm.cmd" -Arguments @("run", "build:apk:arm64")
 
