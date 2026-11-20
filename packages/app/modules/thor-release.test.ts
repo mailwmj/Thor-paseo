@@ -1,6 +1,6 @@
 // THOR(release): protect the independent release identity and signing configuration.
 import { execFileSync } from "node:child_process";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 function config(variant: string) {
   return JSON.parse(
@@ -18,6 +18,15 @@ function config(variant: string) {
   );
 }
 describe("Thor release", () => {
+  let originalVersionCode: string | undefined;
+  beforeEach(() => {
+    originalVersionCode = process.env.THOR_VERSION_CODE;
+    delete process.env.THOR_VERSION_CODE;
+  });
+  afterEach(() => {
+    if (originalVersionCode === undefined) delete process.env.THOR_VERSION_CODE;
+    else process.env.THOR_VERSION_CODE = originalVersionCode;
+  });
   it("uses an independent release identity", () => {
     const app = config("thor");
     expect([app.name, app.version, app.android.package, app.android.versionCode]).toEqual([

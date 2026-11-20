@@ -66,6 +66,12 @@ $env:THOR_RELEASE_KEY_PASSWORD = Read-Host "Key password"
 .\scripts\thor\build-release.ps1
 ```
 
+正式包使用 `paseo-thor` scheme。日常配对在 App 内扫码或粘贴 daemon 生成的 `https://app.paseo.sh/#offer=…`；通过 adb 投递时，保留完整 offer 并使用 `paseo-thor://pair#offer=…`，例如：
+
+```powershell
+.\scripts\thor\adb.ps1 shell am start -a android.intent.action.VIEW -d 'paseo-thor://pair#offer=…' sh.paseo.thor
+```
+
 脚本完整重新生成 Android 工程、清除 Metro 缓存，输出 `artifacts\paseo-thor-0.4.0.apk`、SHA-256 和包名。默认 versionCode 为 400；需要时通过 `THOR_VERSION_CODE` 覆盖。`sh.paseo.thor` 与 `sh.paseo.debug`、官方包可并存；正式包的数据独立，需要重新配对主机并重填 Ling 密钥。切换回开发包时构建脚本会重新生成 Android 工程并清缓存。
 
 ```powershell

@@ -4477,6 +4477,19 @@ describe("HostRuntimeStore", () => {
     store.syncHosts([]);
   });
 
+  // THOR(release): the distinct Android scheme must reach the same pairing flow.
+  it("imports a Thor deep-link offer", async () => {
+    const store = createPairingStore();
+    answerHostConfirmations(store, true);
+    const url = encodeOfferUrl(makeOffer()).replace("https://app.paseo.sh/", "paseo-thor://pair");
+    await expect(store.importConnectionLink(url, "openProject")).resolves.toEqual({
+      status: "connected",
+      serverId: "srv_offer",
+    });
+    expect(store.getHosts()).toHaveLength(1);
+    store.syncHosts([]);
+  });
+
   it("connects a saved host from a matching pairing link without asking", async () => {
     const store = createPairingStore();
     const requests = answerHostConfirmations(store, true);
