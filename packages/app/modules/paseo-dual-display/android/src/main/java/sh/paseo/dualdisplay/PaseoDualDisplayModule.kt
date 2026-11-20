@@ -146,6 +146,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     observe = { window -> keyRouter.observe(window, GamepadKeyRouter.SCREEN_TOP) },
     release = { window -> keyRouter.release(window) },
   )
+  private val topInlineIme = InlineImeWindow()
   /**
    * The bottom panel switch is a setting, not a display state on this device, so it has to be
    * observed like one. Read-only: nothing here writes settings.
@@ -331,6 +332,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
       // The wrapper belongs to this activity's window; releasing it also drops the gate, so a later
       // resume installs it again rather than leaving a dead one in place.
       topKeyRouting.update(enabled = false, target = null)
+      topInlineIme.release()
       host?.releaseAll("activity-destroyed")
       host = null
       surfaceMetrics = null
@@ -503,6 +505,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     // lifecycle callback behind, whichever thread the module happens to be destroyed on.
     unregisterActivityCallbacks()
     clearSettleCheck()
+    topInlineIme.release()
     keyRouter.releaseAll()
     // The windows are gone, so nothing will report the reading that ends a held stick: the pad's
     // repeat would outlive the module that listens to it (P2-33a).
@@ -670,6 +673,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
       )
     }
     topKeyRouting.update(route, target)
+    topInlineIme.update(target)
   }
 
   private fun syncSurface(reason: String) {
