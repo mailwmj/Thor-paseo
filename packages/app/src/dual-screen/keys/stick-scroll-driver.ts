@@ -22,7 +22,7 @@ import { isStickScrollable, stickScrollStep } from "./stick-scroll";
 
 /** One frame of scrolling, in dp; positive scrolls towards newer content. */
 export interface ThorStickScrollSink {
-  scrollBy(deltaDp: number): void;
+  scrollBy(deltaDp: number, axisY?: number): void;
   /**
    * The stick took the viewport, before the gesture's first step. A surface that follows its end
    * (`agent-stream`) has to stop following here, exactly as it does at the start of a drag; a
@@ -96,7 +96,7 @@ export function createStickScrollDriver(deps: ThorStickScrollDeps) {
       gestureSink = sink;
       sink.begin?.();
     }
-    sink.scrollBy(deltaDp);
+    sink.scrollBy(deltaDp, axisY);
   }
 
   return {

@@ -102,6 +102,7 @@ function useMenuSheetScrollSink(active: boolean) {
     () => ({
       scrollBy: (deltaDp: number) => region?.current?.scrollBy?.(deltaDp),
       viewport: () => region?.current?.viewport?.() ?? null,
+      ownsFocusTrap: true,
     }),
     [region],
   );

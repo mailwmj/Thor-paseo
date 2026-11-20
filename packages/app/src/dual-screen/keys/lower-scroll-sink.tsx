@@ -5,6 +5,8 @@ import { useFocusScroll, type FocusScrollRow } from "@/components/ui/focus-scrol
 import { useFloatingPanelLowerSurface } from "@/components/ui/floating-panel-portal";
 import { thorFocus } from "../focus/focus-store";
 import { lowerScroll, type ThorLowerScrollSink } from "./lower-scroll";
+import { readThorKeyContext } from "./press-context";
+import { THOR_STICK_FLICK_THRESHOLD } from "./stick-deflection";
 
 /**
  * THOR(p2-34a): one lower-screen surface asks to be scrolled by the right stick.
@@ -30,16 +32,32 @@ export function useLowerScrollSink(sink: ThorLowerScrollSink, active: boolean): 
   const attached = active && lowerSurface;
   useEffect(() => {
     if (!attached) return undefined;
+    let edgeFired = false;
     return lowerScroll.attach({
-      scrollBy: (deltaDp) => {
+      scrollBy: (deltaDp, axisY) => {
         // Scroll before evaluating focus so `viewport()` reflects the post-scroll offset, and
         // remeasure each tick so the visible ring stays on screen as rows move (THOR(p2-34a)).
-        latestSink.current.scrollBy(deltaDp);
+        const before = latestSink.current.viewport?.();
+        latestSink.current.scrollBy(deltaDp, axisY);
+        const after = latestSink.current.viewport?.();
+        if (before && after && before.height > 0 && before.offset === after.offset) {
+          const context = readThorKeyContext();
+          if (
+            !edgeFired &&
+            Math.abs(axisY ?? 0) > THOR_STICK_FLICK_THRESHOLD &&
+            (!context.focusTrapActive || latestSink.current.ownsFocusTrap)
+          ) {
+            edgeFired = true;
+            thorFocus.move(deltaDp < 0 ? "up" : "down");
+          }
+          return;
+        }
         thorFocus.remeasure();
         thorFocus.stickScrolled(latestSink.current.viewport?.() ?? null, deltaDp);
       },
       begin: () => latestSink.current.begin?.(),
       end: () => {
+        edgeFired = false;
         latestSink.current.end?.();
         // The rows moved without a press, so the rects the cursor holds point at where they used to
         // be. Re-measure once released so any trailing frame catches its settled bounds.

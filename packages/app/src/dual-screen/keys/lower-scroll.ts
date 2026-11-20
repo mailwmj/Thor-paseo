@@ -32,4 +32,6 @@ export type ThorLowerScrollDriver = typeof lowerScroll;
  */
 export interface ThorLowerScrollSink extends ThorStickScrollSink {
   viewport?(): FocusScrollViewport | null;
+  /** The sink belongs to the active menu trap. */
+  ownsFocusTrap?: boolean;
 }
