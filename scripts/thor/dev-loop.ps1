@@ -35,6 +35,10 @@ $env:EXPO_PUBLIC_THOR_DUAL = "1"
 Remove-Item Env:CI -ErrorAction SilentlyContinue
 $env:NODE_OPTIONS = "--max-old-space-size=8192"
 
+$metroStampPath = Join-Path $PSScriptRoot ".state\metro-stamp.json"
+$metroStamp = Read-ThorStamp -Path $metroStampPath
+$metroChanged = ($null -eq $metroStamp) -or ($metroStamp.variant -ne $appVariant) -or ($metroStamp.thorDual -ne $env:EXPO_PUBLIC_THOR_DUAL)
+
 if (-not $SkipBuild) {
   $stampPath = Join-Path $PSScriptRoot ".state\build-stamp.json"
   $stamp = Read-ThorStamp -Path $stampPath
@@ -46,6 +50,7 @@ if (-not $SkipBuild) {
     ($stamp.inputsHash -eq $inputsHash) -and ($stamp.variant -eq $appVariant)
 
   if ($depsFresh) {
+    if ($metroChanged) { Clear-ThorMetroCache }
     Write-Host "跳过 build:app-deps 和 expo prebuild（依赖和原生配置没变；-Full 可以强制重跑）"
   } else {
     Clear-ThorMetroCache
@@ -75,9 +80,7 @@ if (-not $SkipBuild) {
 
 # Metro state is separate from the native build stamp: -SkipBuild must not mark
 # the generated Android project as development.
-$metroStampPath = Join-Path $PSScriptRoot ".state\metro-stamp.json"
-$metroStamp = Read-ThorStamp -Path $metroStampPath
-if ($SkipBuild -and ($null -eq $metroStamp -or $metroStamp.variant -ne $appVariant -or $metroStamp.thorDual -ne $env:EXPO_PUBLIC_THOR_DUAL)) {
+if ($SkipBuild -and $metroChanged) {
   Clear-ThorMetroCache
 }
 Write-ThorStamp -Path $metroStampPath -Stamp ([pscustomobject]@{

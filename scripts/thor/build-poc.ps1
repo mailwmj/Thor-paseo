@@ -36,7 +36,9 @@ if ($script:ThorVariantChanged) {
   Invoke-ThorStep -Name "clean Android variant" -Command "npx.cmd" -Arguments @("expo", "prebuild", "--platform", "android", "--no-install", "--clean") -WorkingDirectory (Join-Path $ThorRepoRoot "packages\app")
 }
 
-if (-not $KeepMetroCache -or $script:ThorVariantChanged) {
+$metroStamp = Read-ThorStamp -Path (Join-Path $PSScriptRoot ".state\metro-stamp.json")
+$metroChanged = ($null -eq $metroStamp) -or ($metroStamp.variant -ne $env:APP_VARIANT) -or ($metroStamp.thorDual -ne $env:EXPO_PUBLIC_THOR_DUAL)
+if (-not $KeepMetroCache -or $script:ThorVariantChanged -or $metroChanged) {
   Clear-ThorMetroCache
 }
 

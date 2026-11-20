@@ -50,7 +50,9 @@ $depsFresh =
   ($stamp.inputsHash -eq $inputsHash) -and ($stamp.variant -eq $appVariant)
 
 # EXPO_PUBLIC_THOR_DUAL 变了就必须清 Metro 缓存，否则编出来的包还带旧的内联值。
-$dualChanged = ($null -eq $stamp) -or ($stamp.thorDual -ne $env:EXPO_PUBLIC_THOR_DUAL)
+$metroStamp = Read-ThorStamp -Path (Join-Path $PSScriptRoot ".state\metro-stamp.json")
+$dualChanged = ($null -eq $stamp) -or ($stamp.thorDual -ne $env:EXPO_PUBLIC_THOR_DUAL) -or
+  ($null -eq $metroStamp) -or ($metroStamp.variant -ne $appVariant) -or ($metroStamp.thorDual -ne $env:EXPO_PUBLIC_THOR_DUAL)
 $metroCacheCleared = $false
 
 if ($depsFresh) {
