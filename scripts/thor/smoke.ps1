@@ -3,6 +3,7 @@ param(
   [Parameter(Mandatory,Position=0)][ValidateSet('shots','crash','cold','keys','wait-log','ime-en','ime-restore','settings-save','settings-restore','apk-sha')][string]$Command,
   [Parameter(Position=1)][string]$Value,
   [string]$Name, [string]$Out, [ValidateRange(1,3600)][int]$Timeout=60,
+  [ValidatePattern('^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$')][string]$Package='sh.paseo.debug',
   [string]$Apk='artifacts/paseo-dogfood-arm64.apk', [switch]$Clear, [switch]$DryRun
 )
 $ErrorActionPreference='Stop'
@@ -51,7 +52,7 @@ switch ($Command) {
  'cold' {
   $watch=[Diagnostics.Stopwatch]::StartNew()
   $date=Invoke-ThorAdb @('shell',"date '+%m-%d %H:%M:%S.000'"); $since=if ($DryRun) { '<start-time>' } else { ([string]($date | Select-Object -First 1)).Trim() }
-  Invoke-ThorAdb @('shell','am','force-stop','sh.paseo.debug'); Invoke-ThorAdb @('shell','input','keyevent','KEYCODE_WAKEUP'); Invoke-ThorAdb @('shell','am','start','-n','sh.paseo.debug/.MainActivity')
+  Invoke-ThorAdb @('shell','am','force-stop',$Package); Invoke-ThorAdb @('shell','input','keyevent','KEYCODE_WAKEUP'); Invoke-ThorAdb @('shell','am','start','-n',"$Package/.MainActivity")
   WaitLog 'PaseoDual.*bottom tree engaged=true' $since
   if (!$DryRun) { Write-Host "Cold start: $([math]::Round($watch.Elapsed.TotalSeconds,2)) seconds" }
  }
@@ -83,7 +84,7 @@ switch ($Command) {
  'apk-sha' {
   $path=[IO.Path]::GetFullPath((Join-Path $root $Apk)); $artifacts=Join-Path $root 'artifacts'
   if (!$path.StartsWith($artifacts+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)) { throw 'APK must be inside artifacts' }
-  Invoke-ThorAdb @('shell','sha256sum $(pm path sh.paseo.debug | sed s/package://)')
+  Invoke-ThorAdb @('shell',"sha256sum `$(pm path $Package | sed s/package://)")
   if ($DryRun) { Write-Host 'Get-FileHash <artifact> -Algorithm SHA256' } else { (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash }
  }
 }

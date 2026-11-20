@@ -11,7 +11,7 @@ This repository ships one product: the AYN Thor dual-screen Android APK, a fork 
 - Ling API-key save and clear under `设置 → 主机 → <主机> → 语音`;
 - WeChat IME and its system voice recognition.
 
-Build scripts always set `EXPO_PUBLIC_THOR_DUAL=1`, `APP_VARIANT=development`, and package id `sh.paseo.debug`.
+Build scripts set `EXPO_PUBLIC_THOR_DUAL=1`. Development builds use `APP_VARIANT=development` and `sh.paseo.debug`; the signed Thor release uses `APP_VARIANT=thor` and `sh.paseo.thor`.
 
 ## Where things are
 

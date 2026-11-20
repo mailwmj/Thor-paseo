@@ -35,6 +35,10 @@ $env:EXPO_PUBLIC_THOR_DUAL = "1"
 Remove-Item Env:CI -ErrorAction SilentlyContinue
 $env:NODE_OPTIONS = "--max-old-space-size=8192"
 
+$metroStampPath = Join-Path $PSScriptRoot ".state\metro-stamp.json"
+$metroStamp = Read-ThorStamp -Path $metroStampPath
+$metroChanged = ($null -eq $metroStamp) -or ($metroStamp.variant -ne $appVariant) -or ($metroStamp.thorDual -ne $env:EXPO_PUBLIC_THOR_DUAL)
+
 if (-not $SkipBuild) {
   $stampPath = Join-Path $PSScriptRoot ".state\build-stamp.json"
   $stamp = Read-ThorStamp -Path $stampPath
@@ -46,12 +50,15 @@ if (-not $SkipBuild) {
     ($stamp.inputsHash -eq $inputsHash) -and ($stamp.variant -eq $appVariant)
 
   if ($depsFresh) {
+    if ($metroChanged) { Clear-ThorMetroCache }
     Write-Host "跳过 build:app-deps 和 expo prebuild（依赖和原生配置没变；-Full 可以强制重跑）"
   } else {
     Clear-ThorMetroCache
     Invoke-ThorStep -Name "build:app-deps" -Command "npm.cmd" -Arguments @("run", "build:app-deps")
+    $prebuildArgs = @("expo", "prebuild", "--platform", "android", "--no-install")
+    if ($script:ThorVariantChanged) { $prebuildArgs += "--clean" }
     Invoke-ThorStep -Name "expo prebuild (APP_VARIANT=$appVariant)" -Command "npx.cmd" `
-      -Arguments @("expo", "prebuild", "--platform", "android", "--no-install") `
+      -Arguments $prebuildArgs `
       -WorkingDirectory (Join-Path $ThorRepoRoot "packages\app")
     Write-ThorStamp -Path $stampPath -Stamp ([pscustomobject]@{
         version    = 1
@@ -70,6 +77,16 @@ if (-not $SkipBuild) {
   $debugApk = Join-Path $ThorRepoRoot "packages\app\android\app\build\outputs\apk\debug\app-debug.apk"
   Invoke-ThorStep -Name "adb install -r（$applicationId debug）" -Command "adb" -Arguments @("install", "-r", $debugApk)
 }
+
+# Metro state is separate from the native build stamp: -SkipBuild must not mark
+# the generated Android project as development.
+if ($SkipBuild -and $metroChanged) {
+  Clear-ThorMetroCache
+}
+Write-ThorStamp -Path $metroStampPath -Stamp ([pscustomobject]@{
+    variant = $appVariant
+    thorDual = $env:EXPO_PUBLIC_THOR_DUAL
+  })
 
 Invoke-ThorStep -Name "adb reverse tcp:${Port}" -Command "adb" -Arguments @("reverse", "tcp:${Port}", "tcp:${Port}")
 

@@ -50,7 +50,9 @@ $depsFresh =
   ($stamp.inputsHash -eq $inputsHash) -and ($stamp.variant -eq $appVariant)
 
 # EXPO_PUBLIC_THOR_DUAL 变了就必须清 Metro 缓存，否则编出来的包还带旧的内联值。
-$dualChanged = ($null -eq $stamp) -or ($stamp.thorDual -ne $env:EXPO_PUBLIC_THOR_DUAL)
+$metroStamp = Read-ThorStamp -Path (Join-Path $PSScriptRoot ".state\metro-stamp.json")
+$dualChanged = ($null -eq $stamp) -or ($stamp.thorDual -ne $env:EXPO_PUBLIC_THOR_DUAL) -or
+  ($null -eq $metroStamp) -or ($metroStamp.variant -ne $appVariant) -or ($metroStamp.thorDual -ne $env:EXPO_PUBLIC_THOR_DUAL)
 $metroCacheCleared = $false
 
 if ($depsFresh) {
@@ -63,8 +65,10 @@ if ($depsFresh) {
   Clear-ThorMetroCache
   $metroCacheCleared = $true
   Invoke-ThorStep -Name "build:app-deps" -Command "npm.cmd" -Arguments @("run", "build:app-deps")
+  $prebuildArgs = @("expo", "prebuild", "--platform", "android", "--no-install")
+  if ($script:ThorVariantChanged) { $prebuildArgs += "--clean" }
   Invoke-ThorStep -Name "expo prebuild (APP_VARIANT=$appVariant)" -Command "npx.cmd" `
-    -Arguments @("expo", "prebuild", "--platform", "android", "--no-install") `
+    -Arguments $prebuildArgs `
     -WorkingDirectory (Join-Path $ThorRepoRoot "packages\app")
 }
 
@@ -76,6 +80,11 @@ if ($metroCacheCleared) {
     Write-Host "  已删掉上次的 JS 产物: packages\app\android\app\build\generated\assets"
   }
 }
+
+Write-ThorStamp -Path (Join-Path $PSScriptRoot ".state\metro-stamp.json") -Stamp ([pscustomobject]@{
+    variant = $appVariant
+    thorDual = $env:EXPO_PUBLIC_THOR_DUAL
+  })
 
 Invoke-ThorStep -Name "gradle assembleRelease（daemon + parallel + build cache）" `
   -Command ".\gradlew.bat" `

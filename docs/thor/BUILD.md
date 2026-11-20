@@ -1,6 +1,6 @@
 # Thor 双屏 APK 构建与真机验证
 
-本文件是 AYN Thor 双屏 APK 的构建、安装和设备验证说明。仓库只构建双屏版本，构建脚本固定使用 `EXPO_PUBLIC_THOR_DUAL=1`、`APP_VARIANT=development` 和包名 `sh.paseo.debug`。
+本文件是 AYN Thor 双屏 APK 的构建、安装和设备验证说明。仓库只构建双屏版本，构建脚本固定使用 `EXPO_PUBLIC_THOR_DUAL=1`。开发包使用 `APP_VARIANT=development` 和 `sh.paseo.debug`；正式包使用 `APP_VARIANT=thor` 和 `sh.paseo.thor`。
 
 ## 工具链
 
@@ -47,6 +47,38 @@ artifacts\paseo-dogfood-arm64.apk
 ```
 
 开发循环安装 debug client、启动 Metro，并通过 `adb reverse tcp:8081` 提供热更新。
+
+## 正式包
+
+在仓库外安全保存签名密钥及其备份；不要提交密钥或密码。只需生成一次，例如：
+
+```powershell
+keytool -genkeypair -v -keystore C:\secure\paseo-thor.jks -alias paseo-thor -keyalg RSA -keysize 4096 -validity 10000
+```
+
+在家里电脑主工作区的 PowerShell 中设置以下变量（密码从安全存储读取，不要写入仓库）：
+
+```powershell
+$env:THOR_RELEASE_KEYSTORE = "C:\secure\paseo-thor.jks"
+$env:THOR_RELEASE_KEYSTORE_PASSWORD = Read-Host "Keystore password"
+$env:THOR_RELEASE_KEY_ALIAS = "paseo-thor"
+$env:THOR_RELEASE_KEY_PASSWORD = Read-Host "Key password"
+.\scripts\thor\build-release.ps1
+```
+
+正式包使用 `paseo-thor` scheme。日常配对在 App 内扫码或粘贴 daemon 生成的 `https://app.paseo.sh/#offer=…`；通过 adb 投递时，保留完整 offer 并使用 `paseo-thor://pair#offer=…`，例如：
+
+```powershell
+.\scripts\thor\adb.ps1 shell am start -a android.intent.action.VIEW -d 'paseo-thor://pair#offer=…' sh.paseo.thor
+```
+
+脚本完整重新生成 Android 工程、清除 Metro 缓存，输出 `artifacts\paseo-thor-0.4.0.apk`、SHA-256 和包名。默认 versionCode 为 400；需要时通过 `THOR_VERSION_CODE` 覆盖。`sh.paseo.thor` 与 `sh.paseo.debug`、官方包可并存；正式包的数据独立，需要重新配对主机并重填 Ling 密钥。切换回开发包时构建脚本会重新生成 Android 工程并清缓存。
+
+```powershell
+.\scripts\thor\adb.ps1 install -r artifacts\paseo-thor-0.4.0.apk
+.\scripts\thor\adb.ps1 shell am start -n sh.paseo.thor/.MainActivity
+.\scripts\thor\smoke.ps1 apk-sha -Package sh.paseo.thor -Apk artifacts\paseo-thor-0.4.0.apk
+```
 
 ## 安装和启动
 

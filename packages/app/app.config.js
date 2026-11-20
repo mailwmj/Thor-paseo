@@ -67,7 +67,10 @@ function resolveSecretFile(params) {
   return undefined;
 }
 
+// THOR(release): keep the installable Thor release separate from upstream and debug.
+const isThorRelease = appVariant === "thor";
 const variants = {
+  thor: { name: "Paseo Thor", packageId: "sh.paseo.thor" },
   production: {
     name: "Paseo",
     packageId: "sh.paseo",
@@ -96,15 +99,23 @@ const variants = {
 
 const variant = variants[appVariant] ?? variants.production;
 const nativeReleaseVersion = getNativeReleaseVersion(pkg.version);
+// THOR(release): Thor has its own version sequence.
+const thorVersionCode = Number(process.env.THOR_VERSION_CODE ?? 400);
+if (
+  isThorRelease &&
+  (!Number.isInteger(thorVersionCode) || thorVersionCode < 1 || thorVersionCode > 2100000000)
+) {
+  throw new Error("THOR_VERSION_CODE must be a positive Android version code");
+}
 
 export default {
   expo: {
     name: variant.name,
     slug: "voice-mobile",
-    version: nativeReleaseVersion.appVersion,
+    version: isThorRelease ? "0.4.0" : nativeReleaseVersion.appVersion,
     orientation: "default",
     icon: "./assets/images/icon.png",
-    scheme: "paseo",
+    scheme: isThorRelease ? "paseo-thor" : "paseo",
     userInterfaceStyle: "automatic",
     newArchEnabled: true,
     ios: {
@@ -131,7 +142,7 @@ export default {
       usesCleartextTraffic: true,
       permissions: buildProfile.androidPermissions,
       package: variant.packageId,
-      versionCode: nativeReleaseVersion.androidVersionCode,
+      versionCode: isThorRelease ? thorVersionCode : nativeReleaseVersion.androidVersionCode,
       ...(variant.googleServicesFile ? { googleServicesFile: variant.googleServicesFile } : {}),
     },
     web: {
@@ -142,6 +153,8 @@ export default {
       searchPaths: ["../../node_modules", "./node_modules"],
     },
     plugins: [
+      // THOR(release): replace generated debug signing only for the Thor release.
+      ...(isThorRelease ? [require("./plugins/with-thor-release-signing")] : []),
       "./modules/paseo-hardware-keyboard/app.plugin",
       "expo-router",
       withPasteInput,
