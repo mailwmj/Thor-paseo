@@ -2,6 +2,8 @@ import { useEffect, useRef } from "react";
 import { THOR_DUAL_ENABLED } from "./dual-build-flag";
 import { usePanelStore, type LeftSidebarPresentation } from "@/stores/panel-store";
 
+export const THOR_SETTINGS_SIDEBAR_WIDTH = 200;
+
 /**
  * Hook returning whether Thor dual-screen mode is currently active.
  *

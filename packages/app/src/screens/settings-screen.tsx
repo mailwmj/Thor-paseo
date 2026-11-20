@@ -122,7 +122,7 @@ import { MetadataGenerationPage } from "@/screens/settings/metadata-generation-p
 import { HostVoicePage } from "@/screens/settings/voice/voice-page";
 // THOR(pad-bindings): Thor dual-screen gamepad keybinding settings page and focus boundary.
 import { GamepadPage, ThorSettingsGamepadFocus } from "@/screens/settings/gamepad/gamepad-page";
-import { useIsThorDualActive } from "@/dual-top-clean";
+import { THOR_SETTINGS_SIDEBAR_WIDTH, useIsThorDualActive } from "@/dual-top-clean";
 import ProjectsScreen from "@/screens/projects-screen";
 import ProjectSettingsScreen from "@/screens/project-settings-screen";
 import {
@@ -1001,8 +1001,12 @@ function SettingsSidebar({
   const isDesktop = layout === "desktop";
   const sidebarScroll = useSettingsSidebarScroll(isDesktop);
   const outerContainerStyle = useMemo(
-    () => [isDesktop ? sidebarStyles.desktopContainer : sidebarStyles.mobileContainer],
-    [isDesktop],
+    // THOR(settings-sidebar): give the detail pane more space on the Thor top screen.
+    () => [
+      isDesktop ? sidebarStyles.desktopContainer : sidebarStyles.mobileContainer,
+      isDesktop && isDualActive && { width: THOR_SETTINGS_SIDEBAR_WIDTH },
+    ],
+    [isDesktop, isDualActive],
   );
   const innerContainerStyle = useMemo(
     () => [{ flex: 1 }, isDesktop ? { paddingTop: insets.top } : null],
