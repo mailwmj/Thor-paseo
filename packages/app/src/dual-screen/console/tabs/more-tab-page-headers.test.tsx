@@ -41,6 +41,11 @@ vi.mock("@/hooks/use-import-session", () => ({
 
 vi.mock("@/components/agent-list", () => ({ AgentList: () => null }));
 vi.mock("@/components/hosts/host-filter", () => ({ HostFilter: () => null }));
+vi.mock("@/components/ui/search-field", () => ({
+  SearchField: ({ fullWidth }: { fullWidth: boolean }) => (
+    <div data-testid="history-search" data-full-width={String(fullWidth)} />
+  ),
+}));
 vi.mock("@/components/schedules/schedule-form-sheet", () => ({ ScheduleFormSheet: () => null }));
 
 vi.mock("@/hooks/use-agent-history", () => ({
@@ -50,7 +55,7 @@ vi.mock("@/hooks/use-agent-history", () => ({
     isInitialLoad: false,
     isLoadingMore: false,
     isError: false,
-    isSearchSupported: false,
+    isSearchSupported: true,
     isSearchTruncated: false,
     hostErrors: [],
     loadMore: noop,
@@ -128,6 +133,18 @@ function press(testID: string) {
 }
 
 describe("pages reused from the upper screen", () => {
+  // THOR(ux-v2): the lower history search uses the gutter and full width at every breakpoint.
+  it("keeps the search layout for lower and upper screens", () => {
+    const { rerender } = render(<SessionsScreenContent listLayout="stacked" />);
+    const search = screen.getByTestId("history-search");
+    expect(search.getAttribute("data-full-width")).toBe("true");
+    expect(getComputedStyle(search.parentElement!).paddingLeft).toBe("12px");
+
+    rerender(<SessionsScreenContent listLayout="columns" />);
+    expect(search.getAttribute("data-full-width")).toBe("false");
+    expect(getComputedStyle(search.parentElement!).paddingLeft).toBe("24px");
+  });
+
   it("renders history without the route's menu header", () => {
     render(<ConsoleMoreTab />);
     press("console-more-entry-history");
