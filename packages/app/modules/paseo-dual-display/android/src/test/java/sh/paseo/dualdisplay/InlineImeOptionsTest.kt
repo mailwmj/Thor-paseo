@@ -2,6 +2,8 @@ package sh.paseo.dualdisplay
 
 import android.view.inputmethod.EditorInfo
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class InlineImeOptionsTest {
@@ -18,5 +20,33 @@ class InlineImeOptionsTest {
     val result = inlineImeOptions(original)
     assertEquals(original or EditorInfo.IME_FLAG_NO_EXTRACT_UI, result)
     assertEquals(result, inlineImeOptions(result))
+  }
+
+  @Test
+  fun `restart only when changed and active without composition`() {
+    for (changed in listOf(false, true)) {
+      for (active in listOf(false, true)) {
+        for (composing in listOf(false, true)) {
+          assertEquals(changed && active && !composing, shouldRestartInlineIme(changed, active, composing))
+        }
+      }
+    }
+    assertTrue(shouldRestartInlineIme(true, true, false))
+    assertFalse(shouldRestartInlineIme(true, true, true))
+  }
+
+  @Test
+  fun `restoration preserves current options and flags RN set after a reset`() {
+    val noFull = EditorInfo.IME_FLAG_NO_FULLSCREEN
+    val noExtract = EditorInfo.IME_FLAG_NO_EXTRACT_UI
+    val initial = EditorInfo.IME_ACTION_SEARCH
+    val added = inlineImeAddedFlags(initial, 0)
+    assertEquals(noFull or noExtract, added)
+    val rnUpdate = EditorInfo.IME_ACTION_SEND or noFull
+    val updatedAdded = inlineImeAddedFlags(rnUpdate, added)
+    assertEquals(noExtract, updatedAdded)
+    assertEquals(rnUpdate, restoreInlineImeOptions(inlineImeOptions(rnUpdate), updatedAdded))
+    val changedAction = EditorInfo.IME_ACTION_DONE or noFull or noExtract
+    assertEquals(EditorInfo.IME_ACTION_DONE or noFull, restoreInlineImeOptions(changedAction, updatedAdded))
   }
 }
