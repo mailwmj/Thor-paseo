@@ -6,6 +6,8 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { __setThorDualActiveForTest } from "@/dual-top-clean";
 
+const layoutState = vi.hoisted(() => ({ compact: true }));
+
 const routerMock = vi.hoisted(() => ({
   push: vi.fn(),
   replace: vi.fn(),
@@ -132,7 +134,7 @@ vi.mock("@/navigation/settings-navigation", () => ({
 
 vi.mock("@/constants/layout", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/constants/layout")>()),
-  useIsCompactFormFactor: () => true,
+  useIsCompactFormFactor: () => layoutState.compact,
 }));
 
 vi.mock("@/screens/projects-screen", () => ({ default: () => null }));
@@ -202,6 +204,7 @@ const GAMEPAD_VIEW = { kind: "section", section: "gamepad" } as const;
 
 describe("SettingsScreen gamepad entry (P2-42b)", () => {
   beforeEach(() => {
+    layoutState.compact = true;
     vi.stubGlobal("React", React);
     routerMock.push.mockClear();
     routerMock.replace.mockClear();
@@ -236,5 +239,24 @@ describe("SettingsScreen gamepad entry (P2-42b)", () => {
 
     render(<SettingsScreen view={GAMEPAD_VIEW} />);
     expect(screen.getByTestId("gamepad-settings")).toBeTruthy();
+  });
+});
+
+// THOR(settings-sidebar): preserve content space on the dual-screen desktop layout.
+describe("SettingsScreen desktop sidebar width", () => {
+  afterEach(() => {
+    cleanup();
+    __setThorDualActiveForTest(null);
+    layoutState.compact = true;
+  });
+
+  it.each([
+    [true, 200],
+    [false, 320],
+  ])("uses the correct width when dual mode is %s", (dual, width) => {
+    layoutState.compact = false;
+    __setThorDualActiveForTest(dual);
+    render(<SettingsScreen view={ROOT_VIEW} />);
+    expect(getComputedStyle(screen.getByTestId("settings-sidebar")).width).toBe(`${width}px`);
   });
 });
