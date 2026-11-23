@@ -34,7 +34,7 @@
 | 编译、真机验收、长时间执行                                     | 家里 DeepSeek `pi/tk-DEEPSEEK/deepseek-flash`，high | —                                                                                                    |
 | 核对和审查                                                     | Sol；Sol 实现的卡由 Terra 审                        | —                                                                                                    |
 | 事实核查、代码检索                                             | Haiku 子 agent                                      | —                                                                                                    |
-| 方案双出的第二份、界面文案和交互顾问                           | agy Hydrogen                                        | —                                                                                                    |
+| 方案双出的第二份、界面文案和交互顾问                           | agy Neon `antigravity/gemini-4-neon-xhigh`          | agy Hydrogen                                                                                         |
 
 - 实现按任务类型分派（用户 11-23 定，取代 11-16 的单一顺序）。首选没额度或连续失败时换线。
 - 审查推理档位默认 high，第 4 节的敏感区域用 xhigh。
