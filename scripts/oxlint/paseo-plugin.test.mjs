@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const oxlintBin = path.join(repoRoot, "node_modules/.bin/oxlint");
@@ -57,6 +58,89 @@ test("press primitives and pressable types are allowed", () => {
       "export type Props = PressableProps;\nexport { View, ToolbarButton };\n",
   );
   assert.equal(result.failed, false, result.output);
+});
+
+// THOR(P2-49): exercise the repository override with real Oxlint binding resolution.
+test("the app config rejects unistyles StyleSheet spreads", () => {
+  const config = readFileSync(path.join(repoRoot, ".oxlintrc.json"), "utf8").replace(
+    '"./scripts/oxlint/paseo-plugin.mjs"',
+    JSON.stringify(pluginPath),
+  );
+  const result = lintWithConfig(
+    'import { StyleSheet } from "react-native-unistyles";\n' +
+      "export const probe = { ...StyleSheet.absoluteFillObject };\n",
+    config,
+    "packages/app/src/p2-49-probe.ts",
+  );
+  assert.equal(result.failed, true, result.output);
+  assert.match(result.output, /paseo\(no-unistyles-style-spread\)/);
+});
+
+const unistylesRule = "paseo/no-unistyles-style-spread";
+const unistylesDiagnostic = /Nitro StyleSheet constants are undefined at runtime/;
+
+for (const source of [
+  'import { StyleSheet as Styles } from "react-native-unistyles"; export const style = { ...Styles["absoluteFill"] };',
+  'import * as Uni from "react-native-unistyles"; export const style = { ...Uni.StyleSheet.absoluteFill };',
+]) {
+  test(`unistyles spread is reported: ${source}`, () => {
+    const result = lint(source, unistylesRule);
+    assert.equal(result.failed, true, result.output);
+    assert.match(result.output, unistylesDiagnostic);
+  });
+}
+
+test("React Native styles, shadowed bindings and other unistyles exports can be spread", () => {
+  const result = lint(
+    'import { StyleSheet as NativeStyles } from "react-native";\n' +
+      'import { StyleSheet } from "react-native-unistyles";\n' +
+      'import * as Uni from "react-native-unistyles";\n' +
+      "export const styles = StyleSheet.create({ probe: { ...NativeStyles.absoluteFill } });\n" +
+      "export const runtime = { ...Uni.UnistylesRuntime };\n" +
+      "export function local(StyleSheet: { absoluteFill: object }) {\n" +
+      "  return { ...StyleSheet.absoluteFill };\n" +
+      "}\n",
+    unistylesRule,
+  );
+  assert.equal(result.failed, false, result.output);
+});
+
+test("each unistyles exception is consumed once and must be removed when unused", () => {
+  const filename = "packages/app/src/probe.ts";
+  const options = { allow: { "src/probe.ts": ["absoluteFill"] } };
+  const source = 'import { StyleSheet } from "react-native-unistyles";\n';
+  const spread = "export const style = { ...StyleSheet.absoluteFill };";
+  const allowed = lint(source + spread, unistylesRule, options, filename);
+  assert.equal(allowed.failed, false, allowed.output);
+
+  const extra = lint(
+    source + spread + " export const extra = { ...StyleSheet.absoluteFill };",
+    unistylesRule,
+    options,
+    filename,
+  );
+  assert.equal(extra.failed, true, extra.output);
+  assert.match(extra.output, unistylesDiagnostic);
+
+  const stale = lint("export const style = {};", unistylesRule, options, filename);
+  assert.equal(stale.failed, true, stale.output);
+  assert.match(stale.output, /Remove the unused unistyles spread exception for absoluteFill/);
+});
+
+test("unistyles exceptions must be removed when their app files are deleted", () => {
+  const configPath = path.join(repoRoot, ".oxlintrc.json");
+  const { config, error } = ts.parseConfigFileTextToJson(
+    configPath,
+    readFileSync(configPath, "utf8"),
+  );
+  assert.equal(error, undefined);
+  const override = config.overrides.find(({ rules }) => rules[unistylesRule]);
+  for (const file of Object.keys(override.rules[unistylesRule][1].allow)) {
+    assert.ok(
+      existsSync(path.join(repoRoot, "packages/app", file)),
+      `Remove the unused unistyles spread exceptions for deleted file ${file} from .oxlintrc.json.`,
+    );
+  }
 });
 
 for (const source of [

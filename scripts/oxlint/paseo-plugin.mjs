@@ -34,6 +34,7 @@ const noRawPressable = {
   },
 };
 
+// THOR(P2-49): test mocks hide Nitro's missing StyleSheet constants.
 const UNISTYLES_MODULE = "react-native-unistyles";
 const NO_UNISTYLES_STYLE_SPREAD_MESSAGE =
   "Do not spread a member of react-native-unistyles StyleSheet: use an explicit plain style object " +
@@ -47,21 +48,20 @@ function isUnistylesNamespaceImport(definition) {
   );
 }
 
-function isUnistylesStyleSheetExpression(node, sourceCode, seen = new Set()) {
-  if (!node || seen.has(node)) return false;
-  seen.add(node);
+function isUnistylesStyleSheetExpression(node, sourceCode) {
   if (node.type === "Identifier") {
     const definition = findDefinition(node, sourceCode);
     return (
-      (definition?.type === "ImportBinding" &&
-        definition.node.type === "ImportSpecifier" &&
-        propertyName(definition.node.imported) === "StyleSheet" &&
-        definition.parent.source.value === UNISTYLES_MODULE) ||
-      isUnistylesNamespaceImport(definition)
+      definition?.type === "ImportBinding" &&
+      definition.node.type === "ImportSpecifier" &&
+      propertyName(definition.node.imported) === "StyleSheet" &&
+      definition.parent.source.value === UNISTYLES_MODULE
     );
   }
-  if (node.type !== "MemberExpression") return false;
   return (
+    node.type === "MemberExpression" &&
+    node.object.type === "Identifier" &&
+    (!node.computed || node.property.type === "Literal") &&
     propertyName(node.property) === "StyleSheet" &&
     isUnistylesNamespaceImport(findDefinition(node.object, sourceCode))
   );
@@ -85,22 +85,26 @@ const noUnistylesStyleSpread = {
   create(context) {
     const filename = context.filename.replaceAll("\\", "/");
     const relativeFile = filename.split("/packages/app/")[1] ?? filename;
-    const allowed = new Set(context.options[0]?.allow?.[relativeFile] ?? []);
-    const unused = new Set(allowed);
+    const unused = [...(context.options[0]?.allow?.[relativeFile] ?? [])];
     function check(node) {
-      const member = node.argument;
+      const argument = node.argument;
+      const member = argument.type === "ChainExpression" ? argument.expression : argument;
       if (member.type !== "MemberExpression") return;
       if (!isUnistylesStyleSheetExpression(member.object, context.sourceCode)) return;
-      const name = propertyName(member.property);
-      const key = `${name}@${node.loc.start.line}`;
-      if (allowed.has(key)) {
-        unused.delete(key);
+      const name =
+        member.computed && member.property.type !== "Literal"
+          ? undefined
+          : propertyName(member.property);
+      const allowance = unused.indexOf(name);
+      if (allowance !== -1) {
+        unused.splice(allowance, 1);
         return;
       }
       context.report({ node, message: NO_UNISTYLES_STYLE_SPREAD_MESSAGE });
     }
     return {
       SpreadElement: check,
+      JSXSpreadAttribute: check,
       "Program:exit"(node) {
         for (const key of unused) {
           context.report({

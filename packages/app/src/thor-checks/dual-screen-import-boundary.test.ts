@@ -1,39 +1,39 @@
 import fs from "node:fs";
 import path from "node:path";
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 const SRC_DIR = path.resolve(__dirname, "..");
 const DUAL_SCREEN_DIR = path.join(SRC_DIR, "dual-screen");
-const SOURCE_EXTENSIONS = new Set([".ts", ".tsx"]);
+const SOURCE_FILE = /\.(?:[cm]?[jt]s|[jt]sx)$/;
+const TEST_FILE = /\.(?:test|spec)\.[^.]+$/;
 
-// Existing direct imports are debt. Keep each allowance tied to its source line so a new import
-// in an already-allowlisted file still fails, and remove an entry when its import is removed.
+// Each entry allows one reference to that specifier in the named file.
 const ALLOWED_IMPORTS: Record<string, string[]> = {
-  "app/_layout.tsx": ["@/dual-screen/shared/instances@176", "@/dual-screen/shared/instances@176"],
-  "components/page-layout/index.tsx": ["@/dual-screen/settings/use-thor-page-scroll@10"],
-  "hooks/use-dictation.ts": ["@/dual-screen/native@18", "../dual-screen/native@22"],
+  "app/_layout.tsx": ["@/dual-screen/shared/instances", "@/dual-screen/shared/instances"],
+  "components/page-layout/index.tsx": ["@/dual-screen/settings/use-thor-page-scroll"],
+  "hooks/use-dictation.ts": ["@/dual-screen/native", "../dual-screen/native"],
   "screens/settings/gamepad/gamepad-page.tsx": [
-    "@/dual-screen/focus/thor-focus-target@15",
-    "@/dual-screen/keys/lower-scroll-sink@16",
-    "@/dual-screen/settings/gamepad-focus@17",
-    "@/dual-screen/keys/pad-bindings@20",
-    "@/dual-screen/keys/pad-binding-store@26",
-    "@/dual-screen/keys/thor-key-host@27",
-    "@/dual-screen/shared/pad-key-label@28",
+    "@/dual-screen/focus/thor-focus-target",
+    "@/dual-screen/keys/lower-scroll-sink",
+    "@/dual-screen/settings/gamepad-focus",
+    "@/dual-screen/keys/pad-bindings",
+    "@/dual-screen/keys/pad-binding-store",
+    "@/dual-screen/keys/thor-key-host",
+    "@/dual-screen/shared/pad-key-label",
   ],
-  "screens/settings/voice/voice-page.tsx": ["@/dual-screen/native@8"],
+  "screens/settings/voice/voice-page.tsx": ["@/dual-screen/native"],
   "screens/workspace/workspace-screen.tsx": [
-    "@/dual-screen/shared/visible-workspace@1399",
-    "@/dual-screen/shared/visible-workspace@1399",
+    "@/dual-screen/shared/visible-workspace",
+    "@/dual-screen/shared/visible-workspace",
   ],
 };
 
 function sourceFiles(directory: string): string[] {
   return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const filePath = path.join(directory, entry.name);
-    if (entry.isDirectory()) return sourceFiles(filePath);
-    if (!SOURCE_EXTENSIONS.has(path.extname(entry.name))) return [];
-    if (/\.(?:test|spec)\.[^.]+$/.test(entry.name)) return [];
+    if (entry.isDirectory()) return filePath === DUAL_SCREEN_DIR ? [] : sourceFiles(filePath);
+    if (!SOURCE_FILE.test(entry.name) || TEST_FILE.test(entry.name)) return [];
     return [filePath];
   });
 }
@@ -43,33 +43,44 @@ function isThinBridge(relativeFile: string): boolean {
 }
 
 function resolvesIntoDualScreen(importer: string, specifier: string): boolean {
-  if (specifier === "@/dual-screen" || specifier.startsWith("@/dual-screen/")) return true;
-  if (!specifier.startsWith(".")) return false;
-  const target = path.resolve(path.dirname(importer), specifier);
+  let target: string;
+  if (specifier.startsWith("@/")) {
+    target = path.resolve(SRC_DIR, specifier.slice(2));
+  } else if (specifier.startsWith("./") || specifier.startsWith("../")) {
+    target = path.resolve(path.dirname(importer), specifier);
+  } else {
+    return false;
+  }
   return target === DUAL_SCREEN_DIR || target.startsWith(`${DUAL_SCREEN_DIR}${path.sep}`);
 }
 
-interface ImportReference {
-  specifier: string;
-  line: number;
+function moduleSpecifier(node: ts.Node): ts.Node | undefined {
+  if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) return node.moduleSpecifier;
+  if (ts.isExternalModuleReference(node)) return node.expression;
+  if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument))
+    return node.argument.literal;
+  if (!ts.isCallExpression(node)) return;
+  const callee = node.expression;
+  if (
+    callee.kind === ts.SyntaxKind.ImportKeyword ||
+    (ts.isIdentifier(callee) && callee.text === "require")
+  ) {
+    return node.arguments[0];
+  }
 }
 
-function importsIn(source: string): ImportReference[] {
-  const references: ImportReference[] = [];
-  const patterns = [
-    /\b(?:import|export)\s+(?:(?:type)\s+)?(?:[^;]*?\sfrom\s+)?["']([^"']+)["']/g,
-    /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g,
-    /\brequire\s*\(\s*["']([^"']+)["']\s*\)/g,
-  ];
-  for (const pattern of patterns) {
-    for (const match of source.matchAll(pattern)) {
-      const start = match.index ?? 0;
-      references.push({
-        specifier: match[1],
-        line: source.slice(0, start).split("\n").length,
-      });
+function importsIn(file: string) {
+  const source = ts.createSourceFile(file, fs.readFileSync(file, "utf8"), ts.ScriptTarget.Latest);
+  const references: { specifier: string; line: number }[] = [];
+  function visit(node: ts.Node) {
+    const specifier = moduleSpecifier(node);
+    if (specifier && ts.isStringLiteralLike(specifier)) {
+      const { line } = source.getLineAndCharacterOfPosition(node.getStart(source));
+      references.push({ specifier: specifier.text, line: line + 1 });
     }
+    ts.forEachChild(node, visit);
   }
+  visit(source);
   return references;
 }
 
@@ -86,11 +97,10 @@ describe("Thor import boundary", () => {
 
     for (const file of sourceFiles(SRC_DIR)) {
       const relativeFile = path.relative(SRC_DIR, file).replaceAll(path.sep, "/");
-      if (relativeFile.startsWith("dual-screen/") || isThinBridge(relativeFile)) continue;
-      const source = fs.readFileSync(file, "utf8");
-      for (const reference of importsIn(source)) {
+      if (isThinBridge(relativeFile)) continue;
+      for (const reference of importsIn(file)) {
         if (!resolvesIntoDualScreen(file, reference.specifier)) continue;
-        const key = `${relativeFile}:${reference.specifier}@${reference.line}`;
+        const key = `${relativeFile}:${reference.specifier}`;
         const allowance = unusedAllowances.get(key) ?? 0;
         if (allowance > 0) {
           if (allowance === 1) unusedAllowances.delete(key);

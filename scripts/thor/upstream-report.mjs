@@ -577,7 +577,7 @@ function parseArgs(argv) {
     } else if (key === "--check") {
       args.check = true;
     } else {
-      throw new Error(`未知参数：${key}（支持 --base / --upstream）`);
+      throw new Error(`未知参数：${key}（支持 --base / --upstream / --check）`);
     }
   }
   return args;
@@ -693,17 +693,18 @@ function main() {
   const actualUnmarked = new Set(unmarked.map(({ file }) => file));
   const unexpected = [...actualUnmarked].filter((file) => !UNMARKED_ALLOWLIST.has(file));
   const stale = [...UNMARKED_ALLOWLIST].filter((file) => !actualUnmarked.has(file));
-  if (unexpected.length === 0 && stale.length === 0) return;
+  if (unexpected.length === 0 && stale.length === 0) {
+    console.log(`upstream-report --check 通过：${actualUnmarked.size} 个现有欠账文件。`);
+    return;
+  }
 
-  console.error(
-    "upstream-report --check 失败：无 THOR 标记的文件必须加入欠账清单；修好后还要移出清单。\n",
-  );
+  console.error("upstream-report --check 失败。");
   if (unexpected.length > 0) {
-    console.error("超出允许清单：");
+    console.error("请在以下文件的改动处添加 THOR(<主题>): <为什么>，见 UPSTREAM-PORT.md §8：");
     for (const file of unexpected) console.error(`- ${file}`);
   }
   if (stale.length > 0) {
-    console.error("清单中已不再违规（请移出）：");
+    console.error("以下文件已不再违规，请从 UNMARKED_ALLOWLIST 移出：");
     for (const file of stale) console.error(`- ${file}`);
   }
   process.exitCode = 1;

@@ -16,6 +16,22 @@ const resolvePackageEntry = (packageName: string) => {
 };
 
 export default defineConfig({
+  plugins: [
+    {
+      // THOR(P2-49): app tests need their workspace's setup and React Native aliases.
+      name: "require-app-vitest-config",
+      load(id) {
+        const relativeFile = path.relative(appDir, id);
+        if (
+          !relativeFile.startsWith(`..${path.sep}`) &&
+          !path.isAbsolute(relativeFile) &&
+          /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(relativeFile)
+        ) {
+          throw new Error("请 cd packages/app 后运行 npx vitest run <测试文件> --bail=1");
+        }
+      },
+    },
+  ],
   resolve: {
     extensions: [
       ".web.mjs",
