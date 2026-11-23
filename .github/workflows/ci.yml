@@ -58,6 +58,24 @@ jobs:
       - name: Validate CI contracts
         run: node --test scripts/ci-workflow.test.mjs scripts/daemon-launch-contract.test.mjs scripts/sync-fdroid-changelogs.test.mjs scripts/upload-release-assets.test.mjs
 
+  # THOR(P2-50): check every CI trigger independently of affected-path detection.
+  thor-upstream-markers:
+    name: THOR upstream markers
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check THOR upstream markers
+        run: node scripts/thor/upstream-report.mjs --check
+
   quality:
     name: quality
     needs: changes

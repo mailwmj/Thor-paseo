@@ -50,11 +50,16 @@ const NO_UNISTYLES_STYLE_SPREAD_MESSAGE =
   "Do not spread a member of react-native-unistyles StyleSheet: use an explicit plain style object " +
   "or React Native StyleSheet value. Nitro StyleSheet constants are undefined at runtime.";
 
-function staticPropertyName(node, computed) {
-  if (!computed || node.type === "Literal") return propertyName(node);
-  if (node.type === "TemplateLiteral" && node.expressions.length === 0) {
+// THOR(P2-50): template literals without substitutions are static module specifiers.
+function staticLiteralValue(node) {
+  if (node?.type === "Literal") return node.value;
+  if (node?.type === "TemplateLiteral" && node.expressions.length === 0) {
     return node.quasis[0].value.cooked;
   }
+}
+
+function staticPropertyName(node, computed) {
+  return computed ? staticLiteralValue(node) : propertyName(node);
 }
 
 function unistylesProperty(origin, name) {
@@ -68,15 +73,46 @@ function isUnistylesMember(origin) {
   return typeof origin === "string" || origin === UNSPECIFIED_STYLE_MEMBER;
 }
 
-function unistylesDestructuredBinding(pattern, name, origin) {
-  if (origin === undefined) return;
-  if (pattern.type === "Identifier" && pattern.name === name) return origin;
-  if (pattern.type !== "ObjectPattern") return;
-  for (const property of pattern.properties) {
-    if (property.type !== "Property") continue;
-    const member = unistylesProperty(origin, staticPropertyName(property.key, property.computed));
-    const binding = unistylesDestructuredBinding(property.value, name, member);
-    if (binding !== undefined) return binding;
+// THOR(P2-50): a binding can get its unistyles value from a property or a default.
+function unistylesDestructuredBinding(pattern, name, origin, sourceCode, seen) {
+  switch (pattern?.type) {
+    case "Identifier":
+      return pattern.name === name ? origin : undefined;
+    case "AssignmentPattern": {
+      if (origin !== undefined) {
+        const binding = unistylesDestructuredBinding(pattern.left, name, origin, sourceCode, seen);
+        if (binding !== undefined) return binding;
+      }
+      return unistylesDestructuredBinding(
+        pattern.left,
+        name,
+        unistylesValue(pattern.right, sourceCode, seen),
+        sourceCode,
+        seen,
+      );
+    }
+    case "ArrayPattern":
+      for (const element of pattern.elements) {
+        const binding = unistylesDestructuredBinding(element, name, undefined, sourceCode, seen);
+        if (binding !== undefined) return binding;
+      }
+      return;
+    case "ObjectPattern":
+      for (const property of pattern.properties) {
+        if (property.type !== "Property") continue;
+        const member = unistylesProperty(
+          origin,
+          staticPropertyName(property.key, property.computed),
+        );
+        const binding = unistylesDestructuredBinding(
+          property.value,
+          name,
+          member,
+          sourceCode,
+          seen,
+        );
+        if (binding !== undefined) return binding;
+      }
   }
 }
 
@@ -97,13 +133,30 @@ function unistylesImportedBinding(definition) {
 
 function unistylesBinding(node, sourceCode, seen) {
   const definition = findDefinition(node, sourceCode);
-  if (!definition || seen.has(definition.node)) return;
+  if (!definition || seen.has(definition.name)) return;
   if (definition.type === "ImportBinding") return unistylesImportedBinding(definition);
   if (definition.type !== "Variable" || definition.parent.kind !== "const") return;
-  seen.add(definition.node);
+  seen.add(definition.name);
   const origin = unistylesValue(definition.node.init, sourceCode, seen);
-  seen.delete(definition.node);
-  return unistylesDestructuredBinding(definition.node.id, node.name, origin);
+  const binding = unistylesDestructuredBinding(
+    definition.node.id,
+    node.name,
+    origin,
+    sourceCode,
+    seen,
+  );
+  seen.delete(definition.name);
+  return binding;
+}
+
+// THOR(P2-50): either branch can supply a StyleSheet member to the spread.
+function unistylesBranchMember(left, right, sourceCode, seen) {
+  if (
+    isUnistylesMember(unistylesValue(left, sourceCode, seen)) ||
+    isUnistylesMember(unistylesValue(right, sourceCode, seen))
+  ) {
+    return UNSPECIFIED_STYLE_MEMBER;
+  }
 }
 
 // Resolve only immutable aliases and expressions that preserve a StyleSheet member.
@@ -120,18 +173,19 @@ function unistylesValue(node, sourceCode, seen) {
         staticPropertyName(node.property, node.computed),
       );
     case "LogicalExpression":
-      if (
-        (node.operator === "??" || node.operator === "||") &&
-        (isUnistylesMember(unistylesValue(node.left, sourceCode, seen)) ||
-          isUnistylesMember(unistylesValue(node.right, sourceCode, seen)))
-      ) {
-        return UNSPECIFIED_STYLE_MEMBER;
-      }
-      return;
+      // For && the left operand can only be spread when falsy.
+      return unistylesBranchMember(
+        node.operator === "&&" ? undefined : node.left,
+        node.right,
+        sourceCode,
+        seen,
+      );
+    case "ConditionalExpression":
+      return unistylesBranchMember(node.consequent, node.alternate, sourceCode, seen);
     case "AwaitExpression":
       if (
         node.argument.type === "ImportExpression" &&
-        node.argument.source.value === UNISTYLES_MODULE
+        staticLiteralValue(node.argument.source) === UNISTYLES_MODULE
       ) {
         return UNISTYLES_NAMESPACE;
       }
@@ -140,7 +194,7 @@ function unistylesValue(node, sourceCode, seen) {
       if (
         node.callee.type === "Identifier" &&
         node.callee.name === "require" &&
-        node.arguments[0]?.value === UNISTYLES_MODULE &&
+        staticLiteralValue(node.arguments[0]) === UNISTYLES_MODULE &&
         !findDefinition(node.callee, sourceCode)
       ) {
         return UNISTYLES_NAMESPACE;
@@ -148,6 +202,9 @@ function unistylesValue(node, sourceCode, seen) {
   }
 }
 
+// THOR(P2-50): intentionally untracked: let/var aliases, conditional selection of a StyleSheet
+// or namespace before member access, object rest destructuring, comma expressions, and
+// globalThis.require.
 const noUnistylesStyleSpread = {
   meta: {
     schema: [

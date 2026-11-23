@@ -197,6 +197,19 @@ test("focused contracts stay inside existing required checks", () => {
   assert.ok(!jobs.has("playwright-desktop"));
 });
 
+// THOR(P2-50): marker failures must leave the change-detection outputs available.
+test("THOR markers are checked independently of change detection", () => {
+  const jobs = jobBlocks(readFileSync(ciWorkflowPath, "utf8"));
+  const changes = jobs.get("changes").join("\n");
+  const markers = jobs.get("thor-upstream-markers")?.join("\n") ?? "";
+  const check = /node scripts\/thor\/upstream-report\.mjs --check/;
+
+  assert.doesNotMatch(changes, check);
+  assert.match(markers, check);
+  assert.match(markers, /fetch-depth: 0/);
+  assert.doesNotMatch(markers, /^    (?:if|needs):/m);
+});
+
 test("ordinary CI keeps app tests without prebuilding Android modules", () => {
   const source = readFileSync(ciWorkflowPath, "utf8");
   const app = jobBlocks(source).get("app-tests").join("\n");
@@ -410,7 +423,7 @@ test("stable iOS releases upload once and distribute to external testers before 
 test("eight Playwright shards share two-worker coverage", () => {
   const source = readFileSync(ciWorkflowPath, "utf8");
   const jobs = jobBlocks(source);
-  assert.equal(jobs.size, 21);
+  assert.equal(jobs.size, 22);
   for (let shard = 1; shard <= 8; shard++) {
     const job = jobs.get(`playwright-${shard}`).join("\n");
     assert.match(job, new RegExp(`PLAYWRIGHT_SHARD: "${shard}/8"`));
