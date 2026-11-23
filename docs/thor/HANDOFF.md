@@ -4,7 +4,7 @@
 
 ## 1. 角色
 
-- 协调者只写计划、出主意、做判断，不写应用代码；实现、验收、审查、调研都派给 agent。规则见 [agents/DISPATCH.md](agents/DISPATCH.md)，经验见 [agents/lesson.md](agents/lesson.md)。
+- 协调者是项目负责人，不写应用代码；实现、验收、审查、调研都派给 agent。开工先加载 `team-lead` skill，再读 Thor 配置 [agents/DISPATCH.md](agents/DISPATCH.md) 和经验 [agents/lesson.md](agents/lesson.md)。
 - 现任协调者：Opus 5.5 agent `2f437306-a407-424b-a5ae-87ae52aaf058`（本机）；前任 `c9ea808c` 会转发它创建的子 agent 的通知。
 - 持久记忆在 `~/.claude/projects/-home-mir-Documents-Thor-paseo/memory/`，与本文件冲突时以仓库文档为准。
 

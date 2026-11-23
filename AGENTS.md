@@ -64,3 +64,7 @@ Day-to-day device work uses `sh.paseo.debug`; release checks use `sh.paseo.thor`
 Stage only intended Thor source, configuration, tests and documentation. Do not commit APKs, generated assets, device screenshots, logs, raw captures, `.thor-tmp/` or `thor-results/`. For docs-only commits, run `npm run format:files -- <files>` first and commit with `LEFTHOOK=0`.
 
 When comparing branches or stashes, preserve the Ling native classes, WAV support, Ling key handling and the dual-screen path. Check the resulting diff before integrating it.
+
+## Task cards
+
+The coordinator dispatches work as task cards; its dispatch config is in `docs/thor/agents/DISPATCH.md`. A card's scope, acceptance and stop conditions take precedence over the general conventions here. Finish the whole card before replying; put conclusions and evidence in the last reply.

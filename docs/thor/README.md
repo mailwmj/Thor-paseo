@@ -10,7 +10,7 @@
 | [UPSTREAM-PORT.md](UPSTREAM-PORT.md)                 | 从上游移植功能：分析、冲突原则、检查清单、THOR 标记约定       |
 | [PLAN.md](PLAN.md)                                   | 目标、原则、阶段、进行中的卡片、决策记录                      |
 | [HANDOFF.md](HANDOFF.md)                             | 协调者交接：角色、当前状态、进行中的工作、已知问题            |
-| [agents/DISPATCH.md](agents/DISPATCH.md)             | 派活规则、任务卡模板                                          |
+| [agents/DISPATCH.md](agents/DISPATCH.md)             | 派活配置（方法见 `team-lead` skill）                          |
 | [agents/lesson.md](agents/lesson.md)                 | 派活经验（按主题归类）                                        |
 | [agents/pi-user-AGENTS.md](agents/pi-user-AGENTS.md) | pi agent 的用户级准则（安装到家里的 `~/.pi/agent/AGENTS.md`） |
 | [voice-ux-research.md](voice-ux-research.md)         | Ling 接口能力边界                                             |
