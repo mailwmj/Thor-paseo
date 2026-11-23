@@ -249,13 +249,7 @@ function main() {
   const upstreamSha = check ? resolveCheckUpstream(baseSha, upstream) : revParse(upstreamRef);
   const fork = git("merge-base", baseSha, upstreamSha).trim();
 
-  const upstreamOnly = changedFiles(fork, upstreamSha).filter((f) => !isThorPath(f));
-  const upstreamCommitCount = Number(git("rev-list", "--count", `${fork}..${upstreamSha}`).trim());
-  const thorCommitCount = Number(git("rev-list", "--count", `${fork}..${baseSha}`).trim());
-
   const thorFiles = upstreamModifiedByThor(fork, baseSha);
-  const thorFileSet = new Set(thorFiles);
-  const bothSides = upstreamOnly.filter((file) => thorFileSet.has(file)).sort();
 
   const marked = [];
   const unmarked = [];
@@ -264,8 +258,20 @@ function main() {
     if (markers > 0) marked.push({ file, markers });
     else unmarked.push({ file, deleted: markers === null });
   }
-  marked.sort((a, b) => b.markers - a.markers || a.file.localeCompare(b.file));
   unmarked.sort((a, b) => a.file.localeCompare(b.file));
+  if (check) {
+    checkUnmarked(unmarked);
+    return;
+  }
+
+  const upstreamOnly = changedFiles(fork, upstreamSha).filter((f) => !isThorPath(f));
+  const upstreamCommitCount = Number(git("rev-list", "--count", `${fork}..${upstreamSha}`).trim());
+  const thorCommitCount = Number(git("rev-list", "--count", `${fork}..${baseSha}`).trim());
+
+  const thorFileSet = new Set(thorFiles);
+  const bothSides = upstreamOnly.filter((file) => thorFileSet.has(file)).sort();
+
+  marked.sort((a, b) => b.markers - a.markers || a.file.localeCompare(b.file));
 
   const lines = [];
   lines.push(`# 上游同步盘点（${base} vs ${upstreamRef}）`, "");
@@ -298,8 +304,6 @@ function main() {
   lines.push("");
 
   process.stdout.write(`${lines.join("\n")}\n`);
-
-  if (check) checkUnmarked(unmarked);
 }
 
 main();

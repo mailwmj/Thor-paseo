@@ -111,6 +111,32 @@ for (const [name, setup, value] of [
     `${unistylesNamespace} const { StyleSheet: S = {} } = Uni;`,
     "S.absoluteFill",
   ],
+  // THOR(P2-50): follow unistyles values supplied by destructuring defaults.
+  [
+    "unistyles member as object default",
+    `${unistylesImport} const opts = {}; const { fill = StyleSheet.absoluteFill } = opts;`,
+    "fill",
+  ],
+  [
+    "unistyles StyleSheet as object default",
+    `${unistylesImport} const opts = {}; const { S = StyleSheet } = opts;`,
+    "S.absoluteFill",
+  ],
+  [
+    "unistyles member as array default",
+    `${unistylesImport} const arr = []; const [fill = StyleSheet.absoluteFill] = arr;`,
+    "fill",
+  ],
+  [
+    "unistyles member as namespace destructuring default",
+    `${unistylesNamespace} const { x = Uni.StyleSheet.absoluteFill } = Uni;`,
+    "x",
+  ],
+  [
+    "unistyles default alias in the same pattern",
+    `${unistylesImport} const { first = StyleSheet.absoluteFill, fill = first } = {};`,
+    "fill",
+  ],
   ["member alias", `${unistylesImport} const fill = StyleSheet.absoluteFill;`, "fill"],
   ["namespace alias", `${unistylesNamespace} const U = Uni;`, "U.StyleSheet.absoluteFill"],
   [
@@ -180,6 +206,11 @@ for (const [name, setup, value] of [
     'const Uni = await import("react-native-unistyles");',
     "Uni.StyleSheet.absoluteFill",
   ],
+  [
+    "await import template literal",
+    "const Uni = await import(`react-native-unistyles`);",
+    "Uni.StyleSheet.absoluteFill",
+  ],
   ["template literal key", unistylesNamespace, "Uni[`StyleSheet`][`absoluteFill`]"],
 ]) {
   test(`unistyles spread rejects ${name}`, () => {
@@ -218,8 +249,9 @@ test("React Native conditional spreads, predicates and mutable aliases remain al
       `${unistylesImport}\n` +
       "declare const on: boolean;\n" +
       "const { absoluteFill = {} } = NativeStyles;\n" +
+      "const { nativeFill = NativeStyles.absoluteFill } = {};\n" +
       "let S = StyleSheet;\n" +
-      "export const native = { ...(on ? absoluteFill : {}), ...(on && NativeStyles.absoluteFill) };\n" +
+      "export const native = { ...nativeFill, ...(on ? absoluteFill : {}), ...(on && NativeStyles.absoluteFill) };\n" +
       "export const predicates = { ...(StyleSheet.absoluteFill && {}), ...(StyleSheet.absoluteFill ? {} : {}) };\n" +
       "export const mutable = { ...S.absoluteFill };\n",
     unistylesRule,
