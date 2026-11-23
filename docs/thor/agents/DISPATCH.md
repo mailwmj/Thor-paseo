@@ -35,12 +35,12 @@
 
 - **实现按任务类型分派**（用户 11-23 定，取代 11-16 的单一顺序）：
   - 界面、布局、样式、文案：agy Hydrogen（`antigravity/gemini-4-hydrogen-xhigh`，派前先 `list_models antigravity` 确认模型还在，创建时 `settings.modeId: "full-access"`）。
-  - 逻辑、状态、焦点和摇杆、原生桥和 Kotlin、IME、Ling、脚本和检查：pi Sol（`pi/tk-gpt/gpt-6.1-sol`，xhigh，只传 `thinkingOptionId`），再换 Codex Terra（`codex/gpt-6.1-terra`，xhigh，`full-access`）。
+  - 逻辑、状态、焦点和摇杆、原生桥和 Kotlin、IME、Ling、脚本和检查：Codex Sol（`codex/gpt-6.2-sol`，xhigh，`full-access`），再换 pi Sol（`pi/tk-gpt/gpt-6.1-sol`，xhigh，只传 `thinkingOptionId`；另一条额度线），再换 Codex Terra（`codex/gpt-6.1-terra`，xhigh，`full-access`）。
   - 首选没额度或连续失败时换另一条线。换模型接手时，先让新会话审阅未提交的改动再继续。
 - agy 有过把"复用"做成"重写"、报告引用编造的记录：卡要写到函数级（点名必须调用的函数和组件），产出必须由其他模型核对。
 - **方案参谋**：agy Hydrogen 思路和我们不同，适合独立出方案、改界面文案和交互（见第 5 节），结论都要核实后才采用。
 - **编译、真机验收、长时间执行**：家里 DeepSeek（`pi/tk-DEEPSEEK/deepseek-flash`，thinking high）。
-- **核对和审查**：与实现者不同的模型、新会话、只读，不给它看实现者的自评。pi 的 Terra 和 Codex 的 Terra 算同一个模型。默认 Sol 审；Sol 实现的卡由 Terra 审。推理档位默认 high，改到原生生命周期、焦点、IME、Ling、签名和发布脚本的用 xhigh。
+- **核对和审查**：与实现者不同的模型、新会话、只读，不给它看实现者的自评。pi 和 Codex 上的同名模型（Sol、Terra）算同一个模型。默认 Sol 审；Sol 实现的卡由 Terra 审。推理档位默认 high，改到原生生命周期、焦点、IME、Ling、签名和发布脚本的用 xhigh。
 - **事实核查、代码检索**：Haiku 子 agent，要求给文件行号和原文。agy 的调研必须经 Haiku 核查才能采用。
 - 所有 Codex agent 一律 `full-access`；边界全靠任务卡来守。
 - pi 线路报错或没交付就停下：发"继续，从中断处接着做"，最多 3 次；429 `account_concurrency_exceeded` 是临时状况，照常重试。
