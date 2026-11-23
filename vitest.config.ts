@@ -66,7 +66,8 @@ export default defineConfig({
     env: {
       PASEO_GIT_MAX_PROCESSES_PER_SECOND: "10000",
     },
-    exclude: [...configDefaults.exclude, "**/.claude/**", "**/.dev/**"],
+    // THOR(P2-49): temporary worktrees must not contribute duplicate tests.
+    exclude: [...configDefaults.exclude, "**/.claude/**", "**/.dev/**", "**/.thor-tmp/**"],
     // The website installs its own React; bundling its router lets tests render website components
     // that use router hooks against the one React the tests use.
     server: { deps: { inline: [/packages\/website\/node_modules\/@tanstack\/(react-)?router/] } },

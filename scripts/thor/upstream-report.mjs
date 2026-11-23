@@ -5,6 +5,7 @@
 // 用法（仓库任意 worktree 内）：
 //   node scripts/thor/upstream-report.mjs                 # 默认 HEAD vs upstream/main
 //   node scripts/thor/upstream-report.mjs --base origin/main   # 开移植卡之前先看主线和上游的分叉
+//   node scripts/thor/upstream-report.mjs --check             # 检查无标记文件是否都在欠账清单
 //
 // 前置：`git fetch upstream` + `git fetch origin`。
 // 注意：输出里只有 ref 名和仓库内路径，不打印远端 URL（URL 带账号）。
@@ -20,10 +21,106 @@ const THOR_DIRS = [
   "thor-results/",
 ];
 
-const MARKER = "THOR(";
+const MARKER = /(?:^|[^\p{L}\p{N}])THOR\(/u;
+
+// Upstream parent of the Thor sync merge 28c25f3b4. Update alongside the debt lists
+// after the next sync, so an older local upstream ref cannot resurrect upstream-only edits.
+const CHECK_SYNC_POINT = "63ea3e55618ab0849cf0a45d5fee02f509b58c73";
+
+// Burn down these exceptions when a marker is added, the upstream file is restored, or
+// a sync makes the exception unnecessary. Keep deletions separate from unmarked edits.
+const UNMARKED_ALLOWLIST = new Set([
+  "CLAUDE.md",
+  "CONTRIBUTING.md",
+  "README.ja.md",
+  "README.ko.md",
+  "README.md",
+  "README.zh-CN.md",
+  "docs/architecture.md",
+  "docs/glossary.md",
+  "docs/i18n.md",
+  "docs/markdown-renderer.md",
+  "docs/menus.md",
+  "docs/mobile-testing.md",
+  "docs/protocol-compatibility.md",
+  "docs/terminal-performance.md",
+  "docs/timeline-sync.md",
+  "docs/unistyles.md",
+  "packages/app/src/command-center/workspace-contributions.test.ts",
+  "packages/app/src/components/retained-panel.tsx",
+  "packages/app/src/data/provider-snapshot-cache.test.ts",
+  "packages/app/src/data/provider-snapshot-cache.ts",
+  "packages/app/src/desktop/browser/panel.tsx",
+  "packages/app/src/hooks/use-dictation.shared.ts",
+  "packages/app/src/hooks/use-dictation.ts",
+  "packages/app/src/screens/settings/voice/voice-page.tsx",
+]);
+
+const DELETED_ALLOWLIST = new Set([
+  ".agents/skills/release-beta/SKILL.md",
+  ".agents/skills/release-stable/SKILL.md",
+  ".claude/skills/store-screenshots/SKILL.md",
+  ".github/FUNDING.yml",
+  ".github/ISSUE_TEMPLATE/bug-report.yml",
+  ".github/ISSUE_TEMPLATE/config.yml",
+  ".github/PULL_REQUEST_TEMPLATE.md",
+  "docker/Dockerfile.agents.example",
+  "docker/README.md",
+  "docker/base/Dockerfile",
+  "docker/base/rootfs/usr/local/bin/paseo-docker-entrypoint",
+  "docker/docker-compose.example.yml",
+  "docs/ad-hoc-daemon-testing.md",
+  "docs/agent-lifecycle.md",
+  "docs/agent-stream-performance.md",
+  "docs/android.md",
+  "docs/browser-capture-harness.md",
+  "docs/connected-hosts.md",
+  "docs/custom-providers.md",
+  "docs/data-model.md",
+  "docs/development.md",
+  "docs/docker.md",
+  "docs/file-observation.md",
+  "docs/forge-providers.md",
+  "docs/hub.md",
+  "docs/opencode-global-event-baseline.md",
+  "docs/permissions.md",
+  "docs/plugins.md",
+  "docs/product.md",
+  "docs/providers.md",
+  "docs/qa-evidence/foreign-agent-tabs/after.png",
+  "docs/qa-evidence/foreign-agent-tabs/before.png",
+  "docs/qa-evidence/question-response-retry/after.png",
+  "docs/qa-evidence/question-response-retry/before.png",
+  "docs/qa-evidence/sidebar-empty-state-card/after-compact.png",
+  "docs/qa-evidence/sidebar-empty-state-card/after-dark.png",
+  "docs/qa-evidence/sidebar-empty-state-card/after-light.png",
+  "docs/qa-evidence/sidebar-empty-state-card/before-dark.png",
+  "docs/qa-evidence/sidebar-empty-state-card/before-light.png",
+  "docs/qa.md",
+  "docs/refactors/session-decomposition-plan.md",
+  "docs/relay-endpoint-security.md",
+  "docs/release.md",
+  "docs/rpc-namespacing.md",
+  "docs/service-proxy.md",
+  "docs/terminal-worker.md",
+  "docs/website-i18n.md",
+  "packages/app/src/dictation/dictation-stream-sender.test.ts",
+  "packages/app/src/dictation/dictation-stream-sender.ts",
+  "packages/app/src/hooks/use-dictation-audio-source.d.ts",
+  "packages/app/src/hooks/use-dictation-audio-source.native.ts",
+  "packages/app/src/hooks/use-dictation-audio-source.types.ts",
+  "packages/app/src/hooks/use-dictation-audio-source.web.ts",
+  "packages/app/src/hooks/use-is-dictation-ready.ts",
+  "packages/app/src/screens/settings/voice/speech-provider-form.test.ts",
+  "packages/app/src/screens/settings/voice/speech-provider-form.ts",
+  "packages/app/src/screens/settings/voice/speech-provider-sheet.tsx",
+  "packages/app/src/screens/settings/voice/use-local-speech-models.ts",
+  "packages/app/src/screens/settings/voice/voice-settings.test.ts",
+  "packages/app/src/screens/settings/voice/voice-settings.ts",
+]);
 
 function parseArgs(argv) {
-  const args = { base: "HEAD", upstream: "upstream/main" };
+  const args = { base: "HEAD", upstream: "upstream/main", check: false };
   for (let i = 0; i < argv.length; i += 1) {
     const key = argv[i];
     const value = argv[i + 1];
@@ -33,8 +130,10 @@ function parseArgs(argv) {
     } else if (key === "--upstream" && value) {
       args.upstream = value;
       i += 1;
+    } else if (key === "--check") {
+      args.check = true;
     } else {
-      throw new Error(`未知参数：${key}（支持 --base / --upstream）`);
+      throw new Error(`未知参数：${key}（支持 --base / --upstream / --check）`);
     }
   }
   return args;
@@ -64,6 +163,19 @@ function revParse(ref) {
   return out.trim();
 }
 
+function isAncestor(ancestor, descendant) {
+  return gitOrNull("merge-base", "--is-ancestor", ancestor, descendant) !== null;
+}
+
+function resolveCheckUpstream(baseSha, upstreamSha) {
+  if (!isAncestor(CHECK_SYNC_POINT, baseSha)) {
+    throw new Error(
+      `--check 的 --base 必须包含上游同步点 ${CHECK_SYNC_POINT}；请检查目标提交及其历史。`,
+    );
+  }
+  return isAncestor(CHECK_SYNC_POINT, upstreamSha) ? upstreamSha : CHECK_SYNC_POINT;
+}
+
 function subject(ref) {
   return git("log", "-1", "--date=iso-strict", "--format=%h %ad %s", ref).trim();
 }
@@ -80,8 +192,8 @@ function isThorPath(file) {
 
 function countMarkers(ref, file) {
   const content = gitOrNull("show", `${ref}:${file}`);
-  if (content === null) return 0;
-  return content.split("\n").filter((line) => line.includes(MARKER)).length;
+  if (content === null) return null;
+  return content.split("\n").filter((line) => MARKER.test(line)).length;
 }
 
 function upstreamModifiedByThor(base, thor) {
@@ -91,10 +203,46 @@ function upstreamModifiedByThor(base, thor) {
   );
 }
 
+function checkUnmarked(unmarked) {
+  const modified = new Set(unmarked.filter(({ deleted }) => !deleted).map(({ file }) => file));
+  const deleted = new Set(unmarked.filter((entry) => entry.deleted).map(({ file }) => file));
+  const missingMarkers = modified.difference(UNMARKED_ALLOWLIST);
+  const unexpectedDeletions = deleted.difference(DELETED_ALLOWLIST);
+  const stale = [
+    ...UNMARKED_ALLOWLIST.difference(modified),
+    ...DELETED_ALLOWLIST.difference(deleted),
+  ];
+
+  if (missingMarkers.size === 0 && unexpectedDeletions.size === 0 && stale.length === 0) {
+    console.log(
+      `upstream-report --check 通过：${modified.size} 个无标记改动，${deleted.size} 个上游文件删除均已列入欠账清单。`,
+    );
+    return;
+  }
+
+  console.error("upstream-report --check 失败。");
+  if (missingMarkers.size > 0) {
+    console.error("请在以下文件的改动处添加 THOR(<主题>): <为什么>，见 UPSTREAM-PORT.md §8：");
+    for (const file of missingMarkers) console.error(`- ${file}`);
+  }
+  if (unexpectedDeletions.size > 0) {
+    console.error(
+      "以下上游文件已删除，请恢复文件，或在 PR 中说明删除原因并经审查后将路径列入 DELETED_ALLOWLIST：",
+    );
+    for (const file of unexpectedDeletions) console.error(`- ${file}`);
+  }
+  if (stale.length > 0) {
+    console.error("以下欠账已过期，请从对应的允许清单移出：");
+    for (const file of stale) console.error(`- ${file}`);
+  }
+  process.exitCode = 1;
+}
+
 function main() {
-  const { base, upstream } = parseArgs(process.argv.slice(2));
+  const { base, upstream, check } = parseArgs(process.argv.slice(2));
   const baseSha = revParse(base);
-  const upstreamSha = revParse(upstream);
+  const requestedUpstream = revParse(upstream);
+  const upstreamSha = check ? resolveCheckUpstream(baseSha, requestedUpstream) : requestedUpstream;
   const fork = git("merge-base", baseSha, upstreamSha).trim();
 
   const upstreamOnly = changedFiles(fork, upstreamSha).filter((f) => !isThorPath(f));
@@ -109,7 +257,8 @@ function main() {
   const unmarked = [];
   for (const file of thorFiles) {
     const markers = countMarkers(baseSha, file);
-    (markers > 0 ? marked : unmarked).push({ file, markers });
+    if (markers > 0) marked.push({ file, markers });
+    else unmarked.push({ file, deleted: markers === null });
   }
   marked.sort((a, b) => b.markers - a.markers || a.file.localeCompare(b.file));
   unmarked.sort((a, b) => a.file.localeCompare(b.file));
@@ -145,6 +294,8 @@ function main() {
   lines.push("");
 
   process.stdout.write(`${lines.join("\n")}\n`);
+
+  if (check) checkUnmarked(unmarked);
 }
 
 main();
