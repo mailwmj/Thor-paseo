@@ -100,6 +100,17 @@ for (const [name, setup, value] of [
     `${unistylesImport} const { absoluteFill } = StyleSheet;`,
     "absoluteFill",
   ],
+  // THOR(P2-50): defaulted destructuring can still produce a unistyles binding.
+  [
+    "destructured member with default",
+    `${unistylesImport} const { absoluteFill = {} } = StyleSheet;`,
+    "absoluteFill",
+  ],
+  [
+    "namespace StyleSheet destructuring with default",
+    `${unistylesNamespace} const { StyleSheet: S = {} } = Uni;`,
+    "S.absoluteFill",
+  ],
   ["member alias", `${unistylesImport} const fill = StyleSheet.absoluteFill;`, "fill"],
   ["namespace alias", `${unistylesNamespace} const U = Uni;`, "U.StyleSheet.absoluteFill"],
   [
@@ -127,6 +138,22 @@ for (const [name, setup, value] of [
   ["parentheses", unistylesImport, "((StyleSheet.absoluteFill))"],
   ["nullish fallback", unistylesImport, "(StyleSheet.absoluteFill ?? {})"],
   ["logical OR fallback", unistylesImport, "(StyleSheet.absoluteFill || {})"],
+  // THOR(P2-50): the logical right operand and both ternary branches can be spread.
+  [
+    "logical AND",
+    `${unistylesImport} declare const on: boolean;`,
+    "(on && StyleSheet.absoluteFill)",
+  ],
+  [
+    "ternary consequent",
+    `${unistylesImport} declare const on: boolean;`,
+    "(on ? StyleSheet.absoluteFill : {})",
+  ],
+  [
+    "ternary alternate",
+    `${unistylesImport} declare const on: boolean;`,
+    "(on ? {} : StyleSheet.absoluteFill)",
+  ],
   [
     "type and value with the same name",
     `type StyleSheet = object; ${unistylesImport}`,
@@ -136,6 +163,12 @@ for (const [name, setup, value] of [
     "require destructuring",
     'const { StyleSheet } = require("react-native-unistyles");',
     "StyleSheet.absoluteFill",
+  ],
+  // THOR(P2-50): a static template literal works like a string in require.
+  [
+    "require template literal",
+    "const Uni = require(`react-native-unistyles`);",
+    "Uni.StyleSheet.absoluteFill",
   ],
   [
     "import equals require",
@@ -173,6 +206,22 @@ test("React Native styles, shadowed bindings and other unistyles exports can be 
       "export function local(StyleSheet: { absoluteFill: object }) {\n" +
       "  return { ...StyleSheet.absoluteFill };\n" +
       "}\n",
+    unistylesRule,
+  );
+  assert.equal(result.failed, false, result.output);
+});
+
+// THOR(P2-50): keep React Native conditional spreads and the existing const-only scope.
+test("React Native conditional spreads, predicates and mutable aliases remain allowed", () => {
+  const result = lint(
+    'import { StyleSheet as NativeStyles } from "react-native";\n' +
+      `${unistylesImport}\n` +
+      "declare const on: boolean;\n" +
+      "const { absoluteFill = {} } = NativeStyles;\n" +
+      "let S = StyleSheet;\n" +
+      "export const native = { ...(on ? absoluteFill : {}), ...(on && NativeStyles.absoluteFill) };\n" +
+      "export const predicates = { ...(StyleSheet.absoluteFill && {}), ...(StyleSheet.absoluteFill ? {} : {}) };\n" +
+      "export const mutable = { ...S.absoluteFill };\n",
     unistylesRule,
   );
   assert.equal(result.failed, false, result.output);
