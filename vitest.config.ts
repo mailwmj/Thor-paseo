@@ -16,22 +16,6 @@ const resolvePackageEntry = (packageName: string) => {
 };
 
 export default defineConfig({
-  plugins: [
-    {
-      // THOR(P2-49): app tests need their workspace's setup and React Native aliases.
-      name: "require-app-vitest-config",
-      load(id) {
-        const relativeFile = path.relative(appDir, id);
-        if (
-          !relativeFile.startsWith(`..${path.sep}`) &&
-          !path.isAbsolute(relativeFile) &&
-          /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(relativeFile)
-        ) {
-          throw new Error("请 cd packages/app 后运行 npx vitest run <测试文件> --bail=1");
-        }
-      },
-    },
-  ],
   resolve: {
     extensions: [
       ".web.mjs",
@@ -82,6 +66,7 @@ export default defineConfig({
     env: {
       PASEO_GIT_MAX_PROCESSES_PER_SECOND: "10000",
     },
+    // THOR(P2-49): temporary worktrees must not contribute duplicate tests.
     exclude: [...configDefaults.exclude, "**/.claude/**", "**/.dev/**", "**/.thor-tmp/**"],
     // The website installs its own React; bundling its router lets tests render website components
     // that use router hooks against the one React the tests use.

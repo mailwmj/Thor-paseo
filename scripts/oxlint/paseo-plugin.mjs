@@ -36,35 +36,116 @@ const noRawPressable = {
 
 // THOR(P2-49): test mocks hide Nitro's missing StyleSheet constants.
 const UNISTYLES_MODULE = "react-native-unistyles";
+const UNISTYLES_NAMESPACE = Symbol("Unistyles namespace");
+const UNISTYLES_STYLESHEET = Symbol("Unistyles StyleSheet");
+const UNSPECIFIED_STYLE_MEMBER = Symbol("Unistyles StyleSheet member without an exception key");
+const STYLE_EXPRESSION_WRAPPERS = new Set([
+  "ChainExpression",
+  "TSAsExpression",
+  "TSTypeAssertion",
+  "TSNonNullExpression",
+  "TSSatisfiesExpression",
+]);
 const NO_UNISTYLES_STYLE_SPREAD_MESSAGE =
   "Do not spread a member of react-native-unistyles StyleSheet: use an explicit plain style object " +
   "or React Native StyleSheet value. Nitro StyleSheet constants are undefined at runtime.";
 
-function isUnistylesNamespaceImport(definition) {
-  return (
-    definition?.type === "ImportBinding" &&
-    definition.node.type === "ImportNamespaceSpecifier" &&
-    definition.parent.source.value === UNISTYLES_MODULE
-  );
+function staticPropertyName(node, computed) {
+  if (!computed || node.type === "Literal") return propertyName(node);
+  if (node.type === "TemplateLiteral" && node.expressions.length === 0) {
+    return node.quasis[0].value.cooked;
+  }
 }
 
-function isUnistylesStyleSheetExpression(node, sourceCode) {
-  if (node.type === "Identifier") {
-    const definition = findDefinition(node, sourceCode);
-    return (
-      definition?.type === "ImportBinding" &&
-      definition.node.type === "ImportSpecifier" &&
-      propertyName(definition.node.imported) === "StyleSheet" &&
-      definition.parent.source.value === UNISTYLES_MODULE
-    );
+function unistylesProperty(origin, name) {
+  if (origin === UNISTYLES_NAMESPACE && name === "StyleSheet") return UNISTYLES_STYLESHEET;
+  if (origin === UNISTYLES_STYLESHEET) {
+    return typeof name === "string" ? name : UNSPECIFIED_STYLE_MEMBER;
   }
-  return (
-    node.type === "MemberExpression" &&
-    node.object.type === "Identifier" &&
-    (!node.computed || node.property.type === "Literal") &&
-    propertyName(node.property) === "StyleSheet" &&
-    isUnistylesNamespaceImport(findDefinition(node.object, sourceCode))
-  );
+}
+
+function isUnistylesMember(origin) {
+  return typeof origin === "string" || origin === UNSPECIFIED_STYLE_MEMBER;
+}
+
+function unistylesDestructuredBinding(pattern, name, origin) {
+  if (origin === undefined) return;
+  if (pattern.type === "Identifier" && pattern.name === name) return origin;
+  if (pattern.type !== "ObjectPattern") return;
+  for (const property of pattern.properties) {
+    if (property.type !== "Property") continue;
+    const member = unistylesProperty(origin, staticPropertyName(property.key, property.computed));
+    const binding = unistylesDestructuredBinding(property.value, name, member);
+    if (binding !== undefined) return binding;
+  }
+}
+
+function unistylesImportedBinding(definition) {
+  const { node, parent } = definition;
+  if (node.type === "TSImportEqualsDeclaration") {
+    if (node.importKind !== "type" && node.moduleReference.expression?.value === UNISTYLES_MODULE) {
+      return UNISTYLES_NAMESPACE;
+    }
+    return;
+  }
+  if (parent.importKind === "type" || parent.source.value !== UNISTYLES_MODULE) return;
+  if (node.type === "ImportNamespaceSpecifier") return UNISTYLES_NAMESPACE;
+  if (node.type === "ImportSpecifier" && node.importKind !== "type") {
+    return unistylesProperty(UNISTYLES_NAMESPACE, propertyName(node.imported));
+  }
+}
+
+function unistylesBinding(node, sourceCode, seen) {
+  const definition = findDefinition(node, sourceCode);
+  if (!definition || seen.has(definition.node)) return;
+  if (definition.type === "ImportBinding") return unistylesImportedBinding(definition);
+  if (definition.type !== "Variable" || definition.parent.kind !== "const") return;
+  seen.add(definition.node);
+  const origin = unistylesValue(definition.node.init, sourceCode, seen);
+  seen.delete(definition.node);
+  return unistylesDestructuredBinding(definition.node.id, node.name, origin);
+}
+
+// Resolve only immutable aliases and expressions that preserve a StyleSheet member.
+function unistylesValue(node, sourceCode, seen) {
+  if (STYLE_EXPRESSION_WRAPPERS.has(node?.type)) {
+    return unistylesValue(node.expression, sourceCode, seen);
+  }
+  switch (node?.type) {
+    case "Identifier":
+      return unistylesBinding(node, sourceCode, seen);
+    case "MemberExpression":
+      return unistylesProperty(
+        unistylesValue(node.object, sourceCode, seen),
+        staticPropertyName(node.property, node.computed),
+      );
+    case "LogicalExpression":
+      if (
+        (node.operator === "??" || node.operator === "||") &&
+        (isUnistylesMember(unistylesValue(node.left, sourceCode, seen)) ||
+          isUnistylesMember(unistylesValue(node.right, sourceCode, seen)))
+      ) {
+        return UNSPECIFIED_STYLE_MEMBER;
+      }
+      return;
+    case "AwaitExpression":
+      if (
+        node.argument.type === "ImportExpression" &&
+        node.argument.source.value === UNISTYLES_MODULE
+      ) {
+        return UNISTYLES_NAMESPACE;
+      }
+      return;
+    case "CallExpression":
+      if (
+        node.callee.type === "Identifier" &&
+        node.callee.name === "require" &&
+        node.arguments[0]?.value === UNISTYLES_MODULE &&
+        !findDefinition(node.callee, sourceCode)
+      ) {
+        return UNISTYLES_NAMESPACE;
+      }
+  }
 }
 
 const noUnistylesStyleSpread = {
@@ -87,15 +168,9 @@ const noUnistylesStyleSpread = {
     const relativeFile = filename.split("/packages/app/")[1] ?? filename;
     const unused = [...(context.options[0]?.allow?.[relativeFile] ?? [])];
     function check(node) {
-      const argument = node.argument;
-      const member = argument.type === "ChainExpression" ? argument.expression : argument;
-      if (member.type !== "MemberExpression") return;
-      if (!isUnistylesStyleSheetExpression(member.object, context.sourceCode)) return;
-      const name =
-        member.computed && member.property.type !== "Literal"
-          ? undefined
-          : propertyName(member.property);
-      const allowance = unused.indexOf(name);
+      const member = unistylesValue(node.argument, context.sourceCode, new Set());
+      if (!isUnistylesMember(member)) return;
+      const allowance = unused.indexOf(member);
       if (allowance !== -1) {
         unused.splice(allowance, 1);
         return;
@@ -124,9 +199,10 @@ function propertyName(node) {
 }
 
 function findDefinition(node, sourceCode) {
-  let scope = sourceCode.getScope(node);
-  while (scope && !scope.set.has(node.name)) scope = scope.upper;
-  return scope?.set.get(node.name)?.defs[0];
+  for (let scope = sourceCode.getScope(node); scope; scope = scope.upper) {
+    const definition = scope.set.get(node.name)?.defs.find((entry) => entry.isVariableDefinition);
+    if (definition) return definition;
+  }
 }
 
 function isIoNamespaceImport(definition) {

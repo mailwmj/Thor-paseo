@@ -90,12 +90,85 @@ for (const source of [
   });
 }
 
+const unistylesImport = 'import { StyleSheet } from "react-native-unistyles";';
+const unistylesNamespace = 'import * as Uni from "react-native-unistyles";';
+
+for (const [name, setup, value] of [
+  ["StyleSheet alias", `${unistylesImport} const S = StyleSheet;`, "S.absoluteFill"],
+  [
+    "destructured member",
+    `${unistylesImport} const { absoluteFill } = StyleSheet;`,
+    "absoluteFill",
+  ],
+  ["member alias", `${unistylesImport} const fill = StyleSheet.absoluteFill;`, "fill"],
+  ["namespace alias", `${unistylesNamespace} const U = Uni;`, "U.StyleSheet.absoluteFill"],
+  [
+    "namespace StyleSheet alias",
+    `${unistylesNamespace} const S = Uni.StyleSheet;`,
+    "S.absoluteFill",
+  ],
+  [
+    "namespace StyleSheet destructuring",
+    `${unistylesNamespace} const { StyleSheet: S } = Uni;`,
+    "S.absoluteFill",
+  ],
+  [
+    "namespace nested destructuring",
+    `${unistylesNamespace} const { StyleSheet: { absoluteFill: fill } } = Uni;`,
+    "fill",
+  ],
+  [
+    "namespace member alias",
+    `${unistylesNamespace} const fill = Uni.StyleSheet.absoluteFill;`,
+    "fill",
+  ],
+  ["as assertion", unistylesImport, "(StyleSheet.absoluteFill as object)"],
+  ["non-null assertion", unistylesImport, "StyleSheet.absoluteFill!"],
+  ["parentheses", unistylesImport, "((StyleSheet.absoluteFill))"],
+  ["nullish fallback", unistylesImport, "(StyleSheet.absoluteFill ?? {})"],
+  ["logical OR fallback", unistylesImport, "(StyleSheet.absoluteFill || {})"],
+  [
+    "type and value with the same name",
+    `type StyleSheet = object; ${unistylesImport}`,
+    "StyleSheet.absoluteFill",
+  ],
+  [
+    "require destructuring",
+    'const { StyleSheet } = require("react-native-unistyles");',
+    "StyleSheet.absoluteFill",
+  ],
+  [
+    "import equals require",
+    'import Uni = require("react-native-unistyles");',
+    "Uni.StyleSheet.absoluteFill",
+  ],
+  [
+    "await import",
+    'const Uni = await import("react-native-unistyles");',
+    "Uni.StyleSheet.absoluteFill",
+  ],
+  ["template literal key", unistylesNamespace, "Uni[`StyleSheet`][`absoluteFill`]"],
+]) {
+  test(`unistyles spread rejects ${name}`, () => {
+    const result = lint(
+      `${setup}\nexport const style = { ...${value} };`,
+      unistylesRule,
+      undefined,
+      "probe.ts",
+    );
+    assert.equal(result.failed, true, result.output);
+    assert.match(result.output, unistylesDiagnostic);
+  });
+}
+
 test("React Native styles, shadowed bindings and other unistyles exports can be spread", () => {
   const result = lint(
     'import { StyleSheet as NativeStyles } from "react-native";\n' +
       'import { StyleSheet } from "react-native-unistyles";\n' +
       'import * as Uni from "react-native-unistyles";\n' +
       "export const styles = StyleSheet.create({ probe: { ...NativeStyles.absoluteFill } });\n" +
+      "const { absoluteFill: fill } = NativeStyles;\n" +
+      "export const native = { ...(fill ?? {}) };\n" +
       "export const runtime = { ...Uni.UnistylesRuntime };\n" +
       "export function local(StyleSheet: { absoluteFill: object }) {\n" +
       "  return { ...StyleSheet.absoluteFill };\n" +

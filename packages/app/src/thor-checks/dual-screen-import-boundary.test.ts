@@ -108,7 +108,7 @@ describe("Thor import boundary", () => {
           continue;
         }
         findings.push(
-          `${relativeFile}:${reference.line} imports ${reference.specifier}; 经由 src/dual-*.ts 薄挂接，见 UPSTREAM-PORT.md §8。`,
+          `${relativeFile}:${reference.line} imports ${reference.specifier}; 经由 src/dual-*.ts(x) 薄挂接，见 AGENTS.md 与 UPSTREAM-PORT.md §2。`,
         );
       }
     }
