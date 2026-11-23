@@ -12,3 +12,10 @@ pre-commit:
       run: npm run lint -- {staged_files}
     - name: typecheck
       run: npm run typecheck
+
+# THOR(P2-50): check pushed branch tips even when the commit hook was skipped.
+pre-push:
+  jobs:
+    - script: thor-upstream-markers.mjs
+      runner: node
+      use_stdin: true

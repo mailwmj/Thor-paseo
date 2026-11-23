@@ -49,6 +49,10 @@ jobs:
         with:
           node-version: "22"
 
+      # THOR(P2-50): validate markers on every PR using the full checkout history.
+      - name: Check THOR upstream markers
+        run: node scripts/thor/upstream-report.mjs --check
+
       - name: Detect affected CI contracts
         id: filter
         uses: dorny/paths-filter@d1c1ffe0248fe513906c8e24db8ea791d46f8590 # v3.0.3

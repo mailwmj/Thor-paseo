@@ -7,7 +7,7 @@
 //   node scripts/thor/upstream-report.mjs --base origin/main   # 开移植卡之前先看主线和上游的分叉
 //   node scripts/thor/upstream-report.mjs --check             # 检查无标记文件是否都在欠账清单
 //
-// 前置：`git fetch upstream` + `git fetch origin`。
+// 普通盘点前先更新相关远端；--check 默认使用本地历史里的 CHECK_SYNC_POINT。
 // 注意：输出里只有 ref 名和仓库内路径，不打印远端 URL（URL 带账号）。
 
 import { execFileSync } from "node:child_process";
@@ -120,7 +120,7 @@ const DELETED_ALLOWLIST = new Set([
 ]);
 
 function parseArgs(argv) {
-  const args = { base: "HEAD", upstream: "upstream/main", check: false };
+  const args = { base: "HEAD", check: false };
   for (let i = 0; i < argv.length; i += 1) {
     const key = argv[i];
     const value = argv[i + 1];
@@ -167,12 +167,16 @@ function isAncestor(ancestor, descendant) {
   return gitOrNull("merge-base", "--is-ancestor", ancestor, descendant) !== null;
 }
 
-function resolveCheckUpstream(baseSha, upstreamSha) {
+function resolveCheckUpstream(baseSha, upstream) {
   if (!isAncestor(CHECK_SYNC_POINT, baseSha)) {
     throw new Error(
-      `--check 的 --base 必须包含上游同步点 ${CHECK_SYNC_POINT}；请检查目标提交及其历史。`,
+      `--check 的目标提交必须包含上游同步点 ${CHECK_SYNC_POINT}。` +
+        "浅克隆请在 worktree 所属仓库运行 git fetch --unshallow origin 后重试。" +
+        "其他检出请更新 origin/main，并检查目标分支是否包含该同步点。",
     );
   }
+  if (upstream === undefined) return CHECK_SYNC_POINT;
+  const upstreamSha = revParse(upstream);
   return isAncestor(CHECK_SYNC_POINT, upstreamSha) ? upstreamSha : CHECK_SYNC_POINT;
 }
 
@@ -241,8 +245,8 @@ function checkUnmarked(unmarked) {
 function main() {
   const { base, upstream, check } = parseArgs(process.argv.slice(2));
   const baseSha = revParse(base);
-  const requestedUpstream = revParse(upstream);
-  const upstreamSha = check ? resolveCheckUpstream(baseSha, requestedUpstream) : requestedUpstream;
+  const upstreamRef = upstream ?? (check ? CHECK_SYNC_POINT : "upstream/main");
+  const upstreamSha = check ? resolveCheckUpstream(baseSha, upstream) : revParse(upstreamRef);
   const fork = git("merge-base", baseSha, upstreamSha).trim();
 
   const upstreamOnly = changedFiles(fork, upstreamSha).filter((f) => !isThorPath(f));
@@ -264,7 +268,7 @@ function main() {
   unmarked.sort((a, b) => a.file.localeCompare(b.file));
 
   const lines = [];
-  lines.push(`# 上游同步盘点（${base} vs ${upstream}）`, "");
+  lines.push(`# 上游同步盘点（${base} vs ${upstreamRef}）`, "");
   lines.push(`分叉点：${subject(fork)}`);
   lines.push(`上游 HEAD：${subject(upstreamSha)}`);
   lines.push(`Thor HEAD：${subject(baseSha)}`);
