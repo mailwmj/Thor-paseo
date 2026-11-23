@@ -1,6 +1,6 @@
 # 派活配置（协调者用）
 
-> 方法见 `team-lead` skill（协调者会话开工先加载）：角色、每件活的流程、任务卡模板、风险分级、方案双出、审查和"纠正变检查"都以 skill 为准。本文件只放 Thor 的配置，和 skill 冲突时以本文件为准。项目经验见 [lesson.md](lesson.md)。
+> 方法见 `team-lead` skill（源码 https://github.com/mailwmj/team-lead ，协调者会话开工先加载）：角色、每件活的流程、任务卡模板、风险分级、方案双出、审查和"纠正变检查"都以 skill 为准。本文件只放 Thor 的配置，和 skill 冲突时以本文件为准。项目经验见 [lesson.md](lesson.md)。
 
 ## 0. 先问清单
 
