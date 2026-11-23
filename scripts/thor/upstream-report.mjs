@@ -21,7 +21,7 @@ const THOR_DIRS = [
   "thor-results/",
 ];
 
-const MARKER = /(?:^|[^\p{L}\p{N}])THOR\(/u;
+const MARKER = /(?:^|[^\p{L}\p{N}_])THOR\(/u;
 
 // Upstream parent of the Thor sync merge 28c25f3b4. Update alongside the debt lists
 // after the next sync, so an older local upstream ref cannot resurrect upstream-only edits.
