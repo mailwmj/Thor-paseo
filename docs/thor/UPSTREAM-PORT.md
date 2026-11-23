@@ -81,6 +81,7 @@ worktree 里先 `npm ci`，再 `npm run build:server-deps` 和 `npm run build:ap
 - i18n 资源文件（`packages/app/src/i18n/resources/*.ts`）在上游对象里加了键，就在 `console:` 块上方放一条汇总说明（列出涉及的卡），因为键分散整个文件。
 - 纯测试文件也标：测试保护的是 Thor 的行为，上游改契约时先看这些标记。
 - `node scripts/thor/upstream-report.mjs --check` 守着这条：清单外的上游文件有无标记改动或被删除就失败。现有 24 个无标记改动和 60 个删除记成欠账（脚本里的 `UNMARKED_ALLOWLIST`、`DELETED_ALLOWLIST`），只许减少。新功能卡同样遵守：以后移植时就靠这些标记找冲突点。
+- `node scripts/thor/upstream-report.mjs --check --check-hunks <基线>`（`pre-push` 钩子自动执行）进一步校验上游文件中每个新改动的代码 hunk（排除 `.md`、`.json`、`i18n/resources/` 与纯 `import` 行）本身都包含 `THOR(` 标记。
 - 每次合入上游后，把脚本里的 `CHECK_SYNC_POINT` 改成这次合入的上游提交，再按 `--check` 的提示更新两份清单（P2-49）。
 
 ## 9. 合回 `main` 的条件

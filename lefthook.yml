@@ -1,3 +1,6 @@
+# THOR(retro): fail closed if the lefthook binary is missing instead of silently skipping hooks.
+assert_lefthook_installed: true
+
 pre-commit:
   parallel: true
   jobs:
@@ -8,9 +11,12 @@ pre-commit:
         - "**/package-lock.json"
       run: npm run format:check:files -- {staged_files}
     - name: lint
-      glob: "*.{js,jsx,ts,tsx}"
+      # THOR(retro): include .mjs/.cjs scripts in staged lint checks.
+      glob: "*.{js,jsx,mjs,cjs,ts,tsx}"
       run: npm run lint -- {staged_files}
     - name: typecheck
+      # THOR(retro): skip full-monorepo typecheck on docs-only or non-code commits.
+      glob: "*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json}"
       run: npm run typecheck
 
 # THOR(P2-50): check pushed branch tips even when the commit hook was skipped.

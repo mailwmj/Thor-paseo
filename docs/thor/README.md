@@ -67,10 +67,20 @@
 
 Kotlin 单测在 `android/src/test/`。
 
+### 检查与契约
+
+| 改到这些文件                                                                                       | 必跑的契约测试                                                                                         |
+| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `vitest.config.ts`                                                                                 | `cd packages/app && npx vitest run --project unit vitest-environment.test.ts`                          |
+| `.github/workflows/ci.yml`、`.github/ci-paths.yml`                                                 | `node --test scripts/ci-workflow.test.mjs`                                                             |
+| `scripts/oxlint/paseo-plugin.mjs`、`.oxlintrc.json`                                                | `node --test scripts/oxlint/paseo-plugin.test.mjs`                                                     |
+| `packages/app/src/dual-*.ts(x)` 或上游文件对 `dual-screen/` 的引用                                 | `cd packages/app && npx vitest run --project unit src/thor-checks/dual-screen-import-boundary.test.ts` |
+| `scripts/thor/upstream-report.mjs`、`.lefthook/pre-push/thor-upstream-markers.mjs`、`lefthook.yml` | `node --test scripts/thor/upstream-report.test.mjs`                                                    |
+
 ### 其他
 
 - 设置页：Ling key `packages/app/src/screens/settings/voice/voice-page.tsx`；手柄键位 `packages/app/src/screens/settings/gamepad/gamepad-page.tsx`。
 - 上屏浏览器标签：`packages/app/src/desktop/browser/pane/index.tsx`（WebView）；下屏打开入口 `console/open-browser-target.ts`。
 - 正式包版本：`packages/app/thor-release.json`（`app.config.js` 和 `build-release.ps1` 共用）。
-- 脚本：`scripts/thor/`（`env.ps1`、`adb.ps1`、`gradle.ps1`、`build-fast.ps1`、`build-poc.ps1`、`build-release.ps1`、`dev-loop.ps1`、`smoke.ps1`、`pad-diag.ps1`、`upstream-report.mjs`；`lib.ps1` 是共用函数，`local.example.ps1` 是本机覆盖模板），用法见 BUILD.md。
+- 脚本：`scripts/thor/`（`env.ps1`、`adb.ps1`、`gradle.ps1`、`build-fast.ps1`、`build-poc.ps1`、`build-release.ps1`、`dev-loop.ps1`、`smoke.ps1`、`pad-diag.ps1`、`init-worktree.sh`、`upstream-report.mjs`、`upstream-report.test.mjs`；`lib.ps1` 是共用函数，`local.example.ps1` 是本机覆盖模板），用法见 BUILD.md。
 - 交互原型（只定布局和交互，外观以 DESIGN.md 为准）：`prototypes/thor-p2/thor-p2.html`。

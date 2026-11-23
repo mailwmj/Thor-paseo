@@ -76,6 +76,9 @@ jobs:
       - name: Check THOR upstream markers
         run: node scripts/thor/upstream-report.mjs --check
 
+      - name: Test THOR upstream marker checks
+        run: node --test scripts/thor/upstream-report.test.mjs
+
   quality:
     name: quality
     needs: changes

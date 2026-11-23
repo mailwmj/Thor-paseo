@@ -6,6 +6,7 @@
 //   node scripts/thor/upstream-report.mjs                 # 默认 HEAD vs upstream/main
 //   node scripts/thor/upstream-report.mjs --base origin/main   # 开移植卡之前先看主线和上游的分叉
 //   node scripts/thor/upstream-report.mjs --check             # 检查无标记文件是否都在欠账清单
+//   node scripts/thor/upstream-report.mjs --check --check-hunks <ref>  # 额外检查自 <ref> 以来改动的每个代码块
 //
 // 普通盘点前先更新相关远端；--check 默认使用本地历史里的 CHECK_SYNC_POINT。
 // 注意：输出里只有 ref 名和仓库内路径，不打印远端 URL（URL 带账号）。
@@ -22,6 +23,13 @@ const THOR_DIRS = [
 ];
 
 const MARKER = /(?:^|[^\p{L}\p{N}_])THOR\(/u;
+const DIFF_HUNK_HEADER = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/;
+const SINGLE_LINE_IMPORT =
+  /^import\s+(?:["'][^"']+["']|[^;]+\bfrom\s+["'][^"']+["'](?:\s+(?:with|assert)\s+\{[^}]*\})?|[\w.*]+(?:\s+as\s+[\w$]+)?)\s*;?$/;
+const MULTILINE_IMPORT_START = /^import\s+(?:type\s+)?(?:[\w$]+\s*,\s*)?\{([^}]*)$/;
+const MULTILINE_IMPORT_END =
+  /^([^}]*)\}\s*from\s+["'][^"']+["'](?:\s+(?:with|assert)\s+\{[^}]*\})?\s*;?$/;
+const IMPORT_SPECIFIER = /^(?:type\s+)?(?:[\w$]+|["'][^"']+["'])(?:\s+as\s+[\w$]+)?$/;
 
 // Upstream parent of the Thor sync merge 28c25f3b4. Update alongside the debt lists
 // after the next sync, so an older local upstream ref cannot resurrect upstream-only edits.
@@ -132,9 +140,18 @@ function parseArgs(argv) {
       i += 1;
     } else if (key === "--check") {
       args.check = true;
+    } else if (key === "--check-hunks") {
+      if (!value || value.startsWith("-")) {
+        throw new Error("--check-hunks 缺少 <ref> 参数");
+      }
+      args.checkHunks = value;
+      i += 1;
     } else {
-      throw new Error(`未知参数：${key}（支持 --base / --upstream / --check）`);
+      throw new Error(`未知参数：${key}（支持 --base / --upstream / --check / --check-hunks）`);
     }
+  }
+  if (args.checkHunks !== undefined && !args.check) {
+    throw new Error("--check-hunks 只能与 --check 一起使用");
   }
   return args;
 }
@@ -207,7 +224,148 @@ function upstreamModifiedByThor(base, thor) {
   );
 }
 
-function checkUnmarked(unmarked) {
+function isHunkCheckExcluded(file) {
+  return (
+    file.endsWith(".md") ||
+    file.endsWith(".json") ||
+    file.startsWith("packages/app/src/i18n/resources/")
+  );
+}
+
+function diffHunks(from, to, file) {
+  const diff = git("diff", "--no-color", "--no-ext-diff", "-U0", from, to, "--", file);
+  const hunks = [];
+  for (const line of diff.split("\n")) {
+    const match = DIFF_HUNK_HEADER.exec(line);
+    if (!match) continue;
+    const start = Number(match[1]);
+    const count = match[2] === undefined ? 1 : Number(match[2]);
+    if (count === 0) continue;
+    hunks.push({ start, end: start + count - 1 });
+  }
+  return hunks;
+}
+
+function hunksOverlap(a, b) {
+  return a.start <= b.end && b.start <= a.end;
+}
+
+function isImportSpecifierList(text) {
+  const parts = text.split(",");
+  if (parts.at(-1).trim() === "") parts.pop();
+  return parts.length > 0 && parts.every((part) => IMPORT_SPECIFIER.test(part.trim()));
+}
+
+function isMultilineImportStart(line) {
+  const match = MULTILINE_IMPORT_START.exec(line);
+  if (!match) return false;
+  const trailing = match[1].trim();
+  return trailing === "" || isImportSpecifierList(trailing);
+}
+
+function isMultilineImportEnd(line) {
+  const match = MULTILINE_IMPORT_END.exec(line);
+  if (!match) return false;
+  const leading = match[1].trim();
+  return leading === "" || isImportSpecifierList(leading);
+}
+
+function isStandaloneImportBlock(nonBlank) {
+  let inMultiline = false;
+  for (const line of nonBlank) {
+    if (!inMultiline) {
+      if (SINGLE_LINE_IMPORT.test(line)) continue;
+      if (isMultilineImportStart(line)) {
+        inMultiline = true;
+        continue;
+      }
+      return false;
+    }
+    if (isMultilineImportEnd(line)) {
+      inMultiline = false;
+      continue;
+    }
+    if (!isImportSpecifierList(line)) return false;
+  }
+  return !inMultiline;
+}
+
+function isInsideMultilineImport(fileLines, start, end, nonBlank) {
+  if (!nonBlank.every(isImportSpecifierList)) return false;
+
+  let before = start - 2;
+  while (before >= 0) {
+    const trimmed = fileLines[before].trim();
+    if (trimmed === "" || isImportSpecifierList(trimmed)) {
+      before -= 1;
+      continue;
+    }
+    if (!isMultilineImportStart(trimmed)) return false;
+    break;
+  }
+  if (before < 0) return false;
+
+  let after = end;
+  while (after < fileLines.length) {
+    const trimmed = fileLines[after].trim();
+    if (trimmed === "" || isImportSpecifierList(trimmed)) {
+      after += 1;
+      continue;
+    }
+    return isMultilineImportEnd(trimmed);
+  }
+  return false;
+}
+
+// Allow pure import additions (including specifiers added inside an existing multi-line import)
+// so a top-of-file import paired with a marked logic hunk does not false-positive.
+function isPureImportHunk(fileLines, start, end) {
+  const nonBlank = fileLines
+    .slice(start - 1, end)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+  if (nonBlank.length === 0) return false;
+  return (
+    isStandaloneImportBlock(nonBlank) || isInsideMultilineImport(fileLines, start, end, nonBlank)
+  );
+}
+
+function findUnmarkedHunks({ fork, sinceSha, baseSha, thorFiles }) {
+  const thorFileSet = new Set(thorFiles);
+  const candidates = changedFiles(sinceSha, baseSha)
+    .filter(
+      (file) =>
+        thorFileSet.has(file) && !UNMARKED_ALLOWLIST.has(file) && !isHunkCheckExcluded(file),
+    )
+    .sort((a, b) => a.localeCompare(b));
+
+  const violations = [];
+  for (const file of candidates) {
+    const content = gitOrNull("show", `${baseSha}:${file}`);
+    if (content === null) continue;
+
+    const commitHunks = diffHunks(sinceSha, baseSha, file);
+    if (commitHunks.length === 0) continue;
+
+    const forkHunks = diffHunks(fork, baseSha, file);
+    const fileLines = content.split("\n");
+    for (const fh of forkHunks) {
+      if (!commitHunks.some((ch) => hunksOverlap(fh, ch))) continue;
+      const windowStart = Math.max(1, fh.start - 2);
+      const hasMarker = fileLines.slice(windowStart - 1, fh.end).some((line) => MARKER.test(line));
+      if (hasMarker || isPureImportHunk(fileLines, fh.start, fh.end)) continue;
+      violations.push({ file, start: fh.start, end: fh.end });
+    }
+  }
+  return violations;
+}
+
+function formatHunkViolation({ file, start, end }) {
+  if (start === end) return `${file}:${start}`;
+  return `${file}:${start}-${end}`;
+}
+
+function checkUnmarked(unmarked, unmarkedHunks = []) {
   const modified = new Set(unmarked.filter(({ deleted }) => !deleted).map(({ file }) => file));
   const deleted = new Set(unmarked.filter((entry) => entry.deleted).map(({ file }) => file));
   const missingMarkers = modified.difference(UNMARKED_ALLOWLIST);
@@ -217,7 +375,12 @@ function checkUnmarked(unmarked) {
     ...DELETED_ALLOWLIST.difference(deleted),
   ];
 
-  if (missingMarkers.size === 0 && unexpectedDeletions.size === 0 && stale.length === 0) {
+  if (
+    missingMarkers.size === 0 &&
+    unexpectedDeletions.size === 0 &&
+    stale.length === 0 &&
+    unmarkedHunks.length === 0
+  ) {
     console.log(
       `upstream-report --check 通过：${modified.size} 个无标记改动，${deleted.size} 个上游文件删除均已列入欠账清单。`,
     );
@@ -239,11 +402,19 @@ function checkUnmarked(unmarked) {
     console.error("以下欠账已过期，请从对应的允许清单移出：");
     for (const file of stale) console.error(`- ${file}`);
   }
+  if (unmarkedHunks.length > 0) {
+    console.error(
+      "请在以下新增或修改的代码块添加 THOR(<主题>): <为什么>，见 UPSTREAM-PORT.md §8：",
+    );
+    for (const violation of unmarkedHunks) {
+      console.error(`- ${formatHunkViolation(violation)}`);
+    }
+  }
   process.exitCode = 1;
 }
 
 function main() {
-  const { base, upstream, check } = parseArgs(process.argv.slice(2));
+  const { base, upstream, check, checkHunks } = parseArgs(process.argv.slice(2));
   const baseSha = revParse(base);
   const upstreamRef = upstream ?? (check ? CHECK_SYNC_POINT : "upstream/main");
   const upstreamSha = check ? resolveCheckUpstream(baseSha, upstream) : revParse(upstreamRef);
@@ -260,7 +431,16 @@ function main() {
   }
   unmarked.sort((a, b) => a.file.localeCompare(b.file));
   if (check) {
-    checkUnmarked(unmarked);
+    let unmarkedHunks = [];
+    if (checkHunks !== undefined) {
+      unmarkedHunks = findUnmarkedHunks({
+        fork,
+        sinceSha: revParse(checkHunks),
+        baseSha,
+        thorFiles,
+      });
+    }
+    checkUnmarked(unmarked, unmarkedHunks);
     return;
   }
 

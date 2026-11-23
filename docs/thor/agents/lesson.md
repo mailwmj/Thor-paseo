@@ -39,11 +39,12 @@
 ## 测试和提交
 
 - app 的测试用 `cd packages/app && npx vitest run <文件> --bail=1`（11-09）。从仓库根跑也受支持（上游 `vitest-environment.test.ts` 保障，所以没做成"根目录拦截"检查）；根配置已排除 `.thor-tmp/**`（P2-49）。
-- 只改文档的提交先 `npm run format:files -- <文件>`（oxfmt 偶尔要跑两遍才稳定），再 `LEFTHOOK=0` 提交（11-09）。
-- worktree 里 `npm ci` 后还要 `npm run build:app-deps`，并补 enriched-markdown 的 tree-sitter grammars（11-15）。
-- 系统 npm 版本不对时用仓库 `.tool-versions` 指定的 Node，不改锁文件（11-08、11-16）。
+- 文档提交直接走正常提交钩子（`lefthook.yml` 的 `typecheck` 已限定代码/JSON 文件，只跑 `format` 自动拦截格式漂移），无需 `LEFTHOOK=0`（11-09、11-23）。
+- 建新 worktree 直接用 `scripts/thor/init-worktree.sh <分支名> [基线]`（自动启用 `mise` shims 匹配 `.tool-versions` 的 Node 22.20 / npm 10、在 `.thor-tmp/` 建目录、跑 `npm ci && npm run build:app-deps` 并把共享 git 钩子恢复指向主工作区；不改锁文件）；需要用到 enriched-markdown 时再补 tree-sitter grammars（11-08、11-15、11-23）。
 
 ## Paseo 和远程会话
+
+- 等待远程会话默认靠 Paseo 完成通知，不开定时轮询；确需定时检查时建 `claude/claude-haiku-5-5` 的 Paseo schedule（运行期间保持静默），收到通知后立刻删掉，不在协调者里跑心跳（11-09、11-11）。
 
 - 家里工作区找不到时，把卡发给已有的家里会话或问用户，不用 `list_workspaces` 去翻（会列出别的工作区，违反隐私准则）（11-20）。
 - 在 Paseo App 里配对的连接 daemon 用不了，要 `paseo daemon pair` 加 `paseo host add`（11-07）。

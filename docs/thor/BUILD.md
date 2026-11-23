@@ -4,7 +4,7 @@
 
 ## 工具链
 
-在 PowerShell 7 会话里先加载仓库工具链（每个新会话一次）：
+在 PowerShell 7 会话里先加载仓库工具链（每个新会话一次），之后直接运行脚本、不要再套子 shell：
 
 ```powershell
 . .\scripts\thor\env.ps1
