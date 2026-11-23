@@ -34,6 +34,85 @@ const noRawPressable = {
   },
 };
 
+const UNISTYLES_MODULE = "react-native-unistyles";
+const NO_UNISTYLES_STYLE_SPREAD_MESSAGE =
+  "Do not spread a member of react-native-unistyles StyleSheet: use an explicit plain style object " +
+  "or React Native StyleSheet value. Nitro StyleSheet constants are undefined at runtime.";
+
+function isUnistylesNamespaceImport(definition) {
+  return (
+    definition?.type === "ImportBinding" &&
+    definition.node.type === "ImportNamespaceSpecifier" &&
+    definition.parent.source.value === UNISTYLES_MODULE
+  );
+}
+
+function isUnistylesStyleSheetExpression(node, sourceCode, seen = new Set()) {
+  if (!node || seen.has(node)) return false;
+  seen.add(node);
+  if (node.type === "Identifier") {
+    const definition = findDefinition(node, sourceCode);
+    return (
+      (definition?.type === "ImportBinding" &&
+        definition.node.type === "ImportSpecifier" &&
+        propertyName(definition.node.imported) === "StyleSheet" &&
+        definition.parent.source.value === UNISTYLES_MODULE) ||
+      isUnistylesNamespaceImport(definition)
+    );
+  }
+  if (node.type !== "MemberExpression") return false;
+  return (
+    propertyName(node.property) === "StyleSheet" &&
+    isUnistylesNamespaceImport(findDefinition(node.object, sourceCode))
+  );
+}
+
+const noUnistylesStyleSpread = {
+  meta: {
+    schema: [
+      {
+        type: "object",
+        properties: {
+          allow: {
+            type: "object",
+            additionalProperties: { type: "array", items: { type: "string" } },
+          },
+        },
+        additionalProperties: false,
+      },
+    ],
+  },
+  create(context) {
+    const filename = context.filename.replaceAll("\\", "/");
+    const relativeFile = filename.split("/packages/app/")[1] ?? filename;
+    const allowed = new Set(context.options[0]?.allow?.[relativeFile] ?? []);
+    const unused = new Set(allowed);
+    function check(node) {
+      const member = node.argument;
+      if (member.type !== "MemberExpression") return;
+      if (!isUnistylesStyleSheetExpression(member.object, context.sourceCode)) return;
+      const name = propertyName(member.property);
+      const key = `${name}@${node.loc.start.line}`;
+      if (allowed.has(key)) {
+        unused.delete(key);
+        return;
+      }
+      context.report({ node, message: NO_UNISTYLES_STYLE_SPREAD_MESSAGE });
+    }
+    return {
+      SpreadElement: check,
+      "Program:exit"(node) {
+        for (const key of unused) {
+          context.report({
+            node,
+            message: `Remove the unused unistyles spread exception for ${key}.`,
+          });
+        }
+      },
+    };
+  },
+};
+
 const SYNC_IO_MODULES = new Set(["fs", "node:fs", "child_process", "node:child_process"]);
 
 function propertyName(node) {
@@ -158,6 +237,7 @@ export default {
   meta: { name: "paseo" },
   rules: {
     "no-raw-pressable": noRawPressable,
+    "no-unistyles-style-spread": noUnistylesStyleSpread,
     "no-sync-io": noSyncIo,
   },
 };

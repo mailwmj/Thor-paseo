@@ -631,6 +631,32 @@
       }
     },
     {
+      "files": ["packages/app/src/**/*.{ts,tsx}"],
+      "rules": {
+        "paseo/no-unistyles-style-spread": [
+          "error",
+          {
+            "allow": {
+              "src/hosts/host-chooser.tsx": ["absoluteFill@291"],
+              "src/hosts/add-host/internal/scan.tsx": ["absoluteFill@33"],
+              "src/command-center/command-center.tsx": ["absoluteFill@1027"],
+              "src/components/terminal-pane.tsx": ["absoluteFill@1333"],
+              "src/file-panels/loading.tsx": ["absoluteFillObject@23"],
+              "src/screens/workspace/workspace-screen.tsx": ["absoluteFill@4257"],
+              "src/components/file-drop/file-drop-backdrop.tsx": ["absoluteFill@58"],
+              "src/components/sidebar-workspace-list.tsx": ["absoluteFill@3008"],
+              "src/components/add-project-flow.tsx": ["absoluteFill@978"],
+              "src/components/adaptive-modal-sheet.tsx": ["absoluteFill@74", "absoluteFill@85"],
+              "src/components/split-drop-zone.tsx": ["absoluteFill@150"],
+              "src/components/ui/combobox.tsx": ["absoluteFill@1801"],
+              "src/components/ui/shortcut.tsx": ["absoluteFill@71"],
+              "src/components/ui/menu/menu-overlay.tsx": ["absoluteFill@470"]
+            }
+          }
+        ]
+      }
+    },
+    {
       "files": ["**/e2e/**/fixtures.ts"],
       "rules": {
         "no-empty-pattern": "off"
