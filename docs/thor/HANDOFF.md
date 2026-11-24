@@ -23,12 +23,12 @@
 
 ### 进行中
 
-| 卡    | 分支 / agent                                                   | 下一步                                                                                                                                                                                                                             |
-| ----- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P2-19 | 家里会话 `04bda2e0`（DeepSeek flash）                          | 暂停（11-24 用户）。重开时：让 `04bda2e0` 重开 logcat、冷启动、回 READY，再请用户照 [specs/P2-19-acceptance.md](specs/P2-19-acceptance.md) 按键。该会话在 App 里不可见（所属工作区已失效）                                         |
-| P2-51 | 本机 agy Neon `e0817176`，`.thor-tmp/p2-51-shot-hash`          | Sol 第 2 轮复审中 → 家里 `04bda2e0` 编 debug 包，一次验证 P2-51 截图检查和已合的 P2-53 配对深链（不需要用户按键；装 debug 包前告诉用户）                                                                                           |
-| P2-55 | 本机 agy Neon `1358579c`，`.thor-tmp/p2-55-dual-overlays-test` | 等完成通知 → Sol 审 → 合并                                                                                                                                                                                                         |
-| P2-38 | `p2-38-voice-responsiveness` `bd9a05aaa`，agy（`f2628a42`）    | 漏识别修复上真机后完全不出字。分支上加了诊断开关 `debug.paseo.ling.dump` / `.gain` / `.legacyseg` 和 `rawChars/parsedChars` 日志，等用户开机做 A/B。卡：[specs/P2-38-voice-responsiveness.md](specs/P2-38-voice-responsiveness.md) |
+| 卡            | 分支 / agent                                                   | 下一步                                                                                                                                                                                                                             |
+| ------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P2-19         | 家里会话 `04bda2e0`（DeepSeek flash）                          | 暂停（11-24 用户）。重开时：让 `04bda2e0` 重开 logcat、冷启动、回 READY，再请用户照 [specs/P2-19-acceptance.md](specs/P2-19-acceptance.md) 按键。该会话在 App 里不可见（所属工作区已失效）                                         |
+| P2-51 / P2-53 | 家里 `04bda2e0`（DeepSeek flash）                              | 两张都已合；家里实测 P2-51 截图检查（含注入假图）、P2-53 debug 包配对深链（冷启动/运行中），并装 lefthook。不需要用户按键                                                                                                          |
+| P2-55         | 本机 agy Neon `1358579c`，`.thor-tmp/p2-55-dual-overlays-test` | 等完成通知 → Sol 审 → 合并                                                                                                                                                                                                         |
+| P2-38         | `p2-38-voice-responsiveness` `bd9a05aaa`，agy（`f2628a42`）    | 漏识别修复上真机后完全不出字。分支上加了诊断开关 `debug.paseo.ling.dump` / `.gain` / `.legacyseg` 和 `rawChars/parsedChars` 日志，等用户开机做 A/B。卡：[specs/P2-38-voice-responsiveness.md](specs/P2-38-voice-responsiveness.md) |
 
 ### 已知问题（未修或未确认）
 
