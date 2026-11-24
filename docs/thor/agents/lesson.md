@@ -20,6 +20,8 @@
 
 ## 真机和构建
 
+- dev-loop 编的 debug 包带 dev-client：冷启动的 `paseo://` 深链落到 `DevLauncherActivity`，到不了应用 JS；验深链冷启动用 `build-poc.ps1` 的包。Thor 上 `uiautomator dump` 对 RN 界面返回 null root，界面文字判据用截图加 logcat（11-24，P2-53）。
+- `smoke.ps1 shots` 的同画面判定会被状态栏时钟跨分钟、光标闪烁、设备自动熄屏打破：要判 INVALID 的步骤连续快速截，必要时先关自动熄屏（11-24，P2-51）。
 - 真机卡：编完立刻复制成 `artifacts/<卡名>.apk` 并记 sha256，公共文件名会被并发构建覆盖；原始日志和截图一产生就放进 `thor-results/<卡>/raw/`，整理只复制不删（11-13）。
 - 截图后和同屏上一张比对 SHA-256、相同就判证据无效：由 `smoke.ps1 shots` 守着（11-09，P2-51）；仍需先在必然可见的变化上验证截图手段。`screencap -d` 要用物理 display id（11-08）。
 - 长输出重定向到文件再 tail/grep，不把大文件和截图反复读进对话（pi 进程曾 ENOMEM）；不要 `… | tee log`，编完管道不退出会挂到超时，用重定向加 `< /dev/null`（11-14、11-20）。
