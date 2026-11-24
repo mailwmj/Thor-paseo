@@ -27,13 +27,13 @@
 
 ## 3. 模型分派
 
-| 活的类型                                                     | 首选                                                | 换线                                                                                                  |
-| ------------------------------------------------------------ | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| 写代码（界面、逻辑、原生桥和 Kotlin、IME、Ling、脚本和检查） | 本机 agy Neon `antigravity/gemini-4-neon`，xhigh    | 界面：agy Hydrogen `antigravity/gemini-4-hydrogen`，xhigh；逻辑：Codex Sol `codex/gpt-6.2-sol`，xhigh |
-| 编译、真机验收、长时间执行                                   | 家里 DeepSeek `pi/tk-DEEPSEEK/deepseek-flash`，high | —                                                                                                     |
-| 核对和审查                                                   | Codex Sol；Sol 实现的卡由 Terra 审                  | —                                                                                                     |
-| 事实核查、代码检索                                           | Haiku 子 agent                                      | —                                                                                                     |
-| 方案双出的第二份、界面文案和交互顾问                         | agy Neon `antigravity/gemini-4-neon-xhigh`          | agy Hydrogen                                                                                          |
+| 活的类型                                                     | 首选                                                   | 换线                                                                                                  |
+| ------------------------------------------------------------ | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| 写代码（界面、逻辑、原生桥和 Kotlin、IME、Ling、脚本和检查） | 本机 agy Neon `antigravity/gemini-4-neon`，xhigh       | 界面：agy Hydrogen `antigravity/gemini-4-hydrogen`，xhigh；逻辑：Codex Sol `codex/gpt-6.2-sol`，xhigh |
+| 编译、真机验收、长时间执行                                   | 家里 DeepSeek `pi/tk-DEEPSEEK/deepseek-flash`，high    | —                                                                                                     |
+| 核对和审查                                                   | Codex Sol `codex/gpt-6.2-sol`；Sol 实现的卡由 Terra 审 | agy Carbon `antigravity/gemini-4-carbon`，high（Codex 没额度时，用户 11-24 定）                       |
+| 事实核查、代码检索                                           | Haiku 子 agent                                         | —                                                                                                     |
+| 方案双出的第二份、界面文案和交互顾问                         | agy Neon `antigravity/gemini-4-neon-xhigh`             | agy Hydrogen                                                                                          |
 
 - 写代码一律先派本机 agy Neon xhigh（用户 11-24 定，取代 11-23 的按类型分派）；它没额度或连续失败时按类型换线。审查换不同模型（Neon 实现的卡由 Sol 审）。
 - 审查推理档位默认 high，第 4 节的敏感区域用 xhigh。
