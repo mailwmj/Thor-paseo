@@ -25,7 +25,7 @@
 
 | 卡    | 分支 / agent                                                | 下一步                                                                                                                                                                                                                             |
 | ----- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P2-19 | 家里会话 `04bda2e0`（DeepSeek flash）                       | 已开机。第 1 轮：拉取、核对 sha256、后台抓 logcat、冷启动 → 回 READY；用户照 [specs/P2-19-acceptance.md](specs/P2-19-acceptance.md) 按完回"做完了" → 第 2 轮出报告                                                                 |
+| P2-19 | 家里会话 `04bda2e0`（DeepSeek flash）                       | 暂停（11-24 用户）。重开时：让 `04bda2e0` 重开 logcat、冷启动、回 READY，再请用户照 [specs/P2-19-acceptance.md](specs/P2-19-acceptance.md) 按键。该会话在 App 里不可见（所属工作区已失效）                                         |
 | P2-38 | `p2-38-voice-responsiveness` `bd9a05aaa`，agy（`f2628a42`） | 漏识别修复上真机后完全不出字。分支上加了诊断开关 `debug.paseo.ling.dump` / `.gain` / `.legacyseg` 和 `rawChars/parsedChars` 日志，等用户开机做 A/B。卡：[specs/P2-38-voice-responsiveness.md](specs/P2-38-voice-responsiveness.md) |
 
 ### 已知问题（未修或未确认）
