@@ -48,6 +48,31 @@ describe("unit test environment isolation", () => {
     expect(process.env.EXPO_PUBLIC_THOR_DUAL).toBe("");
   });
 
+  it("preserves Intl prototype constructor identity after wrapping", () => {
+    expect(new Intl.DateTimeFormat().constructor).toBe(Intl.DateTimeFormat);
+    expect(Intl.DateTimeFormat().constructor).toBe(Intl.DateTimeFormat);
+    expect(new Intl.NumberFormat().constructor).toBe(Intl.NumberFormat);
+    expect(new Intl.Collator().constructor).toBe(Intl.Collator);
+    expect(new Intl.PluralRules().constructor).toBe(Intl.PluralRules);
+    expect(new Intl.RelativeTimeFormat().constructor).toBe(Intl.RelativeTimeFormat);
+    expect(new Intl.ListFormat().constructor).toBe(Intl.ListFormat);
+    expect(new Intl.DisplayNames(undefined, { type: "language" }).constructor).toBe(
+      Intl.DisplayNames,
+    );
+    expect(new Intl.Segmenter().constructor).toBe(Intl.Segmenter);
+
+    const descriptor = Object.getOwnPropertyDescriptor(
+      Intl.DateTimeFormat.prototype,
+      "constructor",
+    );
+    expect(descriptor).toMatchObject({
+      value: Intl.DateTimeFormat,
+      writable: true,
+      enumerable: false,
+      configurable: true,
+    });
+  });
+
   it("keeps date, locale, and single-screen suites passing under hostile outer environment variables", () => {
     const result = spawnSync(
       process.execPath,
