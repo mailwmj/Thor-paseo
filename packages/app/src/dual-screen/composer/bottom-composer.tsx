@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Text, View } from "react-native";
+import { Animated, Text, View } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { useTranslation } from "react-i18next";
 import { StyleSheet } from "react-native-unistyles";
@@ -46,7 +47,13 @@ import {
   useDualSurfaceMounted,
 } from "@/dual-screen/dual-screen-store";
 import { bottomSurfaceFocus } from "@/composer/bottom-surface-focus";
-import { focusBottomEditor } from "./editor-focus";
+import { focusBottomEditor, subscribeBottomEditorNoTarget } from "./editor-focus";
+import {
+  IDLE_DATASET,
+  SHAKE_DATASET,
+  SHAKE_DURATION_MS,
+  useRowShakeStyle,
+} from "@/screens/settings/gamepad/row-shake";
 import { ThorFocusScope } from "@/dual-screen/focus/thor-focus-scope";
 import { ThorFocusTarget } from "@/dual-screen/focus/thor-focus-target";
 import { resolveOverlayCompactLayout } from "@/dual-screen/overlays/surface-compact";
@@ -291,8 +298,41 @@ function DisabledComposer({
   /** Text the read-only surface shows. There is no editor here, so this is the whole content. */
   textSource?: ComposerTextSource;
 }) {
+  const reduceMotion = useReducedMotion();
+  const [shakeNonce, setShakeNonce] = useState(0);
+  const animatedStyle = useRowShakeStyle({ shakeNonce, reduceMotion });
+  const isShaking = shakeNonce > 0 && !reduceMotion;
+
+  useEffect(() => {
+    if (reduceMotion) return undefined;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const clearTimer = () => {
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    };
+    const unsubscribe = subscribeBottomEditorNoTarget(() => {
+      clearTimer();
+      setShakeNonce((current) => current + 1);
+      timer = setTimeout(() => {
+        timer = null;
+        setShakeNonce(0);
+      }, SHAKE_DURATION_MS);
+    });
+    return () => {
+      unsubscribe();
+      clearTimer();
+    };
+  }, [reduceMotion]);
+
   return (
-    <View pointerEvents="none" testID="bottom-composer-disabled">
+    <Animated.View
+      pointerEvents="none"
+      style={animatedStyle}
+      testID="bottom-composer-disabled"
+      dataSet={isShaking ? SHAKE_DATASET : IDLE_DATASET}
+    >
       <Composer
         agentId=""
         serverId={serverId}
@@ -310,7 +350,7 @@ function DisabledComposer({
         onChangeAttachments={noop}
         clearDraft={noop}
       />
-    </View>
+    </Animated.View>
   );
 }
 

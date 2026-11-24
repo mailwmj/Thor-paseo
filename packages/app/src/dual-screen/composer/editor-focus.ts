@@ -20,6 +20,7 @@ import { useDualScreenStore } from "@/dual-screen/dual-screen-store";
 export const BOTTOM_EDITOR_FOCUS_RETRY_MS = 250;
 
 let pending: ReturnType<typeof setTimeout> | null = null;
+const noTargetListeners = new Set<() => void>();
 
 function cancelPendingRetry(): void {
   if (pending === null) return;
@@ -32,9 +33,27 @@ export function cancelBottomEditorFocusRetry(): void {
   cancelPendingRetry();
 }
 
+/**
+ * Subscribes to `focus-input` presses that find no editable lower composer mounted, so the
+ * disabled dock can play its inline shake hint without claiming focus.
+ */
+export function subscribeBottomEditorNoTarget(listener: () => void): () => void {
+  noTargetListeners.add(listener);
+  return () => {
+    noTargetListeners.delete(listener);
+  };
+}
+
+function notifyBottomEditorNoTarget(): void {
+  for (const listener of noTargetListeners) listener();
+}
+
 export function focusBottomEditor(): void {
   cancelPendingRetry();
-  if (!bottomSurfaceFocus.focus()) return;
+  if (!bottomSurfaceFocus.focus()) {
+    notifyBottomEditorNoTarget();
+    return;
+  }
   pending = setTimeout(() => {
     pending = null;
     // The user may have left the editor (a tap elsewhere, a page change) before this fired.
