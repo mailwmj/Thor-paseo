@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { localFileSourceToPath } from "@/attachments/utils";
 import { createAssistantMarkdownParser } from "./assistant-markdown-parser";
@@ -38,7 +39,8 @@ describe("local assistant Markdown images", () => {
       "absolute encoded": encodeURI(absolute),
       "relative angle": "<My Apps/Мои/test.png>",
       "relative encoded": encodeURI("My Apps/Мои/test.png"),
-      "file URI": `file://${encodeURI(absolute)}`,
+      // THOR(windows-test-paths): use pathToFileURL so Windows drives emit file:///C:/..., not UNC.
+      "file URI": pathToFileURL(absolute).href,
       "literal percent": `${workspaceRoot}/literal%2520name.png`,
     };
     const tokens = createAssistantMarkdownParser().parseInline(

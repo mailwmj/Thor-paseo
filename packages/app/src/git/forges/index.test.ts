@@ -1,5 +1,6 @@
 import { readdirSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { CLIENT_FORGE_LOGIC_MODULES } from "./index";
 import { CLIENT_FORGE_VIEW_MODULES } from "./view";
@@ -13,7 +14,8 @@ import { CLIENT_FORGE_VIEW_MODULES } from "./view";
  * builders, merge-capability, native checks, and the Node e2e harness) free of
  * the client rendering stack.
  */
-const forgesDir = path.dirname(new URL(import.meta.url).pathname);
+// THOR(windows-test-paths): file URL pathnames start with /C:/ on Windows, breaking readdirSync.
+const forgesDir = path.dirname(fileURLToPath(import.meta.url));
 const dirEntries = readdirSync(forgesDir);
 
 const logicModuleIds = dirEntries
