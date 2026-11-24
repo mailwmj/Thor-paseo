@@ -1,7 +1,7 @@
-// THOR(pair-deep-link): redirect `/pair` deep links to `/` in dual-screen builds so Expo Router
-// lands on home instead of Unmatched Route while OfferLinkListener processes the original URL.
-import { redirectThorSystemPath, type ThorSystemPathEvent } from "@/dual-native-intent";
+// THOR(pair-deep-link): in dual-screen builds redirect `/pair` deep links to `/` so Expo Router
+// lands on home instead of Unmatched Route while OfferLinkListener processes the original URL; in
+// single-screen builds export `undefined` so Expo Router skips `await redirectSystemPath(...)` in
+// `link/linking.js` and preserves synchronous single-screen deep-link delivery.
+import { redirectThorSystemPath } from "@/dual-native-intent";
 
-export function redirectSystemPath(event: ThorSystemPathEvent): string {
-  return redirectThorSystemPath(event);
-}
+export const redirectSystemPath = redirectThorSystemPath;

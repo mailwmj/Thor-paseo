@@ -16,17 +16,9 @@ function extractRoutePath(rawPath: string): string {
   return pathname.replace(EDGE_SLASHES, "");
 }
 
-export interface ResolveThorSystemPathInput {
-  path: string;
-  isDualEnabled: boolean;
-}
-
-export function resolveThorSystemPath(input: ResolveThorSystemPathInput): string {
-  if (!input.isDualEnabled) {
-    return input.path;
-  }
-  if (extractRoutePath(input.path).toLowerCase() === "pair") {
+export function resolveThorSystemPath(path: string): string {
+  if (extractRoutePath(path).toLowerCase() === "pair") {
     return "/";
   }
-  return input.path;
+  return path;
 }
