@@ -11,43 +11,74 @@ class SettledDensityTest {
 
   @Test
   fun `a density-only change waits once for the settled reading`() {
-    assertTrue(shouldWaitForSettledDensity(settled, stale, pendingSettle = null))
+    assertTrue(shouldWaitForSettledDensity(settled, stale, pendingSettle = null, settleElapsed = false))
   }
 
   @Test
-  fun `seeing the same reading again rebuilds instead of waiting forever`() {
+  fun `an unrelated sync before the settle timer fires keeps waiting instead of bypassing debounce`() {
+    // P2-59: onActivityResumed right after onActivityStarted (or bottomPanelObserver right after
+    // onDisplayChanged) sees the same transient reading before 600ms has elapsed and must keep
+    // waiting rather than immediately remounting.
+    assertTrue(shouldWaitForSettledDensity(settled, stale, pendingSettle = stale, settleElapsed = false))
+  }
+
+  @Test
+  fun `seeing the same reading again after the settle timer fires rebuilds instead of waiting forever`() {
     // P2-02 review blocker: without this, a display that keeps reporting the new density queued a
     // settle check every 600ms and never reached mount().
-    assertFalse(shouldWaitForSettledDensity(settled, stale, pendingSettle = stale))
+    assertFalse(shouldWaitForSettledDensity(settled, stale, pendingSettle = stale, settleElapsed = true))
+  }
+
+  @Test
+  fun `a different reading when the settle timer fires waits for the new reading to settle`() {
+    val another = settled.copy(densityDpi = 420)
+    assertTrue(shouldWaitForSettledDensity(settled, another, pendingSettle = stale, settleElapsed = true))
   }
 
   @Test
   fun `a transient density that goes back to the mounted one never rebuilds`() {
     // 320 on the first report, 369 a moment later: the second reading matches what is mounted.
-    assertFalse(shouldWaitForSettledDensity(settled, settled, pendingSettle = stale))
+    assertFalse(shouldWaitForSettledDensity(settled, settled, pendingSettle = stale, settleElapsed = false))
+    assertFalse(shouldWaitForSettledDensity(settled, settled, pendingSettle = stale, settleElapsed = true))
     // ... and with nothing mounted and no change there is nothing to wait for either.
-    assertFalse(shouldWaitForSettledDensity(null, settled, pendingSettle = stale))
+    assertFalse(shouldWaitForSettledDensity(null, settled, pendingSettle = stale, settleElapsed = false))
+    assertFalse(shouldWaitForSettledDensity(null, settled, pendingSettle = stale, settleElapsed = true))
   }
 
   @Test
   fun `a size or display change is acted on immediately, even while a density wait is pending`() {
     assertFalse(
-      shouldWaitForSettledDensity(settled, settled.copy(widthPx = 1000), pendingSettle = stale),
+      shouldWaitForSettledDensity(
+        settled,
+        settled.copy(widthPx = 1000),
+        pendingSettle = stale,
+        settleElapsed = false,
+      ),
     )
     assertFalse(
-      shouldWaitForSettledDensity(settled, settled.copy(displayId = 5), pendingSettle = stale),
+      shouldWaitForSettledDensity(
+        settled,
+        settled.copy(displayId = 5),
+        pendingSettle = stale,
+        settleElapsed = false,
+      ),
     )
   }
 
   @Test
-  fun `the wait only covers density, so two waits in a row end with a mount`() {
+  fun `the wait only ends when the settle timer fires on the remembered density`() {
     // Round 1: first sighting of the new density -> wait, and remember it.
-    val first = shouldWaitForSettledDensity(settled, stale, pendingSettle = null)
+    val first = shouldWaitForSettledDensity(settled, stale, pendingSettle = null, settleElapsed = false)
     val pendingAfterFirst = if (first) stale else null
-    // Round 2 (the deferred re-check): same reading -> mount now, which is what ends the loop.
-    val second = shouldWaitForSettledDensity(settled, stale, pendingAfterFirst)
+    // Rapid extra sync before the timer expires -> still waiting.
+    val midWindow =
+      shouldWaitForSettledDensity(settled, stale, pendingAfterFirst, settleElapsed = false)
+    // Round 2 (the deferred timer firing): same reading -> mount now, ending the wait.
+    val timerFired =
+      shouldWaitForSettledDensity(settled, stale, pendingAfterFirst, settleElapsed = true)
     assertEquals(true, first)
-    assertEquals(false, second)
+    assertEquals(true, midWindow)
+    assertEquals(false, timerFired)
   }
 }
 

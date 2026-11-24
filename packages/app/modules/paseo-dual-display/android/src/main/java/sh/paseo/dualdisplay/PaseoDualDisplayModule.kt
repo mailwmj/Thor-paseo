@@ -20,6 +20,7 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.Surface
 import androidx.activity.ComponentActivity
+import com.facebook.react.uimanager.DisplayMetricsHolder
 import expo.modules.interfaces.permissions.PermissionsStatus
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
@@ -333,6 +334,8 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
       // resume installs it again rather than leaving a dead one in place.
       topKeyRouting.update(enabled = false, target = null)
       topInlineIme.release()
+      pendingSettleTarget = null
+      clearSettleCheck()
       host?.releaseAll("activity-destroyed")
       host = null
       surfaceMetrics = null
@@ -385,6 +388,8 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
       }
       foreground = false
       Log.i(LOG_TAG, "activity stopped ${activity.javaClass.simpleName} host=true")
+      pendingSettleTarget = null
+      clearSettleCheck()
       host?.suspend("activity-stopped")
       updateKeyRouting()
       publishSnapshot("activity-stopped")
@@ -504,6 +509,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     // Unregistering from the same place that registered is what makes "module destroyed" leave no
     // lifecycle callback behind, whichever thread the module happens to be destroyed on.
     unregisterActivityCallbacks()
+    pendingSettleTarget = null
     clearSettleCheck()
     topInlineIme.release()
     keyRouter.releaseAll()
@@ -644,8 +650,8 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   }
 
   /** Mounts or unmounts the bottom surface so it matches the current displays and activity. */
-  private fun sync(reason: String) {
-    syncSurface(reason)
+  private fun sync(reason: String, settleElapsed: Boolean = false) {
+    syncSurface(reason, settleElapsed)
     // The wrapper follows the resulting state, not the reason that triggered this pass: every early
     // return above still has to leave single-screen input untouched.
     updateKeyRouting()
@@ -676,7 +682,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     topInlineIme.update(target)
   }
 
-  private fun syncSurface(reason: String) {
+  private fun syncSurface(reason: String, settleElapsed: Boolean = false) {
     // A stopped app keeps its mounted surface hidden (L6); the next start resumes or rebuilds it.
     if (!enabled || !foreground) return
     val activity = currentActivity() ?: return
@@ -684,6 +690,8 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     if (!isMainActivity(activity)) return
     val bottomDisplay = presentationDisplays().firstOrNull { it.first.role == ROLE_BOTTOM }
     if (bottomDisplay == null) {
+      pendingSettleTarget = null
+      clearSettleCheck()
       // The display itself is gone; its window has nothing to attach to any more.
       host?.unmount("bottom-removed reason=$reason")
       return
@@ -692,6 +700,8 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
       it.first.state == "on" && !isBottomPanelClosedNow()
     }
     if (bottom == null) {
+      pendingSettleTarget = null
+      clearSettleCheck()
       // Off but still present: hide it and keep the surface. Unmounting here rebuilt the whole
       // bottom tree on every lid cycle, because the display reports ON a moment after the activity
       // starts (thor-results/P2-02/final/v3-round1-lid-opened.txt).
@@ -699,14 +709,17 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
       return
     }
     val (info, display) = bottom
-    val next = SurfaceTarget(info.displayId, info.widthPx, info.heightPx, info.densityDpi)
+    val surfaceDensityDpi = resolveBottomSurfaceDensityDpi(hostDensityDpi(activity), info.densityDpi)
+    val next = SurfaceTarget(info.displayId, info.widthPx, info.heightPx, surfaceDensityDpi)
     val mounted = host?.mountedTarget()
-    if (shouldWaitForSettledDensity(mounted, next, pendingSettleTarget)) {
-      // The density a display reports right after it turns on is not the final one; decide on the
-      // settled reading instead of rebuilding the surface twice. The reading that started the wait
-      // is remembered so the re-check can tell "still the same, so it is real" from "vibrating".
+    if (shouldWaitForSettledDensity(mounted, next, pendingSettleTarget, settleElapsed)) {
+      // Wait for the deferred timer before acting on a density-only change; unrelated syncs
+      // arriving during the 600ms window keep the existing timer running instead of bypassing it.
+      val alreadyWaiting = pendingSettleTarget == next && pendingSettleCheck != null
       pendingSettleTarget = next
-      scheduleSettleCheck(reason)
+      if (!alreadyWaiting) {
+        scheduleSettleCheck(reason)
+      }
       return
     }
     pendingSettleTarget = null
@@ -717,10 +730,21 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
         displayId = info.displayId,
         widthPx = info.widthPx,
         heightPx = info.heightPx,
-        densityDpi = info.densityDpi,
+        densityDpi = surfaceDensityDpi,
+        rawDensityDpi = info.densityDpi,
       ),
       reason,
     )
+  }
+
+  /**
+   * Density used by React Native's process-global `DisplayMetricsHolder` / `PixelUtil` (display 0).
+   * Pinning the bottom surface to it keeps Yoga frames and `TextLayoutManager` in one scale (P2-59).
+   */
+  private fun hostDensityDpi(activity: Activity): Int {
+    DisplayMetricsHolder.initDisplayMetricsIfNotInitialized(activity.applicationContext)
+    val holderDensityDpi = DisplayMetricsHolder.getScreenDisplayMetrics().densityDpi
+    return if (holderDensityDpi > 0) holderDensityDpi else activity.resources.displayMetrics.densityDpi
   }
 
   /**
@@ -732,7 +756,7 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
     val check = Runnable {
       pendingSettleCheck = null
       Log.i(LOG_TAG, "settle check after=$reason pending=$pendingSettleTarget")
-      sync("settle-$reason")
+      sync("settle-$reason", settleElapsed = true)
       publishSnapshot("settle-$reason")
     }
     pendingSettleCheck = check
