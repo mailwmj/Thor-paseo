@@ -26,7 +26,6 @@
 | 卡    | 分支 / agent                                                | 下一步                                                                                                                                                                                                                             |
 | ----- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | P2-19 | 家里会话 `04bda2e0`（DeepSeek flash）                       | 已开机。第 1 轮：拉取、核对 sha256、后台抓 logcat、冷启动 → 回 READY；用户照 [specs/P2-19-acceptance.md](specs/P2-19-acceptance.md) 按完回"做完了" → 第 2 轮出报告                                                                 |
-| P2-52 | `p2-52-lint-defaults`，agy Neon（`aa176267`）               | 等完成通知 → Codex Sol 审 → 合并。同卡顺手做了下面"代码小尾巴"两项                                                                                                                                                                 |
 | P2-38 | `p2-38-voice-responsiveness` `bd9a05aaa`，agy（`f2628a42`） | 漏识别修复上真机后完全不出字。分支上加了诊断开关 `debug.paseo.ling.dump` / `.gain` / `.legacyseg` 和 `rawChars/parsedChars` 日志，等用户开机做 A/B。卡：[specs/P2-38-voice-responsiveness.md](specs/P2-38-voice-responsiveness.md) |
 
 ### 已知问题（未修或未确认）
@@ -37,8 +36,6 @@
 - 审批卡（工具权限）真机未验证：codex 不发审批请求。
 - adb 投递 `paseo://pair#offer=…` 第一次会落到 "Unmatched Route" 页。
 - `src/dual-screen/composer` 整目录跑时 `approval-assembly.test.tsx` 在 Linux 上留下 `requestAnimationFrame is not defined` 未处理错误（用例都过）。
-- 代码小尾巴（随下一张碰到这些文件的卡顺手做）：`speech/use-system-speech.ts` 头注释仍写"接手机的系统识别"，实际接的是 Ling 会话；`dual_screen_display_mode` 的读取处（`DisplayTopology.kt` / `PaseoDualDisplayModule.kt`）缺 PLAN 要求的 `THOR(vendor-dual-screen-mode)` 标记。
-- 仓库卫生：`thor-results/` 已被 `.gitignore` 忽略，但历史上有 1331 个文件仍被跟踪。要不要 `git rm -r --cached thor-results` 由用户决定：家里 `git pull` 后会删掉家里工作区的这些文件。
 
 ## 4. 之后
 
