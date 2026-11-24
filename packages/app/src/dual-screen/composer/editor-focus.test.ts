@@ -5,7 +5,6 @@ import {
   BOTTOM_EDITOR_FOCUS_RETRY_MS,
   cancelBottomEditorFocusRetry,
   focusBottomEditor,
-  subscribeBottomEditorNoTarget,
 } from "./editor-focus";
 
 /**
@@ -95,28 +94,5 @@ describe("focusBottomEditor", () => {
       vi.advanceTimersByTime(BOTTOM_EDITOR_FOCUS_RETRY_MS);
     }).not.toThrow();
     expect(focus).not.toHaveBeenCalled();
-  });
-
-  it("notifies no-target listeners only when no editor is registered", () => {
-    const onNoTarget = vi.fn();
-    const unsubscribe = subscribeBottomEditorNoTarget(onNoTarget);
-
-    try {
-      focusBottomEditor();
-      expect(focus).toHaveBeenCalledTimes(1);
-      expect(onNoTarget).not.toHaveBeenCalled();
-
-      unregister?.();
-      unregister = null;
-
-      focusBottomEditor();
-      expect(onNoTarget).toHaveBeenCalledTimes(1);
-
-      unsubscribe();
-      focusBottomEditor();
-      expect(onNoTarget).toHaveBeenCalledTimes(1);
-    } finally {
-      unsubscribe();
-    }
   });
 });

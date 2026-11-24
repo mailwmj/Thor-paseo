@@ -47,7 +47,8 @@ import {
   useDualSurfaceMounted,
 } from "@/dual-screen/dual-screen-store";
 import { bottomSurfaceFocus } from "@/composer/bottom-surface-focus";
-import { focusBottomEditor, subscribeBottomEditorNoTarget } from "./editor-focus";
+import { focusBottomEditor } from "./editor-focus";
+import { subscribeBottomNoTargetHint } from "./no-target-hint";
 import {
   IDLE_DATASET,
   SHAKE_DATASET,
@@ -158,6 +159,25 @@ export function BottomComposerScreen() {
     if (tab?.target.kind === "agent" && tab.target.agentId === target.agentId) return tab;
     return layout ? findComposerAgentTab(layout, target.agentId) : null;
   }, [layout, tab, target]);
+  const targetKey = target ? resolveComposerTargetKey(target) : null;
+  const hasFocusedTarget = Boolean(selection && workspaceKey && target && targetKey);
+  const targetAgentServerId =
+    hasFocusedTarget && target?.kind === "agent" && selection ? selection.serverId : null;
+  const targetAgentId = hasFocusedTarget && target?.kind === "agent" ? target.agentId : null;
+  const targetAgentEditable = useSessionStore((state) => {
+    if (!targetAgentServerId || !targetAgentId) return false;
+    const value =
+      state.sessions[targetAgentServerId]?.agents?.get(targetAgentId) ??
+      state.sessions[targetAgentServerId]?.agentDetails?.get(targetAgentId);
+    return value !== undefined && !value.archivedAt;
+  });
+  const hasEditableTarget =
+    newWorkspace !== null ||
+    (hasFocusedTarget && target !== null && (target.kind !== "agent" || targetAgentEditable));
+  const isRoutePending =
+    conversation === null && newWorkspace === null && visible.selection !== null && !visible.ready;
+  const isConfirmedNoTarget = newWorkspace === null && !hasFocusedTarget && !isRoutePending;
+
   // One line per transition: on the device this is the only record of the tree surviving a suspend.
   useEffect(() => {
     dualLog(`bottom tree engaged=${engaged}`);
@@ -172,17 +192,17 @@ export function BottomComposerScreen() {
   // UX-v2 card R-02: a "more" subpage gives the whole screen to its content, so the dock is not
   // rendered at all; X brings it back on demand, and the keyboard closing puts it away again.
   const [dockRevealed, setDockRevealed] = useState(false);
-  // Entering a page always starts without the dock; leaving it restores the ordinary dock.
+  // Entering a page always starts without the dock; losing the editable target also puts it away.
   useEffect(() => {
     setDockRevealed(false);
-  }, [moreSubpage, urlPrompt]);
+  }, [moreSubpage, urlPrompt, hasEditableTarget]);
   // While the dock is unmounted nothing registers with `bottomSurfaceFocus`, so X's "focus input"
-  // would do nothing. This side takes that slot and brings the dock back; once it mounts, the
-  // composer's own registration replaces this one and focuses the editor.
+  // would do nothing. This side takes that slot only when an editable target exists and brings the
+  // dock back; once it mounts, the composer's own registration replaces this one and focuses it.
   useEffect(() => {
-    if (!pageHidesDock || dockRevealed) return;
+    if (!engaged || !pageHidesDock || dockRevealed || !hasEditableTarget) return;
     return bottomSurfaceFocus.register(() => setDockRevealed(true));
-  }, [pageHidesDock, dockRevealed]);
+  }, [engaged, pageHidesDock, dockRevealed, hasEditableTarget]);
   // Child effects run before this one, so the composer that just mounted has already registered.
   useEffect(() => {
     if (!dockRevealed) return;
@@ -203,7 +223,7 @@ export function BottomComposerScreen() {
   }, [dockRevealed, imeInset]);
   if (!engaged) return null;
   const compact = surface ? surface.widthDp < 600 : true;
-  const targetKey = target ? resolveComposerTargetKey(target) : null;
+  const dockVisible = !pageHidesDock || (dockRevealed && hasEditableTarget);
   let content =
     selection && workspaceKey && target && targetKey ? (
       <WorkspaceComposerEditingSessionsProvider workspaceKey={workspaceKey}>
@@ -225,6 +245,7 @@ export function BottomComposerScreen() {
         serverId={selection?.serverId ?? ""}
         workspaceId={selection?.workspaceId}
         compact={compact}
+        hintEnabled={isConfirmedNoTarget && !pageHidesDock}
       />
     );
   if (newWorkspace) {
@@ -280,7 +301,7 @@ export function BottomComposerScreen() {
         capacityFraction={1}
       >
         <ConsoleShell />
-        {pageHidesDock && !dockRevealed ? null : composerFocus}
+        {dockVisible ? composerFocus : null}
       </ComposerDock>
     </BottomKeyboardShiftProvider>
   );
@@ -298,41 +319,8 @@ function DisabledComposer({
   /** Text the read-only surface shows. There is no editor here, so this is the whole content. */
   textSource?: ComposerTextSource;
 }) {
-  const reduceMotion = useReducedMotion();
-  const [shakeNonce, setShakeNonce] = useState(0);
-  const animatedStyle = useRowShakeStyle({ shakeNonce, reduceMotion });
-  const isShaking = shakeNonce > 0 && !reduceMotion;
-
-  useEffect(() => {
-    if (reduceMotion) return undefined;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const clearTimer = () => {
-      if (timer !== null) {
-        clearTimeout(timer);
-        timer = null;
-      }
-    };
-    const unsubscribe = subscribeBottomEditorNoTarget(() => {
-      clearTimer();
-      setShakeNonce((current) => current + 1);
-      timer = setTimeout(() => {
-        timer = null;
-        setShakeNonce(0);
-      }, SHAKE_DURATION_MS);
-    });
-    return () => {
-      unsubscribe();
-      clearTimer();
-    };
-  }, [reduceMotion]);
-
   return (
-    <Animated.View
-      pointerEvents="none"
-      style={animatedStyle}
-      testID="bottom-composer-disabled"
-      dataSet={isShaking ? SHAKE_DATASET : IDLE_DATASET}
-    >
+    <View pointerEvents="none" testID="bottom-composer-disabled">
       <Composer
         agentId=""
         serverId={serverId}
@@ -350,7 +338,7 @@ function DisabledComposer({
         onChangeAttachments={noop}
         clearDraft={noop}
       />
-    </Animated.View>
+    </View>
   );
 }
 
@@ -391,10 +379,12 @@ function EmptyDock({
   serverId,
   workspaceId,
   compact,
+  hintEnabled,
 }: {
   serverId: string;
   workspaceId?: string;
   compact: boolean;
+  hintEnabled: boolean;
 }) {
   const { t } = useTranslation();
   const label = t("composer.bottom.noTarget");
@@ -402,13 +392,49 @@ function EmptyDock({
     () => ({ getSnapshot: () => label, subscribe: () => noop }),
     [label],
   );
+  const reduceMotion = useReducedMotion();
+  const [shakeNonce, setShakeNonce] = useState(0);
+  const activeNonce = hintEnabled ? shakeNonce : 0;
+  const animatedStyle = useRowShakeStyle({ shakeNonce: activeNonce, reduceMotion });
+  const isShaking = activeNonce > 0 && !reduceMotion;
+
+  useEffect(() => {
+    if (!hintEnabled || reduceMotion) return undefined;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const clearTimer = () => {
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    };
+    const unsubscribe = subscribeBottomNoTargetHint(() => {
+      clearTimer();
+      setShakeNonce((current) => current + 1);
+      timer = setTimeout(() => {
+        timer = null;
+        setShakeNonce(0);
+      }, SHAKE_DURATION_MS);
+    });
+    return () => {
+      unsubscribe();
+      clearTimer();
+      setShakeNonce(0);
+    };
+  }, [hintEnabled, reduceMotion]);
+
   return (
-    <DisabledComposer
-      serverId={serverId}
-      workspaceId={workspaceId}
-      compact={compact}
-      textSource={textSource}
-    />
+    <Animated.View
+      style={animatedStyle}
+      testID="bottom-composer-no-target"
+      dataSet={isShaking ? SHAKE_DATASET : IDLE_DATASET}
+    >
+      <DisabledComposer
+        serverId={serverId}
+        workspaceId={workspaceId}
+        compact={compact}
+        textSource={textSource}
+      />
+    </Animated.View>
   );
 }
 

@@ -129,6 +129,7 @@ vi.mock("@/dual-screen/console", () => ({
 
 import { Animated } from "react-native";
 import { BottomScreenRoot } from "@/dual-screen/bottom-screen-root";
+import { COMPOSER_FOCUS_ID } from "./bottom-composer";
 import { useConsoleTabStore } from "@/dual-screen/console/console-tab-store";
 import { useDualScreenStore } from "@/dual-screen/dual-screen-store";
 import { thorFocus } from "@/dual-screen/focus/focus-store";
@@ -165,7 +166,7 @@ function seedDualSurfaceActive(): void {
   });
 }
 
-function seedLiveAgent(): void {
+function seedLiveAgent(overrides?: Partial<Agent>): void {
   const agent = {
     id: AGENT_ID,
     serverId: SERVER_ID,
@@ -193,6 +194,7 @@ function seedLiveAgent(): void {
     model: null,
     labels: {},
     parentAgentId: null,
+    ...overrides,
   } satisfies Agent;
   const empty = () => new Map();
   useSessionStore.setState({
@@ -330,12 +332,16 @@ describe("bottom composer no-target focus-input hint (P2-60)", () => {
     vi.useFakeTimers();
     const container = await mountBottomHost();
 
+    const noTarget = container.querySelector<HTMLElement>(
+      '[data-testid="bottom-composer-no-target"]',
+    );
     const disabled = container.querySelector<HTMLElement>(
       '[data-testid="bottom-composer-disabled"]',
     );
+    expect(noTarget).not.toBeNull();
     expect(disabled).not.toBeNull();
     expect(disabled?.textContent).toContain(i18n.t("composer.bottom.noTarget"));
-    expect(disabled?.getAttribute("data-shaking")).toBe("false");
+    expect(noTarget?.getAttribute("data-shaking")).toBe("false");
 
     const anchor = container.querySelector<HTMLButtonElement>(
       '[data-testid="shell-focus-anchor"]',
@@ -351,7 +357,7 @@ describe("bottom composer no-target focus-input hint (P2-60)", () => {
       expect(intent).toEqual({ kind: "focus-input" });
     });
 
-    expect(disabled?.getAttribute("data-shaking")).toBe("true");
+    expect(noTarget?.getAttribute("data-shaking")).toBe("true");
     expect(sequenceSpy).toHaveBeenCalledTimes(1);
     expect(document.activeElement).toBe(anchor);
     expect(thorFocus.getSnapshot()).toEqual(focusBefore);
@@ -366,7 +372,7 @@ describe("bottom composer no-target focus-input hint (P2-60)", () => {
     act(() => {
       vi.advanceTimersByTime(320);
     });
-    expect(disabled?.getAttribute("data-shaking")).toBe("false");
+    expect(noTarget?.getAttribute("data-shaking")).toBe("false");
 
     // Any key rebound to focus-input triggers the same inline shake.
     const rebound = assignPadAction(DEFAULT_PAD_BINDINGS, "focus-input", "l1");
@@ -377,13 +383,13 @@ describe("bottom composer no-target focus-input hint (P2-60)", () => {
       const intent = triggerFocusInputKey("BUTTON_L1", rebound.bindings);
       expect(intent).toEqual({ kind: "focus-input" });
     });
-    expect(disabled?.getAttribute("data-shaking")).toBe("true");
+    expect(noTarget?.getAttribute("data-shaking")).toBe("true");
     expect(sequenceSpy).toHaveBeenCalledTimes(2);
 
     act(() => {
       vi.advanceTimersByTime(320);
     });
-    expect(disabled?.getAttribute("data-shaking")).toBe("false");
+    expect(noTarget?.getAttribute("data-shaking")).toBe("false");
   });
 
   it("focuses the active editor without shaking when a reply target exists", async () => {
@@ -424,11 +430,11 @@ describe("bottom composer no-target focus-input hint (P2-60)", () => {
     motionState.reduced = true;
     const container = await mountBottomHost();
 
-    const disabled = container.querySelector<HTMLElement>(
-      '[data-testid="bottom-composer-disabled"]',
+    const noTarget = container.querySelector<HTMLElement>(
+      '[data-testid="bottom-composer-no-target"]',
     );
-    expect(disabled).not.toBeNull();
-    expect(disabled?.getAttribute("data-shaking")).toBe("false");
+    expect(noTarget).not.toBeNull();
+    expect(noTarget?.getAttribute("data-shaking")).toBe("false");
 
     const sequenceSpy = vi.spyOn(Animated, "sequence");
     const timingSpy = vi.spyOn(Animated, "timing");
@@ -439,7 +445,7 @@ describe("bottom composer no-target focus-input hint (P2-60)", () => {
 
     expect(sequenceSpy).not.toHaveBeenCalled();
     expect(timingSpy).not.toHaveBeenCalled();
-    expect(disabled?.getAttribute("data-shaking")).toBe("false");
+    expect(noTarget?.getAttribute("data-shaking")).toBe("false");
   });
 
   it("does not replay a stale shake when the disabled composer remounts after a target closes", async () => {
@@ -458,12 +464,12 @@ describe("bottom composer no-target focus-input hint (P2-60)", () => {
     });
     expect(
       container
-        .querySelector('[data-testid="bottom-composer-disabled"]')
+        .querySelector('[data-testid="bottom-composer-no-target"]')
         ?.getAttribute("data-shaking"),
     ).toBe("true");
     expect(sequenceSpy).toHaveBeenCalledTimes(1);
 
-    // Opening a live agent unmounts DisabledComposer.
+    // Opening a live agent unmounts EmptyDock.
     let tabId: string | null = null;
     await act(async () => {
       tabId = useWorkspaceLayoutStore.getState().openTab({
@@ -474,15 +480,201 @@ describe("bottom composer no-target focus-input hint (P2-60)", () => {
     });
     expect(container.querySelector('[data-testid="bottom-composer-disabled"]')).toBeNull();
 
-    // Closing the tab remounts DisabledComposer; it must mount calm with no replay.
+    // Closing the tab remounts EmptyDock; it must mount calm with no replay.
     await act(async () => {
       useWorkspaceLayoutStore.getState().closeTab(WORKSPACE_KEY, tabId!);
     });
     const remounted = container.querySelector<HTMLElement>(
-      '[data-testid="bottom-composer-disabled"]',
+      '[data-testid="bottom-composer-no-target"]',
     );
     expect(remounted).not.toBeNull();
     expect(remounted?.getAttribute("data-shaking")).toBe("false");
     expect(sequenceSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not shake on focus-input when an agent target is selected but not yet hydrated", async () => {
+    vi.useFakeTimers();
+    // Session store has no hydrated agent snapshot yet (e.g. fetchAgent in flight).
+    releaseVisible = visibleWorkspaceStore.publish({
+      selection: { serverId: SERVER_ID, workspaceId: WORKSPACE_ID },
+      ready: true,
+    });
+    useWorkspaceLayoutStore.getState().openTab({
+      workspaceKey: WORKSPACE_KEY,
+      target: { kind: "agent", agentId: AGENT_ID },
+      intent: "reveal",
+    });
+
+    const container = await mountBottomHost();
+    expect(container.querySelector('[data-testid="bottom-composer-disabled"]')).not.toBeNull();
+    expect(container.textContent).not.toContain(i18n.t("composer.bottom.noTarget"));
+
+    const sequenceSpy = vi.spyOn(Animated, "sequence");
+    act(() => {
+      triggerFocusInputKey("BUTTON_Y");
+    });
+
+    expect(sequenceSpy).not.toHaveBeenCalled();
+    expect(container.querySelector('[data-shaking="true"]')).toBeNull();
+
+    // Opening the lower conversation page for an unhydrated agent must also stay calm.
+    await act(async () => {
+      useConsoleTabStore.getState().openConversation({
+        serverId: SERVER_ID,
+        workspaceId: WORKSPACE_ID,
+        agentId: AGENT_ID,
+      });
+    });
+    act(() => {
+      triggerFocusInputKey("BUTTON_Y");
+    });
+
+    expect(sequenceSpy).not.toHaveBeenCalled();
+    expect(container.querySelector('[data-shaking="true"]')).toBeNull();
+  });
+
+  it("does not shake on focus-input while the upper workspace route is not ready", async () => {
+    vi.useFakeTimers();
+    // Upper WorkspaceScreen published selection with ready: false during switch / hydration.
+    releaseVisible = visibleWorkspaceStore.publish({
+      selection: { serverId: SERVER_ID, workspaceId: WORKSPACE_ID },
+      ready: false,
+    });
+
+    const container = await mountBottomHost();
+    expect(container.querySelector('[data-testid="bottom-composer-disabled"]')).not.toBeNull();
+
+    const sequenceSpy = vi.spyOn(Animated, "sequence");
+    act(() => {
+      triggerFocusInputKey("BUTTON_Y");
+    });
+
+    expect(sequenceSpy).not.toHaveBeenCalled();
+    expect(container.querySelector('[data-shaking="true"]')).toBeNull();
+
+    // Once the route finishes hydrating with genuinely no tabs, focus-input shakes as expected.
+    await act(async () => {
+      releaseVisible?.();
+      releaseVisible = visibleWorkspaceStore.publish({
+        selection: { serverId: SERVER_ID, workspaceId: WORKSPACE_ID },
+        ready: true,
+      });
+    });
+    act(() => {
+      triggerFocusInputKey("BUTTON_Y");
+    });
+
+    expect(sequenceSpy).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('[data-shaking="true"]')).not.toBeNull();
+  });
+
+  it("does not shake on focus-input or focus activation for an archived agent", async () => {
+    vi.useFakeTimers();
+    seedLiveAgent({ archivedAt: new Date("2026-11-24T00:00:00Z") });
+    releaseVisible = visibleWorkspaceStore.publish({
+      selection: { serverId: SERVER_ID, workspaceId: WORKSPACE_ID },
+      ready: true,
+    });
+    useWorkspaceLayoutStore.getState().openTab({
+      workspaceKey: WORKSPACE_KEY,
+      target: { kind: "agent", agentId: AGENT_ID },
+      intent: "reveal",
+    });
+
+    const container = await mountBottomHost();
+    expect(container.querySelector('[data-testid="bottom-composer-disabled"]')).not.toBeNull();
+    expect(container.textContent).not.toContain(i18n.t("composer.bottom.noTarget"));
+
+    const sequenceSpy = vi.spyOn(Animated, "sequence");
+    act(() => {
+      triggerFocusInputKey("BUTTON_Y");
+    });
+
+    expect(sequenceSpy).not.toHaveBeenCalled();
+    expect(container.querySelector('[data-shaking="true"]')).toBeNull();
+
+    // On a lower conversation page for an archived agent, pressing A on the composer focus stop
+    // runs focusComposer() and must also stay silent without shaking.
+    await act(async () => {
+      useConsoleTabStore.getState().openConversation({
+        serverId: SERVER_ID,
+        workspaceId: WORKSPACE_ID,
+        agentId: AGENT_ID,
+      });
+    });
+    act(() => {
+      thorFocus.move("down");
+    });
+    expect(thorFocus.getSnapshot().focusedId).toBe(COMPOSER_FOCUS_ID);
+    act(() => {
+      thorFocus.activate();
+    });
+
+    expect(sequenceSpy).not.toHaveBeenCalled();
+    expect(container.querySelector('[data-shaking="true"]')).toBeNull();
+  });
+
+  it("keeps the dock hidden without shaking on more subpages and urlPrompt when no editable target exists, while preserving reveal with a target", async () => {
+    vi.useFakeTimers();
+    const container = await mountBottomHost();
+    const sequenceSpy = vi.spyOn(Animated, "sequence");
+
+    // More subpage with no target: pressing Y must neither reveal DisabledComposer nor shake.
+    await act(async () => {
+      useConsoleTabStore.getState().openMoreSubpage("files");
+    });
+    expect(container.querySelector('[data-testid="bottom-composer-disabled"]')).toBeNull();
+
+    act(() => {
+      triggerFocusInputKey("BUTTON_Y");
+    });
+
+    expect(container.querySelector('[data-testid="bottom-composer-disabled"]')).toBeNull();
+    expect(sequenceSpy).not.toHaveBeenCalled();
+    expect(container.querySelector('[data-shaking="true"]')).toBeNull();
+    expect(useConsoleTabStore.getState().moreSubpage).toBe("files");
+
+    // urlPrompt with no target: pressing Y must neither reveal DisabledComposer nor shake.
+    await act(async () => {
+      useConsoleTabStore.getState().setMoreSubpage(null);
+      useConsoleTabStore.getState().openUrlPrompt();
+    });
+    expect(container.querySelector('[data-testid="bottom-composer-disabled"]')).toBeNull();
+
+    act(() => {
+      triggerFocusInputKey("BUTTON_Y");
+    });
+
+    expect(container.querySelector('[data-testid="bottom-composer-disabled"]')).toBeNull();
+    expect(sequenceSpy).not.toHaveBeenCalled();
+    expect(container.querySelector('[data-shaking="true"]')).toBeNull();
+    expect(useConsoleTabStore.getState().urlPrompt).toBe(true);
+
+    // More subpage with a live editable target: pressing Y still reveals the dock and focuses it.
+    seedLiveAgent();
+    releaseVisible = visibleWorkspaceStore.publish({
+      selection: { serverId: SERVER_ID, workspaceId: WORKSPACE_ID },
+      ready: true,
+    });
+    useWorkspaceLayoutStore.getState().openTab({
+      workspaceKey: WORKSPACE_KEY,
+      target: { kind: "agent", agentId: AGENT_ID },
+      intent: "reveal",
+    });
+    await act(async () => {
+      useConsoleTabStore.getState().closeUrlPrompt();
+      useConsoleTabStore.getState().openMoreSubpage("files");
+    });
+    expect(container.querySelector("textarea")).toBeNull();
+
+    await act(async () => {
+      triggerFocusInputKey("BUTTON_Y");
+    });
+
+    const editor = container.querySelector<HTMLTextAreaElement>("textarea");
+    expect(editor).not.toBeNull();
+    expect(document.activeElement).toBe(editor);
+    expect(sequenceSpy).not.toHaveBeenCalled();
+    expect(container.querySelector('[data-shaking="true"]')).toBeNull();
   });
 });
