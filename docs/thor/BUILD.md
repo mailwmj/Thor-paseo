@@ -78,16 +78,16 @@ $env:THOR_RELEASE_KEY_PASSWORD = Read-Host "Key password"
 
 `smoke.ps1` 子命令：
 
-| 子命令                                 | 作用                                             |
-| -------------------------------------- | ------------------------------------------------ |
-| `shots -Name <名> -Out thor-results\…` | 两块屏截图                                       |
-| `crash [-Clear]`                       | 读崩溃缓冲（不按包过滤，按包看时另外 grep 包名） |
-| `cold [-Package] [-Timeout]`           | 冷启动                                           |
-| `keys "X,DPAD_DOWN,A,B"`               | 注入按键                                         |
-| `wait-log <模式> [-Timeout 60]`        | 等日志出现                                       |
-| `settings-save` / `settings-restore`   | 改设备系统设置前保存、测试后恢复原值             |
-| `ime-en` / `ime-restore`               | 临时切到英文输入法、恢复原输入法                 |
-| `apk-sha -Apk <文件> [-Package]`       | 对比设备上安装的 APK 与本地产物的 SHA-256        |
+| 子命令                                              | 作用                                                                                                                                                               |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `shots -Name <名> -Out thor-results\… [-AllowSame]` | 两块屏截图、校验 PNG 头并与同屏上一张比对 SHA-256（基线按屏幕存 `.thor-tmp/state/`，跨 `-Name`/`-Out` 共用；相同判无效，`-AllowSame` 仍打印 `INVALID` 但不判失败） |
+| `crash [-Clear]`                                    | 读崩溃缓冲（不按包过滤，按包看时另外 grep 包名）                                                                                                                   |
+| `cold [-Package] [-Timeout]`                        | 冷启动                                                                                                                                                             |
+| `keys "X,DPAD_DOWN,A,B"`                            | 注入按键                                                                                                                                                           |
+| `wait-log <模式> [-Timeout 60]`                     | 等日志出现                                                                                                                                                         |
+| `settings-save` / `settings-restore`                | 改设备系统设置前保存、测试后恢复原值                                                                                                                               |
+| `ime-en` / `ime-restore`                            | 临时切到英文输入法、恢复原输入法                                                                                                                                   |
+| `apk-sha -Apk <文件> [-Package]`                    | 对比设备上安装的 APK 与本地产物的 SHA-256                                                                                                                          |
 
 所有子命令支持 `-DryRun`。手柄原始事件抓取用 `pad-diag.ps1 start|stop`。
 
