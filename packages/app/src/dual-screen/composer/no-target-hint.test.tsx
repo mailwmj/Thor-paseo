@@ -558,31 +558,43 @@ describe("bottom composer no-target focus-input hint (P2-60)", () => {
     expect(container.querySelector('[data-shaking="true"]')).toBeNull();
   });
 
-  it("does not shake on focus-input while the upper workspace route is not ready", async () => {
+  it("shakes on focus-input when EmptyDock shows noTarget while the upper workspace route is not ready", async () => {
     vi.useFakeTimers();
     const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-    // Upper WorkspaceScreen published selection with ready: false during switch / hydration.
+    // Offline host / persisted workspace restored on upper screen: selection is set with
+    // ready: false, so EmptyDock renders the "no target" copy and must still shake on Y (P2-60c).
     releaseVisible = visibleWorkspaceStore.publish({
       selection: { serverId: SERVER_ID, workspaceId: WORKSPACE_ID },
       ready: false,
     });
 
     const container = await mountBottomHost();
-    expect(container.querySelector('[data-testid="bottom-composer-disabled"]')).not.toBeNull();
+    const noTarget = container.querySelector<HTMLElement>(
+      '[data-testid="bottom-composer-no-target"]',
+    );
+    expect(noTarget).not.toBeNull();
+    expect(noTarget?.textContent).toContain(i18n.t("composer.bottom.noTarget"));
+    expect(noTarget?.getAttribute("data-shaking")).toBe("false");
 
     const sequenceSpy = vi.spyOn(Animated, "sequence");
     act(() => {
       triggerFocusInputKey("BUTTON_Y");
     });
 
-    expect(sequenceSpy).not.toHaveBeenCalled();
-    expect(container.querySelector('[data-shaking="true"]')).toBeNull();
+    expect(sequenceSpy).toHaveBeenCalledTimes(1);
+    expect(noTarget?.getAttribute("data-shaking")).toBe("true");
     expect(hintLogLines(logSpy.mock.calls)).toEqual([
-      "PaseoDual: no-target hint state enabled=false confirmedNoTarget=false pageHidesDock=false hasSelection=true ready=false reduceMotion=false",
-      "PaseoDual: no-target hint emit subscribers=0",
+      "PaseoDual: no-target hint state enabled=true confirmedNoTarget=false pageHidesDock=false hasSelection=true ready=false reduceMotion=false",
+      "PaseoDual: no-target hint emit subscribers=1",
+      "PaseoDual: no-target hint received enabled=true confirmedNoTarget=false pageHidesDock=false hasSelection=true ready=false reduceMotion=false played=true",
     ]);
 
-    // Once the route finishes hydrating with genuinely no tabs, focus-input shakes as expected.
+    act(() => {
+      vi.advanceTimersByTime(320);
+    });
+    expect(noTarget?.getAttribute("data-shaking")).toBe("false");
+
+    // Once the route finishes hydrating with genuinely no tabs, state updates and Y still shakes.
     await act(async () => {
       releaseVisible?.();
       releaseVisible = visibleWorkspaceStore.publish({
@@ -594,11 +606,12 @@ describe("bottom composer no-target focus-input hint (P2-60)", () => {
       triggerFocusInputKey("BUTTON_Y");
     });
 
-    expect(sequenceSpy).toHaveBeenCalledTimes(1);
-    expect(container.querySelector('[data-shaking="true"]')).not.toBeNull();
+    expect(sequenceSpy).toHaveBeenCalledTimes(2);
+    expect(noTarget?.getAttribute("data-shaking")).toBe("true");
     expect(hintLogLines(logSpy.mock.calls)).toEqual([
-      "PaseoDual: no-target hint state enabled=false confirmedNoTarget=false pageHidesDock=false hasSelection=true ready=false reduceMotion=false",
-      "PaseoDual: no-target hint emit subscribers=0",
+      "PaseoDual: no-target hint state enabled=true confirmedNoTarget=false pageHidesDock=false hasSelection=true ready=false reduceMotion=false",
+      "PaseoDual: no-target hint emit subscribers=1",
+      "PaseoDual: no-target hint received enabled=true confirmedNoTarget=false pageHidesDock=false hasSelection=true ready=false reduceMotion=false played=true",
       "PaseoDual: no-target hint state enabled=true confirmedNoTarget=true pageHidesDock=false hasSelection=true ready=true reduceMotion=false",
       "PaseoDual: no-target hint emit subscribers=1",
       "PaseoDual: no-target hint received enabled=true confirmedNoTarget=true pageHidesDock=false hasSelection=true ready=true reduceMotion=false played=true",

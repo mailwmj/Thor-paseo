@@ -245,7 +245,7 @@ export function BottomComposerScreen() {
         serverId={selection?.serverId ?? ""}
         workspaceId={selection?.workspaceId}
         compact={compact}
-        hintEnabled={isConfirmedNoTarget && !pageHidesDock}
+        hintEnabled={!pageHidesDock}
         confirmedNoTarget={isConfirmedNoTarget}
         pageHidesDock={pageHidesDock}
         hasSelection={visible.selection !== null}
