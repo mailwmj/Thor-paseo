@@ -44,17 +44,17 @@ $env:THOR_RELEASE_KEY_PASSWORD = Read-Host "Key password"
 .\scripts\thor\build-release.ps1
 ```
 
-- 版本：`packages/app/thor-release.json`（当前 `0.4.1`），`app.config.js` 和脚本共用。versionCode = `major * 10000 + minor * 100 + patch`（当前 `401`），可用 `THOR_VERSION_CODE` 覆盖。
+- 版本：`packages/app/thor-release.json`（当前 `0.4.2`），`app.config.js` 和脚本共用。versionCode = `major * 10000 + minor * 100 + patch`（当前 `402`），可用 `THOR_VERSION_CODE` 覆盖。
 - 执行顺序：构建工作区依赖（`build:app-deps`）→ 运行 app `unit` 全量单元测试关口 → 清 Metro 缓存 → 重新生成 Android 工程（`prebuild --clean`）→ Gradle 编包签名。任一单测失败即打印摘要并终止，不编包；完整测试日志写入 `thor-results/release/<版本>-unit.log`（不进 git）。
 - 脚本完整重新生成 Android 工程、清 Metro 缓存，输出 `artifacts\paseo-thor-<版本>.apk` 并报告 SHA-256 和包名。切回开发包时构建脚本会重新生成工程。
 - `sh.paseo.thor` 与 `sh.paseo.debug`、官方包可并存，数据独立：要重新配对主机、重填 Ling 密钥。
 - scheme 是 `paseo-thor`。日常配对在 App 内扫码或粘贴 `https://app.paseo.sh/#offer=…`；adb 投递时保留完整 offer：
 
 ```powershell
-.\scripts\thor\adb.ps1 install -r artifacts\paseo-thor-0.4.1.apk
+.\scripts\thor\adb.ps1 install -r artifacts\paseo-thor-0.4.2.apk
 .\scripts\thor\adb.ps1 shell am start -n sh.paseo.thor/.MainActivity
 .\scripts\thor\adb.ps1 shell am start -a android.intent.action.VIEW -d 'paseo-thor://pair#offer=…' sh.paseo.thor
-.\scripts\thor\smoke.ps1 apk-sha -Package sh.paseo.thor -Apk artifacts\paseo-thor-0.4.1.apk
+.\scripts\thor\smoke.ps1 apk-sha -Package sh.paseo.thor -Apk artifacts\paseo-thor-0.4.2.apk
 ```
 
 ## 安装和确认
