@@ -2,20 +2,21 @@
 
 ## 文档
 
-| 文件                                                 | 内容                                                          |
-| ---------------------------------------------------- | ------------------------------------------------------------- |
-| [SPEC.md](SPEC.md)                                   | 现行产品规格：设备事实、技术主线、上下屏、实体键、语音、通知  |
-| [DESIGN.md](DESIGN.md)                               | 下屏视觉与组件规范：颜色、字号、尺寸、焦点环                  |
-| [BUILD.md](BUILD.md)                                 | 工具链、构建、正式包、安装、双屏和 Ling 验收、日志            |
-| [UPSTREAM-PORT.md](UPSTREAM-PORT.md)                 | 从上游移植功能：分析、冲突原则、检查清单、THOR 标记约定       |
-| [PLAN.md](PLAN.md)                                   | 目标、原则、阶段、进行中的卡片、决策记录                      |
-| [HANDOFF.md](HANDOFF.md)                             | 协调者交接：角色、当前状态、进行中的工作、已知问题            |
-| [agents/DISPATCH.md](agents/DISPATCH.md)             | 派活配置（方法见 `team-lead` skill）                          |
-| [agents/lesson.md](agents/lesson.md)                 | 派活经验（按主题归类）                                        |
-| [agents/pi-user-AGENTS.md](agents/pi-user-AGENTS.md) | pi agent 的用户级准则（安装到家里的 `~/.pi/agent/AGENTS.md`） |
-| [voice-ux-research.md](voice-ux-research.md)         | Ling 接口能力边界                                             |
-| [WEBSITE.md](WEBSITE.md)                             | 产品网站规划：定位、叙事、页面结构、逐屏文案、素材、表述边界  |
-| `specs/`                                             | 只放**进行中**的任务卡；合并后删除，结论并入 SPEC 或 PLAN     |
+| 文件                                                 | 内容                                                             |
+| ---------------------------------------------------- | ---------------------------------------------------------------- |
+| [SPEC.md](SPEC.md)                                   | 现行产品规格：设备事实、技术主线、上下屏、实体键、语音、通知     |
+| [DESIGN.md](DESIGN.md)                               | 下屏视觉与组件规范：颜色、字号、尺寸、焦点环                     |
+| [BUILD.md](BUILD.md)                                 | 工具链、构建、正式包、安装、双屏和 Ling 验收、日志               |
+| [UPSTREAM-PORT.md](UPSTREAM-PORT.md)                 | 从上游移植功能：分析、冲突原则、检查清单、THOR 标记约定          |
+| [PLAN.md](PLAN.md)                                   | 目标、原则、阶段、进行中的卡片、决策记录                         |
+| [HANDOFF.md](HANDOFF.md)                             | 协调者交接：角色、当前状态、进行中的工作、已知问题               |
+| [agents/DISPATCH.md](agents/DISPATCH.md)             | 派活配置（方法见 `team-lead` skill）                             |
+| [agents/lesson.md](agents/lesson.md)                 | 派活经验（按主题归类）                                           |
+| [agents/pi-user-AGENTS.md](agents/pi-user-AGENTS.md) | pi agent 的用户级准则（安装到家里的 `~/.pi/agent/AGENTS.md`）    |
+| [voice-ux-research.md](voice-ux-research.md)         | Ling 接口能力边界                                                |
+| [WEBSITE.md](WEBSITE.md)                             | 产品网站规划：定位、叙事、页面结构、逐屏文案、素材、表述边界     |
+| `assets/`                                            | GitHub 首页与文档配图（双屏对比、键位图、架构图、实拍/社交预览） |
+| `specs/`                                             | 只放**进行中**的任务卡；合并后删除，结论并入 SPEC 或 PLAN        |
 
 代码注释里的卡号（`P2-xx`、`UX-v2 R1-05`、`P2-UX §n`）指已删除的历史任务卡和设计稿，原文用 `git log --all --oneline -- 'docs/thor/specs/P2-34*'` 之类找到提交后 `git show <提交>:<路径>` 查看。
 

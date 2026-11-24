@@ -1,0 +1,165 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="620" viewBox="0 0 1200 620" fill="none">
+  <defs>
+    <linearGradient id="canvasBg" x1="0" y1="0" x2="1200" y2="620" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0e1116"/>
+      <stop offset="100%" stop-color="#131720"/>
+    </linearGradient>
+    <linearGradient id="thorShell" x1="560" y1="115" x2="1100" y2="575" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#e4e1da"/>
+      <stop offset="100%" stop-color="#b8b4aa"/>
+    </linearGradient>
+    <filter id="softShadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+
+  <rect x="1" y="1" width="1198" height="618" rx="20" fill="url(#canvasBg)" stroke="#2a313e" stroke-width="1.5"/>
+
+  <text x="42" y="44" font-size="11.5" font-weight="700" letter-spacing="1.4" fill="#52c48c" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">为什么是双屏</text>
+  <text x="42" y="75" font-size="24" font-weight="700" fill="#f3f4f6" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">上屏看代码，下屏做操作，输入法再也不挡对话</text>
+
+  <!-- LEFT PANEL -->
+  <rect x="40" y="98" width="420" height="486" rx="16" fill="#161b22" stroke="#2a313e" stroke-width="1.2"/>
+  <rect x="60" y="116" width="84" height="24" rx="12" fill="#2d1a19" stroke="#5e2e2b" stroke-width="1"/>
+  <text x="102" y="132" text-anchor="middle" font-size="10.5" font-weight="700" letter-spacing="0.6" fill="#e08279" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">普通手机</text>
+  <text x="60" y="164" font-size="15.5" font-weight="700" fill="#f3f4f6" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">单屏打字，对话直接被挡一半</text>
+
+  <g filter="url(#softShadow)">
+    <rect x="78" y="182" width="304" height="282" rx="22" fill="#0b0d10" stroke="#3a4354" stroke-width="2"/>
+    <rect x="88" y="192" width="284" height="130" rx="12" fill="#12151b"/>
+    <rect x="88" y="192" width="284" height="28" rx="12" fill="#1a1f28"/>
+    <rect x="88" y="208" width="284" height="12" fill="#1a1f28"/>
+    <text x="102" y="210" font-size="10.5" font-weight="600" fill="#e5e7eb" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">auth-refactor  ·  main</text>
+    <text x="102" y="236" font-size="10.5" fill="#d1d5db" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">已更新 token 刷新与重试逻辑：</text>
+    <rect x="100" y="244" width="260" height="17" rx="3" fill="#2d1719"/>
+    <text x="106" y="256" font-size="9.5" fill="#f0857d" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">- const ttl = 300; // expires fast</text>
+    <rect x="100" y="264" width="260" height="17" rx="3" fill="#132a1e"/>
+    <text x="106" y="276" font-size="9.5" fill="#5ad18d" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">+ const ttl = retryBackoff(attempt);</text>
+    <rect x="96" y="290" width="268" height="24" rx="12" fill="#232834" stroke="#363e4f" stroke-width="1"/>
+    <text x="108" y="305.5" font-size="9.5" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">把重试上限改成 30s...</text>
+    <rect x="88" y="324" width="284" height="132" rx="10" fill="#1e222b"/>
+    <rect x="94.2" y="336" width="24" height="23" rx="4" fill="#2d3340"/><text x="106.2" y="351.5" text-anchor="middle" font-size="10" font-weight="600" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">Q</text>
+    <rect x="121.8" y="336" width="24" height="23" rx="4" fill="#2d3340"/><text x="133.8" y="351.5" text-anchor="middle" font-size="10" font-weight="600" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">W</text>
+    <rect x="149.2" y="336" width="24" height="23" rx="4" fill="#2d3340"/><text x="161.2" y="351.5" text-anchor="middle" font-size="10" font-weight="600" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">E</text>
+    <rect x="176.8" y="336" width="24" height="23" rx="4" fill="#2d3340"/><text x="188.8" y="351.5" text-anchor="middle" font-size="10" font-weight="600" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">R</text>
+    <rect x="204.2" y="336" width="24" height="23" rx="4" fill="#2d3340"/><text x="216.2" y="351.5" text-anchor="middle" font-size="10" font-weight="600" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">T</text>
+    <rect x="231.8" y="336" width="24" height="23" rx="4" fill="#2d3340"/><text x="243.8" y="351.5" text-anchor="middle" font-size="10" font-weight="600" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">Y</text>
+    <rect x="259.2" y="336" width="24" height="23" rx="4" fill="#2d3340"/><text x="271.2" y="351.5" text-anchor="middle" font-size="10" font-weight="600" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">U</text>
+    <rect x="286.8" y="336" width="24" height="23" rx="4" fill="#2d3340"/><text x="298.8" y="351.5" text-anchor="middle" font-size="10" font-weight="600" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">I</text>
+    <rect x="314.2" y="336" width="24" height="23" rx="4" fill="#2d3340"/><text x="326.2" y="351.5" text-anchor="middle" font-size="10" font-weight="600" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">O</text>
+    <rect x="341.8" y="336" width="24" height="23" rx="4" fill="#2d3340"/><text x="353.8" y="351.5" text-anchor="middle" font-size="10" font-weight="600" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">P</text>
+    <rect x="108.0" y="366" width="24" height="23" rx="4" fill="#2d3340"/><text x="120.0" y="381.5" text-anchor="middle" font-size="10" font-weight="600" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">A</text>
+    <rect x="135.5" y="366" width="24" height="23" rx="4" fill="#2d3340"/><text x="147.5" y="381.5" text-anchor="middle" font-size="10" font-weight="600" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">S</text>
+    <rect x="163.0" y="366" width="24" height="23" rx="4" fill="#2d3340"/><text x="175.0" y="381.5" text-anchor="middle" font-size="10" font-weight="600" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">D</text>
+    <rect x="190.5" y="366" width="24" height="23" rx="4" fill="#2d3340"/><text x="202.5" y="381.5" text-anchor="middle" font-size="10" font-weight="600" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">F</text>
+    <rect x="218.0" y="366" width="24" height="23" rx="4" fill="#2d3340"/><text x="230.0" y="381.5" text-anchor="middle" font-size="10" font-weight="600" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">G</text>
+    <rect x="245.5" y="366" width="24" height="23" rx="4" fill="#2d3340"/><text x="257.5" y="381.5" text-anchor="middle" font-size="10" font-weight="600" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">H</text>
+    <rect x="273.0" y="366" width="24" height="23" rx="4" fill="#2d3340"/><text x="285.0" y="381.5" text-anchor="middle" font-size="10" font-weight="600" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">J</text>
+    <rect x="300.5" y="366" width="24" height="23" rx="4" fill="#2d3340"/><text x="312.5" y="381.5" text-anchor="middle" font-size="10" font-weight="600" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">K</text>
+    <rect x="328.0" y="366" width="24" height="23" rx="4" fill="#2d3340"/><text x="340.0" y="381.5" text-anchor="middle" font-size="10" font-weight="600" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">L</text>
+    <rect x="108.0" y="396" width="24" height="23" rx="4" fill="#2d3340"/><text x="120.0" y="411.5" text-anchor="middle" font-size="10" font-weight="600" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">⇧</text>
+    <rect x="135.5" y="396" width="24" height="23" rx="4" fill="#2d3340"/><text x="147.5" y="411.5" text-anchor="middle" font-size="10" font-weight="600" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">Z</text>
+    <rect x="163.0" y="396" width="24" height="23" rx="4" fill="#2d3340"/><text x="175.0" y="411.5" text-anchor="middle" font-size="10" font-weight="600" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">X</text>
+    <rect x="190.5" y="396" width="24" height="23" rx="4" fill="#2d3340"/><text x="202.5" y="411.5" text-anchor="middle" font-size="10" font-weight="600" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">C</text>
+    <rect x="218.0" y="396" width="24" height="23" rx="4" fill="#2d3340"/><text x="230.0" y="411.5" text-anchor="middle" font-size="10" font-weight="600" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">V</text>
+    <rect x="245.5" y="396" width="24" height="23" rx="4" fill="#2d3340"/><text x="257.5" y="411.5" text-anchor="middle" font-size="10" font-weight="600" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">B</text>
+    <rect x="273.0" y="396" width="24" height="23" rx="4" fill="#2d3340"/><text x="285.0" y="411.5" text-anchor="middle" font-size="10" font-weight="600" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">N</text>
+    <rect x="300.5" y="396" width="24" height="23" rx="4" fill="#2d3340"/><text x="312.5" y="411.5" text-anchor="middle" font-size="10" font-weight="600" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">M</text>
+    <rect x="328.0" y="396" width="24" height="23" rx="4" fill="#2d3340"/><text x="340.0" y="411.5" text-anchor="middle" font-size="10" font-weight="600" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">⌫</text>
+    <rect x="104" y="426" width="44" height="22" rx="4" fill="#2d3340"/><rect x="154" y="426" width="146" height="22" rx="4" fill="#2d3340"/><rect x="306" y="426" width="50" height="22" rx="4" fill="#20744A" fill-opacity="0.75"/>
+    <rect x="148" y="365" width="164" height="26" rx="13" fill="#e08279" fill-opacity="0.94"/>
+    <text x="230" y="382" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">一半画面被输入法遮挡</text>
+  </g>
+
+  <circle cx="67" cy="494" r="3.5" fill="#e08279"/>
+  <text x="80" y="498" font-size="12.5" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">键盘一弹出就盖住一半代码与上下文</text>
+  <circle cx="67" cy="520" r="3.5" fill="#e08279"/>
+  <text x="80" y="524" font-size="12.5" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">看 diff、审批、回消息反复切页打断思路</text>
+  <circle cx="67" cy="546" r="3.5" fill="#e08279"/>
+  <text x="80" y="550" font-size="12.5" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">只能点屏幕操作，误触返回容易切出应用</text>
+
+  <circle cx="484" cy="340" r="18" fill="#252b37" stroke="#3a4354" stroke-width="1.2"/>
+  <text x="484" y="344.5" text-anchor="middle" font-size="11.5" font-weight="800" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">VS</text>
+
+  <!-- RIGHT PANEL -->
+  <rect x="508" y="98" width="652" height="486" rx="16" fill="#161b22" stroke="#2a6e4c" stroke-width="1.5"/>
+  <rect x="528" y="116" width="174" height="24" rx="12" fill="#132c20" stroke="#2a6e4c" stroke-width="1"/>
+  <text x="615" y="132" text-anchor="middle" font-size="10.5" font-weight="700" letter-spacing="0.6" fill="#52c48c" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">AYN THOR · 原生双屏协同</text>
+  <text x="528" y="164" font-size="15.5" font-weight="700" fill="#f3f4f6" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">一块屏专心阅读，一块屏随时指挥</text>
+
+  <g filter="url(#softShadow)">
+    <rect x="590" y="178" width="488" height="176" rx="16" fill="url(#thorShell)" stroke="#9c988e" stroke-width="1.5"/>
+    <rect x="601" y="187" width="466" height="158" rx="10" fill="#0b0d10"/>
+    <rect x="608" y="193" width="452" height="146" rx="6" fill="#12151b"/>
+    <rect x="608" y="193" width="452" height="26" rx="6" fill="#181c24"/>
+    <rect x="608" y="211" width="452" height="8" fill="#181c24"/>
+    <rect x="615" y="197" width="96" height="19" rx="5" fill="#2a3140"/>
+    <circle cx="626" cy="206.5" r="3" fill="#52c48c"/>
+    <text x="634" y="210" font-size="9.5" font-weight="600" fill="#f3f4f6" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">auth-refactor</text>
+    <text x="726" y="210" font-size="9.5" fill="#9ca3af" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">fix/voice</text>
+    <text x="798" y="210" font-size="9.5" fill="#9ca3af" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">终端</text>
+    <rect x="944" y="198" width="108" height="17" rx="8.5" fill="#222733"/>
+    <text x="998" y="209.5" text-anchor="middle" font-size="9" fill="#9ca3af" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">thor-paseo · main</text>
+
+    <text x="622" y="236" font-size="10.5" fill="#e5e7eb" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">已重构会话刷新逻辑并补充指数退避重试：</text>
+    <rect x="620" y="245" width="426" height="84" rx="6" fill="#161a22" stroke="#252c38" stroke-width="1"/>
+    <rect x="626" y="252" width="414" height="16" rx="3" fill="#2d1719"/>
+    <text x="633" y="263.5" font-size="9.5" fill="#f0857d" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">- export async function refreshToken(id: string) { return fetch(id); }</text>
+    <rect x="626" y="271" width="414" height="16" rx="3" fill="#132a1e"/>
+    <text x="633" y="282.5" font-size="9.5" fill="#5ad18d" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">+ export async function refreshToken(id: string, attempt = 0) {</text>
+    <rect x="626" y="290" width="414" height="16" rx="3" fill="#132a1e"/>
+    <text x="633" y="301.5" font-size="9.5" fill="#5ad18d" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">+   return withBackoff(() =&gt; fetchToken(id), { maxMs: 30_000, attempt });</text>
+    <text x="633" y="320.5" font-size="9.5" fill="#8b949e" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">  }  // 14 tests passing · +18 −3</text>
+
+    <rect x="626" y="354" width="416" height="10" rx="5" fill="#b8b4aa" stroke="#9c988e" stroke-width="1"/>
+
+    <rect x="562" y="364" width="544" height="180" rx="18" fill="url(#thorShell)" stroke="#9c988e" stroke-width="1.5"/>
+
+    <circle cx="614" cy="416" r="24" fill="#22262e"/>
+    <circle cx="614" cy="416" r="16" fill="#323742" stroke="#4b5263" stroke-width="1.2"/>
+    <rect x="605" y="462" width="18" height="48" rx="4" fill="#262a33"/>
+    <rect x="590" y="477" width="48" height="18" rx="4" fill="#262a33"/>
+    <circle cx="614" cy="486" r="5" fill="#393f4c"/>
+
+    <rect x="672" y="374" width="324" height="160" rx="10" fill="#0b0d10"/>
+    <rect x="679" y="380" width="310" height="148" rx="6" fill="#12151b"/>
+    <rect x="688" y="384" width="48" height="21" rx="10.5" fill="#2a3140"/><text x="712.0" y="398" text-anchor="middle" font-size="10" font-weight="600" fill="#f3f4f6" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">输入</text>
+    <text x="770.0" y="398" text-anchor="middle" font-size="10" font-weight="500" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">项目</text>
+    <text x="828.0" y="398" text-anchor="middle" font-size="10" font-weight="500" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">状态</text>
+    <text x="886.0" y="398" text-anchor="middle" font-size="10" font-weight="500" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">用量</text>
+    <text x="944.0" y="398" text-anchor="middle" font-size="10" font-weight="500" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">更多</text>
+    <line x1="682" y1="409" x2="986" y2="409" stroke="#252c38" stroke-width="1"/>
+
+    <rect x="688" y="416" width="292" height="72" rx="9" fill="#1b2029" stroke="#5c4529" stroke-width="1"/>
+    <circle cx="705" cy="434" r="7.5" fill="#2b2318" stroke="#d4a46a" stroke-width="1.2"/>
+    <text x="705" y="437.5" text-anchor="middle" font-size="9" font-weight="800" fill="#d4a46a" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">!</text>
+    <text x="720" y="435" font-size="11" font-weight="700" fill="#f3f4f6" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">需要审批 · 运行测试套件</text>
+    <text x="720" y="449" font-size="9.5" fill="#9ca3af" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">thor-paseo · feat/voice-gate</text>
+    <rect x="782" y="458" width="90" height="23" rx="11.5" fill="#272d39" stroke="#3c4456" stroke-width="1"/>
+    <text x="827" y="473" text-anchor="middle" font-size="10" font-weight="600" fill="#d1d5db" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">B  拒绝</text>
+    <rect x="880" y="458" width="92" height="23" rx="11.5" fill="#20744A" stroke="#f3f4f6" stroke-width="1.4"/>
+    <text x="926" y="473" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">A  允许</text>
+
+    <rect x="688" y="495" width="292" height="26" rx="13" fill="#1e2430" stroke="#313949" stroke-width="1"/>
+    <text x="701" y="511.5" font-size="9.5" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">按住 Y 说话，或直接输入回复 auth-refactor…</text>
+    <circle cx="966" cy="508" r="8.5" fill="#20744A"/>
+    <rect x="964.2" y="503.5" width="3.6" height="6.2" rx="1.8" fill="#ffffff"/>
+    <path d="M962 508.5a4 4 0 0 0 8 0" stroke="#ffffff" stroke-width="1.2" fill="none"/>
+
+    <circle cx="1052" cy="396" r="11.5" fill="#2563eb"/>
+    <text x="1052" y="400" text-anchor="middle" font-size="10.5" font-weight="800" fill="#ffffff" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">X</text>
+    <circle cx="1028" cy="420" r="11.5" fill="#15803d"/>
+    <text x="1028" y="424" text-anchor="middle" font-size="10.5" font-weight="800" fill="#ffffff" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">Y</text>
+    <circle cx="1076" cy="420" r="11.5" fill="#dc2626"/>
+    <text x="1076" y="424" text-anchor="middle" font-size="10.5" font-weight="800" fill="#ffffff" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">A</text>
+    <circle cx="1052" cy="444" r="11.5" fill="#ca8a04"/>
+    <text x="1052" y="448" text-anchor="middle" font-size="10.5" font-weight="800" fill="#ffffff" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">B</text>
+    <circle cx="1052" cy="492" r="24" fill="#22262e"/>
+    <circle cx="1052" cy="492" r="16" fill="#323742" stroke="#4b5263" stroke-width="1.2"/>
+  </g>
+
+  <rect x="528" y="553" width="302" height="22" rx="6" fill="#132c20"/>
+  <text x="538" y="568" font-size="11" font-weight="600" fill="#52c48c" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">▲ 完整代码 Diff、终端、预览全屏可见</text>
+  <rect x="842" y="553" width="300" height="22" rx="6" fill="#252b37"/>
+  <text x="852" y="568" font-size="11" font-weight="600" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">▼ 键盘、审批卡与语音永远留在下屏</text>
+</svg>

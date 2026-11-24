@@ -1,0 +1,183 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="674" viewBox="0 0 1200 674" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1200" y2="674" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0e1116"/>
+      <stop offset="100%" stop-color="#131720"/>
+    </linearGradient>
+    <linearGradient id="deckGrad" x1="340" y1="206" x2="860" y2="514" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#e4e1da"/>
+      <stop offset="100%" stop-color="#b8b4aa"/>
+    </linearGradient>
+    <filter id="deckShadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+
+  <rect x="1" y="1" width="1198" height="672" rx="20" fill="url(#bgGrad)" stroke="#2a313e" stroke-width="1.5"/>
+
+  <text x="28" y="42" font-size="11.5" font-weight="700" letter-spacing="1.4" fill="#52c48c" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">HARDWARE CONTROLS</text>
+  <text x="28" y="72" font-size="23" font-weight="700" fill="#f3f4f6" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">Complete an entire agent round without touching the screen</text>
+  <text x="28" y="96" font-size="12.5" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">Nintendo face layout (A right · B bottom) · Remappable in Settings → Gamepad</text>
+
+  <!-- Center Hardware Deck Blueprint -->
+  <g filter="url(#deckShadow)">
+    <rect x="374" y="164" width="96" height="20" rx="8" fill="#252b37" stroke="#3a4354" stroke-width="1.3"/>
+    <text x="422" y="178" text-anchor="middle" font-size="10" font-weight="800" fill="#9ca3af" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">L2 TRIGGER</text>
+    <rect x="362" y="186" width="116" height="22" rx="8" fill="#303846" stroke="#2a6e4c" stroke-width="1.3"/>
+    <text x="420" y="201" text-anchor="middle" font-size="10.5" font-weight="800" fill="#f3f4f6" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">L1</text>
+
+    <rect x="730" y="164" width="96" height="20" rx="8" fill="#252b37" stroke="#3a4354" stroke-width="1.3"/>
+    <text x="778" y="178" text-anchor="middle" font-size="10" font-weight="800" fill="#9ca3af" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">R2 TRIGGER</text>
+    <rect x="722" y="186" width="116" height="22" rx="8" fill="#303846" stroke="#2a6e4c" stroke-width="1.3"/>
+    <text x="780" y="201" text-anchor="middle" font-size="10.5" font-weight="800" fill="#f3f4f6" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">R1</text>
+
+    <rect x="340" y="206" width="520" height="312" rx="34" fill="url(#deckGrad)" stroke="#9c988e" stroke-width="1.8"/>
+    <rect x="444" y="214" width="312" height="10" rx="5" fill="#b8b4aa" stroke="#9c988e" stroke-width="1"/>
+
+    <!-- Left Stick (L3) -->
+    <circle cx="412" cy="304" r="34" fill="#22262e" stroke="#4b5263" stroke-width="1.4"/>
+    <circle cx="412" cy="304" r="23" fill="#323742" stroke="#6b7280" stroke-width="1.2"/>
+    <text x="412" y="308" text-anchor="middle" font-size="10" font-weight="800" fill="#e5e7eb" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">L3</text>
+
+    <!-- D-Pad -->
+    <rect x="399" y="378" width="26" height="72" rx="6" fill="#262a33"/>
+    <rect x="376" y="401" width="72" height="26" rx="6" fill="#262a33"/>
+    <circle cx="412" cy="414" r="7" fill="#393f4c"/>
+    <path d="M412 385 l4 6 h-8 z M412 443 l4 -6 h-8 z M383 414 l6 -4 v8 z M441 414 l-6 -4 v8 z" fill="#9ca3af"/>
+
+    <!-- Select / AYN / Start -->
+    <circle cx="466" cy="488" r="10.5" fill="#b8b4aa" stroke="#9c988e" stroke-width="1.2"/>
+    <text x="466" y="491.2" text-anchor="middle" font-size="7.5" font-weight="800" fill="#3f3f46" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">SEL</text>
+    <rect x="572" y="482" width="56" height="16" rx="5" fill="#181a1f"/>
+    <text x="600" y="493" text-anchor="middle" font-size="8.5" font-weight="800" letter-spacing="1.2" fill="#71717a" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">AYN</text>
+    <circle cx="734" cy="488" r="10.5" fill="#b8b4aa" stroke="#9c988e" stroke-width="1.2"/>
+    <text x="734" y="491.2" text-anchor="middle" font-size="7.5" font-weight="800" fill="#3f3f46" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">STR</text>
+
+    <!-- Center Bottom Screen -->
+    <rect x="472" y="238" width="256" height="228" rx="12" fill="#0b0d10"/>
+    <rect x="480" y="246" width="240" height="212" rx="7" fill="#12151b"/>
+    <rect x="488" y="254" width="72" height="20" rx="10" fill="#2b3140"/>
+    <text x="524" y="267.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#f3f4f6" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">Input (3)</text>
+    <text x="574" y="267.5" font-size="9.5" fill="#71717a" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">Projects · Status</text>
+    <line x1="484" y1="281" x2="716" y2="281" stroke="#252c38" stroke-width="1"/>
+    <rect x="489" y="290" width="222" height="48" rx="9" fill="#1e242f" stroke="#f3f4f6" stroke-width="2"/>
+    <circle cx="507" cy="314" r="8" fill="#2b2318" stroke="#d4a46a" stroke-width="1.3"/>
+    <text x="507" y="317.5" text-anchor="middle" font-size="9.5" font-weight="800" fill="#d4a46a" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">!</text>
+    <text x="523" y="310" font-size="10.5" font-weight="700" fill="#f3f4f6" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">Approve git push?</text>
+    <text x="523" y="326" font-size="9.5" fill="#d4a46a" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">Waiting · Press A</text>
+    <rect x="489" y="346" width="222" height="48" rx="9" fill="#191e27"/>
+    <circle cx="507" cy="370" r="8" fill="#16291d" stroke="#6cb17b" stroke-width="1.3"/>
+    <text x="507" y="373.5" text-anchor="middle" font-size="9.5" font-weight="800" fill="#6cb17b" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">✓</text>
+    <text x="523" y="366" font-size="10.5" font-weight="600" fill="#e5e7eb" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">auth-refactor done</text>
+    <text x="523" y="382" font-size="9.5" fill="#6cb17b" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">Press X → Top screen</text>
+    <rect x="489" y="422" width="222" height="26" rx="13" fill="#1c212c" stroke="#2f3747" stroke-width="1"/>
+    <text x="501" y="438.5" font-size="9.5" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">Hold Y · Push-to-talk</text>
+    <circle cx="697" cy="435" r="8.5" fill="#20744A"/>
+    <rect x="695.3" y="430.5" width="3.4" height="6" rx="1.7" fill="#ffffff"/>
+
+    <!-- Right SNES Face Buttons -->
+    <circle cx="788" cy="268" r="16" fill="#2563eb" stroke="#1d4ed8" stroke-width="1.2"/>
+    <text x="788" y="273" text-anchor="middle" font-size="13" font-weight="800" fill="#ffffff" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">X</text>
+    <circle cx="754" cy="302" r="16" fill="#15803d" stroke="#166534" stroke-width="1.2"/>
+    <text x="754" y="307" text-anchor="middle" font-size="13" font-weight="800" fill="#ffffff" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">Y</text>
+    <circle cx="822" cy="302" r="16" fill="#dc2626" stroke="#991b1b" stroke-width="1.2"/>
+    <text x="822" y="307" text-anchor="middle" font-size="13" font-weight="800" fill="#ffffff" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">A</text>
+    <circle cx="788" cy="336" r="16" fill="#ca8a04" stroke="#854d0e" stroke-width="1.2"/>
+    <text x="788" y="341" text-anchor="middle" font-size="13" font-weight="800" fill="#ffffff" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">B</text>
+
+    <!-- Right Stick (R3) -->
+    <circle cx="788" cy="412" r="34" fill="#22262e" stroke="#4b5263" stroke-width="1.4"/>
+    <circle cx="788" cy="412" r="23" fill="#323742" stroke="#6b7280" stroke-width="1.2"/>
+    <text x="788" y="416" text-anchor="middle" font-size="10" font-weight="800" fill="#e5e7eb" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">R3</text>
+  </g>
+
+  
+  <path d="M 318 160 L 352 160 L 372 174" stroke="#5b6780" stroke-width="1.4" stroke-dasharray="3 3" fill="none"/>
+  <circle cx="372" cy="174" r="3.5" fill="#52c48c"/>
+  <rect x="26" y="133" width="292" height="54" rx="10" fill="#161b22" stroke="#2a313e" stroke-width="1.2"/>
+  <rect x="36" y="142" width="63" height="19" rx="5" fill="#132c20" stroke="#2a6e4c" stroke-width="0.9"/>
+  <text x="67.5" y="155" text-anchor="middle" font-size="9.5" font-weight="800" fill="#52c48c" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">L2 / R2</text>
+  <text x="107" y="155" font-size="11.2" font-weight="700" fill="#f3f4f6" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">Prev / Next workspace</text>
+  <text x="38" y="176" font-size="10.5" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">Switch active repo contexts</text>
+  <path d="M 318 232 L 342 232 L 360 197" stroke="#5b6780" stroke-width="1.4" stroke-dasharray="3 3" fill="none"/>
+  <circle cx="360" cy="197" r="3.5" fill="#52c48c"/>
+  <rect x="26" y="205" width="292" height="54" rx="10" fill="#161b22" stroke="#2a313e" stroke-width="1.2"/>
+  <rect x="36" y="214" width="63" height="19" rx="5" fill="#132c20" stroke="#2a6e4c" stroke-width="0.9"/>
+  <text x="67.5" y="227" text-anchor="middle" font-size="9.5" font-weight="800" fill="#52c48c" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">L1 / R1</text>
+  <text x="107" y="227" font-size="11.2" font-weight="700" fill="#f3f4f6" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">Prev / Next waiting agent</text>
+  <text x="38" y="248" font-size="10.5" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">Matches Input priority queue</text>
+  <path d="M 318 316 L 376 304" stroke="#5b6780" stroke-width="1.4" stroke-dasharray="3 3" fill="none"/>
+  <circle cx="376" cy="304" r="3.5" fill="#52c48c"/>
+  <rect x="26" y="289" width="292" height="54" rx="10" fill="#161b22" stroke="#2a313e" stroke-width="1.2"/>
+  <rect x="36" y="298" width="63" height="19" rx="5" fill="#132c20" stroke="#2a6e4c" stroke-width="0.9"/>
+  <text x="67.5" y="311" text-anchor="middle" font-size="9.5" font-weight="800" fill="#52c48c" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">L-STICK</text>
+  <text x="107" y="311" font-size="11.2" font-weight="700" fill="#f3f4f6" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">Scroll top · Flick ←→ tabs</text>
+  <text x="38" y="332" font-size="10.5" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">Click L3 = Terminal pass-through</text>
+  <path d="M 318 414 L 374 414" stroke="#5b6780" stroke-width="1.4" stroke-dasharray="3 3" fill="none"/>
+  <circle cx="374" cy="414" r="3.5" fill="#52c48c"/>
+  <rect x="26" y="387" width="292" height="54" rx="10" fill="#161b22" stroke="#2a313e" stroke-width="1.2"/>
+  <rect x="36" y="396" width="50" height="19" rx="5" fill="#132c20" stroke="#2a6e4c" stroke-width="0.9"/>
+  <text x="61.0" y="409" text-anchor="middle" font-size="9.5" font-weight="800" fill="#52c48c" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">D-PAD</text>
+  <text x="94" y="409" font-size="11.2" font-weight="700" fill="#f3f4f6" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">Move bottom focus ring</text>
+  <text x="38" y="430" font-size="10.5" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">←→ switches tabs inside lists</text>
+  <path d="M 318 496 L 454 488" stroke="#5b6780" stroke-width="1.4" stroke-dasharray="3 3" fill="none"/>
+  <circle cx="454" cy="488" r="3.5" fill="#52c48c"/>
+  <rect x="26" y="469" width="292" height="54" rx="10" fill="#161b22" stroke="#2a313e" stroke-width="1.2"/>
+  <rect x="36" y="478" width="56" height="19" rx="5" fill="#132c20" stroke="#2a6e4c" stroke-width="0.9"/>
+  <text x="64.0" y="491" text-anchor="middle" font-size="9.5" font-weight="800" fill="#52c48c" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">SELECT</text>
+  <text x="100" y="491" font-size="11.2" font-weight="700" fill="#f3f4f6" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">Previous top tab</text>
+  <text x="38" y="512" font-size="10.5" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">Instant flip between 2 tabs</text>
+  
+  <path d="M 882 160 L 860 160 L 754 242 L 754 284" stroke="#5b6780" stroke-width="1.4" stroke-dasharray="3 3" fill="none"/>
+  <circle cx="754" cy="284" r="3.5" fill="#15803d"/>
+  <rect x="882" y="133" width="292" height="54" rx="10" fill="#161b22" stroke="#2a313e" stroke-width="1.2"/>
+  <rect x="892" y="142" width="28" height="19" rx="5" fill="#15803d" stroke="#15803d" stroke-width="0.9"/>
+  <text x="906.0" y="155" text-anchor="middle" font-size="9.5" font-weight="800" fill="#ffffff" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">Y</text>
+  <text x="928" y="155" font-size="11.2" font-weight="700" fill="#f3f4f6" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">Tap: focus · Hold: speak</text>
+  <text x="894" y="176" font-size="10.5" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">Streams to composer, no auto-send</text>
+  <path d="M 882 232 L 854 232 L 802 258" stroke="#5b6780" stroke-width="1.4" stroke-dasharray="3 3" fill="none"/>
+  <circle cx="802" cy="258" r="3.5" fill="#2563eb"/>
+  <rect x="882" y="205" width="292" height="54" rx="10" fill="#161b22" stroke="#2a313e" stroke-width="1.2"/>
+  <rect x="892" y="214" width="28" height="19" rx="5" fill="#2563eb" stroke="#2563eb" stroke-width="0.9"/>
+  <text x="906.0" y="227" text-anchor="middle" font-size="9.5" font-weight="800" fill="#ffffff" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">X</text>
+  <text x="928" y="227" font-size="11.2" font-weight="700" fill="#f3f4f6" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">Send to top screen</text>
+  <text x="894" y="248" font-size="10.5" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">Promotes focused row or chat</text>
+  <path d="M 882 304 L 840 302" stroke="#5b6780" stroke-width="1.4" stroke-dasharray="3 3" fill="none"/>
+  <circle cx="840" cy="302" r="3.5" fill="#dc2626"/>
+  <rect x="882" y="277" width="292" height="54" rx="10" fill="#161b22" stroke="#2a313e" stroke-width="1.2"/>
+  <rect x="892" y="286" width="28" height="19" rx="5" fill="#dc2626" stroke="#dc2626" stroke-width="0.9"/>
+  <text x="906.0" y="299" text-anchor="middle" font-size="9.5" font-weight="800" fill="#ffffff" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">A</text>
+  <text x="928" y="299" font-size="11.2" font-weight="700" fill="#f3f4f6" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">Activate / Allow</text>
+  <text x="894" y="320" font-size="10.5" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">Long-press opens row ⋮ menu</text>
+  <path d="M 882 376 L 854 376 L 802 346" stroke="#5b6780" stroke-width="1.4" stroke-dasharray="3 3" fill="none"/>
+  <circle cx="802" cy="346" r="3.5" fill="#ca8a04"/>
+  <rect x="882" y="349" width="292" height="54" rx="10" fill="#161b22" stroke="#2a313e" stroke-width="1.2"/>
+  <rect x="892" y="358" width="28" height="19" rx="5" fill="#ca8a04" stroke="#ca8a04" stroke-width="0.9"/>
+  <text x="906.0" y="371" text-anchor="middle" font-size="9.5" font-weight="800" fill="#ffffff" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">B</text>
+  <text x="928" y="371" font-size="11.2" font-weight="700" fill="#f3f4f6" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">Layered Back / Deny</text>
+  <text x="894" y="392" font-size="10.5" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">Never exits the app</text>
+  <path d="M 882 452 L 858 452 L 824 416" stroke="#5b6780" stroke-width="1.4" stroke-dasharray="3 3" fill="none"/>
+  <circle cx="824" cy="416" r="3.5" fill="#20744A"/>
+  <rect x="882" y="425" width="292" height="54" rx="10" fill="#161b22" stroke="#2a313e" stroke-width="1.2"/>
+  <rect x="892" y="434" width="63" height="19" rx="5" fill="#132c20" stroke="#2a6e4c" stroke-width="0.9"/>
+  <text x="923.5" y="447" text-anchor="middle" font-size="9.5" font-weight="800" fill="#52c48c" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">R-STICK</text>
+  <text x="963" y="447" font-size="11.2" font-weight="700" fill="#f3f4f6" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">Scroll bottom · Flick ←→ tabs</text>
+  <text x="894" y="468" font-size="10.5" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">Click R3 = Jump to Input tab</text>
+  <path d="M 882 528 L 848 528 L 746 492" stroke="#5b6780" stroke-width="1.4" stroke-dasharray="3 3" fill="none"/>
+  <circle cx="746" cy="492" r="3.5" fill="#9ca3af"/>
+  <rect x="882" y="501" width="292" height="54" rx="10" fill="#161b22" stroke="#2a313e" stroke-width="1.2"/>
+  <rect x="892" y="510" width="50" height="19" rx="5" fill="#132c20" stroke="#2a6e4c" stroke-width="0.9"/>
+  <text x="917.0" y="523" text-anchor="middle" font-size="9.5" font-weight="800" fill="#52c48c" font-family="'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace">START</text>
+  <text x="950" y="523" font-size="11.2" font-weight="700" fill="#f3f4f6" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">New agent draft</text>
+  <text x="894" y="544" font-size="10.5" fill="#9ca3af" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">Opens live mirrored draft on top</text>
+  
+  <rect x="26" y="586" width="372" height="62" rx="11" fill="#2b2318" stroke="#5c4529" stroke-width="1.1"/>
+  <text x="40" y="608" font-size="10.5" font-weight="800" letter-spacing="0.6" fill="#d4a46a" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">APPROVAL CARD</text>
+  <text x="40" y="631" font-size="11.2" font-weight="500" fill="#f3f4f6" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">A Allow · B Deny · L1/R1 switch pending · Hold Y still speaks</text>
+  <rect x="414" y="586" width="372" height="62" rx="11" fill="#132c20" stroke="#2a6e4c" stroke-width="1.1"/>
+  <text x="428" y="608" font-size="10.5" font-weight="800" letter-spacing="0.6" fill="#52c48c" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">TERMINAL PASS-THROUGH (L3)</text>
+  <text x="428" y="631" font-size="11.2" font-weight="500" fill="#f3f4f6" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">A Enter · B Esc · X Tab · Y Ctrl+C · D-Pad Arrows</text>
+  <rect x="802" y="586" width="372" height="62" rx="11" fill="#17253d" stroke="#3a4354" stroke-width="1.1"/>
+  <text x="816" y="608" font-size="10.5" font-weight="800" letter-spacing="0.6" fill="#60a5fa" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">CUSTOMIZABLE</text>
+  <text x="816" y="631" font-size="11.2" font-weight="500" fill="#f3f4f6" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif">Swap A/B · Rebind 11 actions in Settings → Gamepad</text>
+</svg>
