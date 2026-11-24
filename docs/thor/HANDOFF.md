@@ -32,10 +32,11 @@
 ### 已知问题（未修或未确认）
 
 - 待复测：下屏后台挂起（HOME、合盖、灭屏）后审批接管 host 被卸载、回来不恢复原标签。原因 `bottom-composer.tsx` 的 `if (!active) return null` 已在 P2-17（`6dcb72816`）删掉，之后没有真机复测。
+- 运行时 `src/utils/web-focus.ts` 的 `focusWithRetries` 没有取消句柄，卸载后最多再重试 1.5 秒（P2-54 审查发现，只在测试里造成过问题）。
 - 冷启动后第一次聚焦输入框不弹键盘（IME 停在 display 0）；B 关对话页偶尔撕裂一帧。
 - 经 relay 连接失败（原版包也一样），需要和用户一起查 daemon 的 relay 状态。
 - 审批卡（工具权限）真机未验证：codex 不发审批请求。
-- adb 投递 `paseo://pair#offer=…` 第一次会落到 "Unmatched Route" 页（P2-53 在修）。
+- adb 投递 `paseo://pair#offer=…` 第一次会落到 "Unmatched Route" 页（P2-53 已合，待真机验证）。
 - `src/dual-screen/composer` 整目录跑时 `approval-assembly.test.tsx` 在 Linux 上留下 `requestAnimationFrame is not defined` 未处理错误（用例都过）。
 
 ## 4. 之后
