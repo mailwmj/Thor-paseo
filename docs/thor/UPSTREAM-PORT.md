@@ -54,8 +54,7 @@ worktree 里先 `npm ci`，再 `npm run build:server-deps` 和 `npm run build:ap
 
 ## 6. 已知的环境性问题（不算失败）
 
-- `src/utils/time.test.ts`、`src/changelog/internal/parse-changelog.test.ts`：断言写死英文月份/星期，中文 locale 的机器上必失败。
-- `src/utils/assistant-markdown-image-source.test.ts`、`src/components/markdown/image-source.test.ts`：Windows 下临时目录路径（`\\C:\…`、非 ASCII 目录名）导致读取失败。
+- unit 项目已固定 `en-US`、`UTC`、单屏开关（`packages/app/test-stubs/unit-env-isolation.ts`，P2-57），Windows 路径测试已修（P2-56）；在中文 Windows 上全量通过（11-24）。移植来的新测试若又依赖系统语言或时区，先看是不是绕过了这层隔离。
 - `*.browser.test.tsx`：需要 Playwright 的 Chromium，本机未安装。
 - `src/dual-screen` 里个别 30s 超时的用例在机器负载高时会挂，单独重跑一般通过；连续两次失败才当回归。
 
