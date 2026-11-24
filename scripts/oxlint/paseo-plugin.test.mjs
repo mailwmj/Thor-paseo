@@ -259,6 +259,217 @@ test("React Native conditional spreads, predicates and mutable aliases remain al
   assert.equal(result.failed, false, result.output);
 });
 
+// THOR(P2-52): catch unistyles StyleSheet defaults in function parameters when spread.
+for (const [name, source] of [
+  [
+    "arrow parameter destructured default",
+    `${unistylesImport}\nexport const C = ({ style = StyleSheet.absoluteFill }: { style?: object }) => ({ ...style });`,
+  ],
+  [
+    "function declaration parameter destructured default",
+    'import { StyleSheet as styles } from "react-native-unistyles";\n' +
+      "export function C({ style = styles.box }: { style?: object }) { return { ...style }; }",
+  ],
+  [
+    "function expression parameter destructured default array spread",
+    `${unistylesImport}\nexport const C = function ({ style = StyleSheet.absoluteFill }: { style?: unknown[] }) { return [...style]; };`,
+  ],
+  [
+    "nested parameter destructured default",
+    `${unistylesImport}\nexport const C = ({ a: { s = StyleSheet.absoluteFill } }: { a: { s?: object } }) => ({ ...s });`,
+  ],
+  [
+    "direct parameter default",
+    `${unistylesImport}\nexport const C = (s: object = StyleSheet.absoluteFill) => ({ ...s });`,
+  ],
+  [
+    "parameter destructured default with outer empty default",
+    `${unistylesImport}\nexport const C = ({ style = StyleSheet.absoluteFill }: { style?: object } = {}) => ({ ...style });`,
+  ],
+  [
+    "array parameter destructured default",
+    `${unistylesImport}\nexport const C = ([style = StyleSheet.absoluteFill]: [object?]) => ({ ...style });`,
+  ],
+  [
+    "parameter default referencing StyleSheet directly",
+    `${unistylesImport}\nexport const C = ({ S = StyleSheet }: { S?: typeof StyleSheet } = {}) => ({ ...S.absoluteFill });`,
+  ],
+  [
+    "function declaration parameter default ignores body shadowing",
+    `${unistylesImport}\n` +
+      "export function C({ style = StyleSheet.absoluteFill } = {}) {\n" +
+      "  const StyleSheet = { absoluteFill: {} };\n" +
+      "  return { ...style };\n" +
+      "}",
+  ],
+  [
+    "arrow parameter default ignores body shadowing",
+    `${unistylesImport}\n` +
+      "export const C = ({ style = StyleSheet.absoluteFill } = {}) => {\n" +
+      "  const StyleSheet = { absoluteFill: {} };\n" +
+      "  return { ...style };\n" +
+      "};",
+  ],
+  [
+    "function expression parameter default ignores body shadowing",
+    `${unistylesImport}\n` +
+      "export const C = function ({ style = StyleSheet.absoluteFill } = {}) {\n" +
+      "  const StyleSheet = { absoluteFill: {} };\n" +
+      "  return { ...style };\n" +
+      "};",
+  ],
+  [
+    "direct parameter default ignores body shadowing",
+    `${unistylesImport}\n` +
+      "export const C = (s = StyleSheet.absoluteFill) => {\n" +
+      "  const StyleSheet = { absoluteFill: {} };\n" +
+      "  return { ...s };\n" +
+      "};",
+  ],
+  [
+    "chained parameter default ignores body shadowing",
+    `${unistylesImport}\n` +
+      "export const C = (first = StyleSheet.absoluteFill, second = first) => {\n" +
+      "  const StyleSheet = { absoluteFill: {} };\n" +
+      "  return { ...second };\n" +
+      "};",
+  ],
+]) {
+  test(`unistyles spread rejects ${name}`, () => {
+    const result = lint(source, unistylesRule, undefined, "probe.ts");
+    assert.equal(result.failed, true, result.output);
+    assert.match(result.output, unistylesDiagnostic);
+  });
+}
+
+for (const [name, source] of [
+  [
+    "parameter default plain object is allowed",
+    `${unistylesImport}\n` +
+      "export const A = ({ style = {} }: { style?: object } = {}) => ({ ...style });\n" +
+      "export function B(style: object = {}) { return { ...style }; }\n",
+  ],
+  [
+    "parameter default from non-unistyles member is allowed",
+    'import { StyleSheet as NativeStyles } from "react-native";\n' +
+      `${unistylesImport}\n` +
+      "export const A = (props: { x: object }, { style = props.x }: { style?: object } = {}) => ({ ...style });\n" +
+      "export function B({ style = NativeStyles.absoluteFill }: { style?: object } = {}) { return { ...style }; }\n",
+  ],
+  [
+    "parameter unistyles default passed without spreading is allowed",
+    `${unistylesImport}\n` +
+      "export const A = ({ style = StyleSheet.absoluteFill }: { style?: object } = {}) => [style];\n" +
+      "export function B(style: object = StyleSheet.absoluteFill) { return { style }; }\n",
+  ],
+  [
+    "shadowed parameter default hides outer unistyles binding",
+    `${unistylesImport}\n` +
+      "const style = StyleSheet.absoluteFill;\n" +
+      "export function C({ style = {} }: { style?: object } = {}) { return { ...style }; }\n",
+  ],
+  [
+    "parameter default is not shadowed by function body binding",
+    `${unistylesImport}\n` +
+      "const props = { x: {} };\n" +
+      "export function C({ style = props.x } = {}) {\n" +
+      "  const props = StyleSheet;\n" +
+      "  return { ...style };\n" +
+      "}\n",
+  ],
+  [
+    "nested function parameter default sees outer body shadowing",
+    `${unistylesImport}\n` +
+      "export function outer() {\n" +
+      "  const StyleSheet = { absoluteFill: {} };\n" +
+      "  return function inner({ style = StyleSheet.absoluteFill } = {}) {\n" +
+      "    return { ...style };\n" +
+      "  };\n" +
+      "}\n",
+  ],
+]) {
+  test(`unistyles spread allows: ${name}`, () => {
+    const result = lint(source, unistylesRule, undefined, "probe.ts");
+    assert.equal(result.failed, false, result.output);
+  });
+}
+
+// THOR(P2-52): memoizing unistylesValue keeps repeated default lookups consistent and cycle-safe.
+test("memoized default lookups stay consistent across repeated references and deep chains", () => {
+  const filename = "packages/app/src/probe.ts";
+  const sharedDefault =
+    `${unistylesImport}\n` +
+    "export function C({ first = StyleSheet.absoluteFill, second = first, third = first }: Record<string, object> = {}) {\n" +
+    "  return [\n" +
+    "    { ...first },\n" +
+    "    { ...second },\n" +
+    "    { ...third },\n" +
+    "  ];\n" +
+    "}\n";
+  const allAllowed = lint(
+    sharedDefault,
+    unistylesRule,
+    { allow: { "src/probe.ts": ["absoluteFill", "absoluteFill", "absoluteFill"] } },
+    filename,
+  );
+  assert.equal(allAllowed.failed, false, allAllowed.output);
+
+  const thirdReported = lint(
+    sharedDefault,
+    unistylesRule,
+    { allow: { "src/probe.ts": ["absoluteFill", "absoluteFill"] } },
+    filename,
+  );
+  assert.equal(thirdReported.failed, true, thirdReported.output);
+  assert.match(thirdReported.output, unistylesDiagnostic);
+  assert.match(thirdReported.output, /packages\/app\/src\/probe\.ts:6:7\]/);
+  assert.match(thirdReported.output, /Found 0 warnings and 1 error\./);
+
+  const chainProps = ["a0 = StyleSheet.absoluteFill"];
+  for (let i = 1; i <= 24; i += 1) chainProps.push(`a${i} = a${i - 1}`);
+  const deepChain = lint(
+    `${unistylesImport}\nexport const C = ({ ${chainProps.join(", ")} }: Record<string, object> = {}) => ({ ...a24 });\n`,
+    unistylesRule,
+    undefined,
+    "probe.ts",
+  );
+  assert.equal(deepChain.failed, true, deepChain.output);
+  assert.match(deepChain.output, unistylesDiagnostic);
+
+  const repeatedSafeDefault = lint(
+    `${unistylesImport}\nexport const C = ({ a = {}, b = a, c = b }: Record<string, object> = {}) => [{ ...a }, { ...b }, { ...c }];\n`,
+    unistylesRule,
+    undefined,
+    "probe.ts",
+  );
+  assert.equal(repeatedSafeDefault.failed, false, repeatedSafeDefault.output);
+});
+
+test("cyclic defaults terminate and do not poison memoized unistyles lookups", () => {
+  const selfCycle = lint(
+    `${unistylesImport}\nexport const C = ({ a = a }: Record<string, object> = {}) => ({ ...a });\n`,
+    unistylesRule,
+    undefined,
+    "probe.ts",
+  );
+  assert.equal(selfCycle.failed, false, selfCycle.output);
+
+  const mutualCycleWithFallback = lint(
+    `${unistylesImport}\n` +
+      "const { a = b || StyleSheet.absoluteFill, b = a } = {};\n" +
+      "export const first = { ...a };\n" +
+      "export const second = { ...b };\n",
+    unistylesRule,
+    undefined,
+    "probe.ts",
+  );
+  assert.equal(mutualCycleWithFallback.failed, true, mutualCycleWithFallback.output);
+  const matches = mutualCycleWithFallback.output.match(
+    /Nitro StyleSheet constants are undefined at runtime/g,
+  );
+  assert.equal(matches?.length, 2, mutualCycleWithFallback.output);
+});
+
 test("each unistyles exception is consumed once and must be removed when unused", () => {
   const filename = "packages/app/src/probe.ts";
   const options = { allow: { "src/probe.ts": ["absoluteFill"] } };

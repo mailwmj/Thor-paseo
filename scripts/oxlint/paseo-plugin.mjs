@@ -74,26 +74,41 @@ function isUnistylesMember(origin) {
 }
 
 // THOR(P2-50): a binding can get its unistyles value from a property or a default.
-function unistylesDestructuredBinding(pattern, name, origin, sourceCode, seen) {
+function unistylesDestructuredBinding(pattern, name, origin, sourceCode, seen, memo) {
   switch (pattern?.type) {
     case "Identifier":
       return pattern.name === name ? origin : undefined;
     case "AssignmentPattern": {
       if (origin !== undefined) {
-        const binding = unistylesDestructuredBinding(pattern.left, name, origin, sourceCode, seen);
+        const binding = unistylesDestructuredBinding(
+          pattern.left,
+          name,
+          origin,
+          sourceCode,
+          seen,
+          memo,
+        );
         if (binding !== undefined) return binding;
       }
       return unistylesDestructuredBinding(
         pattern.left,
         name,
-        unistylesValue(pattern.right, sourceCode, seen),
+        unistylesValue(pattern.right, sourceCode, seen, memo),
         sourceCode,
         seen,
+        memo,
       );
     }
     case "ArrayPattern":
       for (const element of pattern.elements) {
-        const binding = unistylesDestructuredBinding(element, name, undefined, sourceCode, seen);
+        const binding = unistylesDestructuredBinding(
+          element,
+          name,
+          undefined,
+          sourceCode,
+          seen,
+          memo,
+        );
         if (binding !== undefined) return binding;
       }
       return;
@@ -110,6 +125,7 @@ function unistylesDestructuredBinding(pattern, name, origin, sourceCode, seen) {
           member,
           sourceCode,
           seen,
+          memo,
         );
         if (binding !== undefined) return binding;
       }
@@ -131,45 +147,68 @@ function unistylesImportedBinding(definition) {
   }
 }
 
-function unistylesBinding(node, sourceCode, seen) {
+// THOR(P2-52): find the parameter pattern declaring a function parameter binding.
+function parameterPattern(definition) {
+  let pattern = definition.name;
+  while (pattern?.parent && pattern.parent !== definition.node) {
+    pattern = pattern.parent;
+  }
+  if (pattern?.parent !== definition.node) return;
+  return pattern.type === "TSParameterProperty" ? pattern.parameter : pattern;
+}
+
+function unistylesBinding(node, sourceCode, seen, memo) {
   const definition = findDefinition(node, sourceCode);
-  if (!definition || seen.has(definition.name)) return;
+  if (!definition) return;
+  if (seen.has(definition.name)) {
+    if (memo) memo.cycleHits += 1;
+    return;
+  }
   if (definition.type === "ImportBinding") return unistylesImportedBinding(definition);
-  if (definition.type !== "Variable" || definition.parent.kind !== "const") return;
+  // THOR(P2-52): follow function parameter defaults alongside const declarations.
+  const isConst = definition.type === "Variable" && definition.parent.kind === "const";
+  const isParam = definition.type === "Parameter";
+  if (!isConst && !isParam) return;
+  const pattern = isParam ? parameterPattern(definition) : definition.node.id;
+  if (!pattern) return;
   seen.add(definition.name);
-  const origin = unistylesValue(definition.node.init, sourceCode, seen);
-  const binding = unistylesDestructuredBinding(
-    definition.node.id,
-    node.name,
-    origin,
-    sourceCode,
-    seen,
-  );
+  const origin = isConst ? unistylesValue(definition.node.init, sourceCode, seen, memo) : undefined;
+  const binding = unistylesDestructuredBinding(pattern, node.name, origin, sourceCode, seen, memo);
   seen.delete(definition.name);
   return binding;
 }
 
 // THOR(P2-50): either branch can supply a StyleSheet member to the spread.
-function unistylesBranchMember(left, right, sourceCode, seen) {
+function unistylesBranchMember(left, right, sourceCode, seen, memo) {
   if (
-    isUnistylesMember(unistylesValue(left, sourceCode, seen)) ||
-    isUnistylesMember(unistylesValue(right, sourceCode, seen))
+    isUnistylesMember(unistylesValue(left, sourceCode, seen, memo)) ||
+    isUnistylesMember(unistylesValue(right, sourceCode, seen, memo))
   ) {
     return UNSPECIFIED_STYLE_MEMBER;
   }
 }
 
 // Resolve only immutable aliases and expressions that preserve a StyleSheet member.
-function unistylesValue(node, sourceCode, seen) {
-  if (STYLE_EXPRESSION_WRAPPERS.has(node?.type)) {
-    return unistylesValue(node.expression, sourceCode, seen);
+function unistylesValue(node, sourceCode, seen, memo) {
+  if (!node) return;
+  // THOR(P2-52): reuse per-file WeakMap results unless a cycle cut evaluation short.
+  if (memo?.cache.has(node)) return memo.cache.get(node);
+  const hitsBefore = memo?.cycleHits ?? 0;
+  const value = resolveUnistylesValue(node, sourceCode, seen, memo);
+  if (memo && memo.cycleHits === hitsBefore) memo.cache.set(node, value);
+  return value;
+}
+
+function resolveUnistylesValue(node, sourceCode, seen, memo) {
+  if (STYLE_EXPRESSION_WRAPPERS.has(node.type)) {
+    return unistylesValue(node.expression, sourceCode, seen, memo);
   }
-  switch (node?.type) {
+  switch (node.type) {
     case "Identifier":
-      return unistylesBinding(node, sourceCode, seen);
+      return unistylesBinding(node, sourceCode, seen, memo);
     case "MemberExpression":
       return unistylesProperty(
-        unistylesValue(node.object, sourceCode, seen),
+        unistylesValue(node.object, sourceCode, seen, memo),
         staticPropertyName(node.property, node.computed),
       );
     case "LogicalExpression":
@@ -179,9 +218,10 @@ function unistylesValue(node, sourceCode, seen) {
         node.right,
         sourceCode,
         seen,
+        memo,
       );
     case "ConditionalExpression":
-      return unistylesBranchMember(node.consequent, node.alternate, sourceCode, seen);
+      return unistylesBranchMember(node.consequent, node.alternate, sourceCode, seen, memo);
     case "AwaitExpression":
       if (
         node.argument.type === "ImportExpression" &&
@@ -224,8 +264,10 @@ const noUnistylesStyleSpread = {
     const filename = context.filename.replaceAll("\\", "/");
     const relativeFile = filename.split("/packages/app/")[1] ?? filename;
     const unused = [...(context.options[0]?.allow?.[relativeFile] ?? [])];
+    // THOR(P2-52): memoize unistylesValue per AST node for the lifetime of this file run.
+    const memo = { cache: new WeakMap(), cycleHits: 0 };
     function check(node) {
-      const member = unistylesValue(node.argument, context.sourceCode, new Set());
+      const member = unistylesValue(node.argument, context.sourceCode, new Set(), memo);
       if (!isUnistylesMember(member)) return;
       const allowance = unused.indexOf(member);
       if (allowance !== -1) {
@@ -255,9 +297,18 @@ function propertyName(node) {
   return node.type === "Identifier" ? node.name : node.value;
 }
 
+// THOR(P2-52): parameter initializers cannot see bindings declared in the function body.
 function findDefinition(node, sourceCode) {
   for (let scope = sourceCode.getScope(node); scope; scope = scope.upper) {
-    const definition = scope.set.get(node.name)?.defs.find((entry) => entry.isVariableDefinition);
+    const inParams =
+      scope.type === "function" &&
+      scope.block.body?.range &&
+      node.range?.[0] < scope.block.body.range[0];
+    const definition = scope.set
+      .get(node.name)
+      ?.defs.find(
+        (entry) => entry.isVariableDefinition && (!inParams || entry.type === "Parameter"),
+      );
     if (definition) return definition;
   }
 }

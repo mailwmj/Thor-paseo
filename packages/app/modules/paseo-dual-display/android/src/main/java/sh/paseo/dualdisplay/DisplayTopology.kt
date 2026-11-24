@@ -58,6 +58,8 @@ internal fun displayState(state: Int): String = when (state) {
 internal fun bottomDisplay(displays: List<DisplayInfo>): DisplayInfo? =
   displays.firstOrNull { it.role == ROLE_BOTTOM && it.state == "on" }
 
+// THOR(vendor-dual-screen-mode): closing the bottom screen leaves Display.State ON, so we rely on
+// this vendor setting (PLAN 2026-11-08 P2-02).
 /**
  * Thor's own value for "the bottom panel is switched off", from `Settings.System`.
  *
