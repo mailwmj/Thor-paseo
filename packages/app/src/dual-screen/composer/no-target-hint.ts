@@ -13,6 +13,10 @@ export function subscribeBottomNoTargetHint(listener: () => void): () => void {
   };
 }
 
+export function countBottomNoTargetHintSubscribers(): number {
+  return listeners.size;
+}
+
 export function notifyBottomNoTargetHint(): void {
   for (const listener of listeners) listener();
 }

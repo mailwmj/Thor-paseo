@@ -280,6 +280,13 @@ function triggerFocusInputKey(
   return intent;
 }
 
+function hintLogLines(calls: unknown[][]): string[] {
+  return calls
+    .map(([message]) => message)
+    .filter((message): message is string => typeof message === "string")
+    .filter((message) => message.startsWith("PaseoDual: no-target hint "));
+}
+
 describe("bottom composer no-target focus-input hint (P2-60)", () => {
   let node: HTMLDivElement | null = null;
   let root: Root | null = null;
@@ -330,6 +337,7 @@ describe("bottom composer no-target focus-input hint (P2-60)", () => {
 
   it("shakes the disabled composer on focus-input when there is no target, without changing focus or navigation", async () => {
     vi.useFakeTimers();
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
     const container = await mountBottomHost();
 
     const noTarget = container.querySelector<HTMLElement>(
@@ -359,6 +367,11 @@ describe("bottom composer no-target focus-input hint (P2-60)", () => {
 
     expect(noTarget?.getAttribute("data-shaking")).toBe("true");
     expect(sequenceSpy).toHaveBeenCalledTimes(1);
+    expect(hintLogLines(logSpy.mock.calls)).toEqual([
+      "PaseoDual: no-target hint state enabled=true confirmedNoTarget=true pageHidesDock=false hasSelection=false ready=false reduceMotion=false",
+      "PaseoDual: no-target hint emit subscribers=1",
+      "PaseoDual: no-target hint received enabled=true confirmedNoTarget=true pageHidesDock=false hasSelection=false ready=false reduceMotion=false played=true",
+    ]);
     expect(document.activeElement).toBe(anchor);
     expect(thorFocus.getSnapshot()).toEqual(focusBefore);
     expect(container.textContent).toBe(textBefore);
@@ -374,7 +387,7 @@ describe("bottom composer no-target focus-input hint (P2-60)", () => {
     });
     expect(noTarget?.getAttribute("data-shaking")).toBe("false");
 
-    // Any key rebound to focus-input triggers the same inline shake.
+    // Any key rebound to focus-input triggers the same inline shake without re-logging unchanged state.
     const rebound = assignPadAction(DEFAULT_PAD_BINDINGS, "focus-input", "l1");
     expect(rebound.ok).toBe(true);
     if (!rebound.ok) throw new Error("expected rebound bindings");
@@ -385,6 +398,13 @@ describe("bottom composer no-target focus-input hint (P2-60)", () => {
     });
     expect(noTarget?.getAttribute("data-shaking")).toBe("true");
     expect(sequenceSpy).toHaveBeenCalledTimes(2);
+    expect(hintLogLines(logSpy.mock.calls)).toEqual([
+      "PaseoDual: no-target hint state enabled=true confirmedNoTarget=true pageHidesDock=false hasSelection=false ready=false reduceMotion=false",
+      "PaseoDual: no-target hint emit subscribers=1",
+      "PaseoDual: no-target hint received enabled=true confirmedNoTarget=true pageHidesDock=false hasSelection=false ready=false reduceMotion=false played=true",
+      "PaseoDual: no-target hint emit subscribers=1",
+      "PaseoDual: no-target hint received enabled=true confirmedNoTarget=true pageHidesDock=false hasSelection=false ready=false reduceMotion=false played=true",
+    ]);
 
     act(() => {
       vi.advanceTimersByTime(320);
@@ -427,6 +447,7 @@ describe("bottom composer no-target focus-input hint (P2-60)", () => {
 
   it("does not start the shake animation when reduceMotion is enabled", async () => {
     vi.useFakeTimers();
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
     motionState.reduced = true;
     const container = await mountBottomHost();
 
@@ -446,6 +467,10 @@ describe("bottom composer no-target focus-input hint (P2-60)", () => {
     expect(sequenceSpy).not.toHaveBeenCalled();
     expect(timingSpy).not.toHaveBeenCalled();
     expect(noTarget?.getAttribute("data-shaking")).toBe("false");
+    expect(hintLogLines(logSpy.mock.calls)).toEqual([
+      "PaseoDual: no-target hint state enabled=true confirmedNoTarget=true pageHidesDock=false hasSelection=false ready=false reduceMotion=true",
+      "PaseoDual: no-target hint emit subscribers=0",
+    ]);
   });
 
   it("does not replay a stale shake when the disabled composer remounts after a target closes", async () => {
@@ -535,6 +560,7 @@ describe("bottom composer no-target focus-input hint (P2-60)", () => {
 
   it("does not shake on focus-input while the upper workspace route is not ready", async () => {
     vi.useFakeTimers();
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
     // Upper WorkspaceScreen published selection with ready: false during switch / hydration.
     releaseVisible = visibleWorkspaceStore.publish({
       selection: { serverId: SERVER_ID, workspaceId: WORKSPACE_ID },
@@ -551,6 +577,10 @@ describe("bottom composer no-target focus-input hint (P2-60)", () => {
 
     expect(sequenceSpy).not.toHaveBeenCalled();
     expect(container.querySelector('[data-shaking="true"]')).toBeNull();
+    expect(hintLogLines(logSpy.mock.calls)).toEqual([
+      "PaseoDual: no-target hint state enabled=false confirmedNoTarget=false pageHidesDock=false hasSelection=true ready=false reduceMotion=false",
+      "PaseoDual: no-target hint emit subscribers=0",
+    ]);
 
     // Once the route finishes hydrating with genuinely no tabs, focus-input shakes as expected.
     await act(async () => {
@@ -566,6 +596,13 @@ describe("bottom composer no-target focus-input hint (P2-60)", () => {
 
     expect(sequenceSpy).toHaveBeenCalledTimes(1);
     expect(container.querySelector('[data-shaking="true"]')).not.toBeNull();
+    expect(hintLogLines(logSpy.mock.calls)).toEqual([
+      "PaseoDual: no-target hint state enabled=false confirmedNoTarget=false pageHidesDock=false hasSelection=true ready=false reduceMotion=false",
+      "PaseoDual: no-target hint emit subscribers=0",
+      "PaseoDual: no-target hint state enabled=true confirmedNoTarget=true pageHidesDock=false hasSelection=true ready=true reduceMotion=false",
+      "PaseoDual: no-target hint emit subscribers=1",
+      "PaseoDual: no-target hint received enabled=true confirmedNoTarget=true pageHidesDock=false hasSelection=true ready=true reduceMotion=false played=true",
+    ]);
   });
 
   it("does not shake on focus-input or focus activation for an archived agent", async () => {
