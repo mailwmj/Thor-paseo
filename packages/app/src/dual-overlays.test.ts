@@ -88,6 +88,8 @@ describe("upstream overlay imports", () => {
       const overlays = await import("@/dual-overlays");
       expect(overlays.resolveOverlayCompactLayout(true)).toBeUndefined();
       expect(overlays.confirmBottomDialog).toBeUndefined();
+      // THOR(bottom-new-workspace): no lower workspace setup entry on a single screen.
+      expect(overlays.openBottomWorkspaceFromProject).toBeUndefined();
       // THOR(ux-v2) U-03: no workspace identity slot on a single screen.
       expect(overlays.ThorTopWorkspaceIdentity).toBeNull();
       // THOR(ux-v2) U-04: nothing to mirror on a single screen — the publish is a no-op and the
@@ -180,6 +182,8 @@ describe("upstream overlay imports", () => {
       if (specifier.includes("console/browser-history")) return "mock-browser-history";
       // THOR(speech): the lower screen's mic (card P2-16).
       if (specifier.includes("speech/use-system-speech")) return "mock-use-system-speech";
+      // THOR(bottom-new-workspace): the lower workspace setup entry opened from a project row.
+      if (specifier.includes("console/open-new-workspace")) return "mock-open-new-workspace";
       return origResolve(...args);
     };
 
@@ -303,6 +307,13 @@ describe("upstream overlay imports", () => {
       loaded: true,
     };
 
+    const openBottomWorkspaceFromProject = vi.fn();
+    cache["mock-open-new-workspace"] = {
+      id: "mock-open-new-workspace",
+      exports: { openBottomWorkspaceFromProject },
+      loaded: true,
+    };
+
     try {
       const overlays = await import("@/dual-overlays");
       expect(overlays.resolveOverlayCompactLayout(true)).toBe(true);
@@ -322,6 +333,8 @@ describe("upstream overlay imports", () => {
       // THOR(speech): the lower screen's mic reaches the system recognizer through the same bridge.
       expect(overlays.useSystemSpeech).toBe(useSystemSpeech);
       expect(overlays.resolveMicRecording).toBe(resolveMicRecording);
+      // THOR(bottom-new-workspace): the lower workspace setup entry reaches the console through the same bridge.
+      expect(overlays.openBottomWorkspaceFromProject).toBe(openBottomWorkspaceFromProject);
       const selection = { providerLabel: "p", modelLabel: null, thinkingLabel: null };
       overlays.publishDraftMirrorSelection("draft:host:draft_1", selection);
       expect(publishDraftMirrorSelection).toHaveBeenCalledWith("draft:host:draft_1", selection);
@@ -353,6 +366,7 @@ describe("upstream overlay imports", () => {
       delete cache["mock-tab-rail-reveal"];
       delete cache["mock-browser-history"];
       delete cache["mock-use-system-speech"];
+      delete cache["mock-open-new-workspace"];
       vi.resetModules();
     }
   });
