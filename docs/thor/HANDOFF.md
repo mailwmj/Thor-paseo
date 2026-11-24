@@ -27,12 +27,14 @@
 | ----- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | P2-19 | 家里会话 `04bda2e0`（DeepSeek flash）                          | 暂停（11-24 用户）。重开时：让 `04bda2e0` 重开 logcat、冷启动、回 READY，再请用户照 [specs/P2-19-acceptance.md](specs/P2-19-acceptance.md) 按键。该会话在 App 里不可见（所属工作区已失效）                                         |
 | P2-55 | 本机 agy Neon `1358579c`，`.thor-tmp/p2-55-dual-overlays-test` | 等完成通知 → Sol 审 → 合并                                                                                                                                                                                                         |
+| P2-56 | 家里 `04bda2e0`                                                | 实跑 `build-release.ps1`：成功路径 + 测试失败路径；只编不装；0.4.1 原件先备份为 `artifacts/paseo-thor-0.4.1-6b70cd192.apk`，跑完还原                                                                                               |
 | P2-38 | `p2-38-voice-responsiveness` `bd9a05aaa`，agy（`f2628a42`）    | 漏识别修复上真机后完全不出字。分支上加了诊断开关 `debug.paseo.ling.dump` / `.gain` / `.legacyseg` 和 `rawChars/parsedChars` 日志，等用户开机做 A/B。卡：[specs/P2-38-voice-responsiveness.md](specs/P2-38-voice-responsiveness.md) |
 
 ### 已知问题（未修或未确认）
 
 - 待复测：下屏后台挂起（HOME、合盖、灭屏）后审批接管 host 被卸载、回来不恢复原标签。原因 `bottom-composer.tsx` 的 `if (!active) return null` 已在 P2-17（`6dcb72816`）删掉，之后没有真机复测。
 - 运行时 `src/utils/web-focus.ts` 的 `focusWithRetries` 没有取消句柄，卸载后最多再重试 1.5 秒（P2-54 审查发现；`src/composer/index.tsx` 约 1686 行丢弃了它返回的取消函数；只在测试里造成过问题）。
+- Codex 额度用完（11-24），审查暂用 agy Carbon（DISPATCH §3）；用户充值后换回 Sol 6.2。
 - **CI 没在跑**：仓库 GitHub Actions 自 11-15 起关闭，`ci.yml` 的 `app-tests` 没有运行记录；lefthook 的 pre-commit 只跑格式、lint、typecheck，pre-push 只跑 THOR 标记检查，都不跑 app 单测。P2-55 那个失败用例因此在 main 上挂了 9 天没人发现。用户 11-24 定：发版前跑全量（P2-56）；0.4.1 的发版前全量单测在 `6b70cd192` 上补跑，结果并入 P2-19。
 - 冷启动后第一次聚焦输入框不弹键盘（IME 停在 display 0）；B 关对话页偶尔撕裂一帧。
 - 经 relay 连接失败（原版包也一样），需要和用户一起查 daemon 的 relay 状态。
