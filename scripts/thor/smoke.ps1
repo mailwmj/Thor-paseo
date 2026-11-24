@@ -18,14 +18,27 @@ function Invoke-ThorAdb([string[]]$Arguments) {
 }
 function Assert-PngFile([string]$Path,[string]$Label) {
   $pngMagic=[byte[]]@(0x89,0x50,0x4E,0x47,0x0D,0x0A,0x1A,0x0A)
+  $pngIend=[byte[]]@(0x00,0x00,0x00,0x00,0x49,0x45,0x4E,0x44,0xAE,0x42,0x60,0x82)
   $buf=New-Object byte[] 64
+  $tail=New-Object byte[] 12
   $read=0
+  $tailRead=0
+  $len=0
   $stream=[IO.File]::OpenRead($Path)
   try {
+    $len=$stream.Length
     while ($read -lt $buf.Length) {
       $n=$stream.Read($buf,$read,$buf.Length-$read)
       if ($n -le 0) { break }
       $read+=$n
+    }
+    if ($len -ge 20) {
+      [void]$stream.Seek(-12,[IO.SeekOrigin]::End)
+      while ($tailRead -lt $tail.Length) {
+        $n=$stream.Read($tail,$tailRead,$tail.Length-$tailRead)
+        if ($n -le 0) { break }
+        $tailRead+=$n
+      }
     }
   } finally {
     $stream.Dispose()
@@ -48,6 +61,15 @@ function Assert-PngFile([string]$Path,[string]$Label) {
       $preview='<empty>'
     }
     throw "Invalid PNG screenshot for $Label (head $read bytes): $preview"
+  }
+  $hasIend=($len -ge 20) -and ($tailRead -eq $pngIend.Length)
+  if ($hasIend) {
+    for ($i=0; $i -lt $pngIend.Length; $i++) {
+      if ($tail[$i] -ne $pngIend[$i]) { $hasIend=$false; break }
+    }
+  }
+  if (!$hasIend) {
+    throw "Truncated PNG screenshot for $Label (length $len bytes, missing IEND)"
   }
 }
 function Read-LastShotHash([string]$Path) {
