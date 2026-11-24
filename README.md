@@ -17,7 +17,7 @@
 </p>
 
 <p>
-  <a href="packages/app/thor-release.json"><img src="https://img.shields.io/badge/version-v0.4.1-20744A?style=flat-square" alt="Version v0.4.1"></a>
+  <a href="packages/app/thor-release.json"><img src="https://img.shields.io/badge/version-v0.4.2-20744A?style=flat-square" alt="Version v0.4.2"></a>
   <a href="docs/thor/SPEC.md"><img src="https://img.shields.io/badge/device-AYN%20Thor%20%C2%B7%20Android%2013-1f2937?style=flat-square&logo=android&logoColor=3DDC84" alt="AYN Thor Android 13"></a>
   <a href="#dual-screen-workspace"><img src="https://img.shields.io/badge/display-Native%20Dual--Screen-20744A?style=flat-square" alt="Native Dual-Screen"></a>
   <a href="https://github.com/getpaseo/paseo"><img src="https://img.shields.io/badge/based%20on-Paseo-18181b?style=flat-square" alt="Based on Paseo"></a>
@@ -204,7 +204,7 @@ Output ARM64 APK: `artifacts\paseo-dogfood-arm64.apk` (coexists alongside upstre
 In Paseo on your computer, open **Settings → your host → Pair Device**, then scan the QR code or paste the pairing offer link inside Thor Paseo.
 
 <details>
-<summary><strong>Signed Release APK (<code>sh.paseo.thor</code>, v0.4.1)</strong></summary>
+<summary><strong>Signed Release APK (<code>sh.paseo.thor</code>, v0.4.2)</strong></summary>
 
 The standalone signed release package (`sh.paseo.thor`, URL scheme `paseo-thor`) coexists cleanly with `sh.paseo.debug` and upstream Paseo. Set your signing keystore variables outside the repo and run:
 
@@ -216,7 +216,7 @@ $env:THOR_RELEASE_KEY_PASSWORD = Read-Host "Key password"
 .\scripts\thor\build-release.ps1
 ```
 
-Outputs `artifacts\paseo-thor-0.4.1.apk` (version sourced from [`packages/app/thor-release.json`](packages/app/thor-release.json)). See [`docs/thor/BUILD.md`](docs/thor/BUILD.md) for keystore creation, SHA-256 verification, and device checklists.
+Outputs `artifacts\paseo-thor-0.4.2.apk` (version sourced from [`packages/app/thor-release.json`](packages/app/thor-release.json)). See [`docs/thor/BUILD.md`](docs/thor/BUILD.md) for keystore creation, SHA-256 verification, and device checklists.
 
 </details>
 

@@ -17,7 +17,7 @@
 </p>
 
 <p>
-  <a href="packages/app/thor-release.json"><img src="https://img.shields.io/badge/版本-v0.4.1-20744A?style=flat-square" alt="版本 v0.4.1"></a>
+  <a href="packages/app/thor-release.json"><img src="https://img.shields.io/badge/版本-v0.4.2-20744A?style=flat-square" alt="版本 v0.4.2"></a>
   <a href="docs/thor/SPEC.md"><img src="https://img.shields.io/badge/适配设备-AYN%20Thor%20%C2%B7%20Android%2013-1f2937?style=flat-square&logo=android&logoColor=3DDC84" alt="AYN Thor Android 13"></a>
   <a href="#双屏分工"><img src="https://img.shields.io/badge/形态-原生双屏协同-20744A?style=flat-square" alt="原生双屏协同"></a>
   <a href="https://github.com/getpaseo/paseo"><img src="https://img.shields.io/badge/开源底座-Paseo-18181b?style=flat-square" alt="基于 Paseo"></a>
@@ -204,7 +204,7 @@ ARM64 APK 输出至 `artifacts\paseo-dogfood-arm64.apk`（可与官方商店包�
 在电脑端 Paseo 中打开 **设置 → 你的主机 → 配对设备**，在 Thor 上扫码或粘贴配对链接即可完成连接。
 
 <details>
-<summary><strong>构建独立签名正式包（<code>sh.paseo.thor</code>，v0.4.1）</strong></summary>
+<summary><strong>构建独立签名正式包（<code>sh.paseo.thor</code>，v0.4.2）</strong></summary>
 
 正式包使用独立包名 `sh.paseo.thor` 与协议 `paseo-thor`，与开发包和上游官方包互不冲突。签名密钥保存在仓库外并设置环境变量后执行：
 
@@ -216,7 +216,7 @@ $env:THOR_RELEASE_KEY_PASSWORD = Read-Host "Key password"
 .\scripts\thor\build-release.ps1
 ```
 
-输出 `artifacts\paseo-thor-0.4.1.apk`（版本号取自 [`packages/app/thor-release.json`](packages/app/thor-release.json)）。密钥生成、SHA-256 核对与完整双屏/语音验收清单见 [`docs/thor/BUILD.md`](docs/thor/BUILD.md)。
+输出 `artifacts\paseo-thor-0.4.2.apk`（版本号取自 [`packages/app/thor-release.json`](packages/app/thor-release.json)）。密钥生成、SHA-256 核对与完整双屏/语音验收清单见 [`docs/thor/BUILD.md`](docs/thor/BUILD.md)。
 
 </details>
 

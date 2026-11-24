@@ -17,7 +17,7 @@
 </p>
 
 <p>
-  <a href="packages/app/thor-release.json"><img src="https://img.shields.io/badge/version-v0.4.1-20744A?style=flat-square" alt="Version v0.4.1"></a>
+  <a href="packages/app/thor-release.json"><img src="https://img.shields.io/badge/version-v0.4.2-20744A?style=flat-square" alt="Version v0.4.2"></a>
   <a href="docs/thor/SPEC.md"><img src="https://img.shields.io/badge/device-AYN%20Thor%20%C2%B7%20Android%2013-1f2937?style=flat-square&logo=android&logoColor=3DDC84" alt="AYN Thor Android 13"></a>
   <a href="#듀얼-스크린-설계"><img src="https://img.shields.io/badge/display-Native%20Dual--Screen-20744A?style=flat-square" alt="Native Dual-Screen"></a>
   <a href="https://github.com/getpaseo/paseo"><img src="https://img.shields.io/badge/based%20on-Paseo-18181b?style=flat-square" alt="Based on Paseo"></a>
@@ -108,7 +108,7 @@ AYN Thor의 닌텐도 배열(위 **X** · 왼쪽 **Y** · 오른쪽 **A** · 아
 .\scripts\thor\smoke.ps1 apk-sha -Apk artifacts\paseo-dogfood-arm64.apk
 ```
 
-서명된 릴리스 빌드(`sh.paseo.thor`, v0.4.1, `.\scripts\thor\build-release.ps1`)와 전체 검증 절차는 [`docs/thor/BUILD.md`](docs/thor/BUILD.md)를 참고하세요.
+서명된 릴리스 빌드(`sh.paseo.thor`, v0.4.2, `.\scripts\thor\build-release.ps1`)와 전체 검증 절차는 [`docs/thor/BUILD.md`](docs/thor/BUILD.md)를 참고하세요.
 
 ## 문서
 

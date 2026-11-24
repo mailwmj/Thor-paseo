@@ -31,15 +31,15 @@ describe("Thor release", () => {
     const app = config("thor");
     expect([app.name, app.version, app.android.package, app.android.versionCode]).toEqual([
       "Paseo Thor",
-      "0.4.1",
+      "0.4.2",
       "sh.paseo.thor",
-      401,
+      402,
     ]);
   });
   it("allows overriding the release version code", () => {
     process.env.THOR_VERSION_CODE = "902";
     const app = config("thor");
-    expect([app.version, app.android.versionCode]).toEqual(["0.4.1", 902]);
+    expect([app.version, app.android.versionCode]).toEqual(["0.4.2", 902]);
   });
   it("preserves development identity", () => {
     const development = config("development");
