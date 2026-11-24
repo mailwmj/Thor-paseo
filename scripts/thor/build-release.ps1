@@ -28,12 +28,93 @@ $expectedCode = if ([string]::IsNullOrEmpty($env:THOR_VERSION_CODE)) {
   [string][long]$env:THOR_VERSION_CODE
 }
 Set-Location $ThorRepoRoot
+Invoke-ThorStep -Name "build:app-deps" -Command "npm.cmd" -Arguments @("run", "build:app-deps")
+# Release gate: run app unit tests after building workspace deps and before Metro/prebuild/Gradle.
+$unitLogDir = Join-Path $ThorRepoRoot "thor-results\release"
+New-Item -ItemType Directory -Force -Path $unitLogDir | Out-Null
+$unitLogPath = Join-Path $unitLogDir "${expectedVersion}-unit.log"
+$unitNpx = (Get-Command "npx.cmd" -ErrorAction Stop).Source
+Write-Host "==> app unit tests"
+$savedThorDual = $env:EXPO_PUBLIC_THOR_DUAL
+$savedAppVariant = $env:APP_VARIANT
+$previousErrorPreference = $ErrorActionPreference
+$unitExitCode = 1
+try {
+  Remove-Item Env:EXPO_PUBLIC_THOR_DUAL -ErrorAction SilentlyContinue
+  Remove-Item Env:APP_VARIANT -ErrorAction SilentlyContinue
+  Push-Location -LiteralPath (Join-Path $ThorRepoRoot "packages\app")
+  try {
+    $unitWriter = [System.IO.StreamWriter]::new($unitLogPath, $false, [System.Text.UTF8Encoding]::new($false))
+    try {
+      $ErrorActionPreference = "Continue"
+      & $unitNpx "vitest" "run" "--project" "unit" 2>&1 | ForEach-Object {
+        if ($_ -is [System.Management.Automation.ErrorRecord]) {
+          $unitWriter.WriteLine($_.ToString())
+        } else {
+          $unitWriter.WriteLine([string]$_)
+        }
+      }
+      $unitExitCode = $LASTEXITCODE
+    } finally {
+      $ErrorActionPreference = $previousErrorPreference
+      $unitWriter.Dispose()
+    }
+  } finally {
+    Pop-Location
+  }
+} finally {
+  $ErrorActionPreference = $previousErrorPreference
+  if ($null -eq $savedThorDual) {
+    Remove-Item Env:EXPO_PUBLIC_THOR_DUAL -ErrorAction SilentlyContinue
+  } else {
+    $env:EXPO_PUBLIC_THOR_DUAL = $savedThorDual
+  }
+  if ($null -eq $savedAppVariant) {
+    Remove-Item Env:APP_VARIANT -ErrorAction SilentlyContinue
+  } else {
+    $env:APP_VARIANT = $savedAppVariant
+  }
+}
+$unitLines = @([System.IO.File]::ReadAllLines($unitLogPath, [System.Text.Encoding]::UTF8) | ForEach-Object {
+  [regex]::Replace($_, '\x1b\[[0-9;?]*[A-Za-z]', '')
+})
+$testFilesLine = @($unitLines | Where-Object { $_ -match '^\s*Test Files\s+' } | Select-Object -Last 1)
+$testsLine = @($unitLines | Where-Object { $_ -match '^\s*Tests\s+' } | Select-Object -Last 1)
+if (($null -eq $unitExitCode) -or ($unitExitCode -ne 0)) {
+  $failLines = @($unitLines | Where-Object { $_ -match '^\s*FAIL\s+' } | Select-Object -First 20)
+  foreach ($line in $failLines) { Write-Host $line.TrimEnd() }
+  if ($testFilesLine.Count -gt 0) { Write-Host $testFilesLine[0].Trim() }
+  if ($testsLine.Count -gt 0) { Write-Host $testsLine[0].Trim() }
+  if ($failLines.Count -eq 0 -and $testFilesLine.Count -eq 0 -and $testsLine.Count -eq 0) {
+    foreach ($line in @($unitLines | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -Last 20)) {
+      Write-Host $line.TrimEnd()
+    }
+  }
+  throw "App unit tests failed (exit code $unitExitCode). Full log: $unitLogPath"
+}
+if ($testFilesLine.Count -eq 0 -or $testsLine.Count -eq 0) {
+  throw "App unit tests exited 0 without Test Files / Tests summary. Full log: $unitLogPath"
+}
+$filesMatch = [regex]::Match($testFilesLine[0], '(\d+)\s+passed')
+$testsMatch = [regex]::Match($testsLine[0], '(\d+)\s+passed')
+$passedFiles = if ($filesMatch.Success) { [int]$filesMatch.Groups[1].Value } else { 0 }
+$passedTests = if ($testsMatch.Success) { [int]$testsMatch.Groups[1].Value } else { 0 }
+if (
+  $passedFiles -le 0 -or
+  $passedTests -le 0 -or
+  $testFilesLine[0] -match '\bfailed\b' -or
+  $testsLine[0] -match '\bfailed\b'
+) {
+  Write-Host $testFilesLine[0].Trim()
+  Write-Host $testsLine[0].Trim()
+  throw "App unit tests summary did not report clean pass. Full log: $unitLogPath"
+}
+Write-Host ("unit tests: {0} files, {1} tests passed" -f $passedFiles, $passedTests)
 Clear-ThorMetroCache
 Write-ThorStamp -Path (Join-Path $PSScriptRoot ".state\metro-stamp.json") -Stamp ([pscustomobject]@{
     variant = $env:APP_VARIANT
     thorDual = $env:EXPO_PUBLIC_THOR_DUAL
   })
-Invoke-ThorStep -Name "build:app-deps" -Command "npm.cmd" -Arguments @("run", "build:app-deps")
 Invoke-ThorStep -Name "clean Thor prebuild" -Command "npx.cmd" -Arguments @("expo", "prebuild", "--platform", "android", "--no-install", "--clean") -WorkingDirectory (Join-Path $ThorRepoRoot "packages\app")
 Invoke-ThorStep -Name "assemble Thor release" -Command ".\gradlew.bat" -Arguments @("assembleRelease", "--parallel", "--build-cache", "-PreactNativeArchitectures=arm64-v8a") -WorkingDirectory (Join-Path $ThorRepoRoot "packages\app\android")
 $sourceApk = Join-Path $ThorRepoRoot "packages\app\android\app\build\outputs\apk\release\app-release.apk"
