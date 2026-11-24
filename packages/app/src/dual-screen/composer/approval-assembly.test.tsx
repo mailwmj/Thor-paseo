@@ -324,7 +324,10 @@ function setup() {
     metrics: { generation: 1, widthPx: 1240, heightPx: 1800, densityDpi: 369 },
     ime: { generation: 1, bottomPx: 0, densityDpi: 369 },
   });
+  // Attach to document.body so jsdom focus() moves document.activeElement; otherwise Composer's
+  // focusWithRetries on model-sheet dismiss cannot observe focus and retries past unmount.
   const node = document.createElement("div");
+  document.body.appendChild(node);
   const root = createRoot(node);
   return { store, a, b, node, root, release };
 }
@@ -362,8 +365,7 @@ function cardIn(node: HTMLElement) {
 
 /**
  * Card R-01: the resting dock is one line, and focusing the editor is what expands it again. The
- * test roots never enter the document, so jsdom's `focus()` cannot move focus; the focus event
- * itself is what the composer listens for.
+ * focus event itself is what the composer listens for.
  */
 async function focusDockEditor(node: HTMLElement) {
   const editor = node.querySelector<HTMLElement>("textarea, input, [contenteditable='true']");
@@ -448,6 +450,7 @@ describe("approval in the lower conversation page", () => {
       expect(focused("one")).toBe(topTab);
     } finally {
       await act(async () => root.unmount());
+      node.remove();
       release();
       useDualScreenStore.getState().reset();
       useConsoleTabStore.getState().reset();
@@ -499,6 +502,7 @@ describe("approval in the lower conversation page", () => {
       expect(node.querySelector('[data-testid="question-form-primary-action"]')).not.toBeNull();
     } finally {
       await act(async () => root.unmount());
+      node.remove();
       release();
       useDualScreenStore.getState().reset();
       useConsoleTabStore.getState().reset();
@@ -538,6 +542,7 @@ describe("approval in the lower conversation page", () => {
       expect(navigation.dismissAll).toHaveBeenCalledTimes(1);
     } finally {
       await act(async () => root.unmount());
+      node.remove();
       release();
       useDualScreenStore.getState().reset();
       useConsoleTabStore.getState().reset();
@@ -576,6 +581,7 @@ describe("approval in the lower conversation page", () => {
       expect(node.querySelector('[data-testid="agent-controls-model-sheet"]')).toBeNull();
     } finally {
       await act(async () => root.unmount());
+      node.remove();
       release();
       useDualScreenStore.getState().reset();
       useConsoleTabStore.getState().reset();
