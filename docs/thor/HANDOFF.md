@@ -19,6 +19,7 @@
 - Thor 上的两个包：
   - 开发包 `sh.paseo.debug` = `artifacts/p2-60c-poc.apk`（`build-poc.ps1` 完整包；sha256 `20f4dab8…d590`，提交 `937b9d5de`，含 P2-59 下屏 density、P2-60 无目标 Y 抖动，11-24 装机）。中文组合输入、RN Modal 内输入框、实体手柄待 P2-19 实测；对话里按住 Y 说话待主机在线时测。
   - 正式包 `sh.paseo.thor` 0.4.1 / 401 = `artifacts/paseo-thor-0.4.1.apk`（sha256 `a0301ecf…8451e8`，提交 `6b70cd192`，证书 `f5502cec…4015fe`，已配对主机）。
+  - 正式包 0.4.2 / 402 已编好未装机：`artifacts/paseo-thor-0.4.2.apk`（sha256 `95ecd698…31f24d`，167 508 071 字节，提交 `c4c32f01b`，证书 `f5502cec…4015fe`，发版前单测 845 文件 / 8196 用例通过）。
 - 发布标签：`thor-v0.2.0`、`thor-v0.3.0`、`thor-v0.3.1`。
 
 ### 进行中
