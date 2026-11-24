@@ -23,10 +23,11 @@
 
 ### 进行中
 
-| 卡    | 分支 / agent                                                | 下一步                                                                                                                                                                                                                             |
-| ----- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P2-19 | 家里会话 `04bda2e0`（DeepSeek flash）                       | 暂停（11-24 用户）。重开时：让 `04bda2e0` 重开 logcat、冷启动、回 READY，再请用户照 [specs/P2-19-acceptance.md](specs/P2-19-acceptance.md) 按键。该会话在 App 里不可见（所属工作区已失效）                                         |
-| P2-38 | `p2-38-voice-responsiveness` `bd9a05aaa`，agy（`f2628a42`） | 漏识别修复上真机后完全不出字。分支上加了诊断开关 `debug.paseo.ling.dump` / `.gain` / `.legacyseg` 和 `rawChars/parsedChars` 日志，等用户开机做 A/B。卡：[specs/P2-38-voice-responsiveness.md](specs/P2-38-voice-responsiveness.md) |
+| 卡                    | 分支 / agent                                                         | 下一步                                                                                                                                                                                                                             |
+| --------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P2-19                 | 家里会话 `04bda2e0`（DeepSeek flash）                                | 暂停（11-24 用户）。重开时：让 `04bda2e0` 重开 logcat、冷启动、回 READY，再请用户照 [specs/P2-19-acceptance.md](specs/P2-19-acceptance.md) 按键。该会话在 App 里不可见（所属工作区已失效）                                         |
+| P2-51 / P2-53 / P2-54 | 本机 agy Neon（`e0817176` / `c20b36ca` / `1c4c9910`），各自 worktree | 等完成通知 → Codex Sol 6.2 审 → 合并；P2-51、P2-53 合并前派家里 `04bda2e0` 用 adb 验证（不需要用户按键）                                                                                                                           |
+| P2-38                 | `p2-38-voice-responsiveness` `bd9a05aaa`，agy（`f2628a42`）          | 漏识别修复上真机后完全不出字。分支上加了诊断开关 `debug.paseo.ling.dump` / `.gain` / `.legacyseg` 和 `rawChars/parsedChars` 日志，等用户开机做 A/B。卡：[specs/P2-38-voice-responsiveness.md](specs/P2-38-voice-responsiveness.md) |
 
 ### 已知问题（未修或未确认）
 
@@ -34,7 +35,7 @@
 - 冷启动后第一次聚焦输入框不弹键盘（IME 停在 display 0）；B 关对话页偶尔撕裂一帧。
 - 经 relay 连接失败（原版包也一样），需要和用户一起查 daemon 的 relay 状态。
 - 审批卡（工具权限）真机未验证：codex 不发审批请求。
-- adb 投递 `paseo://pair#offer=…` 第一次会落到 "Unmatched Route" 页。
+- adb 投递 `paseo://pair#offer=…` 第一次会落到 "Unmatched Route" 页（P2-53 在修）。
 - `src/dual-screen/composer` 整目录跑时 `approval-assembly.test.tsx` 在 Linux 上留下 `requestAnimationFrame is not defined` 未处理错误（用例都过）。
 
 ## 4. 之后
