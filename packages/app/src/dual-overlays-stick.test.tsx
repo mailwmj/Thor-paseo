@@ -29,21 +29,29 @@ vi.mock("@/dual-screen/keys/press-context", () => ({
   }),
 }));
 
-import { useUpperScrollSink } from "@/dual-overlays";
-import { upperScroll } from "@/dual-screen/keys/upper-scroll";
-
 const steps: number[] = [];
 
-function Surface() {
-  useUpperScrollSink({ scrollBy: (deltaDp: number) => steps.push(deltaDp) }, true);
+type UseUpperScrollSink = typeof import("@/dual-overlays").useUpperScrollSink;
+type UpperScroll = typeof import("@/dual-screen/keys/upper-scroll").upperScroll;
+
+function Surface({ useScrollSink }: { useScrollSink: UseUpperScrollSink }) {
+  useScrollSink({ scrollBy: (deltaDp: number) => steps.push(deltaDp) }, true);
   return null;
 }
 
 let container: HTMLDivElement | null = null;
 let root: Root | null = null;
+let useUpperScrollSink: UseUpperScrollSink | null = null;
+let upperScroll: UpperScroll | null = null;
 
 describe("right stick scroll sink in an ordinary build", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    vi.resetModules();
+    vi.stubEnv("EXPO_PUBLIC_THOR_DUAL", "");
+    const overlays = await import("@/dual-overlays");
+    const scroll = await import("@/dual-screen/keys/upper-scroll");
+    useUpperScrollSink = overlays.useUpperScrollSink;
+    upperScroll = scroll.upperScroll;
     vi.useFakeTimers();
     mocks.canScroll = true;
     steps.length = 0;
@@ -57,17 +65,23 @@ describe("right stick scroll sink in an ordinary build", () => {
     });
     root = null;
     container = null;
-    upperScroll.publish(0);
+    upperScroll?.publish(0);
+    upperScroll = null;
+    useUpperScrollSink = null;
     vi.useRealTimers();
+    vi.unstubAllEnvs();
+    vi.resetModules();
   });
 
   it("does not scroll a surface with the switch off", () => {
     expect(useUpperScrollSink).toBeTypeOf("function");
+    const useScrollSink = useUpperScrollSink!;
+    const scroll = upperScroll!;
     act(() => {
-      root?.render(<Surface />);
+      root?.render(<Surface useScrollSink={useScrollSink} />);
     });
     act(() => {
-      upperScroll.publish(1);
+      scroll.publish(1);
     });
     act(() => {
       vi.advanceTimersByTime(64);
