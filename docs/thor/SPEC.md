@@ -4,7 +4,7 @@
 
 ## 1. 设备事实（T0 真机，固件 V02.09.001，Android 13）
 
-- 上屏 displayId 0，1920×1080，369dpi（832×468dp）。下屏 displayId 4，名为 `Screen-2`，`FLAG_PRESENTATION`，1240×1080，369dpi（538×468dp）。
+- 上屏 displayId 0，1920×1080，369dpi（832×468dp）。下屏 displayId 4，名为 `Screen-2`，`FLAG_PRESENTATION`，1240×1080，物理 320dpi；下屏 RN surface 固定按宿主 density（369dpi，538×468dp）渲染，与 RN 进程级文字测量一致（`BottomScreenHost.kt` `createPinnedDensityContext`，P2-59）。
 - 关下屏时 display 不会被移除，`Display.State` 仍是 ON。唯一信号是厂商设置 `Settings.System.dual_screen_display_mode`（关=1、开=0），常量 `BOTTOM_PANEL_MODE_KEY`（`DisplayTopology.kt`），由 `PaseoDualDisplayModule.kt` 读取；设置项不存在时退回 `Display.State`。`settings put system dual_screen_display_mode 1|0` 可以开关下屏，测试后必须恢复原值。
 - 键盘在输入框所在的屏幕弹出。实体键的焦点跟最后触摸的屏幕走。手柄名 `Odin Controller`。Thor 是任天堂式布局（X 上、Y 左、A 右、B 下），键位按机身印字，keycode 与印字一致。
 - 原版 Paseo 在 Thor 上的问题：横屏 Gboard 全屏输入挡住对话；下屏闲置；十字键和摇杆无效；B 退回桌面。
