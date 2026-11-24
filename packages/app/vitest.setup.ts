@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { vi } from "vitest";
+import { beforeAll, beforeEach, vi } from "vitest";
 import React from "react";
 
 const globalWithTestShims = globalThis as typeof globalThis & Record<string, unknown>;
@@ -64,6 +64,20 @@ if (typeof globalThis.cancelAnimationFrame !== "function") {
   globalThis.cancelAnimationFrame = (handle: number) => {
     clearTimeout(handle);
   };
+}
+
+// THOR(P2-54): react-native-worklets overwrites globalThis.requestAnimationFrame with a Node
+// setTimeout shim when JEST_WORKER_ID is set, breaking jsdom's cancelAnimationFrame and
+// dom.window.close() timer teardown. Restore jsdom's own rAF before tests run.
+if (typeof window !== "undefined" && typeof globalThis.requestAnimationFrame === "function") {
+  const jsdomRequestAnimationFrame = globalThis.requestAnimationFrame;
+  const restoreJsdomRequestAnimationFrame = () => {
+    if (globalThis.requestAnimationFrame?.name === "mockedRequestAnimationFrame") {
+      globalThis.requestAnimationFrame = jsdomRequestAnimationFrame;
+    }
+  };
+  beforeAll(restoreJsdomRequestAnimationFrame);
+  beforeEach(restoreJsdomRequestAnimationFrame);
 }
 
 // The unistyles test double lives in test-stubs/react-native-unistyles.ts and
