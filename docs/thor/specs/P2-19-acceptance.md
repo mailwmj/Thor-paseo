@@ -1,11 +1,11 @@
 # P2-19 总验收：一次性按键清单
 
-> 对象：Thor 上的正式包 `sh.paseo.thor` 0.4.1 / 401（`artifacts/paseo-thor-0.4.1.apk`，sha256 `a0301ecf…8451e8`，提交 `6b70cd192`）。默认键位，双屏开着，微信输入法是默认输入法。
-> 全部通过后，由用户决定是否打 `thor-v0.4.1`。
+> 对象：Thor 上的正式包 `sh.paseo.thor` 0.4.2 / 402（`artifacts/paseo-thor-0.4.2.apk`，sha256 `95ecd698…31f24d`，提交 `c4c32f01b`，标签 `thor-v0.4.2`）。默认键位，双屏开着，微信输入法是默认输入法。
+> 发现不符的项修好后出 0.4.3。
 
 ## 开始前（家里 agent 自动做）
 
-- `smoke.ps1 apk-sha -Package sh.paseo.thor` 核对装机包和产物 sha256 一致；不一致就停。
+- `smoke.ps1 apk-sha -Package sh.paseo.thor` 核对装机包和 `artifacts/paseo-thor-0.4.2.apk` 的 sha256 一致；不一致就停。
 - `smoke.ps1 crash -Clear`，然后持续抓 `logcat`（`PaseoDual*`、`ReactNativeJS`、`AndroidRuntime`、`sh.paseo.thor`）到 `thor-results/P2-19/raw/`。
 - `smoke.ps1 cold -Package sh.paseo.thor` 冷启动。
 - 然后告诉用户"可以开始了"。

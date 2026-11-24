@@ -18,9 +18,8 @@
 - 主线最新进展以实时 git 状态为准（`git log -5 --oneline origin/main`），卡片状态和待开卡见 [PLAN.md](PLAN.md)。
 - Thor 上的两个包：
   - 开发包 `sh.paseo.debug` = `artifacts/p2-60c-poc.apk`（`build-poc.ps1` 完整包；sha256 `20f4dab8…d590`，提交 `937b9d5de`，含 P2-59 下屏 density、P2-60 无目标 Y 抖动，11-24 装机）。中文组合输入、RN Modal 内输入框、实体手柄待 P2-19 实测；对话里按住 Y 说话待主机在线时测。
-  - 正式包 `sh.paseo.thor` 0.4.1 / 401 = `artifacts/paseo-thor-0.4.1.apk`（sha256 `a0301ecf…8451e8`，提交 `6b70cd192`，证书 `f5502cec…4015fe`，已配对主机）。
-  - 正式包 0.4.2 / 402 已编好未装机：`artifacts/paseo-thor-0.4.2.apk`（sha256 `95ecd698…31f24d`，167 508 071 字节，提交 `c4c32f01b`，证书 `f5502cec…4015fe`，发版前单测 845 文件 / 8196 用例通过）。
-- 发布标签：`thor-v0.2.0`、`thor-v0.3.0`、`thor-v0.3.1`。
+  - 正式包 `sh.paseo.thor` 0.4.2 / 402 = `artifacts/paseo-thor-0.4.2.apk`（sha256 `95ecd698…31f24d`，167 508 071 字节，提交 `c4c32f01b`，证书 `f5502cec…4015fe`，发版前单测 845 文件 / 8196 用例通过）。；11-24 `install -r` 覆盖安装（保留配对数据，`firstInstallTime` 不变），冷启动下屏 369dpi、标签完整、两台主机在线。正式包里 Ling key 为空（从未填过或升级丢失，待用户确认）。0.4.1 安装包 `artifacts/paseo-thor-0.4.1.apk`（`a0301ecf…8451e8`）保留可回退。
+- 发布标签：`thor-v0.2.0`、`thor-v0.3.0`、`thor-v0.3.1`、`thor-v0.4.2`（11-24，提交 `c4c32f01b`，用户决定在 P2-19 总验收前打）。
 
 ### 进行中
 
@@ -42,6 +41,6 @@
 
 ## 4. 之后
 
-1. P2-19 第 2 阶段总验收改用 0.4.2（用户 11-24 定），按 [specs/P2-19-acceptance.md](specs/P2-19-acceptance.md) 一次做完，通过后问用户打 `thor-v0.4.2`。
+1. P2-19 第 2 阶段总验收（对象 0.4.2，`thor-v0.4.2` 已先打），按 [specs/P2-19-acceptance.md](specs/P2-19-acceptance.md) 一次做完；发现问题修好出 0.4.3。
 2. P2-38 漏识别修复。
 3. 第 3 阶段：网页流量走 Paseo 连接（扩展 `github.com/mailwmj/paseo-ssh-browser` 插件）。
