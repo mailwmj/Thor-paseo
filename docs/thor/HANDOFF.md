@@ -5,7 +5,7 @@
 ## 1. 角色
 
 - 协调者是项目负责人，不写应用代码；实现、验收、审查、调研都派给 agent。开工先加载 `team-lead` skill，再读 Thor 配置 [agents/DISPATCH.md](agents/DISPATCH.md) 和经验 [agents/lesson.md](agents/lesson.md)。
-- 现任协调者：Opus 5.5 agent `2f437306-a407-424b-a5ae-87ae52aaf058`（本机）；前任 `c9ea808c` 会转发它创建的子 agent 的通知。
+- 现任协调者：Opus 5.5 agent `988652f2-8ea7-44cb-af9a-3fe3f6efb11b`（本机，11-24 接任）；前任 `2f437306`、`c9ea808c` 已不在运行。
 - 持久记忆在 `~/.claude/projects/-home-mir-Documents-Thor-paseo/memory/`，与本文件冲突时以仓库文档为准。
 
 ## 2. 去哪里找
@@ -25,6 +25,7 @@
 
 | 卡    | 分支 / agent                                                | 下一步                                                                                                                                                                                                                             |
 | ----- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P2-52 | `p2-52-lint-defaults`，agy Neon（`aa176267`）               | 等完成通知 → Codex Sol 审 → 合并。同卡顺手做了下面"代码小尾巴"两项                                                                                                                                                                 |
 | P2-38 | `p2-38-voice-responsiveness` `bd9a05aaa`，agy（`f2628a42`） | 漏识别修复上真机后完全不出字。分支上加了诊断开关 `debug.paseo.ling.dump` / `.gain` / `.legacyseg` 和 `rawChars/parsedChars` 日志，等用户开机做 A/B。卡：[specs/P2-38-voice-responsiveness.md](specs/P2-38-voice-responsiveness.md) |
 
 ### 已知问题（未修或未确认）
