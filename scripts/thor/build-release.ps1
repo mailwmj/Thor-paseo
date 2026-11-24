@@ -28,7 +28,8 @@ $expectedCode = if ([string]::IsNullOrEmpty($env:THOR_VERSION_CODE)) {
   [string][long]$env:THOR_VERSION_CODE
 }
 Set-Location $ThorRepoRoot
-# Release gate: run app unit tests before any build step.
+Invoke-ThorStep -Name "build:app-deps" -Command "npm.cmd" -Arguments @("run", "build:app-deps")
+# Release gate: run app unit tests after building workspace deps and before Metro/prebuild/Gradle.
 $unitLogDir = Join-Path $ThorRepoRoot "thor-results\release"
 New-Item -ItemType Directory -Force -Path $unitLogDir | Out-Null
 $unitLogPath = Join-Path $unitLogDir "${expectedVersion}-unit.log"
@@ -114,7 +115,6 @@ Write-ThorStamp -Path (Join-Path $PSScriptRoot ".state\metro-stamp.json") -Stamp
     variant = $env:APP_VARIANT
     thorDual = $env:EXPO_PUBLIC_THOR_DUAL
   })
-Invoke-ThorStep -Name "build:app-deps" -Command "npm.cmd" -Arguments @("run", "build:app-deps")
 Invoke-ThorStep -Name "clean Thor prebuild" -Command "npx.cmd" -Arguments @("expo", "prebuild", "--platform", "android", "--no-install", "--clean") -WorkingDirectory (Join-Path $ThorRepoRoot "packages\app")
 Invoke-ThorStep -Name "assemble Thor release" -Command ".\gradlew.bat" -Arguments @("assembleRelease", "--parallel", "--build-cache", "-PreactNativeArchitectures=arm64-v8a") -WorkingDirectory (Join-Path $ThorRepoRoot "packages\app\android")
 $sourceApk = Join-Path $ThorRepoRoot "packages\app\android\app\build\outputs\apk\release\app-release.apk"
