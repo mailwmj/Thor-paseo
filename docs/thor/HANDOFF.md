@@ -41,6 +41,6 @@
 
 ## 4. 之后
 
-1. P2-19 第 2 阶段总验收（用 0.4.1），通过后打 `thor-v0.4.1`。
+1. P2-19 第 2 阶段总验收（用 0.4.1），按 [specs/P2-19-acceptance.md](specs/P2-19-acceptance.md) 一次做完，通过后问用户打 `thor-v0.4.1`。
 2. P2-38 漏识别修复。
 3. 第 3 阶段：网页流量走 Paseo 连接（扩展 `github.com/mailwmj/paseo-ssh-browser` 插件）。
