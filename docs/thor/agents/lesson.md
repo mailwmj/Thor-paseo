@@ -20,6 +20,7 @@
 
 ## 真机和构建
 
+- 下屏物理 320dpi，但 RN 的 `DisplayMetricsHolder`/`PixelUtil`/文字测量是进程级、只取 Display 0（369）；下屏 surface 若按 Presentation context 的 320 布局，文字会按 369 测量而被截断。系统会在窗口创建后补发一套 369 配置，但不保证（下屏 off/on 后可能不再补发）。看下屏截图时先核 `bottom metrics hook` 的 dpi（11-24，P2-59）。
 - dev-loop 编的 debug 包带 dev-client：冷启动的 `paseo://` 深链落到 `DevLauncherActivity`，到不了应用 JS；验深链冷启动用 `build-poc.ps1` 的包。Thor 上 `uiautomator dump` 对 RN 界面返回 null root，界面文字判据用截图加 logcat（11-24，P2-53）。
 - `smoke.ps1 shots` 的同画面判定会被状态栏时钟跨分钟、光标闪烁、设备自动熄屏打破：要判 INVALID 的步骤连续快速截，必要时先关自动熄屏（11-24，P2-51）。
 - 真机卡：编完立刻复制成 `artifacts/<卡名>.apk` 并记 sha256，公共文件名会被并发构建覆盖；原始日志和截图一产生就放进 `thor-results/<卡>/raw/`，整理只复制不删（11-13）。
