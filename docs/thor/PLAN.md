@@ -42,11 +42,13 @@
 | P2-38 | 语音响应速度和漏识别                                                                                                     | 第一版（按下就录、预录、自适应音量条）已合；漏识别修复在分支 `p2-38-voice-responsiveness`，上真机不出字，诊断中；卡见 [specs/](specs/)                                                                                 |
 | P2-51 | 截图 hash 比对：`smoke.ps1 shots` 拒绝与同屏上一张相同、非 PNG、截断（缺 IEND）的截图                                    | 已合（`ada41202a`），家里 `04bda2e0` 实测中（含 lefthook 安装和 pre-push 耗时）                                                                                                                                        |
 | P2-53 | 配对深链 `paseo://pair#offer=…` 第一次落到 Unmatched Route（双屏下用 `+native-intent` 改写到首页，单屏导出 `undefined`） | 已合（`6f5fea828`），待家里编 debug 包用 adb 验证冷启动和运行中两种情况                                                                                                                                                |
+| P2-56 | 发版关口：`build-release.ps1` 编包前跑 app unit 全量，失败不编包                                                         | 实现中：agy Neon `1bb75448`，分支 `p2-56-release-test-gate`                                                                                                                                                            |
 
 ## 决策记录
 
 只留仍然有效的决策，新的在前。被取代的决策和原始讨论在 git 历史里。
 
+- 2026-11-24（用户）：app 全量单元测试在**发版前**跑，作为发版关口（`build-release.ps1` 守着，P2-56）；不做每晚定时，不加进 pre-push。每张卡仍只跑自己改到的测试。
 - 2026-11-24（用户）：`thor-results/` 取消跟踪（本地证据不进 git）。
 - 2026-11-24（用户）：写代码一律用公司电脑上的 agy Neon xhigh；编译和真机仍在家里电脑。配置见 [agents/DISPATCH.md](agents/DISPATCH.md) §3。
 - 2026-11-23（用户）：派活改为按任务类型选模型（界面给 agy Hydrogen，逻辑和原生给 pi Sol，再换 Codex Terra）；大方案由 agy 独立出第二份；审查分阻断和建议两级，最多两轮；纠正和审查退回的错误改成检查。协调者仍然完全不写代码，所有 agent 仍用 `full-access`。方法写进 `team-lead` skill，Thor 的配置见 [agents/DISPATCH.md](agents/DISPATCH.md)。
