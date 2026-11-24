@@ -16,18 +16,60 @@ function Invoke-ThorAdb([string[]]$Arguments) {
   if ($LASTEXITCODE -ne 0) { throw 'adb command failed' }
   return $result
 }
+function Assert-PngFile([string]$Path,[string]$Label) {
+  $pngMagic=[byte[]]@(0x89,0x50,0x4E,0x47,0x0D,0x0A,0x1A,0x0A)
+  $buf=New-Object byte[] 64
+  $read=0
+  $stream=[IO.File]::OpenRead($Path)
+  try {
+    while ($read -lt $buf.Length) {
+      $n=$stream.Read($buf,$read,$buf.Length-$read)
+      if ($n -le 0) { break }
+      $read+=$n
+    }
+  } finally {
+    $stream.Dispose()
+  }
+  $valid=$read -ge $pngMagic.Length
+  if ($valid) {
+    for ($i=0; $i -lt $pngMagic.Length; $i++) {
+      if ($buf[$i] -ne $pngMagic[$i]) { $valid=$false; break }
+    }
+  }
+  if (!$valid) {
+    $preview=''
+    if ($read -gt 0) {
+      $rawText=[Text.Encoding]::UTF8.GetString($buf,0,$read)
+      $preview=([regex]::Replace($rawText,'[\x00-\x1F\x7F]+',' ')).Trim()
+      if (!$preview -or $preview -match '^[\uFFFD\s]+$') {
+        $preview=[System.BitConverter]::ToString($buf,0,[math]::Min($read,16))
+      }
+    } else {
+      $preview='<empty>'
+    }
+    throw "Invalid PNG screenshot for $Label (head $read bytes): $preview"
+  }
+}
 function Read-LastShotHash([string]$Path) {
   if (!(Test-Path -LiteralPath $Path -PathType Leaf)) { return $null }
-  $raw=Get-Content -LiteralPath $Path -Raw
+  $raw=Get-Content -LiteralPath $Path -Raw -Encoding UTF8
   if ([string]::IsNullOrWhiteSpace($raw)) { return $null }
   $trimmed=$raw.TrimStart([char]0xFEFF).Trim()
   if ($trimmed -match '^([0-9a-fA-F]{64})(?:\s|$)') { return $Matches[1].ToLowerInvariant() }
   return $null
 }
 function Write-LastShotHash([string]$Path,[string]$Hash,[string]$FileName) {
+  if (Test-Path -LiteralPath $Path -PathType Container) { throw "State path is a directory: $Path" }
   $parent=Split-Path -Parent $Path
   [void][IO.Directory]::CreateDirectory($parent)
-  [IO.File]::WriteAllText($Path,"$Hash  $FileName`n",[Text.UTF8Encoding]::new($false))
+  $tmp="$Path.tmp"
+  try {
+    [IO.File]::WriteAllText($tmp,"$Hash  $FileName`n",[Text.UTF8Encoding]::new($false))
+    Move-Item -LiteralPath $tmp -Destination $Path -Force
+  } catch {
+    if (Test-Path -LiteralPath $tmp -PathType Leaf) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
+    throw
+  }
 }
 function WaitLog([string]$Pattern,[string]$Since) {
   [void][regex]::new($Pattern)
@@ -61,9 +103,11 @@ switch ($Command) {
   if (!$ids.ContainsKey('0') -or !$ids.ContainsKey('3')) { throw 'Both physical displays are required' }
   New-Item -ItemType Directory -Force -Path $dir | Out-Null
   foreach ($pair in @(@('top','0'),@('bottom','3'))) {
-    $file=Join-Path $dir "$Name-$($pair[0]).png"
+    $label=$pair[0]
+    $file=Join-Path $dir "$Name-$label.png"
     & $adb --thor-screenshot $file $ids[$pair[1]]
-    if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $file) -or (Get-Item -LiteralPath $file).Length -eq 0) { throw 'Screenshot failed' }
+    if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $file -PathType Leaf) -or (Get-Item -LiteralPath $file).Length -eq 0) { throw "Screenshot failed for $label" }
+    Assert-PngFile $file $label
   }
   $comparisons=@()
   foreach ($label in @('top','bottom')) {
@@ -74,6 +118,10 @@ switch ($Command) {
     $same=($null -ne $prevHash) -and ($hash -eq $prevHash)
     $relFile=$file.Substring($root.Length+1).Replace('\','/')
     $comparisons+=[pscustomobject]@{ Label=$label; Hash=$hash; PrevHash=$prevHash; Same=$same; StateFile=$stateFile; RelFile=$relFile }
+  }
+  if (Test-Path -LiteralPath $shotStateDir -PathType Leaf) { throw "State directory path is a file: $shotStateDir" }
+  foreach ($item in $comparisons) {
+    if (Test-Path -LiteralPath $item.StateFile -PathType Container) { throw "State path is a directory: $($item.StateFile)" }
   }
   $invalidLabels=@()
   foreach ($item in $comparisons) {
