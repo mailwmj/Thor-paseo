@@ -1,6 +1,10 @@
 package sh.paseo.dualdisplay
 
 import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.res.Configuration
+import android.content.res.Resources
 import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
@@ -88,7 +92,8 @@ internal class BottomScreenHost(
     imeDensityDpi = display.densityDpi
     val instanceId = nextInstanceId++
     val host = BottomPresentation(activity, display.display, windowBackground)
-    val created = reactHost.createSurface(host.context, BOTTOM_SURFACE_NAME, initialProps(display))
+    val surfaceContext = createPinnedDensityContext(host.context, display.densityDpi)
+    val created = reactHost.createSurface(surfaceContext, BOTTOM_SURFACE_NAME, initialProps(display))
     val view = created.view ?: run {
       Log.w(LOG_TAG, "surface skipped id=$instanceId reason=no-view")
       return false
@@ -101,7 +106,7 @@ internal class BottomScreenHost(
       ),
     )
     clearKeyboardInline = keepKeyboardInline(host)
-    clearImeInsets = publishImeInsets(host)
+    clearImeInsets = publishImeInsets(host, display.densityDpi)
     presentation = host
     surface = created
     mountedInfo = display
@@ -116,10 +121,12 @@ internal class BottomScreenHost(
     inlineIme.update(host.window)
     host.window?.let(onWindowShown)
     created.start()
+    val actualDensityDpi = surfaceContext.resources.displayMetrics.densityDpi
     Log.i(
       LOG_TAG,
       "surface mounted id=$instanceId generation=$generation live=$liveInstances " +
-        "displayId=${display.displayId} ${display.widthPx}x${display.heightPx}px @${display.densityDpi}dpi",
+        "displayId=${display.displayId} ${display.widthPx}x${display.heightPx}px " +
+        "@${display.densityDpi}dpi raw=${display.rawDensityDpi}dpi surfaceContext=${actualDensityDpi}dpi",
     )
     publishSurfaceMetrics(
       BottomSurfaceMetrics(
@@ -336,13 +343,12 @@ internal class BottomScreenHost(
    * so the keyboard a JS provider measures is the activity window's, not this one's. The bottom
    * screen has its own window and its own IME, so the measurement has to come from here.
    */
-  private fun publishImeInsets(presentation: BottomPresentation): () -> Unit {
+  private fun publishImeInsets(presentation: BottomPresentation, densityDpi: Int): () -> Unit {
     val content = presentation.window?.decorView?.findViewById<ViewGroup>(android.R.id.content)
       ?: return {}
-    val densityDpi = presentation.resources.displayMetrics.densityDpi
     // Captured now, not read from the mutable field in the callback: a late callback from this
     // probe must report the epoch it was created for, or JS cannot tell it is stale (P2-02 review,
-    // important 5).
+    // important 5). Using the pinned surface density keeps IME dp aligned with Yoga layout (P2-59).
     val probeGeneration = generation
     var lastBottom = -1
     // A zero-sized probe view instead of a listener on the decor view: replacing the window's own
@@ -388,8 +394,43 @@ internal class BottomDisplayInfo(
   val widthPx: Int,
   val heightPx: Int,
   val densityDpi: Int,
+  /** Raw density reported by the bottom display before pinning to the host density, for logs. */
+  val rawDensityDpi: Int = densityDpi,
 ) {
   fun target(): SurfaceTarget = SurfaceTarget(displayId, widthPx, heightPx, densityDpi)
+}
+
+/**
+ * Density the bottom RN surface lays out with (P2-59).
+ *
+ * React Native Android resolves text measurement (`TextLayoutManager`), `PixelUtil`, scroll/touch
+ * coordinates and `SafeAreaContext` against the process-global `DisplayMetricsHolder` (display 0),
+ * while Fabric scales each surface's Yoga frames by that surface's own `pointScaleFactor`. Pinning
+ * the bottom surface to the host density keeps both sides in one coordinate system instead of
+ * following display-4 density changes (320 vs 369 on the Thor). Falls back to the bottom display's
+ * own reading only when the host density is unavailable.
+ */
+internal fun resolveBottomSurfaceDensityDpi(
+  hostDensityDpi: Int,
+  displayDensityDpi: Int,
+): Int = if (hostDensityDpi > 0) hostDensityDpi else displayDensityDpi
+
+/**
+ * Builds a context whose [Resources] stay pinned to [targetDensityDpi] while preserving the
+ * Presentation's display-bound services (`WindowManager`, `InputMethodManager`), `display`, and
+ * live `theme` (so DayNight switches still apply). Only `densityDpi` is overridden in the
+ * [Configuration], leaving `uiMode` and `fontScale` inherited from the base context (P2-59).
+ */
+internal fun createPinnedDensityContext(
+  baseContext: Context,
+  targetDensityDpi: Int,
+): Context {
+  if (targetDensityDpi <= 0) return baseContext
+  val densityOverride = Configuration().apply { densityDpi = targetDensityDpi }
+  val densityContext = baseContext.createConfigurationContext(densityOverride)
+  return object : ContextWrapper(baseContext) {
+    override fun getResources(): Resources = densityContext.resources
+  }
 }
 
 /** What a mounted surface was built for. */
@@ -423,18 +464,22 @@ internal fun isDensityOnlyChange(current: SurfaceTarget, next: SurfaceTarget): B
 /**
  * Whether a density-only mismatch should wait for the settled re-read or be acted on now.
  *
- * `pendingSettle` is the reading that started the wait. Seeing the same reading again means it is
- * not a transient: the display really has that density, so the surface is rebuilt instead of
+ * `pendingSettle` is the reading that started the wait, and `settleElapsed` is true only when this
+ * pass is the deferred settle check firing. Unrelated syncs arriving before the 600ms timer expires
+ * (e.g. `onActivityResumed` right after `onActivityStarted`) keep waiting instead of treating the
+ * same transient reading as settled (P2-59). Once the timer fires (`settleElapsed == true`) and
+ * sees the same reading again, it is not a transient and the surface is rebuilt instead of
  * rescheduling forever (P2-02 review, blocker).
  */
 internal fun shouldWaitForSettledDensity(
   current: SurfaceTarget?,
   next: SurfaceTarget,
   pendingSettle: SurfaceTarget?,
+  settleElapsed: Boolean,
 ): Boolean {
   if (current == null || !requiresRemount(current, next)) return false
   if (!isDensityOnlyChange(current, next)) return false
-  return pendingSettle != next
+  return !(settleElapsed && pendingSettle == next)
 }
 
 /** Size of the bottom surface in device pixels, published together with the surface epoch. */
