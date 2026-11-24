@@ -23,21 +23,21 @@
 
 ### 进行中
 
-| 卡                    | 分支 / agent                                                         | 下一步                                                                                                                                                                                                                             |
-| --------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P2-19                 | 家里会话 `04bda2e0`（DeepSeek flash）                                | 暂停（11-24 用户）。重开时：让 `04bda2e0` 重开 logcat、冷启动、回 READY，再请用户照 [specs/P2-19-acceptance.md](specs/P2-19-acceptance.md) 按键。该会话在 App 里不可见（所属工作区已失效）                                         |
-| P2-51 / P2-53 / P2-54 | 本机 agy Neon（`e0817176` / `c20b36ca` / `1c4c9910`），各自 worktree | 等完成通知 → Codex Sol 6.2 审 → 合并；P2-51、P2-53 合并前派家里 `04bda2e0` 用 adb 验证（不需要用户按键）                                                                                                                           |
-| P2-38                 | `p2-38-voice-responsiveness` `bd9a05aaa`，agy（`f2628a42`）          | 漏识别修复上真机后完全不出字。分支上加了诊断开关 `debug.paseo.ling.dump` / `.gain` / `.legacyseg` 和 `rawChars/parsedChars` 日志，等用户开机做 A/B。卡：[specs/P2-38-voice-responsiveness.md](specs/P2-38-voice-responsiveness.md) |
+| 卡    | 分支 / agent                                                   | 下一步                                                                                                                                                                                                                             |
+| ----- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P2-19 | 家里会话 `04bda2e0`（DeepSeek flash）                          | 暂停（11-24 用户）。重开时：让 `04bda2e0` 重开 logcat、冷启动、回 READY，再请用户照 [specs/P2-19-acceptance.md](specs/P2-19-acceptance.md) 按键。该会话在 App 里不可见（所属工作区已失效）                                         |
+| P2-51 | 本机 agy Neon `e0817176`，`.thor-tmp/p2-51-shot-hash`          | Sol 第 2 轮复审中 → 家里 `04bda2e0` 编 debug 包，一次验证 P2-51 截图检查和已合的 P2-53 配对深链（不需要用户按键；装 debug 包前告诉用户）                                                                                           |
+| P2-55 | 本机 agy Neon `1358579c`，`.thor-tmp/p2-55-dual-overlays-test` | 等完成通知 → Sol 审 → 合并                                                                                                                                                                                                         |
+| P2-38 | `p2-38-voice-responsiveness` `bd9a05aaa`，agy（`f2628a42`）    | 漏识别修复上真机后完全不出字。分支上加了诊断开关 `debug.paseo.ling.dump` / `.gain` / `.legacyseg` 和 `rawChars/parsedChars` 日志，等用户开机做 A/B。卡：[specs/P2-38-voice-responsiveness.md](specs/P2-38-voice-responsiveness.md) |
 
 ### 已知问题（未修或未确认）
 
 - 待复测：下屏后台挂起（HOME、合盖、灭屏）后审批接管 host 被卸载、回来不恢复原标签。原因 `bottom-composer.tsx` 的 `if (!active) return null` 已在 P2-17（`6dcb72816`）删掉，之后没有真机复测。
-- 运行时 `src/utils/web-focus.ts` 的 `focusWithRetries` 没有取消句柄，卸载后最多再重试 1.5 秒（P2-54 审查发现，只在测试里造成过问题）。
+- 运行时 `src/utils/web-focus.ts` 的 `focusWithRetries` 没有取消句柄，卸载后最多再重试 1.5 秒（P2-54 审查发现；`src/composer/index.tsx` 约 1686 行丢弃了它返回的取消函数；只在测试里造成过问题）。
 - 冷启动后第一次聚焦输入框不弹键盘（IME 停在 display 0）；B 关对话页偶尔撕裂一帧。
 - 经 relay 连接失败（原版包也一样），需要和用户一起查 daemon 的 relay 状态。
 - 审批卡（工具权限）真机未验证：codex 不发审批请求。
 - adb 投递 `paseo://pair#offer=…` 第一次会落到 "Unmatched Route" 页（P2-53 已合，待真机验证）。
-- `src/dual-screen/composer` 整目录跑时 `approval-assembly.test.tsx` 在 Linux 上留下 `requestAnimationFrame is not defined` 未处理错误（用例都过）。
 
 ## 4. 之后
 

@@ -38,6 +38,7 @@
 
 ## 测试和提交
 
+- jsdom 测试的渲染根要挂到 `document.body` 并在 `finally`/`afterEach` 移除：没挂上时 `focus()` 不改 `document.activeElement`，`focusWithRetries` 会在卸载后继续排帧，jsdom 拆除后报 `requestAnimationFrame is not defined`。不要改全局 setup 的 rAF（会改所有 jsdom 测试的时序）（11-24，P2-54）。
 - app 的测试用 `cd packages/app && npx vitest run <文件> --bail=1`（11-09）。从仓库根跑也受支持（上游 `vitest-environment.test.ts` 保障，所以没做成"根目录拦截"检查）；根配置已排除 `.thor-tmp/**`（P2-49）。
 - 文档提交直接走正常提交钩子（`lefthook.yml` 的 `typecheck` 已限定代码/JSON 文件，只跑 `format` 自动拦截格式漂移），无需 `LEFTHOOK=0`（11-09、11-23）。
 - 建新 worktree 直接用 `scripts/thor/init-worktree.sh <分支名> [基线]`（自动启用 `mise` shims 匹配 `.tool-versions` 的 Node 22.20 / npm 10、在 `.thor-tmp/` 建目录、跑 `npm ci && npm run build:app-deps` 并把共享 git 钩子恢复指向主工作区；不改锁文件）；需要用到 enriched-markdown 时再补 tree-sitter grammars（11-08、11-15、11-23）。
