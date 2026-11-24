@@ -10,7 +10,10 @@ import {
 import { buildWorkspaceTabPersistenceKey } from "@/workspace-tabs/model";
 import { revealWorkspaceTab } from "@/workspace-tabs/navigation";
 import { cancelBottomEditorFocusRetry, focusBottomEditor } from "../composer/editor-focus";
-import { notifyBottomNoTargetHint } from "../composer/no-target-hint";
+import {
+  countBottomNoTargetHintSubscribers,
+  notifyBottomNoTargetHint,
+} from "../composer/no-target-hint";
 import { approvalKeyActions } from "../console/approval/approval-key-actions";
 import { browserHistoryGoBack } from "../console/browser-history";
 import { useConsoleTabStore } from "../console/console-tab-store";
@@ -108,6 +111,7 @@ export function createThorKeyHandlers(
       // THOR(smallfix-1): the first press of a cold session can be dropped by the IME while the
       // field is already focused; the editor's own entry point retries once for that.
       focusBottomEditor();
+      dualLog(`no-target hint emit subscribers=${countBottomNoTargetHintSubscribers()}`);
       notifyBottomNoTargetHint();
     },
     sendToTop: (source) => {

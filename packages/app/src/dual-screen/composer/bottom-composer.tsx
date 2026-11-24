@@ -246,6 +246,10 @@ export function BottomComposerScreen() {
         workspaceId={selection?.workspaceId}
         compact={compact}
         hintEnabled={isConfirmedNoTarget && !pageHidesDock}
+        confirmedNoTarget={isConfirmedNoTarget}
+        pageHidesDock={pageHidesDock}
+        hasSelection={visible.selection !== null}
+        ready={visible.ready}
       />
     );
   if (newWorkspace) {
@@ -367,6 +371,23 @@ function pageHidesDockFor(subpage: ConsoleMoreSubpage | null, urlPrompt: boolean
   return subpageHidesDock(subpage) || urlPrompt === true;
 }
 
+interface NoTargetHintFields {
+  enabled: boolean;
+  confirmedNoTarget: boolean;
+  pageHidesDock: boolean;
+  hasSelection: boolean;
+  ready: boolean;
+  reduceMotion: boolean;
+}
+
+function formatNoTargetHintFields(fields: NoTargetHintFields): string {
+  return (
+    `enabled=${fields.enabled} confirmedNoTarget=${fields.confirmedNoTarget} ` +
+    `pageHidesDock=${fields.pageHidesDock} hasSelection=${fields.hasSelection} ` +
+    `ready=${fields.ready} reduceMotion=${fields.reduceMotion}`
+  );
+}
+
 /**
  * The composer with no recipient to reply to (UX-v2 card T-03).
  *
@@ -380,11 +401,19 @@ function EmptyDock({
   workspaceId,
   compact,
   hintEnabled,
+  confirmedNoTarget,
+  pageHidesDock,
+  hasSelection,
+  ready,
 }: {
   serverId: string;
   workspaceId?: string;
   compact: boolean;
   hintEnabled: boolean;
+  confirmedNoTarget: boolean;
+  pageHidesDock: boolean;
+  hasSelection: boolean;
+  ready: boolean;
 }) {
   const { t } = useTranslation();
   const label = t("composer.bottom.noTarget");
@@ -397,6 +426,20 @@ function EmptyDock({
   const activeNonce = hintEnabled ? shakeNonce : 0;
   const animatedStyle = useRowShakeStyle({ shakeNonce: activeNonce, reduceMotion });
   const isShaking = activeNonce > 0 && !reduceMotion;
+  const hintFields = formatNoTargetHintFields({
+    enabled: hintEnabled,
+    confirmedNoTarget,
+    pageHidesDock,
+    hasSelection,
+    ready,
+    reduceMotion,
+  });
+  const hintFieldsRef = useRef(hintFields);
+  hintFieldsRef.current = hintFields;
+
+  useEffect(() => {
+    dualLog(`no-target hint state ${hintFields}`);
+  }, [hintFields]);
 
   useEffect(() => {
     if (!hintEnabled || reduceMotion) return undefined;
@@ -408,6 +451,7 @@ function EmptyDock({
       }
     };
     const unsubscribe = subscribeBottomNoTargetHint(() => {
+      dualLog(`no-target hint received ${hintFieldsRef.current} played=true`);
       clearTimer();
       setShakeNonce((current) => current + 1);
       timer = setTimeout(() => {
