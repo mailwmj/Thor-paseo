@@ -1,2 +1,0 @@
-﻿Display 4630946441858561667 (HWC display 0): port=131 pnpId=QCM displayName=""
-Display 4630946482288158084 (HWC display 3): port=132 pnpId=QCM displayName=""

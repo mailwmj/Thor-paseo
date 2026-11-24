@@ -1,6 +1,0 @@
-11-08 04:57:52.473 I/am_anr  ( 2162): [0,31387,sh.paseo.debug,684244548,Input dispatching timed out (Application does not have a focused window)]
-11-08 05:07:39.672 I/am_anr  ( 2162): [0,32214,sh.paseo.debug,684244548,Input dispatching timed out (Application does not have a focused window)]
-11-08 05:17:21.138 I/am_anr  ( 2162): [0,32372,sh.paseo.debug,684244548,Input dispatching timed out (Application does not have a focused window)]
-11-08 07:53:59.375 I/am_anr  ( 2162): [0,10604,sh.paseo.debug,684244548,Input dispatching timed out (Application does not have a focused window)]
-11-08 07:54:14.231 I/am_kill ( 2162): [0,10604,sh.paseo.debug,0,user request after error]
-11-08 07:54:14.260 I/am_proc_died( 2162): [0,10604,sh.paseo.debug,0,2]

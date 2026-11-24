@@ -1,5 +1,0 @@
---------- beginning of main
-11-08 10:06:46.962 I/PaseoDual(11119): key BUTTON_A action=down window=bottom device=Virtual repeat=0
-11-08 10:06:46.963 I/PaseoDual(11119): key BUTTON_A action=up window=bottom device=Virtual repeat=0
-11-08 10:06:47.409 I/PaseoDual(11119): key BUTTON_A action=down window=bottom device=Virtual repeat=0
-11-08 10:06:47.410 I/PaseoDual(11119): key BUTTON_A action=up window=bottom device=Virtual repeat=0

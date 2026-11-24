@@ -1,6 +1,0 @@
-# V1: 开关关闭的构包（EXPO_PUBLIC_THOR_DUAL 未设置）
-# APK sha256: fe4149b017c5aac5adb45ff67356bd1b98ae343ad94fe616bcf30ecddcb34cf8  提交: 7475ca656
-pidof: 23367
-PRESENTATION 窗口数: 0
-logcat 中 PaseoDual 行数（含 Java 与 ReactNativeJS）: 0
-logcat 中 PaseoBottomScreen 出现次数: 0

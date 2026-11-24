@@ -1,5 +1,0 @@
-  mCurrentFocus=Window{a3c0ca5 u0 com.android.launcher3/com.android.launcher3.secondarydisplay.SecondaryDisplayLauncher}
-  mFocusedApp=ActivityRecord{eb8e01f u0 com.android.launcher3/.secondarydisplay.SecondaryDisplayLauncher} t53}
-  mCurrentFocus=Window{5a7a709 u0 com.dsemu.drastic/com.dsemu.drastic.DraSticEmuActivity}
-  mFocusedApp=ActivityRecord{9c68e2d u0 com.dsemu.drastic/.DraSticEmuActivity} t72}
-  mTopFocusedDisplayId=0

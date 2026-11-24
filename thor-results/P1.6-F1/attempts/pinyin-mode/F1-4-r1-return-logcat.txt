@@ -1,1 +1,0 @@
-11-08 13:22:44.354 I/PaseoDual(21080): activity resumed MainActivity topWindowFocused=true

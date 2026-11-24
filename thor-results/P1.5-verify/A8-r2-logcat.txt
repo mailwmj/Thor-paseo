@@ -1,1 +1,0 @@
-11-08 10:29:42.268 I/PaseoDual(18383): back forwarded from bottom topWindowFocused=true

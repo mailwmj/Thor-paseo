@@ -1,6 +1,0 @@
-=== V2 用命令行开关下屏（APK f98c4edc… / 8346d2926）===
-原值: 0
-关: 11-09 00:09:53.473 I/PaseoDual(13566): state reason=bottom-panel mounted=true visible=false displayOn=false foreground=true generation=1 sequence=19
-开: 11-09 00:09:57.391 I/PaseoDual(13566): state reason=bottom-panel mounted=true visible=true displayOn=true foreground=true generation=1 sequence=20
-恢复后的值: 0
-PRESENTATION 窗口数: 1

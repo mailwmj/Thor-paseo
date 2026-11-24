@@ -1,5 +1,0 @@
-11-08 13:30:23.842 I/PaseoDual(24721): ime client claimed field=ReactEditText
-11-08 13:30:34.523 I/PaseoDual(24908): surface mounted id=1 live=1 displayId=4
-11-08 13:30:35.000 I/PaseoDual(24908): ime no-extract applied field=ReactEditText
-11-08 13:30:41.390 I/PaseoDual(24908): ime client claimed field=ReactEditText
-11-08 13:30:51.796 I/PaseoDual(24908): ime client claimed field=ReactEditText

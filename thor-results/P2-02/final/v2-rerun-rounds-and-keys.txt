@@ -1,5 +1,0 @@
-=== V2 回归（关→开，含单屏按键检查，APK 37b14467 / e74852d58）===
-11-08 21:14:47.174 I/PaseoDual(31368): surface resumed reason=bottom-panel generation=5
-11-08 21:14:47.175 I/PaseoDual(31368): key routing dual=true reason=state observed=1
-11-08 21:14:47.178 I/ReactNativeJS(31368): PaseoDual: state reason=bottom-panel active=true mounted=true displayOn=true foreground=true displayId=4 epoch=5
-PRESENTATION 窗口数: 1

@@ -1,8 +1,0 @@
-基线提交 41c9e674e（origin/thor），分支 gate-c-fix，代码提交 627647091
-构建：scripts/thor/build-poc.ps1（完整编译，397.8 秒）
-产物：artifacts/paseo-dogfood-arm64.apk（166787931 字节）
-APK sha256: a7d7e8a96dfe17d23abb680e1bed746dcf69e7b1d23af1feaa4902d645fafb19
-设备上 pm path sh.paseo.debug 指向的 base.apk sha256 与上值一致（install -r，保留数据）
-
-上屏物理 display 0 / 下屏物理 display 4（Screen-2），截图 screencap -d 4630946441858561667 /
--d 4630946482288158084，下屏点击 input -d 4；两屏截图都是原图，未裁剪。

@@ -1,7 +1,0 @@
-    inputContext=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@b09930d finished=false mParentInputMethodManager.isActive()=false mServedView=null}
-    inputContext=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@76f5e71 finished=false mParentInputMethodManager.isActive()=false mServedView=null}
-  mCurClient=ClientState{e5bdbd uid=10128 pid=27125 displayId=4} mCurSeq=801
-  mShowRequested=false mShowExplicitlyRequested=false mShowForced=false mInputShown=false
-  mFallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@9ea73b9 finished=false mParentInputMethodManager.isActive()=true mServedView=null}
-  mServedView=com.facebook.react.views.textinput.ReactEditText{5c0e2d3 VFED..CL. .F...... 92,859-1001,989 #b6 aid=2}
-  mServedInputConnection=RemoteInputConnectionImpl{connection=androidx.emoji2.viewsintegration.EmojiInputConnection@818d5ac finished=false mParentInputMethodManager.isActive()=true mServedView=com.facebook.react.views.textinput.ReactEditText{5c0e2d3 VFED..CL. .F...... 92,859-1001,989 #b6 aid=2}}

@@ -1,9 +1,0 @@
---------- beginning of main
-11-08 10:09:54.846 I/PaseoDual(12775): ime no-extract applied field=ReactEditText
-11-08 10:09:54.846 I/PaseoDual(12775): ime client claimed field=ReactEditText show=false
-11-08 10:09:58.336 I/PaseoDual(12775): key BUTTON_A action=down window=bottom device=Virtual repeat=0
-11-08 10:09:58.337 I/PaseoDual(12775): key BUTTON_A action=up window=bottom device=Virtual repeat=0
-11-08 10:09:58.748 I/PaseoDual(12775): key DPAD_DOWN action=down window=bottom device=Virtual repeat=0
-11-08 10:09:58.749 I/PaseoDual(12775): key DPAD_DOWN action=up window=bottom device=Virtual repeat=0
-11-08 10:09:59.161 I/PaseoDual(12775): key DPAD_DOWN action=down window=bottom device=Virtual repeat=0
-11-08 10:09:59.163 I/PaseoDual(12775): key DPAD_DOWN action=up window=bottom device=Virtual repeat=0

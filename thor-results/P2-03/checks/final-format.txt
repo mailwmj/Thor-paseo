@@ -1,8 +1,0 @@
-
-> paseo@0.15.3 format:check:files
-> oxfmt --check packages/app/index.ts packages/app/src/app/_layout.tsx packages/app/src/command-center/provider.test.tsx packages/app/src/command-center/provider.tsx packages/app/src/composer/editing-session/index.test.ts packages/app/src/composer/editing-session/index.tsx packages/app/src/composer/editing-session/provider.test.tsx packages/app/src/dual-screen/shared/instances.ts packages/app/src/dual-screen/shared/visible-workspace.test.ts packages/app/src/dual-screen/shared/visible-workspace.ts packages/app/src/keyboard/keyboard-action-dispatcher-context.test.tsx packages/app/src/keyboard/keyboard-action-dispatcher-context.tsx packages/app/src/screens/workspace/workspace-screen.tsx thor-results/P2-03/SUMMARY.md
-
-Checking formatting...
-
-All matched files use the correct format.
-Finished in 334ms on 14 files using 12 threads.

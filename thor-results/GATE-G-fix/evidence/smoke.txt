@@ -1,8 +1,0 @@
-== final release APK on the device ==
-    versionName=0.15.4
-    lastUpdateTime=2026-11-10 22:23:30
-
-== crash buffer ==
-lines: 0
-== am_anr records in events buffer ==
-count: 0

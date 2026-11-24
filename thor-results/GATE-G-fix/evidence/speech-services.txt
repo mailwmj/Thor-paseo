@@ -1,8 +1,0 @@
-== RecognitionService query (device) ==
-No services found
-
-== speech-related packages (names only) ==
-(none matched speech|voice|tts|recogn)
-
-== Google packages that could host a recognizer ==
-(absent)

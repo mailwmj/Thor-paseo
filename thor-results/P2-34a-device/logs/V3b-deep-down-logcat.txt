@@ -1,5 +1,0 @@
---------- beginning of main
-11-14 20:49:58.243 I/PaseoDual( 8440): stick left x=0.0 y=0.0
-11-14 20:49:58.243 I/PaseoDual( 8440): stick right x=0.0 y=0.9765923
-11-14 20:50:03.665 I/PaseoDual( 8440): stick left x=0.0 y=0.0
-11-14 20:50:03.665 I/PaseoDual( 8440): stick right x=0.0 y=0.0

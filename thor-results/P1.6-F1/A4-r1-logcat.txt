@@ -1,4 +1,0 @@
-11-08 13:26:49.633 I/PaseoDual(22582): key BUTTON_A action=down window=bottom device=Virtual repeat=0 synthetic=false
-11-08 13:26:49.635 I/PaseoDual(22582): key BUTTON_A action=up window=bottom device=Virtual repeat=0 synthetic=false
-11-08 13:26:51.338 I/PaseoDual(22582): key DPAD_DOWN action=down window=bottom device=Virtual repeat=0 synthetic=false
-11-08 13:26:51.339 I/PaseoDual(22582): key DPAD_DOWN action=up window=bottom device=Virtual repeat=0 synthetic=false

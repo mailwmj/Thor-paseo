@@ -1,3 +1,0 @@
---------- beginning of main
-11-08 10:37:42.488 I/PaseoDual(22998): ime client claimed field=ReactEditText show=true
-11-08 10:37:42.655 I/PaseoDual(22998): ime client claimed field=ReactEditText show=true

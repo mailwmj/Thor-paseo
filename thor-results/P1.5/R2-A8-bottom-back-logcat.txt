@@ -1,2 +1,0 @@
---------- beginning of main
-11-08 10:08:41.917 I/PaseoDual(11951): back forwarded from bottom topWindowFocused=true

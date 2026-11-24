@@ -1,5 +1,0 @@
-11-08 13:19:34.145 I/PaseoDual(19266): ime no-extract applied field=ReactEditText
-11-08 13:19:34.148 I/PaseoDual(19266): key DPAD_DOWN action=down window=bottom device=Virtual repeat=0 synthetic=true
-11-08 13:19:34.148 I/PaseoDual(19266): key DPAD_DOWN action=up window=bottom device=Virtual repeat=0 synthetic=false
-11-08 13:19:35.866 I/PaseoDual(19266): key BUTTON_A action=down window=bottom device=Virtual repeat=0 synthetic=false
-11-08 13:19:35.867 I/PaseoDual(19266): key BUTTON_A action=up window=bottom device=Virtual repeat=0 synthetic=false

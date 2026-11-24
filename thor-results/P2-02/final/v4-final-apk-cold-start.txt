@@ -1,9 +1,0 @@
-=== V4 最终 APK 冷启动 ===
-APK sha256: b3a794c10b003a89588a244ef70a9a5ae4e534ea8aeca6328949ad2d8349d4dd  提交: 67833a408
-11-08 20:31:04.019 I/PaseoDual(30174): bottom panel observer registered closed=false
-11-08 20:31:04.027 I/PaseoDual(30174): surface mounted id=1 generation=1 live=1 displayId=4 1240x1080px @369dpi
-11-08 20:31:04.027 I/PaseoDual(30174): surface state reason=mounted displayId=4
-11-08 20:31:04.027 I/PaseoDual(30174): state reason=mounted mounted=true displayOn=true foreground=true generation=1
-11-08 20:31:04.027 I/PaseoDual(30174): state reason=enabled mounted=true displayOn=true foreground=true generation=1
-11-08 20:31:04.400 I/ReactNativeJS(30174): PaseoDual: state snapshot active=true mounted=true displayOn=true foreground=true displayId=4 epoch=1
-PRESENTATION 窗口数: 1

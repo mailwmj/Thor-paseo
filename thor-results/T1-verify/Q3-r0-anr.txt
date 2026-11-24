@@ -1,2 +1,0 @@
-07:53:59 am_anr sh.paseo.debug pid=10604 reason=Input dispatching timed out (Application does not have a focused window)
-07:54:14 am_kill sh.paseo.debug pid=10604 reason=user request after error

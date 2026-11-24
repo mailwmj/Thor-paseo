@@ -1,5 +1,0 @@
-=== force-stop 前 pid=15459
-force-stop 后 pid=[]
-force-stop 后下屏 paseo 窗口数=0
-冷启动后 pid=16592
-冷启动日志: [11-08 08:12:17.060 I/PaseoDual(16592): keys installed screen=top previous=sh.paseo.keyboard.KeyboardWindowCallback|11-08 08:12:17.067 I/PaseoDual(16592): keys installed screen=bottom previous=sh.paseo.dualdisplay.BottomPresentation|11-08 08:12:17.067 I/PaseoDual(16592): surface mounted id=1 live=1 displayId=4|]

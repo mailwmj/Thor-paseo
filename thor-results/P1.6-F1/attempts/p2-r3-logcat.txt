@@ -1,8 +1,0 @@
-11-08 11:53:29.858 I/PaseoDual(26531): raw screen=bottom action=0 key=DPAD_DOWN repeat=0 source=0x0 device=-1 downTime=48958571 eventTime=48958571 flags=0x0
-11-08 11:53:29.858 I/PaseoDual(26531): key DPAD_DOWN action=down window=bottom device=Virtual repeat=0 synthetic=false
-11-08 11:53:29.860 I/PaseoDual(26531): raw screen=bottom action=1 key=DPAD_DOWN repeat=0 source=0x0 device=-1 downTime=48958571 eventTime=48958571 flags=0x0
-11-08 11:53:29.860 I/PaseoDual(26531): key DPAD_DOWN action=up window=bottom device=Virtual repeat=0 synthetic=false
-11-08 11:53:31.233 I/PaseoDual(26531): raw screen=bottom action=0 key=BUTTON_A repeat=0 source=0x0 device=-1 downTime=48959947 eventTime=48959947 flags=0x0
-11-08 11:53:31.234 I/PaseoDual(26531): key BUTTON_A action=down window=bottom device=Virtual repeat=0 synthetic=false
-11-08 11:53:31.235 I/PaseoDual(26531): raw screen=bottom action=1 key=BUTTON_A repeat=0 source=0x0 device=-1 downTime=48959947 eventTime=48959947 flags=0x0
-11-08 11:53:31.235 I/PaseoDual(26531): key BUTTON_A action=up window=bottom device=Virtual repeat=0 synthetic=false

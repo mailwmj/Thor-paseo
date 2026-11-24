@@ -1,2 +1,0 @@
-  mCurTokenDisplayId=0
-  mShowRequested=false mShowExplicitlyRequested=false mShowForced=false mInputShown=false

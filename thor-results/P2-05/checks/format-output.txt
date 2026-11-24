@@ -1,8 +1,0 @@
-
-> paseo@0.15.3 format:check:files
-> oxfmt --check packages/app/src/components/sidebar-workspace-list.tsx packages/app/src/components/sidebar/sidebar-status-list.tsx packages/app/src/components/sidebar-workspace-injection.test.tsx packages/app/src/dual-screen/console/workspaces-model.ts packages/app/src/dual-screen/console/workspaces-model.test.ts packages/app/src/dual-screen/console/console-workspaces-tab.tsx packages/app/src/dual-screen/console/console-workspaces-tab.test.tsx packages/app/src/dual-screen/console/console-shell.tsx packages/app/src/dual-screen/console/console-shell.test.tsx
-
-Checking formatting...
-
-All matched files use the correct format.
-Finished in 66ms on 9 files using 12 threads.

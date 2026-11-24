@@ -1,9 +1,0 @@
-### (d) 发送后注入 DPAD_DOWN + BUTTON_A
---- PaseoDual 新日志行:
---- (以上为空表示未收到)
---- 按之后逐屏焦点:
-  Display: mDisplayId=4 (organized)
-  mCurrentFocus=null
-  Display: mDisplayId=0 (organized)
-  mCurrentFocus=null
---- pid: 

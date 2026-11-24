@@ -1,9 +1,0 @@
-# Relay connection timeline from the app's own diagnostics log (session a1de904b).
-# t=0 is app start; HOME at t=38s; back to foreground at t=624s.
-# APK a9d7450 (build-fast, commit 696909eb1 + P2-17 changes).
-0.6s paseo.connection.state.begin idle -> connecting CONNECT_REQUEST
-0.6s paseo.connection.state.end None -> None None
-4.1s paseo.connection.state.begin connecting -> connected HELLO_SERVER_INFO
-4.1s paseo.connection.state.end None -> None None
-# inside the background window: 209 inbound frames, 58 outbound messages
-# outbound message timestamps (s): 47.8, 57.8, 67.8, 77.8, 87.8, 97.8, 107.8, 117.8, 127.8, 137.8, 147.8, 157.8, 167.8, 177.8, 187.8, 197.8, 207.8, 217.8, 227.8, 237.8, 247.9, 257.9, 267.9, 277.9, 287.9, 297.9, 307.9, 317.9, 327.9, 337.9, 347.9, 357.9, 367.9, 377.9, 387.9, 397.9, 407.9, 417.9, 427.9, 437.9, 447.9, 457.9, 467.9, 477.9, 487.9, 497.9, 507.9, 517.9, 527.9, 537.9, 547.9, 557.9, 567.9, 577.9, 587.9, 597.9, 607.9, 617.9

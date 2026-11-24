@@ -1,8 +1,0 @@
-11-09 16:12:41.902  8923  8974 I ReactNativeJS: PaseoDual: approval host render active=true items=1 currentKey=["srv_6ldXy4lma29O","41b08fde-1b59-4bf3-a4af-b3d7e5ca0f85:rpiv-questi
-11-09 16:12:43.420  8923  8974 I ReactNativeJS: PaseoDual: approval host render active=true items=1 currentKey=["srv_6ldXy4lma29O","41b08fde-1b59-4bf3-a4af-b3d7e5ca0f85:rpiv-questi
-11-09 16:13:14.647  8923  8974 I ReactNativeJS: PaseoDual: approval host render active=true items=0 currentKey=["srv_6ldXy4lma29O","41b08fde-1b59-4bf3-a4af-b3d7e5ca0f85:rpiv-questi
-11-09 16:13:14.726  8923  8974 I ReactNativeJS: PaseoDual: approval host render active=true items=0 currentKey=- currentItem=no queue=0
-11-09 16:13:14.767  8923  8974 I ReactNativeJS: PaseoDual: approval host render active=true items=0 currentKey=- currentItem=no queue=0
-11-09 16:14:37.937  8923  8974 I ReactNativeJS: PaseoDual: approval host render active=true items=0 currentKey=- currentItem=no queue=0
-11-09 16:16:23.776  8923  8974 I ReactNativeJS: PaseoDual: approval host render active=true items=0 currentKey=- currentItem=no queue=0
-11-09 16:16:44.951  8923  8974 I ReactNativeJS: PaseoDual: approval host render active=true items=0 currentKey=- currentItem=no queue=0

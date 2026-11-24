@@ -1,8 +1,0 @@
-  mCurClient=ClientState{bd3b370 uid=10128 pid=10604 displayId=0} mCurSeq=445
-  mCurFocusedWindow=android.os.BinderProxy@e480211 softInputMode=STATE_UNSPECIFIED|ADJUST_RESIZE client=ClientState{bd3b370 uid=10128 pid=10604 displayId=0}
-  mShowRequested=false mShowExplicitlyRequested=false mShowForced=false mInputShown=false
-    imeToken=android.os.Binder@9933bf2 [com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME] imeUserId=0 imeDisplayId=0
-    targetWin=android.os.BinderProxy@41b6c71 [sh.paseo.debug] targetUserId=0 targetDisplayId=0 clientBindSeq=414
-    imeToken=android.os.Binder@9933bf2 [com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME] imeUserId=0 imeDisplayId=0
-    targetWin=android.os.BinderProxy@c78f90a [com.android.launcher3] targetUserId=0 targetDisplayId=0 clientBindSeq=415
-    imeToken=android.os.Binder@9933bf2 [com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME] imeUserId=0 imeDisplayId=0

@@ -1,9 +1,0 @@
-== mic press and long-press X on a device with no recognizer ==
-(logcat cleared, then: tap the dock mic, then input keyevent --longpress KEYCODE_BUTTON_X)
-
--- no speech lines at all:
-0
--- X key events seen by the native key router:
-11-10 22:26:42.726 I/PaseoDual( 3005): key BUTTON_X action=down window=bottom device=Virtual repeat=0 synthetic=false
-11-10 22:26:43.140 I/PaseoDual( 3005): key BUTTON_X action=down window=bottom device=Virtual repeat=1 synthetic=false
-11-10 22:26:43.157 I/PaseoDual( 3005): key BUTTON_X action=up window=bottom device=Virtual repeat=0 synthetic=false

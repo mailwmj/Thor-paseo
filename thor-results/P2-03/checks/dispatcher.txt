@@ -1,9 +1,0 @@
-
- RUN  v4.1.7 /home/mir/.paseo/worktrees/2jhxgt4u/p2-03-cross-root/packages/app
-
-
- Test Files  1 passed (1)
-      Tests  2 passed (2)
-   Start at  17:10:12
-   Duration  338ms (transform 59ms, setup 50ms, import 62ms, tests 10ms, environment 1ms)
-
