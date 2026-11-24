@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Easing, Platform, Text, View } from "react-native";
+import { Animated, Text, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { StyleSheet } from "react-native-unistyles";
 import { useFocusEffect, useIsFocused } from "expo-router/react-navigation";
@@ -26,13 +26,11 @@ import {
 import { usePadBindings, usePadBindingStore } from "@/dual-screen/keys/pad-binding-store";
 import { beginPadCapture } from "@/dual-screen/keys/thor-key-host";
 import { formatPadKeyLabel } from "@/dual-screen/shared/pad-key-label";
+import { IDLE_DATASET, SHAKE_DATASET, SHAKE_DURATION_MS, useRowShakeStyle } from "./row-shake";
 
 const SWAP_AB_FOCUS_ID = "gamepad-focus-swap-ab";
 const RESET_ALL_FOCUS_ID = "gamepad-focus-reset-all";
 const CAPTURE_TIMEOUT_MS = 5000;
-const SHAKE_DURATION_MS = 320;
-const SHAKE_DATASET = { shaking: "true" } as const;
-const IDLE_DATASET = { shaking: "false" } as const;
 
 function actionFocusId(action: PadActionId): string {
   return `gamepad-focus-action-${action}`;
@@ -40,43 +38,6 @@ function actionFocusId(action: PadActionId): string {
 
 function resetFocusId(action: PadActionId): string {
   return `gamepad-focus-reset-${action}`;
-}
-
-function playRowShake(translateX: Animated.Value): Animated.CompositeAnimation {
-  translateX.setValue(0);
-  const useNativeDriver = Platform.OS !== "web";
-  return Animated.sequence([
-    Animated.timing(translateX, {
-      toValue: -8,
-      duration: 55,
-      easing: Easing.linear,
-      useNativeDriver,
-    }),
-    Animated.timing(translateX, {
-      toValue: 8,
-      duration: 65,
-      easing: Easing.linear,
-      useNativeDriver,
-    }),
-    Animated.timing(translateX, {
-      toValue: -6,
-      duration: 65,
-      easing: Easing.linear,
-      useNativeDriver,
-    }),
-    Animated.timing(translateX, {
-      toValue: 6,
-      duration: 65,
-      easing: Easing.linear,
-      useNativeDriver,
-    }),
-    Animated.timing(translateX, {
-      toValue: 0,
-      duration: 50,
-      easing: Easing.linear,
-      useNativeDriver,
-    }),
-  ]);
 }
 
 interface GamepadActionRowProps {
@@ -106,18 +67,8 @@ function GamepadActionRow({
 }: GamepadActionRowProps) {
   const { t } = useTranslation();
   const label = t(`settings.gamepad.actions.${action}`);
-  const translateX = useRef(new Animated.Value(0)).current;
   const isShaking = shakeNonce > 0;
-
-  useEffect(() => {
-    if (shakeNonce === 0 || reduceMotion) {
-      translateX.setValue(0);
-      return undefined;
-    }
-    const animation = playRowShake(translateX);
-    animation.start();
-    return () => animation.stop();
-  }, [reduceMotion, shakeNonce, translateX]);
+  const animatedStyle = useRowShakeStyle({ shakeNonce, reduceMotion });
 
   const handlePress = useCallback(() => {
     onStartCapture(action);
@@ -127,7 +78,6 @@ function GamepadActionRow({
     onReset(action);
   }, [action, onReset]);
 
-  const animatedStyle = useMemo(() => ({ transform: [{ translateX }] }), [translateX]);
   const containerStyle = useMemo(
     () => [styles.actionRowContainer, isShaking ? styles.actionRowRejected : null],
     [isShaking],
