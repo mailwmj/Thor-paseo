@@ -294,6 +294,46 @@ for (const [name, source] of [
     "parameter default referencing StyleSheet directly",
     `${unistylesImport}\nexport const C = ({ S = StyleSheet }: { S?: typeof StyleSheet } = {}) => ({ ...S.absoluteFill });`,
   ],
+  [
+    "function declaration parameter default ignores body shadowing",
+    `${unistylesImport}\n` +
+      "export function C({ style = StyleSheet.absoluteFill } = {}) {\n" +
+      "  const StyleSheet = { absoluteFill: {} };\n" +
+      "  return { ...style };\n" +
+      "}",
+  ],
+  [
+    "arrow parameter default ignores body shadowing",
+    `${unistylesImport}\n` +
+      "export const C = ({ style = StyleSheet.absoluteFill } = {}) => {\n" +
+      "  const StyleSheet = { absoluteFill: {} };\n" +
+      "  return { ...style };\n" +
+      "};",
+  ],
+  [
+    "function expression parameter default ignores body shadowing",
+    `${unistylesImport}\n` +
+      "export const C = function ({ style = StyleSheet.absoluteFill } = {}) {\n" +
+      "  const StyleSheet = { absoluteFill: {} };\n" +
+      "  return { ...style };\n" +
+      "};",
+  ],
+  [
+    "direct parameter default ignores body shadowing",
+    `${unistylesImport}\n` +
+      "export const C = (s = StyleSheet.absoluteFill) => {\n" +
+      "  const StyleSheet = { absoluteFill: {} };\n" +
+      "  return { ...s };\n" +
+      "};",
+  ],
+  [
+    "chained parameter default ignores body shadowing",
+    `${unistylesImport}\n` +
+      "export const C = (first = StyleSheet.absoluteFill, second = first) => {\n" +
+      "  const StyleSheet = { absoluteFill: {} };\n" +
+      "  return { ...second };\n" +
+      "};",
+  ],
 ]) {
   test(`unistyles spread rejects ${name}`, () => {
     const result = lint(source, unistylesRule, undefined, "probe.ts");
@@ -328,6 +368,25 @@ for (const [name, source] of [
       "const style = StyleSheet.absoluteFill;\n" +
       "export function C({ style = {} }: { style?: object } = {}) { return { ...style }; }\n",
   ],
+  [
+    "parameter default is not shadowed by function body binding",
+    `${unistylesImport}\n` +
+      "const props = { x: {} };\n" +
+      "export function C({ style = props.x } = {}) {\n" +
+      "  const props = StyleSheet;\n" +
+      "  return { ...style };\n" +
+      "}\n",
+  ],
+  [
+    "nested function parameter default sees outer body shadowing",
+    `${unistylesImport}\n` +
+      "export function outer() {\n" +
+      "  const StyleSheet = { absoluteFill: {} };\n" +
+      "  return function inner({ style = StyleSheet.absoluteFill } = {}) {\n" +
+      "    return { ...style };\n" +
+      "  };\n" +
+      "}\n",
+  ],
 ]) {
   test(`unistyles spread allows: ${name}`, () => {
     const result = lint(source, unistylesRule, undefined, "probe.ts");
@@ -341,7 +400,11 @@ test("memoized default lookups stay consistent across repeated references and de
   const sharedDefault =
     `${unistylesImport}\n` +
     "export function C({ first = StyleSheet.absoluteFill, second = first, third = first }: Record<string, object> = {}) {\n" +
-    "  return [{ ...first }, { ...second }, { ...third }];\n" +
+    "  return [\n" +
+    "    { ...first },\n" +
+    "    { ...second },\n" +
+    "    { ...third },\n" +
+    "  ];\n" +
     "}\n";
   const allAllowed = lint(
     sharedDefault,
@@ -359,6 +422,8 @@ test("memoized default lookups stay consistent across repeated references and de
   );
   assert.equal(thirdReported.failed, true, thirdReported.output);
   assert.match(thirdReported.output, unistylesDiagnostic);
+  assert.match(thirdReported.output, /packages\/app\/src\/probe\.ts:6:7\]/);
+  assert.match(thirdReported.output, /Found 0 warnings and 1 error\./);
 
   const chainProps = ["a0 = StyleSheet.absoluteFill"];
   for (let i = 1; i <= 24; i += 1) chainProps.push(`a${i} = a${i - 1}`);

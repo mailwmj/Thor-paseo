@@ -297,9 +297,18 @@ function propertyName(node) {
   return node.type === "Identifier" ? node.name : node.value;
 }
 
+// THOR(P2-52): parameter initializers cannot see bindings declared in the function body.
 function findDefinition(node, sourceCode) {
   for (let scope = sourceCode.getScope(node); scope; scope = scope.upper) {
-    const definition = scope.set.get(node.name)?.defs.find((entry) => entry.isVariableDefinition);
+    const inParams =
+      scope.type === "function" &&
+      scope.block.body?.range &&
+      node.range?.[0] < scope.block.body.range[0];
+    const definition = scope.set
+      .get(node.name)
+      ?.defs.find(
+        (entry) => entry.isVariableDefinition && (!inParams || entry.type === "Parameter"),
+      );
     if (definition) return definition;
   }
 }
