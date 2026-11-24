@@ -17,7 +17,7 @@
 
 - 主线最新进展以实时 git 状态为准（`git log -5 --oneline origin/main`），卡片状态和待开卡见 [PLAN.md](PLAN.md)。
 - Thor 上的两个包：
-  - 开发包 `sh.paseo.debug` = `artifacts/ux-1121-debug.apk`（sha256 `8a315fd7…07f249`，提交 `529a02f88`；真机注入验证通过，中文组合输入、RN Modal 内输入框、实体手柄待 P2-19 实测）。
+  - 开发包 `sh.paseo.debug` = `artifacts/p2-53-poc.apk`（`build-poc.ps1` 完整包，不带 dev-client；sha256 `5cec1f2f…83c561`，提交 `d6e412283`，11-24 装机）。中文组合输入、RN Modal 内输入框、实体手柄待 P2-19 实测。
   - 正式包 `sh.paseo.thor` 0.4.1 / 401 = `artifacts/paseo-thor-0.4.1.apk`（sha256 `a0301ecf…8451e8`，提交 `6b70cd192`，证书 `f5502cec…4015fe`，已配对主机）。
 - 发布标签：`thor-v0.2.0`、`thor-v0.3.0`、`thor-v0.3.1`。
 
@@ -26,7 +26,6 @@
 | 卡    | 分支 / agent                                                   | 下一步                                                                                                                                                                                                                             |
 | ----- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | P2-19 | 家里会话 `04bda2e0`（DeepSeek flash）                          | 暂停（11-24 用户）。重开时：让 `04bda2e0` 重开 logcat、冷启动、回 READY，再请用户照 [specs/P2-19-acceptance.md](specs/P2-19-acceptance.md) 按键。该会话在 App 里不可见（所属工作区已失效）                                         |
-| P2-53 | 家里 `04bda2e0`                                                | P2-51 真机全过（含注入文本/截断假图）、lefthook 已装（pre-push 约 1 s）。P2-53 运行中通过，冷启动用 `build-poc.ps1` 的 `sh.paseo.debug` 补验中                                                                                     |
 | P2-55 | 本机 agy Neon `1358579c`，`.thor-tmp/p2-55-dual-overlays-test` | 等完成通知 → Sol 审 → 合并                                                                                                                                                                                                         |
 | P2-38 | `p2-38-voice-responsiveness` `bd9a05aaa`，agy（`f2628a42`）    | 漏识别修复上真机后完全不出字。分支上加了诊断开关 `debug.paseo.ling.dump` / `.gain` / `.legacyseg` 和 `rawChars/parsedChars` 日志，等用户开机做 A/B。卡：[specs/P2-38-voice-responsiveness.md](specs/P2-38-voice-responsiveness.md) |
 
@@ -38,7 +37,6 @@
 - 冷启动后第一次聚焦输入框不弹键盘（IME 停在 display 0）；B 关对话页偶尔撕裂一帧。
 - 经 relay 连接失败（原版包也一样），需要和用户一起查 daemon 的 relay 状态。
 - 审批卡（工具权限）真机未验证：codex 不发审批请求。
-- adb 投递 `paseo://pair#offer=…` 第一次会落到 "Unmatched Route" 页（P2-53 已合，待真机验证）。
 
 ## 4. 之后
 
