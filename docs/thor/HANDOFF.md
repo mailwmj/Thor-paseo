@@ -35,7 +35,8 @@
 - 运行时 `src/utils/web-focus.ts` 的 `focusWithRetries` 没有取消句柄，卸载后最多再重试 1.5 秒（P2-54 审查发现；`src/composer/index.tsx` 约 1686 行丢弃了它返回的取消函数；只在测试里造成过问题）。**不修**（11-24 协调者）：上游代码、单屏也走这条路径，没有用户可见影响，改它要动上游文件并改变单屏行为；测试侧已由 P2-54 的 lesson 防住。上游修了再随移植带进来。
 - Codex 额度用完（11-24），审查暂用 agy Carbon（DISPATCH §3）；用户充值后换回 Sol 6.2。
 - **CI 没在跑**：仓库 GitHub Actions 自 11-15 起关闭，`ci.yml` 的 `app-tests` 没有运行记录；lefthook 的 pre-commit 只跑格式、lint、typecheck，pre-push 只跑 THOR 标记检查，都不跑 app 单测。P2-55 那个失败用例因此在 main 上挂了 9 天没人发现。用户 11-24 定：发版前跑全量，由 `build-release.ps1` 守着（P2-56/57/58，11-24 在家里中文 Windows 实跑：844 文件 / 8188 用例通过才编包，失败时不进 prebuild/Gradle）；0.4.1 的发版前全量单测在 `6b70cd192` 上补跑，结果并入 P2-19。
-- 冷启动后第一次聚焦输入框不弹键盘（IME 停在 display 0）——11-24 家里 `04bda2e0` 采证中（`thor-results/ime-cold/`）；B 关对话页偶尔撕裂一帧。
+- 冷启动后第一次按 Y 不弹键盘：**不是输入法 bug**（11-24 家里采证 `thor-results/ime-cold/`）。冷启动时上屏没有 agent 标签，下屏输入框处于"没有回复对象"禁用态（`bottom-composer.tsx` `noTarget`），Y 不发 show 请求；打开对话后第一次 Y 就在 display 4 弹键盘。无目标时 Y 该怎样待用户定。B 关对话页偶尔撕裂一帧。
+- **P2-59 下屏 density 不稳定**：下屏物理 320dpi，应用 11-24 上午按 369 渲染（SPEC 的 538×468dp），约 12:00 后变成按 320 渲染、下屏底部标签截断成"输…项…"；正式包未重装。WindowManager 在下屏窗口创建时先后下发 320 和 369 两套 config。家里在复现（冷启动/下屏开关/前后台/灭屏），Neon `d5f3f9f5` 只读分析来源和修法
 - 经 relay 连接失败（原版包也一样），需要和用户一起查 daemon 的 relay 状态。
 - 审批卡（工具权限）真机未验证：codex 不发审批请求。
 
