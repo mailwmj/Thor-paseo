@@ -84,6 +84,11 @@ export default defineConfig({
         test: {
           name: "unit",
           environment: "node",
+          // THOR(test-env-isolation): isolate unit workers from host TZ and outer EXPO_PUBLIC_THOR_DUAL.
+          env: {
+            TZ: "UTC",
+            EXPO_PUBLIC_THOR_DUAL: "",
+          },
           include: [
             "src/**/*.{test,spec}.{ts,tsx}",
             "modules/**/*.{test,spec}.{ts,tsx}",

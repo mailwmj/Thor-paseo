@@ -1,6 +1,10 @@
 // @ts-nocheck
 import { vi } from "vitest";
 import React from "react";
+import { applyUnitTestEnvIsolation } from "./test-stubs/unit-env-isolation";
+
+// THOR(test-env-isolation): pin default locale (Windows-safe), TZ, and single-screen flag for unit tests.
+applyUnitTestEnvIsolation();
 
 const globalWithTestShims = globalThis as typeof globalThis & Record<string, unknown>;
 
