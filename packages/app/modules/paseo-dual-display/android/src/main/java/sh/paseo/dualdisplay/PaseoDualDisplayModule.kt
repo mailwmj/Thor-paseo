@@ -959,6 +959,8 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   private fun registerBottomPanelObserver() {
     if (bottomPanelObserved) return
     val resolver = appContext.reactContext?.contentResolver ?: return
+    // THOR(vendor-dual-screen-mode): closing the bottom screen leaves Display.State ON, so we
+    // observe this vendor setting (PLAN 2026-11-08 P2-02).
     resolver.registerContentObserver(
       Settings.System.getUriFor(BOTTOM_PANEL_MODE_KEY),
       false,
@@ -998,6 +1000,8 @@ class PaseoDualDisplayModule : Module(), DisplayManager.DisplayListener {
   /** Main thread only: the setting is read here and folded into every dual-state payload. */
   private fun isBottomPanelClosedNow(): Boolean {
     val resolver = bottomPanelResolver ?: appContext.reactContext?.contentResolver ?: return false
+    // THOR(vendor-dual-screen-mode): closing the bottom screen leaves Display.State ON, so we rely
+    // on this vendor setting (PLAN 2026-11-08 P2-02).
     val mode = Settings.System.getInt(resolver, BOTTOM_PANEL_MODE_KEY, 0)
     return isBottomPanelClosed(mode)
   }

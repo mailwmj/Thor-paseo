@@ -1,10 +1,11 @@
 /**
- * THOR(speech) P2-16: the lower screen's mic, wired to the phone's recognizer.
+ * THOR(speech) P2-16: the lower screen's mic, wired to the Ling speech session (not the phone's
+ * system recognizer).
  *
- * One hook per input that can receive the words. It registers the box with the session while it is
- * mounted, reports a failed session once with the app's own toast, and hands the press back to the
- * caller when speech is not this surface's job — so an ordinary composer keeps its dictation and a
- * realtime voice call keeps its mute button.
+ * One hook per input that can receive the words. It registers the box with the Ling session while
+ * it is mounted, reports a failed session once with the app's own toast, and hands the press back
+ * to the caller when speech is not this surface's job — so an ordinary composer keeps its
+ * dictation and a realtime voice call keeps its mute button.
  */
 import { useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
@@ -26,7 +27,7 @@ import {
 import { runWithSpeechSource } from "./speech-source";
 
 export interface SystemSpeech {
-  /** The words belong to this surface: the mic starts the recognizer instead of dictation. */
+  /** The words belong to this surface: the mic starts the Ling speech session instead of dictation. */
   enabled: boolean;
   /** A session is running or finishing; the mic shows the app's recording state. */
   listening: boolean;
@@ -132,7 +133,7 @@ export function useSystemSpeech({
 
 /**
  * The mic's recording state, whichever pipeline is listening: the app draws one disc for dictation
- * and for the phone's recognizer, so this is the flag the button reads.
+ * and for the Ling speech session, so this is the flag the button reads.
  */
 export function resolveMicRecording(
   dictating: boolean,
