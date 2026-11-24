@@ -35,45 +35,27 @@ New-Item -ItemType Directory -Force -Path $unitLogDir | Out-Null
 $unitLogPath = Join-Path $unitLogDir "${expectedVersion}-unit.log"
 $unitNpx = (Get-Command "npx.cmd" -ErrorAction Stop).Source
 Write-Host "==> app unit tests"
-$savedThorDual = $env:EXPO_PUBLIC_THOR_DUAL
-$savedAppVariant = $env:APP_VARIANT
 $previousErrorPreference = $ErrorActionPreference
 $unitExitCode = 1
+Push-Location -LiteralPath (Join-Path $ThorRepoRoot "packages\app")
 try {
-  Remove-Item Env:EXPO_PUBLIC_THOR_DUAL -ErrorAction SilentlyContinue
-  Remove-Item Env:APP_VARIANT -ErrorAction SilentlyContinue
-  Push-Location -LiteralPath (Join-Path $ThorRepoRoot "packages\app")
+  $unitWriter = [System.IO.StreamWriter]::new($unitLogPath, $false, [System.Text.UTF8Encoding]::new($false))
   try {
-    $unitWriter = [System.IO.StreamWriter]::new($unitLogPath, $false, [System.Text.UTF8Encoding]::new($false))
-    try {
-      $ErrorActionPreference = "Continue"
-      & $unitNpx "vitest" "run" "--project" "unit" 2>&1 | ForEach-Object {
-        if ($_ -is [System.Management.Automation.ErrorRecord]) {
-          $unitWriter.WriteLine($_.ToString())
-        } else {
-          $unitWriter.WriteLine([string]$_)
-        }
+    $ErrorActionPreference = "Continue"
+    & $unitNpx "vitest" "run" "--project" "unit" 2>&1 | ForEach-Object {
+      if ($_ -is [System.Management.Automation.ErrorRecord]) {
+        $unitWriter.WriteLine($_.ToString())
+      } else {
+        $unitWriter.WriteLine([string]$_)
       }
-      $unitExitCode = $LASTEXITCODE
-    } finally {
-      $ErrorActionPreference = $previousErrorPreference
-      $unitWriter.Dispose()
     }
+    $unitExitCode = $LASTEXITCODE
   } finally {
-    Pop-Location
+    $ErrorActionPreference = $previousErrorPreference
+    $unitWriter.Dispose()
   }
 } finally {
-  $ErrorActionPreference = $previousErrorPreference
-  if ($null -eq $savedThorDual) {
-    Remove-Item Env:EXPO_PUBLIC_THOR_DUAL -ErrorAction SilentlyContinue
-  } else {
-    $env:EXPO_PUBLIC_THOR_DUAL = $savedThorDual
-  }
-  if ($null -eq $savedAppVariant) {
-    Remove-Item Env:APP_VARIANT -ErrorAction SilentlyContinue
-  } else {
-    $env:APP_VARIANT = $savedAppVariant
-  }
+  Pop-Location
 }
 $unitLines = @([System.IO.File]::ReadAllLines($unitLogPath, [System.Text.Encoding]::UTF8) | ForEach-Object {
   [regex]::Replace($_, '\x1b\[[0-9;?]*[A-Za-z]', '')

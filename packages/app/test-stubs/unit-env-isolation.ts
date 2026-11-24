@@ -48,6 +48,18 @@ function wrapIntlConstructor<T extends object>(Constructor: T): T {
       );
     },
   });
+  const proto = (Constructor as { prototype?: unknown }).prototype;
+  if (typeof proto === "object" && proto !== null) {
+    const descriptor = Object.getOwnPropertyDescriptor(proto, "constructor");
+    if (descriptor && "value" in descriptor && (descriptor.configurable || descriptor.writable)) {
+      Object.defineProperty(proto, "constructor", {
+        value: proxied,
+        writable: descriptor.writable,
+        enumerable: descriptor.enumerable,
+        configurable: descriptor.configurable,
+      });
+    }
+  }
   return proxied;
 }
 
